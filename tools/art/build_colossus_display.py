@@ -21,7 +21,7 @@ DIRECTORY = Path(__file__).resolve().parents[2] / "assets/models/colossus"
 # original face. The four silver needles farther up the flanks point aft.
 LANCES = (("L", 40, -1), ("R", 41, 1))
 LOWER = (1, 3, 6, 7, 13, 14, 15, 18, 19, 20, 21, 26, 27, 28, 29, 32, 33, 34, 35)
-TIMES = np.array([0, .06, .12, .18, .25, .32, .39, .53, .70, .87, .92, 1.0, 1.07, 1.13, 1.21, 1.28])
+TIMES = np.array([0, .05, .095, .12, .175, .28, .495, .72, .87, .91, .99, 1.035, 1.07])
 
 
 def palette(names):
@@ -93,31 +93,31 @@ def attack(rig):
     rig.accessors[times].update(min=[float(TIMES[0])], max=[float(TIMES[-1])])
     channels, samplers = [], []
 
-    def track(name, path, values):
+    def track(names, path, values):
         output = rig.accessor(np.array(values, dtype="<f4"), "VEC4" if path == "rotation" else "VEC3",
                               5126, None)
-        channels.append({"sampler": len(samplers), "target": {"node": rig.index[name], "path": path}})
+        sampler = len(samplers)
         samplers.append({"input": times, "output": output, "interpolation": "LINEAR"})
+        for name in names:
+            channels.append({"sampler": sampler, "target": {"node": rig.index[name], "path": path}})
 
-    # The body settles into the channel while its fixed foot rig stays planted.
-    pitch = [0, -.9, -2.8, -2.25, -2.30, -3.0, -2.55, -2.45, -2.45, -2.35,
-             -2.2, -2.12, -1.9, -.95, .18, 0]
-    track("Carapace", "rotation", Rotation.from_euler("z", np.asarray(pitch)[:, None], degrees=True).as_quat())
-    # Separate keys for each physical emitter. Brighten before its own wave,
-    # stay on for the full lateral pass and cool only when that wave expires.
-    phase_keys = [-.12, -.07, -.025, 0, .055, .16, .38, .60, .75, .79, .89, .96]
+    # Both lances load the body together. Keep the footing planted as the
+    # carapace leans into the .12–.87 s pass and settles over the final .20 s.
+    pitch = [0, -.65, -1.85, -2.9, -2.45, -2.3, -2.4, -2.32, -2.22, -1.78, -.35, .13, 0]
+    track(("Carapace",), "rotation", Rotation.from_euler("z", np.asarray(pitch)[:, None], degrees=True).as_quat())
+
+    # This single envelope drives both actual lenses, including the release
+    # peak and the afterglow underneath their bezels.
+    glow = [.18, .38, .81, 1.34, 1.07, 1.12, 1.07, 1.14, 1.08, .56, .21, .18, .18]
+    track(("HeatL", "HeatR"), "scale", np.column_stack((glow, glow, glow)))
+    elevation = [0, -1.6, -4.5, -7., -5.4, -5.1, -4.5, -4., -3.3, -1.65, .45, .24, 0]
+    nod = Rotation.from_euler("z", np.asarray(elevation)[:, None], degrees=True)
+    # Each fitted optic points slightly outboard at rest. Carry its shaft
+    # through the forward axis halfway across the simultaneous mirrored sweep.
+    sweep = np.array([0, 4.1, 7.8, 9., 8., 3.6, -6.1, -15.1, -20., -16., -2.6, 1.1, 0])
     for side, _, sign in LANCES:
-        phase = TIMES - (.12 if side == "R" else .32)
-        def at(keys):
-            return np.interp(phase, phase_keys, keys)
-        # The right wave starts at +Z and traverses to -Z; left is mirrored.
-        # A positive glTF Y rotation turns native +X toward -Z.
-        yaw = -sign * at([0, 4.2, 8.8, 11., 10., 7.4, -.6, -7.6, -10., -7.8, 1.3, 0])
-        elevation = at([0, -2., -4.5, -7., -5.3, -5.1, -4.3, -3.8, -3.3, -1.6, .65, 0])
-        turn = Rotation.from_euler("y", yaw[:, None], degrees=True) * Rotation.from_euler("z", elevation[:, None], degrees=True)
-        track("Focus" + side, "rotation", turn.as_quat())
-        glow = at([.18, .38, .81, 1.34, 1.07, 1.12, 1.07, 1.14, 1.08, .65, .21, .18])
-        track("Heat" + side, "scale", np.column_stack((glow, glow, glow)))
+        yaw = Rotation.from_euler("y", -sign * sweep[:, None], degrees=True)
+        track(("Focus" + side,), "rotation", (yaw * nod).as_quat())
         rig.nodes[rig.index["Heat" + side]]["scale"] = [.18] * 3
     return {"name": "Attack", "samplers": samplers, "channels": channels}
 

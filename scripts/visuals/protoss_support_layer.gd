@@ -57,7 +57,7 @@ func _create(scene: Node3D, kind: String, heading: float) -> Dictionary:
 		var clip := SOLAR_IDLE if kind == "disruptor" else ColossusLances.CLIP
 		player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		if kind == "colossus":
-			# The first transverse wave starts on the +Z (right) side of the target.
+			# The paired sweep starts on opposite sides, +Z from the right-hand lens.
 			muzzles = [model.find_child("MuzzleR", true, false), model.find_child("MuzzleL", true, false)]
 		if player == null or not player.has_animation(clip) or muzzles.has(null):
 			model.free()
@@ -75,12 +75,6 @@ func _create(scene: Node3D, kind: String, heading: float) -> Dictionary:
 	var entry := {"root":root, "facing":facing, "model":model, "heading":heading, "player":player}
 	if kind == "colossus":
 		entry.muzzles = muzzles
-		entry.arms = ColossusLances.bind_arms(player, muzzles)
-		if entry.arms.is_empty():
-			models.erase(kind)
-			root.hide()
-			root.queue_free()
-			return {}
 	return entry
 
 # Use the first active shield link, the offensive beam, or the ongoing nova's native goal.

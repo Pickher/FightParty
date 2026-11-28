@@ -41,7 +41,8 @@ class FixtureView:
 var game := FixtureGame.new()
 var view := FixtureView.new()
 var host = SharedView.new()
-var shooter := {"id":41, "team":0, "kind":KIND, "hp":250, "pos":Vector2(8, 9), "prev":Vector2(8, 9)}
+var shooter := {"id":41, "team":0, "kind":KIND, "hp":250, "attack_serial":0,
+	"pos":Vector2(8, 9), "prev":Vector2(8, 9)}
 var target_a := {"id":61, "team":1, "kind":"rifle", "hp":45, "pos":Vector2(14, 9), "prev":Vector2(14, 9)}
 var target_b := {"id":62, "team":1, "kind":"rifle", "hp":45, "pos":Vector2(12, 14), "prev":Vector2(12, 14)}
 var delivery: Dictionary
@@ -110,88 +111,112 @@ func finish_sweeps() -> void:
 		publish()
 
 
+func sample(wave: Dictionary, side: int = 0) -> Dictionary:
+	return host.protoss.lances.sample(Vector3i(wave.source_id, wave.born, wave.strike), host.protoss.entries, side)
+
+
+func check_beam(entry: Dictionary, wave: Dictionary, side: int) -> Dictionary:
+	var beam := sample(wave, side)
+	if not check(not beam.is_empty(), "Both bores should draw from the first native sweep"):
+		return {}
+	var muzzle: Node3D = entry.muzzles[side]
+	var origin := Vector2(muzzle.global_position.x, muzzle.global_position.z)
+	var contact: Vector2 = beam.contact
+	var start: Vector2 = wave.origin
+	var sweep: Vector2 = wave.direction
+	if side == 1:
+		start += sweep * float(wave.length)
+		sweep = -sweep
+	var offset := contact - start
+	var along := offset.dot(sweep)
+	var muzzle_axis := muzzle.global_basis.x
+	var eye := Vector2(muzzle_axis.x, muzzle_axis.z).normalized()
+	check(origin.distance_to(beam.muzzle_px) < 0.05 and int(beam.strike) == side
+			and eye.dot(origin.direction_to(view.point(contact))) > 0.72,
+		"Each beam should leave its own physical aperture and travel out of its forward bore")
+	check(Vector2(beam.direction).is_equal_approx(sweep) and absf(offset.cross(sweep)) < 0.005
+			and along >= -0.001 and along <= minf(wave.length, wave.distance) + 0.001
+			and is_equal_approx(along / float(wave.length), float(beam.progress)),
+		"Each contact should move along the transverse sweep from its correct end at the native speed")
+	return beam
+
+
+func check_pair(entry: Dictionary, wave: Dictionary) -> Array[Dictionary]:
+	var right := check_beam(entry, wave, 0)
+	var left := check_beam(entry, wave, 1)
+	if right.is_empty() or left.is_empty():
+		return []
+	var midpoint := Vector2(wave.origin) + Vector2(wave.direction) * float(wave.length) * 0.5
+	check(is_equal_approx(right.progress, left.progress)
+			and Vector2(right.contact).lerp(left.contact, 0.5).distance_to(midpoint) < 0.005
+			and Vector2(right.muzzle_px).distance_to(left.muzzle_px) > 1.0,
+		"The distinct bores should sweep simultaneously at the same speed from opposite ends")
+	return [right, left]
+
+
 func check_warmup_and_cancel(entry: Dictionary) -> void:
 	var player: AnimationPlayer = entry.player
-	var first_heat: Node3D = entry.arms[0].heat
-	var second_heat: Node3D = entry.arms[1].heat
-	var second_focus: Node3D = entry.arms[1].focus
-	var first_idle := first_heat.scale
-	var second_idle := second_heat.scale
-	var focus_idle := second_focus.transform
-
+	var model: Node3D = entry.model
+	var right_heat := model.find_child("HeatR", true, false) as Node3D
+	var left_heat := model.find_child("HeatL", true, false) as Node3D
+	if not check(right_heat != null and left_heat != null, "The shared rig should expose both real heat lenses"):
+		return
+	var right_idle := right_heat.scale
+	var left_idle := left_heat.scale
 	var weapon: Dictionary = game.sim.catalog.colossus.attack_modes[0]
 	var first_due := float(weapon.windup) + float(weapon.attack_duration) / 2.0
+	shooter.attack_serial += 1
 	var sequence := {"kind":KIND, "source_id":shooter.id, "target_id":target_a.id,
 		"team":shooter.team, "weapon":weapon, "goal":target_a.pos, "count":2, "next_strike":0,
-		"elapsed":first_due - 0.035, "born":game.sim.tick + 1, "start_offset":0.0}
+		"serial":shooter.attack_serial, "elapsed":first_due - 0.035, "born":game.sim.tick + 1, "start_offset":0.0}
 
 	game.sim.attack_sequences = [sequence]
 	var pending := publish()
-	var warm := first_heat.scale.length()
-	check(player.is_playing() and warm > first_idle.length() * 1.15 and second_heat.scale.is_equal_approx(second_idle),
-		"The approaching native first strike should lightly preheat only its own lens")
+	var warmth := right_heat.scale.length()
+	check(player.is_playing() and warmth > right_idle.length() * 1.15
+			and left_heat.scale.length() > left_idle.length() * 1.15
+			and right_heat.scale.is_equal_approx(left_heat.scale),
+		"The approaching first strike should lightly preheat the two physical lenses together")
 	check(pending.owners.is_empty() and host.protoss.lances.shots.is_empty(),
-		"A scheduled strike should produce no laser until its actual native line wave exists")
+		"A scheduled attack should have no beam until the first native line wave exists")
 
 	game.sim.attack_sequences.clear()
 	publish()
-	check(not player.is_playing() and first_heat.scale.is_equal_approx(first_idle)
-			and host.protoss.lances.shots.is_empty(), "Cancelling an unlaunched sequence should return the lenses to idle")
+	check(not player.is_playing() and right_heat.scale.is_equal_approx(right_idle)
+			and left_heat.scale.is_equal_approx(left_idle) and host.protoss.lances.shots.is_empty(),
+		"Cancelling before the first release should return both lenses to idle with no beam")
 
+	shooter.attack_serial += 1
+	sequence.serial = shooter.attack_serial
 	sequence.next_strike = 1
 	sequence.elapsed = first_due + 0.015
 	sequence.born = game.sim.tick + 1
 	game.sim.attack_sequences = [sequence]
 	var fired := sweep_for(target_a, 0)
 	publish([fired])
-	check(not sample(fired).is_empty() and first_heat.scale.length() > warm * 1.15,
-		"The real first wave should drive a brighter discharge from its lens")
+	check(not check_pair(entry, fired).is_empty() and right_heat.scale.length() > warmth * 1.15
+			and right_heat.scale.is_equal_approx(left_heat.scale),
+		"The actual first wave should brighten both bores and emit the two beams in the same frame")
 	game.sim.attack_sequences.clear()
 	for step in 6:
 		publish()
-	check(player.current_animation_position > 0.34 and not sample(fired).is_empty()
-			and host.protoss.lances.shots.size() == 1,
-		"The first beam should continue past the second ignition cue after its unlaunched counterpart is cancelled")
-	check(second_heat.scale.is_equal_approx(second_idle) and second_focus.transform.is_equal_approx(focus_idle),
-		"The cancelled second emitter must keep its idle heat and mechanical pose")
+	check(not check_pair(entry, fired).is_empty() and game.sim.attack_waves == [fired]
+			and host.protoss.lances.shots.size() == 1 and target_a.hp == 45,
+		"With the later native wave cancelled, the paired effect should continue without another wave or any damage event")
 	finish_sweeps()
-
-
-func sample(wave: Dictionary) -> Dictionary:
-	return host.protoss.lances.sample(Vector3i(wave.source_id, wave.born, wave.strike), host.protoss.entries)
-
-
-func check_native_segment(entry: Dictionary, wave: Dictionary) -> Dictionary:
-	var beam := sample(wave)
-	if not check(not beam.is_empty(), "A visible native strike should have its own beam sample"):
-		return {}
-	var muzzle: Node3D = entry.muzzles[int(wave.strike)]
-	var origin := Vector2(muzzle.global_position.x, muzzle.global_position.z)
-	var contact: Vector2 = beam.contact
-	var offset: Vector2 = contact - Vector2(wave.origin)
-	var direction: Vector2 = wave.direction
-	var along := offset.dot(direction)
-	var muzzle_axis := muzzle.global_basis.x
-	var eye := Vector2(muzzle_axis.x, muzzle_axis.z).normalized()
-	check(origin.distance_to(beam.muzzle_px) < 0.05 and int(beam.strike) == int(wave.strike)
-			and eye.dot(origin.direction_to(view.point(contact))) > 0.72,
-		"The beam should start at the actual aperture and travel out of its forward bore")
-	check(Vector2(beam.direction).is_equal_approx(direction) and absf(offset.cross(direction)) < 0.005
-			and along >= -0.001 and along <= minf(wave.length, wave.distance) + 0.001
-			and is_equal_approx(along / float(wave.length), float(beam.progress)),
-		"The contact should stay on the native transverse segment and advance only as far as its front")
-	return beam
+	check(host.protoss.lances.shots.is_empty() and not player.is_playing(),
+		"A first-only pair should finish and return both guns to idle")
 
 
 func check_attack(entry: Dictionary) -> void:
 	var player: AnimationPlayer = entry.player
-	if not check(is_instance_valid(player) and player.has_animation("Attack"), "The real Colossus rig should import its coupled lance actuation"):
+	if not check(is_instance_valid(player) and player.has_animation("Attack"), "The shared rig should import its linked lance actuation"):
 		return
 	var right_socket: Node3D = entry.muzzles[0]
 	var left_socket: Node3D = entry.muzzles[1]
 	check(left_socket.name == "MuzzleL" and right_socket.name == "MuzzleR"
 			and right_socket.global_position.z - left_socket.global_position.z > 1.0,
-		"The first wave should start at the physical right gun and the second at the left")
+		"The visual pair should have separate physical right and left bores")
 
 	var hit := {"type":"attack_hit", "kind":KIND, "id":target_a.id, "team":shooter.team,
 		"strike":0, "amount":21.0}
@@ -199,66 +224,95 @@ func check_attack(entry: Dictionary) -> void:
 		"source":shooter.pos, "half_width":delivery.half_width, "from":target_b.pos, "to":Vector2(target_b.pos) + Vector2.DOWN}
 	var empty := publish([], [hit, unbound])
 	check(empty.owners.is_empty() and host.protoss.lances.shots.is_empty(),
-		"Damage notifications and unmatched line fragments must leave existing presentation alone")
+		"Damage notifications and unmatched line fragments should never start a visual pair")
 
+	shooter.attack_serial += 1
 	var first_wave := sweep_for(target_a, 0)
 	var first := publish([first_wave], [hit, unbound])
 	check(first.owners == {0:shooter.id} and host.protoss.lances.shots.size() == 1,
-		"Exactly the source-linked native segment should transfer to the first gun")
-	var launch := check_native_segment(entry, first_wave)
-	if not check(not launch.is_empty(), "The opening sweep should be sampled in the viewport"):
+		"Exactly the source-linked first native segment should establish one visual pair")
+	if check_pair(entry, first_wave).is_empty():
 		return
-	check(player.current_animation == "Attack" and player.current_animation_position > 0.08,
-		"The first emitted strike should seek the corresponding firing pose")
 
-	for step in 3:
-		var frame := publish()
-		check(frame.owners == {0:shooter.id} and host.protoss.lances.shots.size() == 1,
-			"Consecutive native segments should continue the existing first shot")
-	var before_second := player.current_animation_position
-	var second_wave := sweep_for(target_a, 1)
-	var overlap := publish([second_wave])
-	check(overlap.owners == {0:shooter.id, 1:shooter.id} and host.protoss.lances.shots.size() == 2,
-		"Both distinct native strikes should overlap with exactly one visual beam each")
-	check(player.current_animation_position > before_second,
-		"Firing the second gun must continue the rig's animation rather than restarting it")
-	var first_beam := check_native_segment(entry, first_wave)
-	var second_beam := check_native_segment(entry, second_wave)
-	if first_beam.is_empty() or second_beam.is_empty():
-		return
-	check(Vector2(first_beam.direction).dot(Vector2(second_beam.direction)) < -0.99
-			and Vector2(first_beam.muzzle_px).distance_to(second_beam.muzzle_px) > 1.0,
-		"The two physical beams should sweep in opposite directions from different bores")
-	for step in ceili(float(delivery.length) / (2.0 * float(delivery.speed) * DT)):
+	# Move the source's presentation while its already launched wave stays fixed.
+	shooter.prev = shooter.pos
+	shooter.pos += Vector2.RIGHT * 0.08
+	publish()
+	var body: Node3D = entry.root
+	var map_center := Vector2(shooter.prev).lerp(shooter.pos, game.accumulator / DT)
+	check(Vector2(body.position.x, body.position.z).is_equal_approx(view.point(map_center)),
+		"The physical bores should remain attached to the snapshot's interpolated moving model")
+	check_pair(entry, first_wave)
+	shooter.prev = shooter.pos
+	for step in 2:
 		publish()
-	first_beam = check_native_segment(entry, first_wave)
-	second_beam = check_native_segment(entry, second_wave)
-	if not first_beam.is_empty() and not second_beam.is_empty():
-		var crossed = Geometry2D.segment_intersects_segment(first_beam.muzzle_px, view.point(first_beam.contact),
-			second_beam.muzzle_px, view.point(second_beam.contact))
-		check(crossed != null, "The overlapping beams should physically cross as both sweep past the center")
-
+	var phase_before := player.current_animation_position
+	var second_wave := sweep_for(target_a, 1)
+	var native_second := publish([second_wave])
+	check(second_wave.born - first_wave.born == 4 and native_second.owners == {0:shooter.id, 1:shooter.id}
+			and host.protoss.lances.shots.size() == 1 and sample(second_wave).is_empty() and sample(second_wave, 1).is_empty(),
+		"The second native wave should retain its identity after 0.2 seconds without starting a second visual pair")
+	check(player.current_animation_position > phase_before,
+		"The later native wave should never restart the mechanical firing pose")
+	var held := check_pair(entry, first_wave)
+	if held.is_empty():
+		return
 	var held_animation := player.current_animation_position
 	game.paused = true
 	host.sync(view, 0.1)
 	await create_timer(0.08).timeout
 	host.sync(view, 0.1)
-	check(sample(first_wave) == first_beam and sample(second_wave) == second_beam
+	check(sample(first_wave) == held[0] and sample(first_wave, 1) == held[1]
 			and is_equal_approx(player.current_animation_position, held_animation),
-		"Pause should freeze the endpoints, beam phases and physical firing pose across render frames")
+		"Pause should freeze both ray endpoints and the firing pose across render frames")
 	game.paused = false
+
+	var crossed := false
+	var ended_before_second := false
+	var duration := float(delivery.length) / float(delivery.speed)
+	for step in ceili(duration / DT) + 16:
+		var frame := publish()
+		var right := sample(first_wave, 0)
+		var left := sample(first_wave, 1)
+		var age := float(game.sim.tick - first_wave.born) * DT + game.accumulator
+		var active := age < duration
+		check(right.is_empty() == left.is_empty() and right.is_empty() != active,
+			"Both lasers should stop on the first sweep's deadline in the same frame")
+		if not right.is_empty() and not left.is_empty():
+			check(is_equal_approx(right.progress, left.progress), "The two visual fronts should keep one sweep phase")
+			crossed = crossed or Geometry2D.segment_intersects_segment(right.muzzle_px, view.point(right.contact),
+				left.muzzle_px, view.point(left.contact)) != null
+		elif game.sim.attack_waves.has(second_wave):
+			ended_before_second = true
+			# The last first-wave segment can occupy an index even on the cutoff tick.
+			var tip: Vector2 = second_wave.origin + second_wave.direction * float(second_wave.distance)
+			var second_segment: int = frame.events.find_custom(func(event: Dictionary):
+				var travel: Vector2 = event.to - event.from
+				var same_front: bool = event.source == second_wave.source and event.to.is_equal_approx(tip)
+				return same_front and travel.dot(second_wave.direction) > 0.0)
+			check(second_segment >= 0 and frame.owners.get(second_segment, -1) == shooter.id
+					and host.protoss.lances.shots.is_empty() and sample(second_wave).is_empty(),
+				"A remaining native second wave keeps its source without extending or reopening the completed pair")
+	check(crossed and ended_before_second and game.sim.attack_waves.is_empty() and not player.is_playing(),
+		"The pair should visibly cross and stop while the native second wave runs its own later course")
+
+func check_skipped_first() -> void:
+	shooter.attack_serial += 1
+	var late := sweep_for(target_a, 1)
+	var native := publish([late])
+	check(native.events.size() == 1 and native.owners.is_empty()
+			and host.protoss.lances.shots.is_empty() and sample(late).is_empty(),
+		"A different attack round with no first wave should retain the lone native line as fallback")
 	finish_sweeps()
-	check(game.sim.attack_waves.is_empty() and host.protoss.lances.shots.is_empty() and not player.is_playing()
-			and sample(first_wave).is_empty() and sample(second_wave).is_empty(),
-		"Completing the native sweeps should stop the beams and let the temporary records expire")
 
 
 func check_retarget_and_cull(entry: Dictionary) -> void:
+	shooter.attack_serial += 1
 	var next := sweep_for(target_b, 0)
 	var native_goal: Vector2 = target_b.pos
 	var sightline := Vector2(shooter.pos).direction_to(native_goal)
 	publish([next])
-	check_native_segment(entry, next)
+	check_pair(entry, next)
 	# The source might keep following a moving enemy, but a native transverse
 	# wave remains anchored at the target location at its own launch time.
 	var original_hp: int = target_b.hp
@@ -266,7 +320,7 @@ func check_retarget_and_cull(entry: Dictionary) -> void:
 	target_b.pos += Vector2(1.0, 1.1)
 	for step in 5:
 		publish()
-	var diagonal := check_native_segment(entry, next)
+	var diagonal := check_beam(entry, next, 0)
 	if not diagonal.is_empty():
 		var facing: Node3D = entry.facing
 		var axis := facing.global_basis.x
@@ -290,7 +344,7 @@ func check_retarget_and_cull(entry: Dictionary) -> void:
 	# its ordinary line only when that renderer is currently in the viewport.
 	var linked_source: int = fallback.owners.get(0, -1)
 	check(fallback.events.size() == 1 and game.window.has_point(fallback.events[0].to)
-			and not host.protoss.entries.has(linked_source) and sample(next).is_empty(),
+			and not host.protoss.entries.has(linked_source) and sample(next).is_empty() and sample(next, 1).is_empty(),
 		"With no visible muzzle, the original native segment must remain eligible for fallback drawing")
 
 	game.window = saved_window
@@ -313,6 +367,7 @@ func run() -> void:
 		check(entry.root.get_viewport() == host.viewport, "The Colossus should share the battlefield render target")
 		check_warmup_and_cancel(entry)
 		await check_attack(entry)
+		check_skipped_first()
 		check_retarget_and_cull(entry)
 	host.reset()
 	host.free()

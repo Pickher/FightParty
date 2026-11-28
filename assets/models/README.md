@@ -83,4 +83,4 @@
 
 [巨像战场模型](colossus/colossus_display.glb)沿用上传模型的四足和前部两枚聚焦爪。`Attack` 片段驱动机身俯仰、聚焦爪偏转和镜口充能。左右镜口 `MuzzleL`、`MuzzleR` 随爪移动。运行 `python tools/art/build_colossus_display.py` 可从[原始模型](colossus/colossus.glb)重建。
 
-战场分别从两个镜口画出热能射线。每束的地面接触点跟随对应的横扫波，火花和短暂的灼痕沿扫过的方向移动。按当前武器配置，两次发射相隔 0.2 秒，每束在 0.75 秒内扫过 4.5 格。[战场原速预览](../../docs/media/colossus-thermal-lance.gif)
+左右镜口同时充能。本轮攻击出手时，两束热能射线同帧射出，沿目标阵线从两端相向横扫，交叉后同时熄灭。按当前武器配置，扫过 4.5 格用时 0.75 秒。两束共用首道攻击波的视觉进度，伤害继续按原有两段攻击结算。[战场原速预览](../../docs/media/colossus-thermal-lance.gif)
