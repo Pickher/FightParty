@@ -78,3 +78,9 @@
 [哨兵](sentry/sentry_display.glb)以机首为行进方向，蓝色灵能球位于抬高的后部。招募肖像采用横向构图，蓝球在左上，前甲和机首朝右略向下，下方的金色翼片向左延伸。运行 `blender -b --python-exit-code 1 -P tools/art/build_sentry_display.py` 可从上传的白模重建。
 
 [干扰者](disruptor/disruptor_display.glb)的金铜悬甲围着一层透光护罩，罩内有一颗独立的太阳核心。Godot 将模型内嵌的 `SolarIdle-loop` 导入为循环动画 `SolarIdle`。日面翻动，橙色热流持续越过护罩边缘，战场暂停时一起定格。运行 `python tools/art/build_disruptor_display.py` 可重建模型与动画。[核心动态预览](../../docs/media/disruptor-solar-core.gif)
+
+### 巨像的双束热能射线
+
+[巨像战场模型](colossus/colossus_display.glb)沿用上传模型的四足和前部两枚聚焦爪。`Attack` 片段驱动机身俯仰、聚焦爪偏转和镜口充能。左右镜口 `MuzzleL`、`MuzzleR` 随爪移动。运行 `python tools/art/build_colossus_display.py` 可从[原始模型](colossus/colossus.glb)重建。
+
+战场分别从两个镜口画出热能射线。每束的地面接触点跟随对应的横扫波，火花和短暂的灼痕沿扫过的方向移动。按当前武器配置，两次发射相隔 0.2 秒，每束在 0.75 秒内扫过 4.5 格。[战场原速预览](../../docs/media/colossus-thermal-lance.gif)

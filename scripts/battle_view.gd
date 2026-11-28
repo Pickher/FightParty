@@ -155,6 +155,8 @@ func _draw() -> void:
 			draw_circle(b,maxf(2,pixels(0.5))*fade,Color(Color("ffb347"),fade*0.4))
 			continue
 		if effect.type=="line_attack":
+			if effect.has("colossus_source") and game.medivac_visual != null and game.medivac_visual.protoss.entries.has(effect.colossus_source) and not game._hidden_team(int(effect.team)):
+				continue
 			if effect.has("hellion_source") and game.hellion_visual.has_model(int(effect.hellion_source)):
 				continue
 			color=Color(game.sim.catalog[effect.kind].color) if not game._hidden_team(int(effect.team)) else game.CORAL
@@ -218,6 +220,7 @@ func _draw() -> void:
 		game.medivac_visual.tanks.draw_ordnance(self, self, game, game.medivac_visual.clock)
 		game.medivac_visual.assault_vikings.draw_ordnance(self, self, game, game.medivac_visual.assault_vikings.render_time(sim, alpha))
 		game.medivac_visual.vikings.draw_ordnance(self, self, game, game.medivac_visual.vikings.render_time(sim, alpha))
+		game.medivac_visual.protoss.lances.draw(self, self, game, game.medivac_visual.protoss.entries)
 		game.medivac_visual.draw_healing(self,self)
 		for effect in game.effects:
 			if effect.type == "cone_attack" and effect.kind == "hellbat_mech" and not game._hidden_team(int(effect.team)) and view.grow(float(effect.length)).has_point(effect.from):
@@ -267,7 +270,7 @@ func _draw() -> void:
 				var flight: float = fleet.entries[unit.id].actor.flight_progress
 				# The upper wing is fully extended before the aircraft finishes rising.
 				clearance = maxf(dimensions.x, dimensions.y) * lerpf(0.72, 1.16, smoothstep(0.0, 0.85, flight))
-		elif game.medivac_visual != null and unit.kind in ["sentry", "disruptor"]:
+		elif game.medivac_visual != null and unit.kind in ["sentry", "disruptor", "colossus"]:
 			clearance = game.medivac_visual.protoss.bar_clearance(unit.id, dimensions)
 		var bar_origin := p + Vector2(-dimensions.x * 0.5, -clearance)
 		bar(bar_origin + Vector2.UP * 5, dimensions.x, float(unit.hp) / float(stats.hp), color)

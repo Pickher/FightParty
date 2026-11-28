@@ -195,8 +195,8 @@ func before_tick() -> Dictionary:
 		result[unit.id] = snapshot
 	return result
 
-func events(tick_events: Array, before: Dictionary) -> void:
-	if not ready_model:return
+func events(tick_events: Array, before: Dictionary) -> Dictionary:
+	if not ready_model:return {}
 	tanks.observe_step(game, before)
 	for event in tick_events:
 		if event.type == "cone_attack" and event.kind == "hellbat_mech":
@@ -212,6 +212,7 @@ func events(tick_events: Array, before: Dictionary) -> void:
 			entries[event.id].dead=true
 			entries[event.id].at=clock
 			entries[event.id].pos=event.pos
+	return protoss.lances.observe(game.sim, tick_events) if protoss.models.has("colossus") else {}
 
 func sync(view, delta: float) -> void:
 	if not ready_model or game.sim==null:return

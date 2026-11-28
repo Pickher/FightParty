@@ -423,21 +423,22 @@ func advance_tick() -> void:
 	rifle_visual.observe(sim.units)
 	var aircraft_before: Dictionary = medivac_visual.before_tick() if medivac_visual!=null else {}
 	var tick_events: Array = sim.step()
-	if medivac_visual!=null:medivac_visual.events(tick_events,aircraft_before)
+	var lance_segments: Dictionary = medivac_visual.events(tick_events,aircraft_before) if medivac_visual != null else {}
 	# 新出场单位也可接收本步动画事件，同时保留刚死亡单位的姿态供死亡动画使用。
 	rifle_visual.observe(sim.units, false)
 	for unit in sim.units:
 		if unit.kind == "rifle" and not rifle_before.has(unit.id):
 			rifle_before[unit.id] = unit.duplicate()
 			rifle_before[unit.id]["body_radius"] = sim.body_radius(unit)
-	var hellion_segments: Dictionary = hellion_visual.observe_step(self, hellion_waves, tick_events)
-	if not hellion_segments.is_empty():
+	var line_sources: Dictionary = hellion_visual.observe_step(self, hellion_waves, tick_events)
+	line_sources.merge(lance_segments)
+	if not line_sources.is_empty():
 		# Add renderer ownership only to a private copy of the event list.
 		tick_events = tick_events.duplicate()
-		for index in hellion_segments:
-			var flame: Dictionary = tick_events[index].duplicate()
-			flame.hellion_source = hellion_segments[index]
-			tick_events[index] = flame
+		for index in line_sources:
+			var line: Dictionary = tick_events[index].duplicate()
+			line["colossus_source" if line.kind == "colossus" else "hellion_source"] = line_sources[index]
+			tick_events[index] = line
 	var shop_due := false
 	var journal_due := false
 	for event in tick_events:
