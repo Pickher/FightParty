@@ -194,7 +194,7 @@ def apply_medivac(cat, write):
  write(uid, weapon+'healing', 1, 'Liberty Campaign/EffectData/MedivacHealModifyTargetLife/VitalArray[Life]')
  write(uid, weapon+'attack_duration', pulse, period_source)
  write(uid, weapon+'delivery/tick_interval', pulse, period_source)
- write(uid, weapon+'delivery/switch_delay', 0, 'Liberty Campaign/EffectData/MedivacHealInitialSet：直接开始目标持续效果')
+ write(uid, weapon+'delivery/switch_delay', 0.1, 'FightParty 双束逐束断开后等待 0.1 秒再接下一目标；原战役直接开始目标持续效果')
  write(uid, prefix+'max_targets', 2, 'Liberty Campaign/ValidatorData/HealBeamAvailable：MedivacHealBeamBusy < 2')
  write(uid, prefix+'acquire_range', cat.scalar('AbilData',ability,'AutoCastRange'), 'AbilData/MedivacDoubleBeamHeal/AutoCastRange')
  write(uid, prefix+'secondary_range', 4.5, 'Liberty Campaign/EffectData/MedivacHealSearch/AreaArray@Radius')

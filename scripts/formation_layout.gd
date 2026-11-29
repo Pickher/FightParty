@@ -1,6 +1,7 @@
 extends RefCounted
 ## 纯布阵几何：购买的组不拆分计费，只为 cell/member 指定下一波出生位置。
 ## 坐标均为我方视角、相对出兵中心的格数；不引用节点或修改模拟器。
+const GroundContact = preload("res://scripts/units/ground_contact.gd")
 const GAP := 0.1
 const EPSILON := 0.0001
 const BUCKET_SIZE := 2.0
@@ -20,17 +21,22 @@ static func valid_position(value) -> bool:
 static func _inside(point: Vector2, radius: float, bounds: Rect2) -> bool:
 	return point.x-radius>=bounds.position.x-EPSILON and point.y-radius>=bounds.position.y-EPSILON and point.x+radius<=bounds.end.x+EPSILON and point.y+radius<=bounds.end.y+EPSILON
 
-static func _occupy(buckets: Dictionary, point: Vector2, radius: float, id: String) -> void:
+static func _occupy(buckets: Dictionary, point: Vector2, unit: Dictionary, id: String) -> void:
 	var bucket := Vector2i(floori(point.x/BUCKET_SIZE),floori(point.y/BUCKET_SIZE))
 	if not buckets.has(bucket):buckets[bucket]=[]
-	buckets[bucket].append({"id":id,"position":point,"radius":radius})
+	buckets[bucket].append({"id":id,"position":point,"radius":float(unit.radius),
+		"kind":str(unit.get("kind","")),"massive":bool(unit.get("massive",false))})
 
-static func _overlaps(buckets: Dictionary, point: Vector2, radius: float, maximum_radius: float, ignore_id: String = "") -> bool:
+static func _overlaps(buckets: Dictionary, point: Vector2, unit: Dictionary, maximum_radius: float, ignore_id: String = "") -> bool:
+	var radius := float(unit.radius)
 	var reach := radius+maximum_radius+GAP
 	for x in range(floori((point.x-reach)/BUCKET_SIZE),floori((point.x+reach)/BUCKET_SIZE)+1):
 		for y in range(floori((point.y-reach)/BUCKET_SIZE),floori((point.y+reach)/BUCKET_SIZE)+1):
 			for other in buckets.get(Vector2i(x,y),[]):
 				if other.id==ignore_id:continue
+				if str(unit.layer) == "ground" and GroundContact.passes_under(str(unit.get("kind","")),
+						bool(unit.get("massive",false)),false,other.kind,other.massive,false):
+					continue
 				var minimum := radius+float(other.radius)+GAP-EPSILON
 				if point.distance_squared_to(other.position)<minimum*minimum:return true
 	return false
@@ -62,15 +68,14 @@ static func placement_error(members: Array, placements: Array, bounds: Rect2, ch
 		var point: Vector2 = changes.get(id,unit.position)
 		var layer := str(unit.layer)
 		if not buckets.has(layer):buckets[layer]={}
-		_occupy(buckets[layer],point,float(unit.radius),id)
+		_occupy(buckets[layer],point,unit,id)
 		maximum_radius=maxf(maximum_radius,float(unit.radius))
 	for id in changes:
 		var unit: Dictionary = indexed[id]
 		var point: Vector2 = changes[id]
 		# 批次可包含原位成员；允许它们保留旧格阵已有的重叠。
 		if point.distance_squared_to(unit.position)<=EPSILON*EPSILON:continue
-		var radius := float(unit.radius)
-		if _overlaps(buckets[str(unit.layer)],point,radius,maximum_radius,id):
+		if _overlaps(buckets[str(unit.layer)],point,unit,maximum_radius,id):
 			return "队形与同层部队重叠，请移到空处或先自动排布"
 	return ""
 
@@ -96,7 +101,7 @@ static func added_preset_members(members: Array, retained: Array, added: Array, 
 		maximum_radius=maxf(maximum_radius,float(unit.radius))
 		var id := key(int(unit.cell),int(unit.member))
 		if not pending.has(id):
-			_occupy(buckets[layer],changes.get(id,unit.position),float(unit.radius),id)
+			_occupy(buckets[layer],changes.get(id,unit.position),unit,id)
 	var placements: Array = retained.duplicate()
 	var ordered: Array = added.duplicate()
 	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
@@ -107,9 +112,9 @@ static func added_preset_members(members: Array, retained: Array, added: Array, 
 		var radius := float(unit.radius)
 		var point: Vector2 = unit.position
 		var id := key(int(unit.cell),int(unit.member))
-		if _inside(point,radius,bounds) and not _overlaps(buckets[layer],point,radius,maximum_radius):
+		if _inside(point,radius,bounds) and not _overlaps(buckets[layer],point,unit,maximum_radius):
 			placements.append(_placement(unit,point))
-			_occupy(buckets[layer],point,radius,id)
+			_occupy(buckets[layer],point,unit,id)
 		else:
 			rng.seed=hash([int(unit.cell),int(unit.member)])
 			var found := _scatter_group([unit],point,bounds,buckets[layer],maximum_radius,rng)
@@ -139,10 +144,10 @@ static func _scatter_group(group: Array, center: Vector2, bounds: Rect2, buckets
 				var slot: int = ceili(float(sector*slots)/3.0)+index/3
 				var direction := Vector2.from_angle(rotation+TAU*slot/slots)
 				point+=direction*(ring*pitch+spacing*rng.randf_range(-0.035,0.035))
-			if not _inside(point,radius,bounds) or _overlaps(buckets,point,radius,maximum_radius):continue
 			var unit: Dictionary = group[placements.size()]
+			if not _inside(point,radius,bounds) or _overlaps(buckets,point,unit,maximum_radius):continue
 			placements.append(_placement(unit,point))
-			_occupy(buckets,point,radius,key(int(unit.cell),int(unit.member)))
+			_occupy(buckets,point,unit,key(int(unit.cell),int(unit.member)))
 			if placements.size()==group.size():return placements
 	return []
 
@@ -165,7 +170,7 @@ static func scatter_placements(members: Array, selected: Array, center: Vector2,
 		if not buckets.has(layer):buckets[layer]={}
 		maximum_radius=maxf(maximum_radius,float(unit.radius))
 		var id := key(int(unit.cell),int(unit.member))
-		if not moving.has(id):_occupy(buckets[layer],unit.position,float(unit.radius),id)
+		if not moving.has(id):_occupy(buckets[layer],unit.position,unit,id)
 	var placements: Array = []
 	var rng := RandomNumberGenerator.new()
 	# 不消耗战斗随机数；同一手势预览与提交一致。存档和重放仍记录最终坐标。

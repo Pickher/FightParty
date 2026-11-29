@@ -9,6 +9,9 @@ func _init() -> void:
 
 func on_spawn(_sim) -> void:
 	state.beams = []
+	state.ready_at = []
+	state.ready_at.resize(int(config.max_targets))
+	state.ready_at.fill(0.0)
 	state.next_scan = 0.0
 	state.medical_targets = []
 
@@ -21,6 +24,27 @@ func _patient(ctx: Dictionary, ally: Dictionary) -> bool:
 		return false
 	return float(ally.hp) + float(ctx.heals.get(ally.id, 0)) < float(stats.hp) - 0.000001
 
+# 活动光束列表保持原顺序以供移动逻辑使用，冷却绑定到独立槽位而非列表下标。
+func _ready_slot(at: float, is_primary: bool) -> int:
+	for slot in range(state.ready_at.size()):
+		# 空闲时不能借未开过的副束跳过主束的冷却。
+		if is_primary and slot > 0 and float(state.ready_at[slot]) == 0.0:
+			continue
+		if float(state.ready_at[slot]) > at + TIME_EPSILON:
+			continue
+		var occupied := false
+		for beam in state.beams:
+			if int(beam.slot) == slot:
+				occupied = true
+				break
+		if not occupied:
+			return slot
+	return -1
+
+func _stop_beam(beam: Dictionary, at: float, weapon: Dictionary) -> void:
+	state.ready_at[int(beam.slot)] = at + float(weapon.delivery.switch_delay)
+	state.beams.erase(beam)
+
 func on_frame(ctx: Dictionary) -> void:
 	# 先由所有医疗机登记存续的治疗。出兵顺序较早的空闲医疗机也不会抢走已有伤员。
 	if not ctx.has("medivac_claims"):
@@ -32,6 +56,7 @@ func on_frame(ctx: Dictionary) -> void:
 		return
 	var sim = ctx.sim
 	var weapon: Dictionary = sim._weapon_stats(owner)
+	var now := float(sim.tick - 1) / float(sim.rules.tick_rate)
 	var powered: bool = sim.can_spend_energy(owner, float(config.sustain_energy))
 	for beam in state.beams.duplicate():
 		var patient: Dictionary = sim.by_id.get(beam.target_id, {})
@@ -39,8 +64,8 @@ func on_frame(ctx: Dictionary) -> void:
 		if powered and not patient.is_empty() and _patient(ctx, patient) and owner.pos.distance_to(patient.pos) <= radius and not ctx.medivac_claims.has(patient.id):
 			ctx.medivac_claims[patient.id] = owner.id
 		else:
-			state.beams.erase(beam)
-	if state.beams.is_empty() and sim.can_spend_energy(owner, float(config.start_energy)):
+			_stop_beam(beam, now, weapon)
+	if state.beams.is_empty() and _ready_slot(now, true) >= 0 and sim.can_spend_energy(owner, float(config.start_energy)):
 		ctx.medivac_idle.append(self)
 
 func _best_patient(ctx: Dictionary, candidates: Array, radius: float, by_fraction: bool) -> Dictionary:
@@ -66,19 +91,22 @@ func _best_patient(ctx: Dictionary, candidates: Array, radius: float, by_fractio
 		best_distance = distance
 	return best
 
-func _start_beam(ctx: Dictionary, patient: Dictionary, at: float, period: float, secondary: bool) -> void:
+func _start_beam(ctx: Dictionary, patient: Dictionary, at: float, period: float, secondary: bool, slot: int) -> void:
 	ctx.medivac_claims[patient.id] = owner.id
-	state.beams.append({"target_id":patient.id, "next_pulse":at + period, "awaiting_range_check":secondary})
+	state.beams.append({"target_id":patient.id, "next_pulse":at + period, "awaiting_range_check":secondary, "slot":slot})
 
 func _issue_primary(ctx: Dictionary) -> void:
 	var sim = ctx.sim
 	var weapon: Dictionary = sim._weapon_stats(owner)
+	var now := float(sim.tick - 1) / float(sim.rules.tick_rate)
+	var slot := _ready_slot(now, true)
+	if slot < 0:
+		return
 	var radius := float(weapon.range)
 	var nearby: Array = sim.nearby_team(owner.pos, radius, int(owner.team))
 	var primary := _best_patient(ctx, nearby, radius, true)
 	if not primary.is_empty():
-		var now := float(sim.tick - 1) / float(sim.rules.tick_rate)
-		_start_beam(ctx, primary, now, float(weapon.delivery.tick_interval), false)
+		_start_beam(ctx, primary, now, float(weapon.delivery.tick_interval), false, slot)
 		state.next_scan = now + float(config.scan_interval)
 
 func _advance_healing(ctx: Dictionary, candidates: Array, weapon: Dictionary) -> void:
@@ -101,22 +129,24 @@ func _advance_healing(ctx: Dictionary, candidates: Array, weapon: Dictionary) ->
 				continue
 			var patient: Dictionary = sim.by_id[beam.target_id]
 			if owner.pos.distance_to(patient.pos) > float(weapon.range) or not _patient(ctx, patient):
-				state.beams.erase(beam)
+				_stop_beam(beam, event_time, weapon)
 				continue
 			beam.awaiting_range_check = false
 			beam.next_pulse = float(beam.next_pulse) + period
 			var paid := Beams.heal_tick(ctx, patient.id, float(weapon.healing), float(config.energy_cost))
 			if not paid or not sim.can_spend_energy(owner, float(config.sustain_energy)):
-				state.beams.clear()
+				for active in state.beams.duplicate():
+					_stop_beam(active, event_time, weapon)
 				return
 			if not _patient(ctx, patient):
-				state.beams.erase(beam)
+				_stop_beam(beam, event_time, weapon)
 		if float(state.next_scan) <= event_time + TIME_EPSILON:
 			state.next_scan = float(state.next_scan) + scan_interval
-			if not state.beams.is_empty() and state.beams.size() < int(config.max_targets) and sim.can_spend_energy(owner, float(config.start_energy)):
+			var slot := _ready_slot(event_time, false)
+			if not state.beams.is_empty() and slot >= 0 and sim.can_spend_energy(owner, float(config.start_energy)):
 				var secondary := _best_patient(ctx, candidates, float(config.secondary_range), false)
 				if not secondary.is_empty():
-					_start_beam(ctx, secondary, event_time, period, true)
+					_start_beam(ctx, secondary, event_time, period, true, slot)
 
 func before_target(ctx: Dictionary) -> bool:
 	# 本步起点先让每架空闲机认领主目标，再开始步内的副束扫描。

@@ -330,7 +330,7 @@ def export_workbook(source=ROOT/'data/units.json', destination=DEFAULT_WORKBOOK)
         ['基地防御模块','gate_tower不再生成独立单位；hp为基地额外生命5000，射程8，每0.5秒300真实伤害，0.5秒结算一次；health_regen为防御层存在时整座基地的回血5/秒。'],
         ['基地核心规则','data/rules.json中base_hp=10000、base_regen_per_second=5（核心阶段回血）。初始15000，降至10000及以下永久失去额外上限与反击；两阶段均只回血5/秒，不能复活。'],
         ['宝库','5000生命/1000护盾；持续回血2/秒，15秒未受伤后回盾10/秒，回血和回盾同时进行。地图点位见data/rules.json。'],
-        ['连续光束','武器的 tick_interval 是结算周期，switch_delay 是切换目标的额外等待。每个周期结算一次伤害或治疗，治疗量填在 healing。医疗运输机每束约每0.0793秒恢复1生命，每次消耗0.33能量，换目标直接开始新周期。'],
+        ['连续光束','武器的 tick_interval 是结算周期，switch_delay 是切换目标的额外等待。每个周期结算一次伤害或治疗，治疗量填在 healing。医疗运输机每束约每0.0793秒恢复1生命，每次消耗0.33能量，每束断开后独立等待0.1秒再接新目标。'],
         ['攻击类型','projectile射弹（contact接触/fixed固定耗时/distance按距离飞行）、beam激光、line直线推进、cone瞬发扇形。扇形的length从发射者前缘算起，angle_degrees为两条侧边的全夹角。'],
         ['零飞行耗时','特战队员、幽灵步枪、坦克双模式、地堡驻军特战队员：projectile + flight=fixed/seconds=0，发射当步命中，出手持续时间不变；地堡劫掠者保留飞行弹道。'],
         ['多段攻击','段数与出手持续时间共同决定发射时刻；各段独立飞行、命中、扣甲/盾及触发技能；最后一段出手（含后摇）后再等待interval，飞行不占冷却。目标死亡后的未发出段由continue_on_target_death控制，已发出范围弹仍爆炸。'],

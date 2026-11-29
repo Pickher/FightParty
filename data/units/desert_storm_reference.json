@@ -1,5 +1,5 @@
 {
-  "version": "0.13.12",
+  "version": "0.13.13",
   "source": "reference/desert-storm",
   "policy": "仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数和生命值沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。",
   "units": {
@@ -845,7 +845,7 @@
         "attack_modes/0/healing": "Liberty Campaign/EffectData/MedivacHealModifyTargetLife/VitalArray[Life]",
         "attack_modes/0/attack_duration": "Liberty Campaign/EffectData/MedivacHealTargetPersistent/PeriodicPeriodArray=0.111（Faster：游戏秒÷1.4）",
         "attack_modes/0/delivery/tick_interval": "Liberty Campaign/EffectData/MedivacHealTargetPersistent/PeriodicPeriodArray=0.111（Faster：游戏秒÷1.4）",
-        "attack_modes/0/delivery/switch_delay": "Liberty Campaign/EffectData/MedivacHealInitialSet：直接开始目标持续效果",
+        "attack_modes/0/delivery/switch_delay": "FightParty 双束逐束断开后等待 0.1 秒再接下一目标；原战役直接开始目标持续效果",
         "skills/medivac_healing/max_targets": "Liberty Campaign/ValidatorData/HealBeamAvailable：MedivacHealBeamBusy < 2",
         "skills/medivac_healing/acquire_range": "AbilData/MedivacDoubleBeamHeal/AutoCastRange",
         "skills/medivac_healing/secondary_range": "Liberty Campaign/EffectData/MedivacHealSearch/AreaArray@Radius",
@@ -2064,8 +2064,8 @@
       "id": "medivac",
       "path": "attack_modes/0/delivery/switch_delay",
       "before": 0.3,
-      "after": 0,
-      "source": "Liberty Campaign/EffectData/MedivacHealInitialSet：直接开始目标持续效果"
+      "after": 0.1,
+      "source": "FightParty 双束逐束断开后等待 0.1 秒再接下一目标；原战役直接开始目标持续效果"
     },
     {
       "id": "medivac",

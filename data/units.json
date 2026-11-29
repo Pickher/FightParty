@@ -1,5 +1,5 @@
 {
- "version": "0.13.12",
+ "version": "0.13.13",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -528,7 +528,7 @@
      "delivery": {
       "type": "beam",
       "tick_interval": 0.0792857143,
-      "switch_delay": 0,
+      "switch_delay": 0.1,
       "tracking": true
      },
      "healing": 1

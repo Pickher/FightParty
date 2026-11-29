@@ -6,6 +6,8 @@ extends SceneTree
 const Sim = preload("res://scripts/battle_sim.gd")
 const LineAttack = preload("res://scripts/skills/line_attack.gd")
 const AI = preload("res://scripts/commander_ai.gd")
+const GroundContact = preload("res://scripts/units/ground_contact.gd")
+const FormationLayout = preload("res://scripts/formation_layout.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Shield = preload("res://scripts/skills/services/shield_service.gd")
 const WeaponDefinition = preload("res://scripts/units/weapon_definition.gd")
@@ -52,7 +54,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_formation_pace","_core","_targeting","_ghosts","_medics","_siege","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash"]
+const SECTIONS := ["_formation_pace","_core","_targeting","_ghosts","_medics","_siege","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -2538,6 +2540,7 @@ func _medivacs() -> void:
 		ticks(sim, 8)
 		check(primary.hp > hp_before and craft.energy < 1.99, "air biological patients can be healed after recharging")
 		_medivac_shared_patient(team)
+		_medivac_switch_cooldown(team)
 	_medivac_patient_priority()
 	var flee=bare()
 	var craft=flee.spawn_unit(0,"medivac",field(0,0))
@@ -2577,6 +2580,40 @@ func _medivac_shared_patient(team: int) -> void:
 	patient.hp = sim.catalog.rifle.hp
 	ticks(sim, 2)
 	check(sim.active_beams.is_empty(), "full patients release the healing channel")
+
+
+# 固定 20 Hz 模拟步。治疗与副束扫描仍用各自的分步时间。
+func _medivac_switch_cooldown(team: int) -> void:
+	for dual in [true, false]:
+		var sim = bare()
+		tune(sim, "medivac", {"speed":0, "energy_regen":0})
+		tune(sim, "rifle", {"speed":0, "damage":0, "skills":{}, "separate_when_stopped":false})
+		sim.spawn_unit(team, "medivac", field(0,0))
+		var primary: Dictionary = sim.spawn_unit(team, "rifle", field(1,0))
+		var partner: Dictionary = sim.spawn_unit(team, "rifle", field(0,2))
+		var next_patient: Dictionary = sim.spawn_unit(team, "rifle", field(-2,0))
+		var full := float(sim.catalog.rifle.hp)
+		primary.hp = 10
+		partner.hp = 20 if dual else full
+		sim.step()
+		check(sim.active_beams.size() == (2 if dual else 1), "unused beams connect without a cooldown")
+		primary.hp = full - 1
+		sim.step()
+		check(primary.hp == full and sim.active_beams.size() == (1 if dual else 0), "first pulse at 0.0793 fills the patient and releases its beam")
+		next_patient.hp = full - 10
+		var partner_before := float(partner.hp)
+		ticks(sim, 2)
+		# 双束的 0.17857 秒扫描早于 0.17929 秒解锁；单束空闲也不能借未用过的槽位。
+		check(sim.active_beams.size() == (1 if dual else 0) and next_patient.hp == full - 10, "no replacement attaches early after a beam ends")
+		if dual:
+			check(partner.hp == partner_before + 1 and sim.active_beams.any(func(b): return b.target_id == partner.id), "unreleased beam keeps its original pulse schedule")
+		sim.step()
+		check(sim.active_beams.any(func(b): return b.target_id == next_patient.id) and next_patient.hp == full - 10, "replacement attaches after the cooldown without immediate healing")
+		sim.step()
+		if dual:
+			check(next_patient.hp == full - 10, "replacement secondary pulse is not rounded earlier")
+			sim.step()
+		check(next_patient.hp == full - 9, "replacement first heals one normal pulse period after connecting")
 
 
 func _medivac_patient_priority() -> void:
@@ -2658,3 +2695,81 @@ func _zerg_contact_and_splash() -> void:
 		check(is_equal_approx(direct.hp,hp-(44.0-armor)) and is_equal_approx(side.hp,hp-(13.2-armor)),"ultralisk cone queues 100 and 30 percent before armor")
 		check(outside_angle.hp==hp and beyond_tip.hp==hp,"ultralisk cleave stops at its 45-degree half-angle and one-grid length")
 		check(behind.hp==hp and ally.hp==hp and air.hp==cone.catalog.viking.hp,"ultralisk cone excludes rear, friendly and airborne units")
+
+## 固定位置较容易隔离占位逻辑；另走正常 step 验证开火不会因位移被直接取消。
+func _massive_traffic() -> void:
+	for team in range(2):
+		var axis := Vector2.RIGHT if team == 0 else Vector2.LEFT
+		var sim = bare()
+		var origin := field(0,0)
+		var walker: Dictionary = sim.spawn_unit(team,"rifle",origin)
+		var blocker: Dictionary = sim.spawn_unit(team,"rifle",origin + axis * 0.8)
+		sim._build_buckets()
+		var moves: Dictionary = {walker.id:origin + axis * 0.12}
+		GroundContact.new().resolve(sim,moves)
+		check(not moves.has(blocker.id) and absf(moves[walker.id].y - origin.y) > 0.05, "ordinary traffic routes around a stopped unit without pushing it")
+
+		sim = bare()
+		var heavy: Dictionary = sim.spawn_unit(team,"ultralisk",origin)
+		var shooter: Dictionary = sim.spawn_unit(team,"rifle",origin + axis * 1.65)
+		var adjacent: Dictionary = sim.spawn_unit(team,"rifle",shooter.pos + Vector2.DOWN * 0.8)
+		sim._build_buckets()
+		moves = {heavy.id:origin + axis * 0.12}
+		GroundContact.new().resolve(sim,moves)
+		var moved_shooter: Vector2 = moves.get(shooter.id,shooter.pos)
+		var moved_adjacent: Vector2 = moves.get(adjacent.id,adjacent.pos)
+		check(moves[heavy.id].is_equal_approx(origin + axis * 0.12), "massive moves forward through the lighter formation")
+		check(moved_shooter.distance_to(moves[heavy.id]) >= 1.6499 and moved_shooter.y > shooter.pos.y, "shove opens the moving unit's complete body circle")
+		check(moved_adjacent.y > adjacent.pos.y and moved_adjacent.distance_to(moved_shooter) >= 0.7999, "shove propagates along the light-unit chain")
+
+		sim = bare()
+		heavy = sim.spawn_unit(team,"ultralisk",origin)
+		var other_heavy: Dictionary = sim.spawn_unit(team,"ultralisk",origin + axis * 2.5)
+		sim._build_buckets()
+		moves = {heavy.id:origin + axis * 0.12}
+		GroundContact.new().resolve(sim,moves)
+		check(not moves.has(other_heavy.id) and Vector2(moves[heavy.id]).distance_to(other_heavy.pos) >= 2.4999, "massive cannot displace another massive")
+
+		for giant_moves in [true,false]:
+			sim = bare()
+			var walker_kind := "colossus" if giant_moves else "rifle"
+			var other_kind := "rifle" if giant_moves else "colossus"
+			walker = sim.spawn_unit(team,walker_kind,origin)
+			var gap: float = sim.body_radius(walker) + float(sim.catalog[other_kind].collision_radius)
+			blocker = sim.spawn_unit(team,other_kind,origin + axis * gap)
+			sim._build_buckets()
+			moves = {walker.id:origin + axis * 0.12}
+			GroundContact.new().resolve(sim,moves)
+			check(not moves.has(blocker.id) and moves[walker.id].is_equal_approx(origin + axis * 0.12), "Colossus and lighter ground units share space in either direction")
+
+		sim = bare()
+		tune(sim,"rifle",{"skills":{}, "separate_when_stopped":false})
+		tune(sim,"dummy",{"speed":0,"damage":0})
+		heavy = sim.spawn_unit(team,"ultralisk",origin)
+		shooter = sim.spawn_unit(team,"rifle",origin + axis * 1.65)
+		var enemy: Dictionary = sim.spawn_unit(1-team,"dummy",origin + axis * 5)
+		var start: Vector2 = shooter.pos
+		var initial_hp := float(enemy.hp)
+		sim.step()
+		check(not shooter.pos.is_equal_approx(start) and shooter.attack_serial > 0, "a rifle can begin firing on the tick it is shoved")
+		var fired_serial := int(shooter.attack_serial)
+		check(wait_until(sim,func(): return enemy.hp < initial_hp,12)>0 and shooter.attack_serial == fired_serial, "the same firing sequence lands after being shoved")
+
+
+		sim = bare()
+		tune(sim,"rifle",{"speed":0,"skills":{},"separate_when_stopped":false})
+		tune(sim,"colossus",{"speed":0})
+		tune(sim,"dummy",{"speed":0,"damage":0})
+		var giant: Dictionary = sim.spawn_unit(team,"colossus",origin)
+		shooter = sim.spawn_unit(team,"rifle",origin)
+		sim.spawn_unit(1-team,"dummy",origin + axis * 3)
+		ticks(sim, 6)
+		check(giant.pos == shooter.pos and giant.attack_serial > 0 and shooter.attack_serial > 0, "both overlapping actors can attack without being separated")
+
+	var formation_members := [
+		{"cell":0,"member":0,"kind":"colossus","position":Vector2(0,0),"radius":1.25,"layer":"ground","massive":true},
+		{"cell":1,"member":0,"kind":"rifle","position":Vector2(4,0),"radius":0.4,"layer":"ground","massive":false},
+		{"cell":2,"member":0,"kind":"ultralisk","position":Vector2(-4,0),"radius":1.25,"layer":"ground","massive":true}]
+	var region := Rect2(-8,-8,16,16)
+	check(FormationLayout.placement_error(formation_members,[{"cell":1,"member":0,"position":[0,0]}],region)=="", "deployment accepts a small unit directly under Colossus")
+	check(FormationLayout.placement_error(formation_members,[{"cell":2,"member":0,"position":[0,0]}],region)!="", "deployment rejects two overlapping massive units")

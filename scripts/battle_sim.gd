@@ -6,6 +6,7 @@ extends RefCounted
 ## 独立的固定步战斗模拟：不依赖场景节点或渲染器。
 const Economy = preload("res://scripts/economy/desert_storm_economy.gd")
 const WaveMarch = preload("res://scripts/skills/services/wave_march.gd")
+const GroundContact = preload("res://scripts/units/ground_contact.gd")
 const FormationLayout = preload("res://scripts/formation_layout.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Unit = preload("res://scripts/units/unit.gd")
@@ -395,7 +396,8 @@ func deployment_members(team: int) -> Array:
 			point.x=clampf(point.x,float(field.left)+spacing.x*0.5,float(field.right)-spacing.x*0.5)
 			point.y=clampf(point.y,float(field.top)+spacing.y*0.5,float(field.bottom)-spacing.y*0.5)
 			result.append({"cell":int(slot.cell),"member":member,"kind":str(slot.kind),"position":point-origin,
-				"radius":maxf(spacing.x,spacing.y)*0.5,"layer":str(stats.get("layer","ground"))})
+				"radius":maxf(spacing.x,spacing.y)*0.5,"layer":str(stats.get("layer","ground")),
+				"massive":definitions[slot.kind].has_tag("massive")})
 	return result
 
 ## 免费重排已有成员；全部合法才写入，不通过购买/出售，不改其他组或当前战场部队。
@@ -730,6 +732,15 @@ func _separation(unit: Dictionary) -> Vector2:
 	for other in _neighbors(unit.pos,body_radius(unit)+max_body_radius):
 		if other.id == unit.id or catalog[other.kind].get("layer","ground") != catalog[unit.kind].get("layer","ground"):
 			continue
+		if str(catalog[unit.kind].get("layer","ground")) == "ground":
+			var massive := has_tag(unit,"massive")
+			var other_massive := has_tag(other,"massive")
+			var other_fixed := is_structure(other)
+			if GroundContact.passes_under(unit.kind, massive, is_structure(unit), other.kind, other_massive, other_fixed):
+				continue
+			# 巨型依靠占位结算挤开移动路线上的普通单位，不受其软分离力反推。
+			if massive and not other_massive and not other_fixed and unit.kind != "colossus":
+				continue
 		var offset: Vector2 = unit.pos-other.pos
 		var contact: float = body_radius(unit)+body_radius(other)
 		var distance: float = offset.length()
@@ -1113,6 +1124,8 @@ func step() -> Array:
 	var heals: Dictionary = {}
 	var shield_gains: Dictionary = {}
 	var moves: Dictionary = {}
+	var approach_contacts: Dictionary = {}
+	var spacing_only: Dictionary = {}
 	var self_costs: Dictionary = {}
 	var pending_slows: Dictionary = {}
 	var base_hits: Array = [0.0, 0.0]
@@ -1191,6 +1204,7 @@ func step() -> Array:
 			if not fire and definitions[unit.kind].separate_when_stopped and unit.attack_phase=="idle" and str(unit.get("siege_state","mobile"))=="mobile":
 				var drift: Vector2 = (_separation(unit)*0.65).limit_length(1.0)*_movement_speed(unit)
 				moves[unit.id]=clamp_to_field(unit.pos+drift*dt)
+				spacing_only[unit.id]=true
 		else:
 			var direction: Vector2 = (goal - unit.pos).normalized()
 			# 局部分离：离其他单位太近时轻微避让，降低拥挤；这里不是复杂障碍物寻路。
@@ -1198,7 +1212,10 @@ func step() -> Array:
 			# limit_length 限制方向长度，避免加上避让向量后跑得更快；clampf 把位置留在场内。
 			var velocity: Vector2 = (direction + separation * 0.65).limit_length(1.0) * _march_speed(unit)
 			moves[unit.id] = clamp_to_field(unit.pos + velocity * dt)
+			if not target.is_empty() and target.team == enemy and reach > 0.0 and reach < body_radius(unit) + body_radius(target):
+				approach_contacts[unit.id] = [int(target.id), reach]
 		skill_system.after_action(ctx)
+	GroundContact.new().resolve(self, moves, approach_contacts, spacing_only)
 	# 空间桶保存步初位置；瞬发范围武器和弹体还需搜索可能在步内移进范围的单位。
 	var motion_margin := 0.0
 	for id in moves:
