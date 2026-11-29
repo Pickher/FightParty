@@ -324,15 +324,15 @@ func check_deployment() -> void:
 		check(absf(pad_height - actor.ground_height) < 0.025 and absf(sole - actor.ground_height) < 0.025,
 			"The physical underside of each load-bearing shoe should reach the ground plane")
 
-func shoot(mode: String) -> void:
+func shoot(mode: String, large_target: bool = false) -> void:
 	var catalog: Dictionary = game.sim.catalog.mortar
 	var siege: bool = mode == catalog.skills.deployment.mode_id
 	var weapon: Dictionary = catalog.attack_modes[1 if siege else 0]
 	var time := (float(game.sim.tick) - 1.0 + game.accumulator / DT) * DT
 	var goal: Vector2 = tank.pos + Vector2.RIGHT * 5.0
 	var launch := {"type": "attack", "kind": tank.kind, "mode": mode, "from": tank.pos,
-		"to": goal, "team": tank.team, "source_id": tank.id, "projectile": false,
-		"time": time, "strike": 0, "splash": weapon.splash}
+		"to": goal, "team": tank.team, "source_id": tank.id, "target_id": target.id,
+		"projectile": false, "time": time, "strike": 0, "splash": 0.0 if large_target else weapon.splash}
 	var before: Dictionary = host.before_tick()
 	var rest: Dictionary = {}
 	for barrel in [actor.barrels[0], actor.barrels[1], actor.joints.CenterBarrel]:
@@ -352,14 +352,21 @@ func shoot(mode: String) -> void:
 	check(not shot.hit, "Contact should wait for a native hit or area event")
 	host.tanks.event(launch, before, game, host.clock)
 	check(host.tanks.shots.size() == 1, "Redelivery should not create a second recoil or muzzle burst")
-	if siege:
+	var hit := {"type": "attack_hit", "kind": tank.kind, "mode": mode, "team": tank.team,
+		"source_id": tank.id, "id": target.id, "strike": 0, "amount": weapon.damage, "time": time}
+	var other_hit := hit.duplicate()
+	other_hit.source_id = int(tank.id) + 1
+	host.tanks.event(other_hit, before, game, host.clock)
+	check(not shot.hit, "Another tank hitting the same target at the same time must not settle this shot")
+	host.tanks.event(hit, before, game, host.clock)
+	if siege and not large_target:
+		check(not shot.hit, "Splash waits for the area impact even after a victim takes damage")
 		var contact := {"type": "area_impact", "kind": tank.kind, "team": tank.team,
+			"source_id": tank.id, "strike": 0, "time": time,
 			"from": goal, "to": goal, "radius": weapon.splash}
 		check(host.tanks.event(contact, before, game, host.clock), "The siege burst should claim its actual area contact")
 	else:
-		var hit := {"type": "attack_hit", "kind": tank.kind, "mode": mode, "team": tank.team,
-			"id": target.id, "strike": 0, "amount": weapon.damage, "time": time}
-		host.tanks.event(hit, before, game, host.clock)
+		check(is_zero_approx(shot.radius), "A direct cannon hit should show contact without a splash ring")
 	check(shot.hit and shot.goal == goal and shot.at == host.clock, "A zero-flight cannon should contact the actual goal on the firing frame")
 	var max_recoil := 0.0
 	var flashed := false
@@ -386,7 +393,7 @@ func check_visibility() -> void:
 	frames()
 	check(not host.has_model(tank.id), "Fog should release a previously visible tank immediately")
 	var event := {"type": "attack", "kind": "mortar", "source_id": tank.id, "mode": "mobile_cannon",
-		"strike": 0, "team": 1, "from": tank.pos, "to": target.pos, "splash": 0.0,
+		"strike": 0, "team": 1, "target_id": target.id, "from": tank.pos, "to": target.pos, "splash": 0.0,
 		"projectile": false, "time": game.sim.tick * DT}
 	check(not host.tanks.event(event, host.before_tick(), game, host.clock),
 		"A hidden cannon must not be exposed by a tank muzzle flash")
@@ -452,6 +459,7 @@ func run() -> void:
 		check_rigid_cycle()
 		check_deployment()
 		shoot("siege_cannon")
+		shoot("siege_cannon", true)
 		check_wreck("deployed")
 		tank.siege_state = "mobile"
 		tank.siege_until_tick = 0

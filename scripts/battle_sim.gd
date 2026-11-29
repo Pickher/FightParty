@@ -1038,23 +1038,37 @@ func queue_shield_damage(hits: Dictionary, victim: Dictionary, amount: float, so
 func queue_weapon_hit(hits: Dictionary, victim: Dictionary, weapon: Dictionary, raw: float, ranged: bool = false, bonus_multiplier: float = 1.0, direct_source_id: int = 0) -> void:
 	queue_hit(hits, victim, raw, ranged and str(weapon.get("damage_type", "physical")) != "true", WeaponDefinition.ignores_armor(weapon),float(weapon.get("shield_bonus",0))*bonus_multiplier,float(weapon.get("armor_multiplier",1)),direct_source_id)
 
+static func splash_radius_for_target(weapon: Dictionary, target_radius: float) -> float:
+	var limit := float(weapon.get("splash_target_radius_limit", 0.0))
+	return 0.0 if limit > 0.0 and target_radius >= limit else float(weapon.splash)
+
 ## 普通武器的一段命中；独立炮位也经过相同的溅射、护甲、护盾和命中技能结算。
-func queue_direct_strike(ctx: Dictionary, weapon: Dictionary, target: Dictionary, strike: int) -> void:
+func queue_direct_strike(ctx: Dictionary, weapon: Dictionary, target: Dictionary, strike: int) -> float:
 	var unit: Dictionary = ctx.unit
 	var center: Vector2 = ctx.get("impact_position",target.pos)
 	var direct = by_id.get(int(target.id))
-	var victims: Array = ([] if direct==null else [direct]) if float(weapon.splash)==0 else nearby_team(center,float(weapon.splash)+float(ctx.get("motion_margin",0)),1-int(unit.team))
+	# 主目标已死亡时沿用弹体保留的半径，次目标始终按自己的甲型计算伤害。
+	var target_radius := float(ctx.get("target_radius", 0.0))
+	if direct != null and weapon.has("splash_target_radius_limit"):
+		target_radius = body_radius(direct)
+	var splash := splash_radius_for_target(weapon, target_radius)
+	var victims: Array = []
+	if splash > 0.0:
+		victims = nearby_team(center, splash + float(ctx.get("motion_margin", 0)), 1 - int(unit.team))
+	elif direct != null:
+		victims.append(direct)
 	for victim in victims:
 		if victim.team==unit.team or not _weapon_affects_unit(unit,victim,weapon):continue
 		var position: Vector2 = victim.pos
 		if ctx.has("impact_fraction"):position=victim.pos.lerp(ctx.moves.get(victim.id,victim.pos),float(ctx.impact_fraction))
 		var distance: float = center.distance_to(position)
-		if float(weapon.splash)>0 and distance>float(weapon.splash):continue
-		if float(weapon.splash)<=0 and ctx.has("impact_position") and not bool(weapon.get("delivery",{}).get("tracking",true)) and distance>body_radius(victim):continue
+		if splash > 0.0 and distance > splash:continue
+		if splash <= 0.0 and ctx.has("impact_position") and not bool(weapon.get("delivery",{}).get("tracking",true)) and distance>body_radius(victim):continue
 		var multiplier: float = float(ctx.get("damage_multiplier",1.0))
 		if victim.id!=target.id:
 			multiplier*=WeaponDefinition.splash_damage_multiplier(weapon,distance)
 		queue_strike_hit(ctx, weapon, victim, strike, multiplier, victim.id == target.id)
+	return splash
 
 ## 对单个实际命中的单位结算一次伤害和命中技能，由投送方式决定哪些单位命中。
 func queue_strike_hit(ctx: Dictionary, weapon: Dictionary, victim: Dictionary, strike: int, multiplier: float, direct: bool) -> void:
@@ -1065,7 +1079,7 @@ func queue_strike_hit(ctx: Dictionary, weapon: Dictionary, victim: Dictionary, s
 	var amount := expected_damage({"damage":raw,"damage_type":weapon.damage_type,"shield_bonus":float(weapon.get("shield_bonus",0))*multiplier},victim)
 	queue_weapon_hit(ctx.hits,victim,weapon,raw,float(weapon.range)>1.5,multiplier,int(unit.id) if direct else 0)
 	damage_done[int(unit.team)]+=amount
-	events.append({"type":"attack_hit","id":victim.id,"kind":unit.kind,"team":unit.team,"strike":strike,"amount":amount,"mode":weapon.get("id","primary"),"time":float(ctx.get("impact_time",float(tick)/float(rules.tick_rate)))})
+	events.append({"type":"attack_hit","id":victim.id,"source_id":unit.id,"kind":unit.kind,"team":unit.team,"strike":strike,"amount":amount,"mode":weapon.get("id","primary"),"time":float(ctx.get("impact_time",float(tick)/float(rules.tick_rate)))})
 	if ctx.has("impact_skills"):
 		skill_system.wave_hit(self,{"source_id":unit.id,"kind":unit.kind,"team":unit.team,"source":unit.pos,"impact_skills":ctx.impact_skills,"weapon":weapon,"damage_multiplier":multiplier},victim,ctx.hits,ctx.pending_slows)
 	else:skill_system.hit(self,unit,victim,ctx.hits,ctx.pending_slows,weapon)

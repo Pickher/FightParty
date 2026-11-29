@@ -54,7 +54,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_formation_pace","_core","_targeting","_ghosts","_medics","_siege","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic"]
+const SECTIONS := ["_formation_pace","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -497,8 +497,8 @@ func _siege() -> void:
 		sim.step()
 		check(gun.siege_state=="deployed","setup completes after deploy_seconds")
 		var waited := wait_until(sim,func(): return heavy.hp<1000,20)
-		var splash: float=WeaponDefinition.splash_damage_multiplier(siege_weapon,light.pos.distance_to(heavy.pos))
-		var light_hit: float=maxf(sim.raw_damage(siege_weapon,"rifle")*splash-float(sim.catalog.rifle.armor),float(sim.rules.min_damage))
+		# 轻甲旁兵距落点约 0.94 格，按外圈 25% 计算后再扣护甲。
+		var light_hit := 52.0 * 0.25 - float(sim.catalog.rifle.armor)
 		check(waited>0 and heavy.hp==1000-sim.expected_damage(siege_weapon,heavy) and is_equal_approx(light.hp,1000-light_hit),"first deployed shot: siege damage + heavy bonus, reduced splash to light")
 		check(friend.hp==1000 and gun.locked_target_id==heavy.id,"splash ignores friends and locks main target")
 		check(sim.expected_damage({"damage":10},gun)==10-float(config.armor_override),"deployed tank uses armor_override")
@@ -560,6 +560,51 @@ func _siege() -> void:
 	ambush.spawn_unit(1,"rifle",field(4,0))
 	ticks(ambush,10)
 	check(not ambush.units.has(fragile),"rifle ambush kills wounded tank before setup")
+
+## 对照原图攻城炮的三圈边界，以及按主目标碰撞半径选择直击或爆炸。
+func _siege_splash() -> void:
+	var config = bare()
+	var weapon: Dictionary = config.catalog.mortar.skills.deployment.weapon
+	for sample in [[0.4687, 1.0], [0.4688, 0.5], [0.7812, 0.5], [0.7813, 0.25], [1.25, 0.25], [1.2501, 0.0]]:
+		check(WeaponDefinition.splash_damage_multiplier(weapon, sample[0]) == sample[1],
+			"siege splash multiplier at distance %s" % sample[0])
+
+	# 宝库是普通地面建筑，和单位用同一半径条件；命中后额外检查友方和空中目标。
+	for test_case in [["dummy", 1.249, true], ["dummy", 1.25, false], ["treasury", 1.0, true], ["treasury", 1.5, false]]:
+		var kind: String = test_case[0]
+		var radius: float = test_case[1]
+		var explodes: bool = test_case[2]
+		for remove_target in [false, true]:
+			var sim = bare()
+			tune(sim, "mortar", {"primary_mode":"siege_cannon", "skills":{}, "speed":0})
+			tune(sim, kind, {"hp":1000, "shield":0, "health_regen":0, "armor":0,
+				"collision_radius":radius, "speed":0, "damage":0})
+			tune(sim, "rifle", {"hp":1000, "armor":3, "speed":0, "damage":0, "skills":{}})
+			tune(sim, "marauder", {"hp":1000, "armor":3, "collision_radius":1.5, "speed":0, "damage":0, "skills":{}})
+			tune(sim, "viking", {"hp":1000, "speed":0, "damage":0, "skills":{}})
+			var gun = sim.spawn_unit(0, "mortar", field(0,0))
+			var center := field(10,0)
+			var main = sim.spawn_unit(1, kind, center)
+			var near = sim.spawn_unit(1, "rifle", center + Vector2(0.3,0))
+			var middle = sim.spawn_unit(1, "marauder", center + Vector2(0.6,0))
+			var far = sim.spawn_unit(1, "rifle", center + Vector2(1.0,0))
+			var outside = sim.spawn_unit(1, "rifle", center + Vector2(1.3,0))
+			var ally = sim.spawn_unit(0, "rifle", center + Vector2(0,0.3))
+			var air = sim.spawn_unit(1, "viking", center)
+			gun.locked_target_id = main.id
+			sim.step()
+			var label := "%s radius %.3f, removed %s" % [kind, radius, remove_target]
+			check(sim.attack_sequences.any(func(seq): return seq.target_id == main.id), "siege round aims at " + label)
+			if remove_target:
+				sim.units.erase(main)
+			ticks(sim, 12)
+			if not remove_target:
+				check(main.hp == 915, "single full direct hit including heavy bonus: " + label)
+			# 中圈重甲旁兵：(52 + 33) × 50% − 3 = 39.5。其自身体积不屏蔽旁伤。
+			check(near.hp == (951 if explodes else 1000) and middle.hp == (960.5 if explodes else 1000)
+				and far.hp == (990 if explodes else 1000), "three splash tiers apply before armor: " + label)
+			check(outside.hp == 1000 and ally.hp == 1000 and air.hp == 1000,
+				"siege blast spares out-of-range, allied and air targets: " + label)
 
 ## 推进模拟直到条件成立；返回推进的步数，超过上限仍未成立返回 -1。
 func wait_until(sim, condition: Callable, limit: int) -> int:
@@ -1933,7 +1978,7 @@ func _playtest_fixes() -> void:
 
 ## 静止、无伤害、极高生命的靶子，只用来吸引火力。
 const PLAYTEST_POST := {"name":"测试靶","symbol":"?","race":"zerg","status":"ready","cost":100,"hp":1000000,"armor_type":"heavy","armor":0,"damage":0,"interval":1,"range":0,"speed":0,"splash":0,"color":"ffffff","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"size":[1,1]}
-## 不可击杀的固定远程溅射炮，数值取自坦克架设炮（射程13、溅射2.5、内圈60%/外圈30%）。
+## 固定测试炮沿用旧版双圈参数，以同一火力衡量两种恶火队形的重叠和生命损失。
 const PLAYTEST_ARTILLERY := {"name":"测试远程炮","symbol":"?","race":"zerg","status":"ready","cost":100,"hp":1000000,"armor_type":"heavy","armor":0,"damage":15,"interval":1.5,"range":13,"speed":0,"splash":2.5,"splash_multiplier":0.3,"splash_inner_ratio":0.5,"splash_inner_multiplier":0.6,"color":"ffffff","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"size":[1.6,1.6],"collision_radius":0.8}
 
 func _hellion_data() -> void:
@@ -1951,15 +1996,15 @@ func _hellion_run(kind: String) -> Dictionary:
 		sim.spawn_unit(1, "post", field(-28.0, -5.0 + float(i) * 2.0))
 	sim.spawn_unit(1, "artillery", field(-20.0, -1.0))
 	ticks(sim, 200)
-	var siege: Dictionary = Catalog.units().mortar.attack_modes[1]
+	var artillery: Dictionary = sim.definitions.artillery.primary_weapon_data
 	var exposure := 0.0
 	for a in hellions:
 		for b in hellions:
 			if a.id == b.id:
 				continue
 			var distance: float = a.pos.distance_to(b.pos)
-			if distance <= float(siege.splash):
-				exposure += WeaponDefinition.splash_damage_multiplier(siege, distance)
+			if distance <= float(artillery.splash):
+				exposure += WeaponDefinition.splash_damage_multiplier(artillery, distance)
 	var lost := 0.0
 	for unit in hellions:
 		lost += float(Catalog.units()[kind].hp) - maxf(0.0, float(unit.hp))
@@ -1969,7 +2014,7 @@ func _hellion_splash() -> void:
 	var before := _hellion_run("hellbat_legacy")
 	var after := _hellion_run("hellbat")
 	print("HELLION splash exposure per shot %.3f -> %.3f, hp lost %.1f -> %.1f" % [before.exposure, after.exposure, before.lost, after.lost])
-	check(float(after.exposure) < float(before.exposure) * 0.75, "hellions settle with at least 25% less tank-splash overlap")
+	check(float(after.exposure) < float(before.exposure) * 0.75, "hellions settle with at least 25% less test artillery splash overlap")
 	check(float(after.lost) < float(before.lost), "hellions take less real splash damage than with the old radius")
 
 ## 一只跳虫沿行军路线前进，路线侧方11格外有远程溅射炮开火：跳虫必须转向攻击炮，不能继续沿路线离开交战。

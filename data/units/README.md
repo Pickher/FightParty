@@ -1,4 +1,6 @@
-当前规则为 **0.13.13**。
+当前规则为 **0.13.14**。
+
+坦克的“攻城炮击”在“武器模式”页编辑。每圈的半径与倍率位于 `splash_rings`，主目标半径达到 `splash_target_radius_limit` 时只直击。
 
 地面维京机甲（`viking_assault`）与空中维京（`viking`）分别配置。在“武器模式”页可编辑机甲的高速格林机关炮，对机械的额外伤害在 `bonus_tags/mechanical`。
 

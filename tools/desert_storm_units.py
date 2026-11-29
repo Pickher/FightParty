@@ -307,6 +307,18 @@ def apply():
      write(uid,prefix+'splash',rings[-1]['radius'],f'EffectData/{eid}/AreaArray')
     elif areas:pending(uid,prefix+'splash','溅射区域只覆盖半径或部分索引，倍率继承未齐，不根据其他武器猜测')
    elif eid:pending(uid,prefix+'damage',f'EffectData/{eid}未定义可直接读取的Damage，保留现值')
+   if uid=='mortar' and mid=='siege_cannon':
+    # The map overrides damage and filters. The ordinary cannon's areas and validators
+    # are inherited (SC2Mapster/SC2GameData at 6dd323aae4209a01f110719a00b4e8f7a88389bc).
+    area_source='Liberty/EffectData/CrucioShockCannonBlast/AreaArray'
+    validator_source='Void Campaign/EffectData/SiegeTankSiegedVoid → CrucioShockCannonBlast、CrucioShockCannonDirected → Liberty/ValidatorData/TargetRadiusSmall、TargetRadiusLarge'
+    rings=[{'radius':0.4687,'multiplier':1},{'radius':0.7812,'multiplier':0.5},{'radius':1.25,'multiplier':0.25}]
+    for key in ('splash_multiplier','splash_inner_ratio','splash_inner_multiplier'):
+     mode.pop(key,None)
+    write(uid,prefix+'splash',rings[-1]['radius'],area_source)
+    write(uid,prefix+'splash_rings',rings,area_source)
+    write(uid,prefix+'splash_target_radius_limit',1.25,validator_source)
+    write(uid,'counter','架设后三圈溅射，主目标半径达1.25格时只直击',validator_source)
    period=cat.scalar('WeaponData',wid,'Period')
    if isinstance(period,(int,float)):
     if mode['delivery']['type']=='beam':
