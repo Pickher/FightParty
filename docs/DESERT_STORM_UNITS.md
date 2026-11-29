@@ -65,7 +65,13 @@
 - 追猎者受伤且护盾低于30时后撤闪烁14格，冷却8秒，并有0.07秒伤害免疫；20Hz下持续时长向上取整。方向仍使用项目的远离攻击者逻辑，没有复现SC2完整朝向/路径与闪烁后的全部状态效果。
 - 虫群宿主产蝗冷却改为30秒；医疗兵治疗范围4；灵能风暴使用冷却5秒；虚空辉光舰武器强化冷却60秒。仅这些明确字段覆盖，其余技能参数仍按来源标记区分。
 - 武器支持 `strike_offsets` 独立出手表：先锋两刀在0和0.28秒出手，整轮周期1.2秒，轮后等待0.92秒。未填时仍按原等分时间表。
-- 武器继续复用原三种投送类型；补充可复用的护甲倍率 `armor_multiplier` 和任意溅射分圈 `splash_rings`。普通武器缺省倍率1；无新分圈时沿用现有坦克内外圈。
+- 武器可设置护甲倍率 `armor_multiplier`、溅射分圈 `splash_rings` 和主目标碰撞半径阈值 `splash_target_radius_limit`。未配置分圈的武器沿用各自的溅射半径和倍率。
+
+## 架设坦克的溅射
+
+普通架设炮的主目标承受一次全额伤害。原图在继承的效果中排除主目标，次目标只取敌方地面目标。主目标碰撞半径严格小于 1.25 格时触发三圈溅射。半径恰为 1.25 格的雷兽和人族地堡只触发直击，半径 1.15 格的雷神仍会让周围单位吃到溅射。[沙漠风暴溅射](../reference/desert-storm/Base.SC2Data/GameData/EffectData.xml#L3274) · [直击伤害](../reference/desert-storm/Base.SC2Data/GameData/EffectData.xml#L3859) · [虚空之遗效果选择](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/campaigns/void.sc2campaign/base.sc2data/GameData/EffectData.xml#L17854) · [半径判定](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/liberty.sc2mod/base.sc2data/GameData/ValidatorData.xml#L824)
+
+FightParty 按爆心到次目标中心的距离取第一条覆盖该距离的分圈，半径依次为 0.4687、0.7812、1.25 格，倍率依次为 100%、50%、25%。每个次目标按自身甲型计算加成，乘上分圈倍率后再结算自身防御。原图目录给出了分圈数值，未明确底层引擎对次目标碰撞边缘的取样方式。[继承的原版分圈](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/liberty.sc2mod/base.sc2data/GameData/EffectData.xml#L1668)
 
 ## 射速口径
 

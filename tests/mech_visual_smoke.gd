@@ -328,7 +328,7 @@ func check_battle_morph() -> void:
 	var origin: Vector2 = unit.pos + Vector2.RIGHT * float(config.collision_radius)
 	var endpoint := origin + Vector2.RIGHT * float(delivery.length)
 	var diameter := float(layer.entries[21].diameter)
-	var port := actor.to_local(actor.muzzle_world())
+	var port: Vector3 = actor.to_local(actor.muzzle_world())
 	var expected_reach := maxf(0.1, (endpoint.x - unit.pos.x) / diameter - port.x)
 	host.events([{"type":"cone_attack","kind":"hellbat_mech","source_id":21,"team":0,
 		"from":origin,"to":endpoint,"angle_degrees":float(delivery.angle_degrees),"time":7.0}],{})

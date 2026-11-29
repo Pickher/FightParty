@@ -1,5 +1,5 @@
 {
-  "version": "0.13.13",
+  "version": "0.13.14",
   "source": "reference/desert-storm",
   "policy": "仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数和生命值沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。",
   "units": {
@@ -166,6 +166,10 @@
         "attack_modes/0/bonus/heavy": "EffectData/90mmCannons/AttributeBonus[Armored]",
         "attack_modes/1/damage": "EffectData/CrucioShockCannonDirected/Amount",
         "attack_modes/1/bonus/heavy": "EffectData/CrucioShockCannonDirected/AttributeBonus[Armored]",
+        "attack_modes/1/splash": "Liberty/EffectData/CrucioShockCannonBlast/AreaArray",
+        "attack_modes/1/splash_rings": "Liberty/EffectData/CrucioShockCannonBlast/AreaArray",
+        "attack_modes/1/splash_target_radius_limit": "Void Campaign/EffectData/SiegeTankSiegedVoid → CrucioShockCannonBlast、CrucioShockCannonDirected → Liberty/ValidatorData/TargetRadiusSmall、TargetRadiusLarge",
+        "counter": "Void Campaign/EffectData/SiegeTankSiegedVoid → CrucioShockCannonBlast、CrucioShockCannonDirected → Liberty/ValidatorData/TargetRadiusSmall、TargetRadiusLarge",
         "skills/deployment/armor_override": "UnitData/SiegeTankSieged/LifeArmor"
       },
       "abilities": [
@@ -2654,6 +2658,47 @@
       "before": null,
       "after": 11,
       "source": "UnitData/SporeCrawler/BehaviorArray → Detector11（合并虫塔中的孢子爬虫）"
+    },
+    {
+      "id": "mortar",
+      "path": "attack_modes/1/splash",
+      "before": 2.5,
+      "after": 1.25,
+      "source": "Liberty/EffectData/CrucioShockCannonBlast/AreaArray"
+    },
+    {
+      "id": "mortar",
+      "path": "attack_modes/1/splash_rings",
+      "before": null,
+      "after": [
+        {
+          "radius": 0.4687,
+          "multiplier": 1
+        },
+        {
+          "radius": 0.7812,
+          "multiplier": 0.5
+        },
+        {
+          "radius": 1.25,
+          "multiplier": 0.25
+        }
+      ],
+      "source": "Liberty/EffectData/CrucioShockCannonBlast/AreaArray"
+    },
+    {
+      "id": "mortar",
+      "path": "attack_modes/1/splash_target_radius_limit",
+      "before": null,
+      "after": 1.25,
+      "source": "Void Campaign/EffectData/SiegeTankSiegedVoid → CrucioShockCannonBlast、CrucioShockCannonDirected → Liberty/ValidatorData/TargetRadiusSmall、TargetRadiusLarge"
+    },
+    {
+      "id": "mortar",
+      "path": "counter",
+      "before": "移动单体射程7；架设射程13，溅射内圈60%、外圈30%",
+      "after": "架设后三圈溅射，主目标半径达1.25格时只直击",
+      "source": "Void Campaign/EffectData/SiegeTankSiegedVoid → CrucioShockCannonBlast、CrucioShockCannonDirected → Liberty/ValidatorData/TargetRadiusSmall、TargetRadiusLarge"
     }
   ],
   "unresolved": [

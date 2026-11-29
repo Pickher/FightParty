@@ -7,13 +7,16 @@ static func launch(ctx: Dictionary, state: Dictionary, mount: int = -1, base_tea
 	var unit: Dictionary = ctx.unit
 	var weapon: Dictionary = ctx.weapon.duplicate(true)
 	var target_id: int = int(ctx.target.id) if not ctx.target.is_empty() else -1-int(1-int(unit.team))
-	sim.attack_sequences.append({"source_id":unit.id,"kind":unit.kind,"team":unit.team,
+	var sequence := {"source_id":unit.id,"kind":unit.kind,"team":unit.team,
 		"mount":mount,"base_team":base_team,"serial":int(state.attack_serial),
 		"weapon":weapon,"target_id":target_id,"goal":ctx.goal,"source":unit.pos,
 		"elapsed":0.0,"next_strike":0,"count":sim.skill_system.attack_count(sim,unit,weapon),
 		"start_offset":float(state.get("attack_ready_offset",0)),"born":sim.tick,
 		"damage_multiplier":float(ctx.get("damage_multiplier",1)),
-		"impact_skills":sim.skill_system.impact_configs(unit)})
+		"impact_skills":sim.skill_system.impact_configs(unit)}
+	if weapon.has("splash_target_radius_limit"):
+		sequence.target_radius = float(sim.rules.layout.base_radius) if target_id < 0 else sim.body_radius(ctx.target)
+	sim.attack_sequences.append(sequence)
 
 static func source_and_state(sim, sequence: Dictionary) -> Dictionary:
 	if int(sequence.base_team)>=0:
@@ -51,8 +54,15 @@ static func advance(sim, frame: Dictionary) -> void:
 		# 揭隐过期会失去原目标，停止尚未发射的段，已发射的弹体仍飞向目标。
 		if target != null and not sim.is_visible_to(int(source.team), target):
 			continue
-		if target!=null and float(target.hp)>0:sequence.goal=target.pos
-		elif int(sequence.target_id)>0 and not bool(weapon.continue_on_target_death):continue
+		if target!=null and float(target.hp)>0:
+			sequence.goal=target.pos
+			if weapon.has("splash_target_radius_limit"):
+				sequence.target_radius = sim.body_radius(target)
+		elif int(sequence.target_id) > 0:
+			if not bool(weapon.continue_on_target_death):
+				continue
+			if weapon.has("splash_target_radius_limit") and sim.splash_radius_for_target(weapon, float(sequence.target_radius)) <= 0.0:
+				continue
 		while int(sequence.next_strike)<int(sequence.count):
 			var strike: int = int(sequence.next_strike)
 			var offsets: Array = weapon.get("strike_offsets",[])
@@ -86,4 +96,8 @@ static func advance(sim, frame: Dictionary) -> void:
 
 static func target_died(sim, dead: Dictionary) -> void:
 	for sequence in sim.attack_sequences:
-		if int(sequence.target_id)==int(dead.id):sequence.goal=dead.pos
+		if int(sequence.target_id) != int(dead.id):
+			continue
+		sequence.goal = dead.pos
+		if sequence.weapon.has("splash_target_radius_limit"):
+			sequence.target_radius = sim.body_radius(dead)

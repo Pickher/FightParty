@@ -227,14 +227,10 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 	if _tick_shots.has(key):
 		return _tick_shots[key].owned
 	var owned := _ensure(id, unit, data.from, game)
-	var target_id := int(unit.get("attack_target_id", 0))
-	if target_id == 0:
-		target_id = int(unit.get("locked_target_id", 0))
-	# Keep unowned launches in the current step's matching order. An offscreen
-	# gun can fire at the same position as a modeled gun on the very same tick.
+	var target_id := int(data.target_id)
 	var shot := {"team": data.team, "mode": data.mode, "goal": data.to, "origin": data.from,
-		"owned": owned, "at": clock, "time": float(data.time), "target_id": target_id,
-		"hit": target_id < 0, "radius": float(data.get("splash", 0.0)), "contact": {}}
+		"owned": owned, "at": clock, "target_id": target_id,
+		"hit": target_id < 0, "radius": float(data.splash)}
 	_tick_shots[key] = shot
 	if owned:
 		var entry: Dictionary = entries[id]
@@ -247,31 +243,23 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 	return owned
 
 func _contact(data: Dictionary) -> bool:
-	var area: bool = data.type == "area_impact"
-	if not area and (data.get("mode") != MOBILE or not data.has("time")):
+	if not data.has("source_id") or not data.has("time"):
 		return false
-	var selected: Dictionary = {}
-	for shot in _tick_shots.values():
-		if not shot.contact.is_empty() and is_same(shot.contact, data):
-			return area and shot.owned
-		if shot.hit or shot.team != data.team:
-			continue
-		if area:
-			if shot.mode != SIEGE or Vector2(shot.goal).distance_squared_to(data.to) > 0.000001:
-				continue
-		elif shot.mode != MOBILE or absf(float(shot.time) - float(data.time)) > 0.000001 or (shot.target_id != 0 and shot.target_id != data.id):
-			continue
-		# The projectile service settles by delivery time, then original launch order.
-		if selected.is_empty() or float(shot.time) < float(selected.time):
-			selected = shot
-	if selected.is_empty():
+	# Both cannons are instantaneous. The impact and launch share this key
+	# even when multiple tanks fire on the same target during one step.
+	var key := [int(data.source_id), int(data.strike), float(data.time)]
+	var shot: Dictionary = _tick_shots.get(key, {})
+	if shot.is_empty() or shot.team != data.team:
 		return false
-	selected.contact = data
-	selected.hit = true
-	if area:
-		selected.goal = data.to
-		selected.radius = data.radius
-	return area and selected.owned
+	if data.type == "area_impact":
+		if shot.radius <= 0.0:
+			return false
+		shot.goal = data.to
+		shot.hit = true
+		return shot.owned
+	if shot.radius <= 0.0 and shot.mode == data.mode and shot.target_id == data.id:
+		shot.hit = true
+	return false
 
 func draw_ordnance(canvas: CanvasItem, view, game, clock: float) -> void:
 	if shots.is_empty():

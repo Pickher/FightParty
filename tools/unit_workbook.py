@@ -31,6 +31,7 @@ PARAM_LABELS = {
     'attack_speed_multiplier':'炮位常驻攻速倍率',
     'max_health_ratio':'可恢复至最大生命的比例', 'weapon_modes':'可触发的武器模式', 'exclude_tags':'免疫此效果的目标标签',
     'strike_offsets':'各段出手时刻（秒）','armor_multiplier':'护甲减免倍率','splash_rings':'溅射分圈',
+    'splash_target_radius_limit':'仅受直击的主目标碰撞半径下限（格，0 表示不限）',
     'launch_delay':'出场后投影延迟（秒）','shade_speed':'支援投影速度（格/秒）','contact_range':'投影遇敌半径（格）',
     'retreat_shield_threshold':'触发后撤的护盾下限（低于时触发）','retreat_cooldown':'后撤冷却（秒）','retreat_distance':'后撤距离（格）',
     'retreat_speed':'后撤投影速度（格/秒）','attacker_range':'触发后撤的地面攻击者范围（格）',
@@ -334,7 +335,7 @@ def export_workbook(source=ROOT/'data/units.json', destination=DEFAULT_WORKBOOK)
         ['攻击类型','projectile射弹（contact接触/fixed固定耗时/distance按距离飞行）、beam激光、line直线推进、cone瞬发扇形。扇形的length从发射者前缘算起，angle_degrees为两条侧边的全夹角。'],
         ['零飞行耗时','特战队员、幽灵步枪、坦克双模式、地堡驻军特战队员：projectile + flight=fixed/seconds=0，发射当步命中，出手持续时间不变；地堡劫掠者保留飞行弹道。'],
         ['多段攻击','段数与出手持续时间共同决定发射时刻；各段独立飞行、命中、扣甲/盾及触发技能；最后一段出手（含后摇）后再等待interval，飞行不占冷却。目标死亡后的未发出段由continue_on_target_death控制，已发出范围弹仍爆炸。'],
-        ['坦克分圈溅射','架设炮主目标全额伤害；2.5格溅射半径内，距离爆心≤1.25格的次目标受60%伤害，外圈受30%。内圈半径比例0.5、内圈倍率0.6、次目标伤害倍率0.3，均在武器模式页调整。比例先作用于基础伤害和对甲加成，再按每次命中扣甲。'],
+        ['坦克分圈溅射','主目标全额，碰撞半径 ≥ 1.25 格时仅直击。其他情况下，旁兵按距爆心最近的适用档承伤，≤0.4687 格为 100%，≤0.7812 格为 50%，≤1.25 格为 25%。各自对甲加成先计入伤害，再乘倍率、扣甲。三圈与阈值可在“武器模式”页调整。'],
         ['雷神','各模式伤害和射程以武器模式页实际数据为准；原图没有明确覆盖的另一对空模式保留回退并标记，未用Level推算伤害。'],
         ['技能能力','填参数仅能调整已实现机制；填写文字不会自动产生新的技能效果。']]
     for row in notes: guide.append(row)
@@ -367,6 +368,11 @@ def export_workbook(source=ROOT/'data/units.json', destination=DEFAULT_WORKBOOK)
                 if context == 'medivac_healing': context = '双束医疗'
                 field = p[-2] if p[-1].isdigit() and p[-2] in ('weapon_modes','exclude_tags') else p[-1]
                 label=context+' · '+PARAM_LABELS.get(field,LABELS.get(field,field))
+                if len(p) >= 3 and p[-3] == 'splash_rings':
+                    ring_field = {'radius':'半径（格）', 'multiplier':'伤害倍率'}.get(field, field)
+                    label = f'{context} · 溅射第{int(p[-2])+1}圈{ring_field}'
+                if key == 'attack_modes' and field == 'splash' and u[key][int(p[1])].get('splash_rings'):
+                    label = context+' · 备用溅射半径（有分圈时使用最外圈半径）'
                 if key=='attack_modes' and u[key][int(p[1])].get('delivery',{}).get('type')=='beam':
                     period=u[key][int(p[1])]['attack_duration']
                     if p[-1] in ('damage','healing','heavy','light','shield_bonus') or 'bonus' in p or 'bonus_tags' in p:label+='（每%s秒总量）'%period

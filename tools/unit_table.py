@@ -25,7 +25,14 @@ def weapon(mode):
     if bonuses: text += '（' + '、'.join(bonuses) + '）'
     if mode.get('hit_count', 1) > 1: text += '×%d' % mode['hit_count']
     text += ' / %s / %s' % (number(mode['interval']), number(mode['range']))
-    if mode.get('splash'): text += '，溅射 %s' % number(mode['splash'])
+    if mode.get('splash_rings'):
+        rings = sorted(mode['splash_rings'], key=lambda ring: ring['radius'])
+        text += '，溅射 ' + '、'.join('%s 格内 %s%%' % (
+            number(ring['radius']), number(100 * ring['multiplier'])) for ring in rings)
+    elif mode.get('splash'):
+        text += '，溅射 %s' % number(mode['splash'])
+    if mode.get('splash_target_radius_limit', 0) > 0:
+        text += '，主目标碰撞半径 ≥ %s 格时仅直击' % number(mode['splash_target_radius_limit'])
     if 'healing' in mode: text += '，治疗 %s' % number(mode['healing'])
     layers = '、'.join(LAYER[x] for x in mode['target_layers'])
     return '%s %s（%s，%s）' % (mode['label'], text, layers, mode.get('delivery', {}).get('type', ''))

@@ -22,6 +22,8 @@ var backswing: float = 0.0
 var armor_multiplier: float = 1.0
 var splash_rings: Array = []
 var splash: float = 0.0
+## 主目标碰撞半径达到该值时，这次攻击只直击。0 为不限。
+var splash_target_radius_limit: float = 0.0
 var splash_multiplier: float = 1.0
 ## 可选内圈，半径为总溅射半径的此比例；0表示沿用单档溅射。
 var splash_inner_ratio: float = 0.0
@@ -44,7 +46,6 @@ func _init(parameters: Dictionary = {}, weapon_id: String = "primary") -> void:
 	attack_duration = maxf(0.001,float(parameters.get("attack_duration",0.1)))
 	strike_offsets=parameters.get("strike_offsets",[]).duplicate()
 	delivery = AttackTypes.normalize_delivery(parameters.get("delivery",{"type":"instant"}))
-	continue_on_target_death = bool(parameters.get("continue_on_target_death",float(parameters.get("splash",0))>0))
 	shield_bonus = maxf(0.0,float(parameters.get("shield_bonus",0)))
 	range_from_edge = bool(parameters.get("range_from_edge",false))
 	damage_type = str(parameters.get("damage_type", "physical"))
@@ -59,6 +60,10 @@ func _init(parameters: Dictionary = {}, weapon_id: String = "primary") -> void:
 	splash_rings=parameters.get("splash_rings",[]).duplicate(true)
 	splash_rings.sort_custom(func(a,b):return float(a.radius)<float(b.radius))
 	splash = maxf(0.0, float(parameters.get("splash", 0)))
+	if not splash_rings.is_empty():
+		splash = maxf(0.0, float(splash_rings.back().radius))
+	continue_on_target_death = bool(parameters.get("continue_on_target_death", splash > 0.0))
+	splash_target_radius_limit = maxf(0.0, float(parameters.get("splash_target_radius_limit", 0.0)))
 	splash_multiplier = clampf(float(parameters.get("splash_multiplier",1.0)),0.0,1.0)
 	splash_inner_ratio = clampf(float(parameters.get("splash_inner_ratio",0.0)),0.0,1.0)
 	splash_inner_multiplier = clampf(float(parameters.get("splash_inner_multiplier",splash_multiplier)),0.0,1.0)
@@ -75,6 +80,8 @@ func to_data() -> Dictionary:
 		"splash_inner_ratio":splash_inner_ratio, "splash_inner_multiplier":splash_inner_multiplier,
 		"target_layers":target_layers.duplicate(), "attacks_base":attacks_base,
 		"attacks_structures":attacks_structures}, true)
+	if splash_target_radius_limit > 0.0:
+		result.splash_target_radius_limit = splash_target_radius_limit
 	return result
 
 static func ignores_armor(weapon: Dictionary) -> bool:
