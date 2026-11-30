@@ -102,7 +102,7 @@ func _core() -> void:
 	check(sim.units.is_empty() and sim.wave==0,"no spawn before first_wave_seconds")
 	sim.step()
 	check(sim.wave==1 and sim.units.size()==roster.size()*2,"simultaneous first wave")
-	# 收入按 income_seconds 定时发放，与出兵无关；首波前共发放 floor(首波tick/收入间隔) 次。
+	# 首波这一步已经结算当步收入，总次数为 floor(首波tick/收入间隔)。
 	var income_ticks: int = int(float(sim.rules.economy.income_seconds)*float(sim.rules.tick_rate))
 	var paid: int = (first_wave/income_ticks)*sim.economy.base_income(0)
 	check(sim.minerals==[paid,paid],"timed income accrues independently of waves")
@@ -1189,7 +1189,8 @@ func _liberators() -> void:
 
 ## 永久兵营的买、卖、移动与退款规则；动作写入战报并可按 tick 重放。
 func _economy() -> void:
-	var funds := 1000
+	# 足够覆盖假人、幽灵、特战队员与后续替换用的恶火，让测试独立于准备期收入。
+	var funds := 1600
 	var sim = bare(42,{"start_minerals":funds})
 	var cost: Dictionary = {}
 	for kind in ["dummy","ghost","rifle","hellbat"]:cost[kind]=int(sim.catalog[kind].cost)
@@ -1230,18 +1231,18 @@ func _economy() -> void:
 	check(custom.wave==2,"custom wave interval")
 	check(custom.journal.settings.wave_seconds==20 and custom.journal.settings.start_minerals==0,"journal records match settings")
 	# 动作日志重放：按记录的 tick 在下一步前执行，结果与原局逐项一致。
-	var live = bare(3)
+	var live = bare(3, {"start_minerals": cost.rifle})
 	var ai = AI.new(3)
 	for team in range(2):
 		for slot in ai.buy_list([],live.formations[team],live.minerals[team]):
 			live.buy(team,slot.kind,slot.cell)
-	ticks(live,700)
+	ticks(live,live.ticks_to_next_wave()-1)
 	live.sell(0,int(live.formations[0][0].cell))
 	for slot in ai.buy_list(live.visible_enemy_formation(1),live.formations[1],live.minerals[1]):
 		live.buy(1,slot.kind,slot.cell)
 	if live.formations[0].size()>1:
 		live.move(0,int(live.formations[0][1].cell),int(live.rules.columns)-1)
-	ticks(live,1500)
+	ticks(live,live.ticks_to_next_wave()+live.wave_ticks())
 	var copy = bare(3,live.journal.settings)
 	var index := 0
 	while copy.tick < live.tick:

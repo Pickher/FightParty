@@ -172,7 +172,8 @@ func run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(_capture_path().replace(".png","-hidden.png"))
-	for i in range(1500):game.advance_tick()
+	while not game.sim.revealed and game.sim.wave < int(game.sim.rules.wave_limit) and not game.sim.finished:
+		game.advance_tick()
 	verify(game.sim.revealed and game.sim.visible_race(0,1)=="zerg","races revealed after engagement")
 	# 已出场单位取消不退款：先弹确认，拒绝后兵营不变，确认后移除且矿物不变。
 	var deployed_cell: int=int(game.sim.formations[0][0].cell)

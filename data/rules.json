@@ -1,5 +1,5 @@
 {
-  "version": "0.13.16",
+  "version": "0.13.17",
   "tick_rate": 20,
   "wave_seconds": 45,
   "races": [
@@ -116,7 +116,7 @@
     ],
     "layout_adjustment": "0.11.2：按用户要求对调基地与出兵点，其余点位保持"
   },
-  "first_wave_seconds": 65,
+  "first_wave_seconds": 15,
   "economy": {
     "income_seconds": 3,
     "income_tiers": [
