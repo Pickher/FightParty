@@ -1,10 +1,13 @@
 extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
+const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
 const NO_ATTACK_TRACER_KINDS := ["rifle","mortar","ghost","marauder","terran_bunker","viking_assault"]
 ## 独立的战场画布由 SubViewport 裁剪；缩放只影响显示，不改模拟单位。
 var game
+@onready var tanks: TankLayer = game.medivac_visual.tanks if game != null and game.medivac_visual != null else TankLayer.new()
+
 func viewport_size() -> Vector2:
 	return game._battle_rect().size
 
@@ -215,6 +218,11 @@ func _draw() -> void:
 			elif unit.kind == "rifle":
 				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,16,Color(color,0.8),1)
 				game.rifle_visual.draw_unit(self,p,unit,pixels(rifle_frame_world))
+			elif unit.kind == "mortar":
+				var diameter := maxf(dimensions.x, dimensions.y)
+				draw_arc(p, diameter * 0.55, 0, TAU, 20, Color(color, 0.8), 1)
+				if not tanks.has_model(unit.id):
+					tanks.draw_fallback(self, p, diameter, unit, game, alpha)
 			elif game.medivac_visual != null and game.medivac_visual.has_model(int(unit.id)):
 				# Shared 3D layer is composited below, before all tactical overlays.
 				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,20,Color(color,0.8),1)

@@ -166,11 +166,11 @@ func _create(unit: Dictionary) -> Dictionary:
 
 func before_tick() -> Dictionary:
 	var result: Dictionary = {}
-	if not ready_model:return result
 	for unit in game.sim.units:
+		# Sprite tanks need the same last heading and interrupted deployment as the 3D rig.
+		if not ready_model and unit.kind != "mortar":continue
 		if unit.kind not in ["medivac", "battlecruiser", "thor", "marauder", "mortar", "viking", "viking_assault"]:continue
 		if unit.kind == "medivac" and game._hidden_team(int(unit.team)):continue
-		if unit.kind == "mortar" and tanks.model == null:continue
 		if unit.kind == "viking" and vikings.model == null:continue
 		if unit.kind == "viking_assault" and assault_vikings.model == null:continue
 		var snapshot := {"kind": unit.kind, "pos": unit.pos, "team": unit.team}
@@ -196,8 +196,8 @@ func before_tick() -> Dictionary:
 	return result
 
 func events(tick_events: Array, before: Dictionary) -> void:
-	if not ready_model:return
 	tanks.observe_step(game, before)
+	if not ready_model:return
 	for event in tick_events:
 		if event.type == "cone_attack" and event.kind == "hellbat_mech":
 			hellbat_mechs.fire(event)

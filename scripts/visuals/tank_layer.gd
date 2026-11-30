@@ -4,6 +4,9 @@ const Actor = preload("res://scripts/visuals/tank_actor.gd")
 const MODEL_PATH := Actor.RIG_PATH
 const MOBILE := "mobile_cannon"
 const SIEGE := "siege_cannon"
+const BATTLE_ATLAS: Texture2D = preload("res://assets/units/mortar/battle_atlas.png")
+const ATLAS_HEADINGS := 8
+const ATLAS_POSES := 5
 const MAX_LIVE := 16
 const MAX_WRECKS := 6
 const SHOT_DURATION := 0.13
@@ -71,8 +74,6 @@ func _progress(id: int, unit: Dictionary, sim, tick: float) -> float:
 	return 1.0 - remaining if state == "deploying" else remaining * float(_partial_packs.get(id, 1.0))
 
 func observe_step(game, before: Dictionary) -> void:
-	if model == null:
-		return
 	for id in before:
 		var old: Dictionary = before[id]
 		if old.kind != "mortar":
@@ -91,9 +92,33 @@ func observe_step(game, before: Dictionary) -> void:
 		elif old.get("siege_state", "mobile") == "deploying":
 			_partial_packs[id] = _progress(id, old, game.sim, float(game.sim.tick))
 
-func _create(id: int, unit: Dictionary, pos: Vector2, progress: float) -> bool:
+func _hull_heading(unit: Dictionary) -> float:
 	var motion: Vector2 = unit.pos - unit.get("prev", unit.pos)
-	var heading: float = motion.angle() if motion.length_squared() > 0.000001 else _last_headings.get(id, 0.0 if unit.team == 0 else PI)
+	if motion.length_squared() > 0.000001:
+		return motion.angle()
+	return _last_headings.get(unit.id, 0.0 if unit.team == 0 else PI)
+
+## The sheet uses the same camera as the live rig, with +X in the first column.
+func fallback_region(unit: Dictionary, game, alpha: float) -> Rect2:
+	var heading := _hull_heading(unit)
+	if unit.pos == unit.get("prev", unit.pos):
+		var aim := _aim(unit, game, unit.pos, alpha)
+		if is_finite(aim):
+			heading = aim
+	var column := posmod(roundi(heading * ATLAS_HEADINGS / TAU), ATLAS_HEADINGS)
+	var tick := maxf(_pose_tick, float(game.sim.tick) + alpha)
+	var progress := _progress(unit.id, unit, game.sim, tick)
+	var row := roundi(progress * (ATLAS_POSES - 1))
+	var cell := BATTLE_ATLAS.get_size() / Vector2(ATLAS_HEADINGS, ATLAS_POSES)
+	return Rect2(Vector2(column, row) * cell, cell)
+
+func draw_fallback(canvas: CanvasItem, center: Vector2, diameter: float, unit: Dictionary, game, alpha: float) -> void:
+	# One frame spans two mobile footprints, including the extended outriggers and barrel.
+	var half_size := Vector2.ONE * diameter
+	canvas.draw_texture_rect_region(BATTLE_ATLAS, Rect2(center - half_size, half_size * 2.0), fallback_region(unit, game, alpha))
+
+func _create(id: int, unit: Dictionary, pos: Vector2, progress: float) -> bool:
+	var heading := _hull_heading(unit)
 	var actor := Actor.new()
 	scene.add_child(actor)
 	if not actor.setup(model, bounds, heading, progress):
@@ -199,18 +224,16 @@ func _destroy(entry: Dictionary, pos: Vector2, clock: float) -> void:
 	entry.actor.destroy()
 
 func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
-	if model == null or not game.sim.catalog.has("mortar"):
-		return false
 	if data.type in ["death", "expired"]:
 		var unit: Dictionary = before.get(data.id, {})
 		if unit.get("kind") != "mortar":
 			return false
-		if data.type == "death" and not game._hidden_team(int(unit.team)) and _ensure(data.id, unit, data.pos, game):
+		if model != null and data.type == "death" and not game._hidden_team(int(unit.team)) and _ensure(data.id, unit, data.pos, game):
 			_destroy(entries[data.id], data.pos, clock)
 		_last_headings.erase(data.id)
 		_partial_packs.erase(data.id)
 		return false
-	if data.get("kind") != "mortar" or game._hidden_team(int(data.team)):
+	if model == null or data.get("kind") != "mortar" or game._hidden_team(int(data.team)):
 		return false
 	if _event_tick != game.sim.tick:
 		_tick_shots.clear()
