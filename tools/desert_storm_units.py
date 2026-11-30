@@ -19,6 +19,8 @@ CONTACT_MODE_IDS = {'claw_strike', 'broodling_claws', 'volatile_burst', 'kaiser_
 EDGE_RANGE_SOURCE = 'FightParty 近战规则，按双方碰撞边缘的间距开火'
 BLAST_SOURCE = 'FightParty 毒爆虫自爆，从自身碰撞边缘向外扩展技能配置的距离'
 CLEAVE_SOURCE = 'FightParty 雷兽顺劈，从自身碰撞前缘向前覆盖扇形，主目标全伤，次目标使用溅射倍率'
+PROJECT_CONTACT_RADII = {'rifle', 'hellbat', 'hellbat_mech', 'zergling', 'baneling', 'hydralisk', 'vanguard', 'adept'}
+CONTACT_BALANCE_SOURCE = 'FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。'
 PACK_BALANCE_SOURCE = 'FightParty 试玩平衡：保留兵种配置中的数值；原图参考 '
 UNIT_IDS = {
  'rifle':'Marine', 'hellbat':'Hellion', 'hellbat_mech':'Hellbat', 'marauder':'Marauder', 'medic':'Medic',
@@ -211,7 +213,7 @@ def apply():
  profile_version=data['version']
  previous_path=ROOT/'data/units/desert_storm_reference.json'
  previous=json.loads(previous_path.read_text(encoding='utf-8')) if previous_path.exists() else {}
- audit={'version':profile_version,'source':'reference/desert-storm','policy':'仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数和生命值沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。',
+ audit={'version':profile_version,'source':'reference/desert-storm','policy':'仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。',
         'units':{},'changes':[],'unresolved':[]}
  def write(uid,path,value,source):
   unit=units[uid];old=unit
@@ -221,6 +223,8 @@ def apply():
   if (uid in PROJECT_PACKS and path=='cost') or (uid=='zergling' and path=='hp'):
    value=old
    source=PACK_BALANCE_SOURCE+source
+  if uid in PROJECT_CONTACT_RADII and path == 'collision_radius' and old is not None:
+   value=old
   if isinstance(value,float) and value.is_integer():value=int(value)
   if old!=value:audit['changes'].append({'id':uid,'path':path,'before':copy.deepcopy(old),'after':copy.deepcopy(value),'source':source})
   if old!=value:set_path(unit,path,value)
@@ -442,6 +446,12 @@ def apply():
  write('hellbat','sc2','恶火 Hellion','UnitData/Hellion 对应关系（内部ID保留hellbat）')
  write('immortal','role','刚毅护盾 · 前排抗压','BehaviorData/ImmortalBarrierBase3')
  write('immortal','counter','护盾受损时短时增加40护盾护甲；不生成吸收盾','BehaviorData/ImmortalBarrierBase3')
+ # Preserve the FightParty collision trial over source-map defaults.
+ for uid in sorted(PROJECT_CONTACT_RADII):
+  fields=audit['units'][uid]['fields']
+  source=fields.get('collision_radius')
+  if source:source=source.split('原图参考：',1)[-1]
+  fields['collision_radius']=CONTACT_BALANCE_SOURCE+('原图参考：'+source if source else '')
  # Source removes unit-side movement upgrades? Absence is not a removal; keep existing skills unless a confirmed replacement exists.
  for uid,entry in audit['units'].items():
   units[uid]['source_profile']={'map_unit':entry['source_unit'],'source':'desert-storm','status':'explicit_overrides'}

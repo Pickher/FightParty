@@ -1963,12 +1963,14 @@ func _battlecruisers() -> void:
 	check(even and mirror.kills[0]==mirror.kills[1] and is_equal_approx(mirror.damage_done[0],mirror.damage_done[1]) and mirror.damage_done[0]>0,"battlecruiser duel is symmetric")
 
 ## 按 main.gd 的顺序驱动大和舰精灵动画：步前快照/观察 → step → 观察 → 事件 → 观察；画面时钟每步 0.05 秒。
-## 试玩反馈：恶火分离半径 0.75 + 停步散开，降低坦克溅射叠伤；沙漠风暴 30 格交战半径，近战被远程溅射时转向攻击者。
+## 历史恶火散开对照，以及当前小型单位碰撞配置和交战行为。
 func _playtest_fixes() -> void:
 	var legacy: Dictionary = Catalog.units().hellbat.duplicate(true)
 	legacy.collision_radius = 0.6
 	legacy.separate_when_stopped = false
-	Catalog.extra_units = {"dummy":DUMMY, "post":PLAYTEST_POST, "artillery":PLAYTEST_ARTILLERY, "hellbat_legacy":legacy}
+	var spread: Dictionary = Catalog.units().hellbat.duplicate(true)
+	spread.collision_radius = 0.75
+	Catalog.extra_units = {"dummy":DUMMY, "post":PLAYTEST_POST, "artillery":PLAYTEST_ARTILLERY, "hellbat_legacy":legacy, "hellbat_spread_reference":spread}
 	_hellion_data()
 	_hellion_splash()
 	_melee_engages_long_range_attacker()
@@ -1983,7 +1985,11 @@ const PLAYTEST_ARTILLERY := {"name":"测试远程炮","symbol":"?","race":"zerg"
 
 func _hellion_data() -> void:
 	var hellbat: Dictionary = Catalog.units().hellbat
-	check(is_equal_approx(float(hellbat.collision_radius), 0.75), "hellion uses Desert Storm SeparationRadius 0.75")
+	var expected := {"rifle":0.30,"hellbat":0.5625,"hellbat_mech":0.5625,"zergling":0.375,
+		"baneling":0.375,"hydralisk":0.375,"vanguard":0.375,"adept":0.375}
+	var catalog := Catalog.units()
+	for kind in expected:
+		check(is_equal_approx(float(catalog[kind].collision_radius), float(expected[kind])), "collision trial uses 75% of previous radius: "+kind)
 	check(bool(hellbat.separate_when_stopped), "hellion spreads out during attack cooldown like marines")
 
 ## 六辆恶火从紧密方阵冲向一排靶子；身后的远程炮持续溅射。返回 {splash 暴露度, 恶火实际损失生命}。
@@ -2012,7 +2018,7 @@ func _hellion_run(kind: String) -> Dictionary:
 
 func _hellion_splash() -> void:
 	var before := _hellion_run("hellbat_legacy")
-	var after := _hellion_run("hellbat")
+	var after := _hellion_run("hellbat_spread_reference")
 	print("HELLION splash exposure per shot %.3f -> %.3f, hp lost %.1f -> %.1f" % [before.exposure, after.exposure, before.lost, after.lost])
 	check(float(after.exposure) < float(before.exposure) * 0.75, "hellions settle with at least 25% less test artillery splash overlap")
 	check(float(after.lost) < float(before.lost), "hellions take less real splash damage than with the old radius")
@@ -2690,7 +2696,7 @@ func _baneling_approach() -> void:
 			var enemy: Dictionary = sim.spawn_unit(1-team, "dummy", start + heading * 1.43)
 			var blocker: Dictionary = {}
 			if blocked:
-				blocker = sim.spawn_unit(team, "dummy", start + forward * 0.5 + Vector2.DOWN * 0.9)
+				blocker = sim.spawn_unit(team, "dummy", start + forward * 0.5 + Vector2.DOWN * (float(sim.catalog.baneling.collision_radius) + float(DUMMY.collision_radius) - 0.1))
 			var detonated := wait_until(sim, func(): return not sim.units.has(bomb), 24)
 			var label := " (team %s, blocked %s)" % [team, blocked]
 			check(detonated > 0 and enemy.hp == DUMMY.hp - 52, "approaching Baneling reaches its target and explodes once" + label)
@@ -2705,8 +2711,8 @@ func _baneling_approach() -> void:
 	tune(mixed, "dummy", {"collision_radius":1.25, "speed":0, "damage":0})
 	tune(mixed, "rifle", {"speed":0, "damage":0, "skills":{}})
 	var bomb: Dictionary = mixed.spawn_unit(0, "baneling", start)
-	var large: Dictionary = mixed.spawn_unit(1, "dummy", start + Vector2.RIGHT * 1.75)
-	var small: Dictionary = mixed.spawn_unit(1, "rifle", start + Vector2.UP * 1.55)
+	var large: Dictionary = mixed.spawn_unit(1, "dummy", start + Vector2.RIGHT * (float(mixed.catalog.baneling.collision_radius) + float(mixed.catalog.dummy.collision_radius)))
+	var small: Dictionary = mixed.spawn_unit(1, "rifle", start + Vector2.UP * 1.45)
 	mixed.step()
 	check(not mixed.units.has(bomb) and large.hp == DUMMY.hp - 52, "touching a larger enemy detonates immediately despite a closer enemy center")
 	check(small.hp == mixed.catalog.rifle.hp, "the smaller enemy outside the blast remains unharmed")
@@ -2783,7 +2789,8 @@ func _massive_traffic() -> void:
 		var sim = bare()
 		var origin := field(0,0)
 		var walker: Dictionary = sim.spawn_unit(team,"rifle",origin)
-		var blocker: Dictionary = sim.spawn_unit(team,"rifle",origin + axis * 0.8)
+		var rifle_diameter: float = 2.0 * sim.body_radius(walker)
+		var blocker: Dictionary = sim.spawn_unit(team,"rifle",origin + axis * rifle_diameter)
 		sim._build_buckets()
 		var moves: Dictionary = {walker.id:origin + axis * 0.12}
 		GroundContact.new().resolve(sim,moves)
@@ -2791,16 +2798,17 @@ func _massive_traffic() -> void:
 
 		sim = bare()
 		var heavy: Dictionary = sim.spawn_unit(team,"ultralisk",origin)
-		var shooter: Dictionary = sim.spawn_unit(team,"rifle",origin + axis * 1.65)
-		var adjacent: Dictionary = sim.spawn_unit(team,"rifle",shooter.pos + Vector2.DOWN * 0.8)
+		var heavy_rifle_touch: float = sim.body_radius(heavy) + rifle_diameter * 0.5
+		var shooter: Dictionary = sim.spawn_unit(team,"rifle",origin + axis * heavy_rifle_touch)
+		var adjacent: Dictionary = sim.spawn_unit(team,"rifle",shooter.pos + Vector2.DOWN * rifle_diameter)
 		sim._build_buckets()
 		moves = {heavy.id:origin + axis * 0.12}
 		GroundContact.new().resolve(sim,moves)
 		var moved_shooter: Vector2 = moves.get(shooter.id,shooter.pos)
 		var moved_adjacent: Vector2 = moves.get(adjacent.id,adjacent.pos)
 		check(moves[heavy.id].is_equal_approx(origin + axis * 0.12), "massive moves forward through the lighter formation")
-		check(moved_shooter.distance_to(moves[heavy.id]) >= 1.6499 and moved_shooter.y > shooter.pos.y, "shove opens the moving unit's complete body circle")
-		check(moved_adjacent.y > adjacent.pos.y and moved_adjacent.distance_to(moved_shooter) >= 0.7999, "shove propagates along the light-unit chain")
+		check(moved_shooter.distance_to(moves[heavy.id]) >= heavy_rifle_touch - 0.0001 and moved_shooter.y > shooter.pos.y, "shove opens the moving unit's complete body circle")
+		check(moved_adjacent.y > adjacent.pos.y and moved_adjacent.distance_to(moved_shooter) >= rifle_diameter - 0.0001, "shove propagates along the light-unit chain")
 
 		sim = bare()
 		heavy = sim.spawn_unit(team,"ultralisk",origin)
@@ -2826,7 +2834,7 @@ func _massive_traffic() -> void:
 		tune(sim,"rifle",{"skills":{}, "separate_when_stopped":false})
 		tune(sim,"dummy",{"speed":0,"damage":0})
 		heavy = sim.spawn_unit(team,"ultralisk",origin)
-		shooter = sim.spawn_unit(team,"rifle",origin + axis * 1.65)
+		shooter = sim.spawn_unit(team,"rifle",origin + axis * heavy_rifle_touch)
 		var enemy: Dictionary = sim.spawn_unit(1-team,"dummy",origin + axis * 5)
 		var start: Vector2 = shooter.pos
 		var initial_hp := float(enemy.hp)
@@ -2848,7 +2856,7 @@ func _massive_traffic() -> void:
 
 	var formation_members := [
 		{"cell":0,"member":0,"kind":"colossus","position":Vector2(0,0),"radius":1.25,"layer":"ground","massive":true},
-		{"cell":1,"member":0,"kind":"rifle","position":Vector2(4,0),"radius":0.4,"layer":"ground","massive":false},
+		{"cell":1,"member":0,"kind":"rifle","position":Vector2(4,0),"radius":0.30,"layer":"ground","massive":false},
 		{"cell":2,"member":0,"kind":"ultralisk","position":Vector2(-4,0),"radius":1.25,"layer":"ground","massive":true}]
 	var region := Rect2(-8,-8,16,16)
 	check(FormationLayout.placement_error(formation_members,[{"cell":1,"member":0,"position":[0,0]}],region)=="", "deployment accepts a small unit directly under Colossus")

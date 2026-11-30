@@ -1,5 +1,5 @@
 {
- "version": "0.13.15",
+ "version": "0.13.16",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -35,7 +35,7 @@
    "tags": [
     "biological"
    ],
-   "collision_radius": 0.4,
+   "collision_radius": 0.3,
    "separate_when_stopped": true,
    "primary_mode": "gauss_rifle",
    "attack_modes": [
@@ -131,7 +131,7 @@
     "mechanical",
     "impact"
    ],
-   "collision_radius": 0.75,
+   "collision_radius": 0.5625,
    "separate_when_stopped": true,
    "primary_mode": "flame_jet",
    "attack_modes": [
@@ -218,7 +218,7 @@
     "mechanical",
     "impact"
    ],
-   "collision_radius": 0.75,
+   "collision_radius": 0.5625,
    "separate_when_stopped": true,
    "primary_mode": "napalm_spray",
    "attack_modes": [
@@ -1565,7 +1565,7 @@
    "tags": [
     "biological"
    ],
-   "collision_radius": 0.5,
+   "collision_radius": 0.375,
    "pending": [
     "代谢加速 / 肾上腺素：未默认研究"
    ],
@@ -1665,7 +1665,7 @@
    "tags": [
     "biological"
    ],
-   "collision_radius": 0.5,
+   "collision_radius": 0.375,
    "pending": [
     "离心钩：未默认研究；不自动增加生命与移速"
    ],
@@ -1830,7 +1830,7 @@
    "tags": [
     "biological"
    ],
-   "collision_radius": 0.5,
+   "collision_radius": 0.375,
    "pending": [
     "肌肉强化 / 针刺射程 / 冲刺：未默认研究；射程当前为基础5格；专属科技另行确认"
    ],
@@ -2621,7 +2621,7 @@
    "tags": [
     "biological"
    ],
-   "collision_radius": 0.5,
+   "collision_radius": 0.375,
    "pending": [],
    "primary_mode": "psi_blades",
    "attack_modes": [
@@ -2691,7 +2691,7 @@
     1,
     1
    ],
-   "collision_radius": 0.5,
+   "collision_radius": 0.375,
    "tags": [
     "biological"
    ],

@@ -1,7 +1,7 @@
 {
-  "version": "0.13.15",
+  "version": "0.13.16",
   "source": "reference/desert-storm",
-  "policy": "仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数和生命值沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。",
+  "policy": "仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。",
   "units": {
     "rifle": {
       "source_unit": "Marine",
@@ -17,7 +17,8 @@
         "skills/stimulant/attack_multiplier": "AbilData/DSStimpack/Effect=Stimpack → Liberty BehaviorData/Stimpack/Modification@AttackSpeedMultiplier",
         "skills/stimulant/speed_multiplier": "AbilData/DSStimpack/Effect=Stimpack → Liberty BehaviorData/Stimpack/Modification@MoveSpeedMultiplier",
         "skills/stimulant/min_health_cost_multiplier": "FightParty 施放条件：当前生命须严格高于本次生命消耗的两倍",
-        "skills/stimulant/display_name": "FightParty 技能显示名称"
+        "skills/stimulant/display_name": "FightParty 技能显示名称",
+        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
       },
       "abilities": [
         "DSStimpack",
@@ -33,7 +34,7 @@
         "cost": "FightParty 试玩平衡：保留兵种配置中的数值；原图参考 UnitData/Hellion/CostResource[Minerals] × spawn_count",
         "attack_modes/0/damage": "EffectData/InfernalFlameThrower/Amount",
         "attack_modes/0/bonus/light": "EffectData/InfernalFlameThrower/AttributeBonus[Light]",
-        "collision_radius": "UnitData/HellionBlackOps、HHHellionTank/SeparationRadius=0.75（Hellion本体未覆盖，取图内恶火变体的分离半径）",
+        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。原图参考：UnitData/HellionBlackOps、HHHellionTank/SeparationRadius=0.75（Hellion本体未覆盖，取图内恶火变体的分离半径）",
         "separate_when_stopped": "试玩反馈：同特战队员在攻击冷却中散开，降低溅射叠伤",
         "sc2": "UnitData/Hellion 对应关系（内部ID保留hellbat）",
         "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定",
@@ -300,7 +301,8 @@
         "attack_modes/0/damage": "EffectData/PrimalZergling/Amount",
         "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定",
         "attack_modes/0/range": "FightParty 近战规则，按双方碰撞边缘的间距开火",
-        "attack_modes/0/range_from_edge": "FightParty 近战规则，按双方碰撞边缘的间距开火"
+        "attack_modes/0/range_from_edge": "FightParty 近战规则，按双方碰撞边缘的间距开火",
+        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
       },
       "abilities": [
         "wanttoattackG",
@@ -322,7 +324,8 @@
         "attack_modes/0/range_from_edge": "FightParty 近战规则，按双方碰撞边缘的间距开火",
         "skills/suicide/blast_edge_padding": "FightParty 毒爆虫自爆，从自身碰撞边缘向外扩展技能配置的距离",
         "attack_modes/0/splash": "FightParty 毒爆虫自爆，从自身碰撞边缘向外扩展技能配置的距离",
-        "attack_modes/0/strike_offsets": "FightParty 毒爆虫在贴边攻击开始时立即引爆"
+        "attack_modes/0/strike_offsets": "FightParty 毒爆虫在贴边攻击开始时立即引爆",
+        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
       },
       "abilities": [
         "wanttoattackG",
@@ -358,7 +361,8 @@
         "gas_cost": "UnitData/Hydralisk/CostResource[Vespene] × spawn_count",
         "attack_modes/0/damage": "EffectData/NeedleSpinesDamage/Amount",
         "skills/mobility_burst": "AbilData/HydraliskFrenzynormal → BehaviorData/HydraliskFrenzynormal; ValidatorData/NoEnemiesNearbyWidowRange7",
-        "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定"
+        "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定",
+        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
       },
       "abilities": [
         "wanttoattackGA",
@@ -507,7 +511,8 @@
         "attack_modes/0/damage": "EffectData/Effect_SH_LNLR/Amount",
         "attack_modes/0/interval": "WeaponData/Weapon_LNLR/Period=1.2 减0.28秒出手",
         "attack_modes/0/strike_offsets": "EffectData/Weapon_LNLR/PeriodicPeriodArray",
-        "attack_modes/0/attack_duration": "EffectData/Weapon_LNLR/PeriodicPeriodArray"
+        "attack_modes/0/attack_duration": "EffectData/Weapon_LNLR/PeriodicPeriodArray",
+        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
       },
       "abilities": [
         "wanttoattackG",
@@ -787,7 +792,7 @@
         "attack_modes/0/bonus/light": "EffectData/AdeptDamage/AttributeBonus[Light]",
         "spawn_count": "ShakurasGateway/EnergyMax；GameStrings/Button/Tooltip/ShakurasGateway 部署两名；每名140矿",
         "speed": "Void/UnitData/Adept/Speed（原始游戏秒）",
-        "collision_radius": "Core/UnitData/Radius=0.5",
+        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。原图参考：Core/UnitData/Radius=0.5",
         "armor_type": "Unit/Adept 属性及 ShakurasGateway 中文说明：轻甲",
         "tags": "Unit/Adept 属性及 ShakurasGateway 中文说明：生物",
         "shield_regen": "Void/UnitData/Adept/ShieldRegenRate",
@@ -825,7 +830,7 @@
         "speed": "Swarm/UnitData/HellionTank/Speed=2.25（游戏秒）",
         "energy": "Hellbat、HellionTank 及 Core/CUnit 均未设置能量池，使用 SC2 单位缺省值 0",
         "size": "Swarm/UnitData/HellionTank/Radius=0.625，模型宽高按直径填写",
-        "collision_radius": "Swarm/UnitData/HellionTank/SeparationRadius=0.75",
+        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。原图参考：Swarm/UnitData/HellionTank/SeparationRadius=0.75",
         "armor_type": "GameStrings/Button/Tooltip/DSSupplyDepot1 轻甲",
         "tags": "Swarm/UnitData/HellionTank 的 Mechanical 及 Void/UnitData/HellionTank 的 Biological；GameStrings/DSSupplyDepot1 及 TechAliasArray[4]=1 表示冲击性",
         "attack_modes/0/target_layers": "Hellbat/WeaponArray → HellionTank；HellionTankSearch 的地面目标过滤",
@@ -2709,6 +2714,62 @@
         0.0
       ],
       "source": "FightParty 毒爆虫在贴边攻击开始时立即引爆"
+    },
+    {
+      "id": "rifle",
+      "path": "collision_radius",
+      "before": 0.4,
+      "after": 0.3,
+      "source": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
+    },
+    {
+      "id": "hellbat",
+      "path": "collision_radius",
+      "before": 0.75,
+      "after": 0.5625,
+      "source": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。原图参考：UnitData/HellionBlackOps、HHHellionTank/SeparationRadius=0.75（Hellion本体未覆盖，取图内恶火变体的分离半径）"
+    },
+    {
+      "id": "hellbat_mech",
+      "path": "collision_radius",
+      "before": 0.75,
+      "after": 0.5625,
+      "source": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。原图参考：Swarm/UnitData/HellionTank/SeparationRadius=0.75"
+    },
+    {
+      "id": "zergling",
+      "path": "collision_radius",
+      "before": 0.5,
+      "after": 0.375,
+      "source": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
+    },
+    {
+      "id": "baneling",
+      "path": "collision_radius",
+      "before": 0.5,
+      "after": 0.375,
+      "source": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
+    },
+    {
+      "id": "hydralisk",
+      "path": "collision_radius",
+      "before": 0.5,
+      "after": 0.375,
+      "source": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
+    },
+    {
+      "id": "vanguard",
+      "path": "collision_radius",
+      "before": 0.5,
+      "after": 0.375,
+      "source": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
+    },
+    {
+      "id": "adept",
+      "path": "collision_radius",
+      "before": 0.5,
+      "after": 0.375,
+      "source": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。原图参考：Core/UnitData/Radius=0.5"
     }
   ],
   "unresolved": [
