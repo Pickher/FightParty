@@ -151,7 +151,7 @@ static func _scatter_group(group: Array, center: Vector2, bounds: Rect2, buckets
 			if placements.size()==group.size():return placements
 	return []
 
-static func scatter_placements(members: Array, selected: Array, center: Vector2, bounds: Rect2) -> Dictionary:
+static func scatter_placements(members: Array, selected: Array, center: Vector2, bounds: Rect2, randomize_angles: bool = false) -> Dictionary:
 	if selected.is_empty():return {"placements":[],"error":"请先选择要排布的部队"}
 	if not center.is_finite():return {"placements":[],"error":"排布位置无效"}
 	var moving: Dictionary = {}
@@ -173,8 +173,9 @@ static func scatter_placements(members: Array, selected: Array, center: Vector2,
 		if not moving.has(id):_occupy(buckets[layer],unit.position,unit,id)
 	var placements: Array = []
 	var rng := RandomNumberGenerator.new()
-	# 不消耗战斗随机数；同一手势预览与提交一致。存档和重放仍记录最终坐标。
-	rng.seed=hash([center,moving.keys()])
+	# 招募使用独立随机数；手动布阵的同一手势保持一致。重放直接读取最终坐标。
+	if not randomize_angles:
+		rng.seed=hash([center,moving.keys()])
 	for layer in groups:
 		if not buckets.has(layer):return {"placements":[],"error":"所选部队已不存在，请重新选择"}
 		var radii: Array = groups[layer].keys()
