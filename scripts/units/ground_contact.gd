@@ -5,6 +5,9 @@ const EPS := 0.00005
 const MAX_PUSH_DEPTH := 8
 # 防止把旧阵容重叠、闪现重叠一次变成很大的瞬移。
 const MAX_SHOVE := 1.0
+const DETOUR_PROBE := 2.5
+const DETOUR_SWITCH_AFTER := 4
+const DETOUR_ANGLES := [0.85, 1.22, PI * 0.5, 1.83, 2.09, 2.45, 2.70]
 
 var bodies: Dictionary = {}
 var buckets: Dictionary = {}
@@ -124,11 +127,82 @@ func _push(sim, id: int, start: Vector2, end: Vector2, axis: Vector2, first: Dic
 			_set_point(int(changed), originals[changed])
 	return false
 
-func _walk(sim, id: int, delta: Vector2, spacing_only: bool) -> void:
+# 只在前路发生碰撞后探测局部侧翼，不为所有单位计算全图路径。
+func _free_length(sim, id: int, start: Vector2, direction: Vector2, length: float) -> float:
+	var end: Vector2 = sim.clamp_to_field(start + direction * length)
+	# 边界处不能把被截短或扭曲的移动误算为一条可走的侧路。
+	var available := (end - start).dot(direction)
+	var hit := _first_block(id, start, end)
+	return available * float(hit.get("time", 1.0))
+
+func _begin_detour(sim, id: int, start: Vector2, axis: Vector2) -> Dictionary:
+	var side := Vector2(-axis.y, axis.x)
+	# 平局使用稳定编号分流；不受当前帧的细小坐标变化影响。
+	if side.y < -EPS or (absf(side.y) <= EPS and signf(side.x) != float(bodies[id].forward)):
+		side = -side
+	var left := _free_length(sim, id, start, side, DETOUR_PROBE)
+	var right := _free_length(sim, id, start, -side, DETOUR_PROBE)
+	if right > left + 0.05 or (absf(right - left) <= 0.05 and id % 2 == 0):
+		side = -side
+	return {"axis":axis, "side":side, "blocked":0, "last_angle":0}
+
+func _follow_detour(sim, id: int, start: Vector2, budget: float, route: Dictionary) -> bool:
+	var axis: Vector2 = route.axis
+	var side: Vector2 = route.side
+	# 已经沿墙成功走过的方向先试，避免密集队列每帧重复扫同样的失败角度。
+	var last := int(route.last_angle)
+	for attempt in range(DETOUR_ANGLES.size()):
+		var index := last if attempt == 0 else (attempt - 1 if attempt <= last else attempt)
+		var angle := float(DETOUR_ANGLES[index])
+		var direction := axis * cos(angle) + side * sin(angle)
+		var end: Vector2 = sim.clamp_to_field(start + direction * budget)
+		var advance: Vector2 = end - start
+		if advance.dot(side) < budget * 0.25 or not _first_block(id, start, end).is_empty():
+			continue
+		_set_point(id, end)
+		route.blocked = 0
+		route.last_angle = index if angle <= PI * 0.5 else 0
+		return true
+	route.blocked = int(route.blocked) + 1
+	if int(route.blocked) >= DETOUR_SWITCH_AFTER:
+		route.side = -side
+		route.blocked = 0
+		route.last_angle = 0
+	return false
+
+func _walk(sim, id: int, delta: Vector2, spacing_only: bool, goal, detours: Dictionary) -> void:
 	var body: Dictionary = bodies[id]
 	var start: Vector2 = body.point
 	var end: Vector2 = sim.clamp_to_field(start + delta)
 	var block := _first_block(id, start, end)
+	if goal != null and not spacing_only and not body.massive:
+		var aim: Vector2 = Vector2(goal) - start
+		var axis := aim.normalized()
+		var route: Dictionary = detours.get(id, {})
+		var corridor: float = minf(aim.length(), DETOUR_PROBE)
+		var budget := delta.length()
+		if not route.is_empty() and axis.dot(Vector2(route.axis)) <= 0.25:
+			# 目标转到旁边或身后，不跟随旧路线兜圈。
+			detours.erase(id)
+			route = {}
+		if not route.is_empty():
+			var ahead := _first_block(id, start, sim.clamp_to_field(start + axis * corridor))
+			if ahead.is_empty() or ahead.id == body.target:
+				detours.erase(id)
+				end = sim.clamp_to_field(start + axis * minf(aim.length(), budget))
+				block = _first_block(id, start, end)
+			elif block.is_empty() or block.id != body.target:
+				# 若只看眼前一步，部队会刚侧移又朝目标折回。保持这侧直到前方走廊畅通。
+				_follow_detour(sim, id, start, budget, route)
+				return
+		if not block.is_empty() and block.id != body.target and corridor > EPS:
+			route = _begin_detour(sim, id, start, axis)
+			detours[id] = route
+			if _follow_detour(sim, id, start, budget, route):
+				return
+			_set_point(id, start.lerp(end, float(block.time)))
+			return
+	detours.erase(id)
 	if block.is_empty():
 		_set_point(id, end)
 		return
@@ -155,7 +229,11 @@ func _walk(sim, id: int, delta: Vector2, spacing_only: bool) -> void:
 				return
 	_set_point(id, start.lerp(end, float(block.time)))
 
-func resolve(sim, moves: Dictionary, contacts: Dictionary = {}, spacing: Dictionary = {}) -> void:
+func resolve(sim, moves: Dictionary, contacts: Dictionary = {}, spacing: Dictionary = {},
+		goals: Dictionary = {}, detours: Dictionary = {}) -> void:
+	for id in detours.keys():
+		if not goals.has(id) or not moves.has(id) or sim.teleports.has(id) or spacing.has(id):
+			detours.erase(id)
 	var walkers: Array[int] = []
 	for id in moves:
 		var unit: Dictionary = sim.by_id.get(id, {})
@@ -180,7 +258,7 @@ func resolve(sim, moves: Dictionary, contacts: Dictionary = {}, spacing: Diction
 	walkers.sort()
 	for id in walkers:
 		var original: Vector2 = sim.by_id[id].pos
-		_walk(sim, id, Vector2(moves[id]) - original, spacing.has(id))
+		_walk(sim, id, Vector2(moves[id]) - original, spacing.has(id), goals.get(id), detours)
 	for id in bodies:
 		if sim.teleports.has(id):
 			continue

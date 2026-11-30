@@ -54,7 +54,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_formation_pace","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic"]
+const SECTIONS := ["_formation_pace","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -2863,3 +2863,47 @@ func _massive_traffic() -> void:
 	var region := Rect2(-8,-8,16,16)
 	check(FormationLayout.placement_error(formation_members,[{"cell":1,"member":0,"position":[0,0]}],region)=="", "deployment accepts a small unit directly under Colossus")
 	check(FormationLayout.placement_error(formation_members,[{"cell":2,"member":0,"position":[0,0]}],region)!="", "deployment rejects two overlapping massive units")
+
+
+## 两只巨型并排堵住中路；后排沿一侧持续移出，直到能重新接近原目标。
+func _ground_detour() -> void:
+	for team in range(2):
+		var sim = bare()
+		var forward := Vector2.RIGHT if team == 0 else Vector2.LEFT
+		var start := field(0,0)
+		var walker: Dictionary = sim.spawn_unit(team,"rifle",start)
+		var front: Vector2 = start + forward * 1.6
+		var upper: Dictionary = sim.spawn_unit(team,"ultralisk",front + Vector2.UP * 1.25)
+		var lower: Dictionary = sim.spawn_unit(team,"ultralisk",front + Vector2.DOWN * 1.25)
+		var goal := start + forward * 6.0
+		var goals := {walker.id:goal}
+		var routes: Dictionary = {}
+		var seen := false
+		var released := false
+		var side_sign := 0.0
+		var blend := 0.0
+		for i in range(150):
+			sim._build_buckets()
+			var before: Vector2 = walker.pos
+			var desired := before.move_toward(goal,0.1125)
+			var moves := {walker.id:desired}
+			GroundContact.new().resolve(sim,moves,{}, {}, goals,routes)
+			walker.pos = moves[walker.id]
+			if routes.has(walker.id):
+				seen = true
+				var side: Vector2 = routes[walker.id].side
+				if side_sign == 0.0: side_sign = signf(side.y)
+				blend += (Vector2(walker.pos).y - before.y) * side_sign
+			elif seen:
+				released = true
+			check(not moves.has(upper.id) and not moves.has(lower.id), "detour does not displace blockers")
+			check(before.distance_to(walker.pos)<=0.113, "flanking stays within the original movement budget")
+			var touch: float = sim.body_radius(walker) + sim.body_radius(upper)
+			check(Vector2(walker.pos).distance_to(upper.pos)>=touch-0.0002 and Vector2(walker.pos).distance_to(lower.pos)>=touch-0.0002,
+				"all detour segments respect body collisions")
+			if Vector2(walker.pos).distance_to(goal)<0.01: break
+		check(seen and blend > 2.0 and released and Vector2(walker.pos).distance_to(goal)<0.01,
+			"rear unit holds a side long enough to pass the blocking row and returns to the target")
+		routes[walker.id] = {"side":Vector2.UP}
+		GroundContact.new().resolve(sim,{}, {}, {}, {}, routes)
+		check(routes.is_empty(),"ceasing to walk clears the remembered route")
