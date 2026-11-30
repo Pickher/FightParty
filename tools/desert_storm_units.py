@@ -314,9 +314,10 @@ def apply():
    if uid=='mortar' and mid=='siege_cannon':
     # The map overrides damage and filters. The ordinary cannon's areas and validators
     # are inherited (SC2Mapster/SC2GameData at 6dd323aae4209a01f110719a00b4e8f7a88389bc).
-    area_source='Liberty/EffectData/CrucioShockCannonBlast/AreaArray'
+    area_source='Liberty/EffectData/CrucioShockCannonBlast/AreaArray（原半径 0.4687、0.7812、1.25 格）→ FightParty 平衡调整：三圈半径 ×1.3，各圈保留原伤害倍率'
     validator_source='Void Campaign/EffectData/SiegeTankSiegedVoid → CrucioShockCannonBlast、CrucioShockCannonDirected → Liberty/ValidatorData/TargetRadiusSmall、TargetRadiusLarge'
-    rings=[{'radius':0.4687,'multiplier':1},{'radius':0.7812,'multiplier':0.5},{'radius':1.25,'multiplier':0.25}]
+    base_rings=((0.4687,1),(0.7812,0.5),(1.25,0.25))
+    rings=[{'radius':round(radius*1.3,5),'multiplier':multiplier} for radius,multiplier in base_rings]
     for key in ('splash_multiplier','splash_inner_ratio','splash_inner_multiplier'):
      mode.pop(key,None)
     write(uid,prefix+'splash',rings[-1]['radius'],area_source)

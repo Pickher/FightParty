@@ -497,8 +497,8 @@ func _siege() -> void:
 		sim.step()
 		check(gun.siege_state=="deployed","setup completes after deploy_seconds")
 		var waited := wait_until(sim,func(): return heavy.hp<1000,20)
-		# 轻甲旁兵距落点约 0.94 格，按外圈 25% 计算后再扣护甲。
-		var light_hit := 52.0 * 0.25 - float(sim.catalog.rifle.armor)
+		# 轻甲旁兵距落点约 0.94 格，按中圈 50% 计算后再扣护甲。
+		var light_hit := 52.0 * 0.5 - float(sim.catalog.rifle.armor)
 		check(waited>0 and heavy.hp==1000-sim.expected_damage(siege_weapon,heavy) and is_equal_approx(light.hp,1000-light_hit),"first deployed shot: siege damage + heavy bonus, reduced splash to light")
 		check(friend.hp==1000 and gun.locked_target_id==heavy.id,"splash ignores friends and locks main target")
 		check(sim.expected_damage({"damage":10},gun)==10-float(config.armor_override),"deployed tank uses armor_override")
@@ -561,11 +561,11 @@ func _siege() -> void:
 	ticks(ambush,10)
 	check(not ambush.units.has(fragile),"rifle ambush kills wounded tank before setup")
 
-## 对照原图攻城炮的三圈边界，以及按主目标碰撞半径选择直击或爆炸。
+## 攻城炮的三圈半径比原图扩大 30%，主目标只受直击的体型阈值独立判定。
 func _siege_splash() -> void:
 	var config = bare()
 	var weapon: Dictionary = config.catalog.mortar.skills.deployment.weapon
-	for sample in [[0.4687, 1.0], [0.4688, 0.5], [0.7812, 0.5], [0.7813, 0.25], [1.25, 0.25], [1.2501, 0.0]]:
+	for sample in [[0.60931, 1.0], [0.60932, 0.5], [1.01556, 0.5], [1.01557, 0.25], [1.625, 0.25], [1.62501, 0.0]]:
 		check(WeaponDefinition.splash_damage_multiplier(weapon, sample[0]) == sample[1],
 			"siege splash multiplier at distance %s" % sample[0])
 
@@ -585,10 +585,11 @@ func _siege_splash() -> void:
 			var gun = sim.spawn_unit(0, "mortar", field(0,0))
 			var center := field(10,0)
 			var main = sim.spawn_unit(1, kind, center)
-			var near = sim.spawn_unit(1, "rifle", center + Vector2(0.3,0))
-			var middle = sim.spawn_unit(1, "marauder", center + Vector2(0.6,0))
-			var far = sim.spawn_unit(1, "rifle", center + Vector2(1.0,0))
-			var outside = sim.spawn_unit(1, "rifle", center + Vector2(1.3,0))
+			# 三名旁兵分别站在每圈比原图多覆盖的范围里。
+			var near = sim.spawn_unit(1, "rifle", center + Vector2(0.55,0))
+			var middle = sim.spawn_unit(1, "marauder", center + Vector2(0.9,0))
+			var far = sim.spawn_unit(1, "rifle", center + Vector2(1.45,0))
+			var outside = sim.spawn_unit(1, "rifle", center + Vector2(1.65,0))
 			var ally = sim.spawn_unit(0, "rifle", center + Vector2(0,0.3))
 			var air = sim.spawn_unit(1, "viking", center)
 			gun.locked_target_id = main.id
