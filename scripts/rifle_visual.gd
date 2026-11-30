@@ -11,11 +11,19 @@ const FPS := {"idle":6.0, "move":12.0, "fire":24.0, "death":16.0}
 var clock := 0.0
 var poses: Dictionary = {}
 var corpses: Array = []
+# 只索引本步的表现快照，不能使用已移动/删去死者的模拟器空间桶。
+const IMPACT_CELL := 4.0
+var _event_before: Dictionary = {}
+var _impact_buckets: Dictionary = {}
+var _max_impact_radius := 0.0
 
 func reset() -> void:
 	clock = 0.0
 	poses.clear()
 	corpses.clear()
+	_event_before = {}
+	_impact_buckets.clear()
+	_max_impact_radius = 0.0
 
 func update(delta: float) -> void:
 	clock += delta
@@ -47,12 +55,52 @@ func observe(units: Array, prune_missing: bool = true) -> void:
 func direction(vector: Vector2) -> int:
 	return posmod(roundi(vector.angle() / (PI / 4.0)),8)
 
+## main 在补齐本步新生单位快照后、消费事件前调用一次。快照之后不再变动。
+func prepare_events(before: Dictionary, _units: Array) -> void:
+	_event_before = before
+	_impact_buckets.clear()
+	_max_impact_radius = 0.0
+	for id in before:
+		var unit: Dictionary = before[id]
+		_max_impact_radius = maxf(_max_impact_radius,float(unit.get("body_radius",0.4)))
+		var cell := Vector2i(floori(unit.pos.x/IMPACT_CELL),floori(unit.pos.y/IMPACT_CELL))
+		if not _impact_buckets.has(cell):_impact_buckets[cell]=[]
+		_impact_buckets[cell].append(unit)
+
+func _record_impacts(event_data: Dictionary, before: Dictionary) -> void:
+	var candidates: Array = []
+	var splash := float(event_data.get("splash",0))
+	var radius := maxf(_max_impact_radius,splash)
+	var low := Vector2i(floori((event_data.to.x-radius)/IMPACT_CELL),floori((event_data.to.y-radius)/IMPACT_CELL))
+	var high := Vector2i(floori((event_data.to.x+radius)/IMPACT_CELL),floori((event_data.to.y+radius)/IMPACT_CELL))
+	# 未准备索引的旧调用仍然有效；超大范围改扫快照，避免遍历大量空桶。
+	if not is_same(_event_before,before) or (high.x-low.x+1)*(high.y-low.y+1)>before.size():
+		candidates=before.values()
+	else:
+		for x in range(low.x,high.x+1):
+			for y in range(low.y,high.y+1):
+				var bucket = _impact_buckets.get(Vector2i(x,y))
+				if bucket!=null:candidates.append_array(bucket)
+	var impulse: Vector2 = (event_data.to-event_data.from).normalized()
+	for victim in candidates:
+		var impact_radius: float = maxf(float(victim.get("body_radius",0.4)),splash)
+		if victim.team != event_data.team and victim.pos.distance_to(event_data.to) <= impact_radius and poses.has(victim.id):
+			poses[victim.id]["impact"] = impulse
+
+func _attack_source(event_data: Dictionary, before: Dictionary) -> Dictionary:
+	if event_data.has("source_id"):
+		var unit: Dictionary = before.get(int(event_data.source_id),{})
+		if not unit.is_empty() and unit.kind == "rifle" and unit.team == event_data.team and poses.has(unit.id):return unit
+		return {}
+	# 旧战报按近似位置匹配，保留快照插入顺序及同位单位的选择规则。
+	for id in before:
+		var unit: Dictionary = before[id]
+		if unit.kind == "rifle" and unit.team == event_data.team and unit.pos.is_equal_approx(event_data.from) and poses.has(unit.id):return unit
+	return {}
+
 func event(event_data: Dictionary, before: Dictionary, _units: Array, revealed: bool) -> void:
 	if event_data.type == "attack":
-		for victim in before.values():
-			var impact_radius: float = maxf(float(victim.get("body_radius",0.4)),float(event_data.get("splash",0)))
-			if victim.team != event_data.team and victim.pos.distance_to(event_data.to) <= impact_radius and poses.has(victim.id):
-				poses[victim.id]["impact"] = (event_data.to-event_data.from).normalized()
+		_record_impacts(event_data,before)
 	if event_data.type == "death" and before.has(event_data.id):
 		var unit: Dictionary = before[event_data.id]
 		if unit.team != 0 and not revealed:
@@ -62,17 +110,14 @@ func event(event_data: Dictionary, before: Dictionary, _units: Array, revealed: 
 		var impulse: Vector2 = pose.get("impact",-Vector2.from_angle(facing*PI/4.0))
 		corpses.append({"pos":event_data.pos,"direction":poses.get(unit.id,{}).get("direction",0 if unit.team == 0 else 4),"at":clock,"impulse":impulse})
 	if event_data.type == "attack" and event_data.kind == "rifle":
-		# 分段弹道带source_id，兼容旧事件的位置匹配。
-		for unit in before.values():
-			var matches_source: bool = int(event_data.source_id)==int(unit.id) if event_data.has("source_id") else unit.pos.is_equal_approx(event_data.from)
-			if unit.kind == "rifle" and unit.team == event_data.team and matches_source and poses.has(unit.id):
-				var pose: Dictionary = poses[unit.id]
-				pose.direction = direction(event_data.to - event_data.from)
-				pose.fire_at = clock
-				if pose.state != "fire":
-					pose.since = clock
-				pose.state = "fire"
-				break
+		var unit := _attack_source(event_data,before)
+		if not unit.is_empty():
+			var pose: Dictionary = poses[unit.id]
+			pose.direction = direction(event_data.to - event_data.from)
+			pose.fire_at = clock
+			if pose.state != "fire":
+				pose.since = clock
+			pose.state = "fire"
 
 func draw_frame(canvas: CanvasItem, point: Vector2, state: String, facing: int, age: float, size := 66.0) -> void:
 	var frame := int(maxf(0,age) * float(FPS[state]))

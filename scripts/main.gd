@@ -440,6 +440,8 @@ func advance_tick() -> void:
 			var flame: Dictionary = tick_events[index].duplicate()
 			flame.hellion_source = hellion_segments[index]
 			tick_events[index] = flame
+	# 每步一次建立步初快照索引，攻击事件仅检查附近的特战队员。
+	rifle_visual.prepare_events(rifle_before, sim.units)
 	var shop_due := false
 	var journal_due := false
 	for event in tick_events:

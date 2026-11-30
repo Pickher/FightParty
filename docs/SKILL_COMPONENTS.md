@@ -12,6 +12,8 @@
 
 组件实例存在 SkillSystem.instances 中，不直接塞入单位字典。单位的 `skill_states[技能键]` 是状态的深拷贝，可供画面和快照读取。少量旧字段（例如 siege_state、blink_ready_tick、yamato_target）通过显式 view_fields 白名单投影到单位字典，以兼容当前界面；这些是显示副本，不能用修改它们的方式修改技能的真实状态。状态中某个字段被删除时，其旧投影也会清除。
 
+完整 `skill_states` 在出生、死亡和每步末发布，显式调用 `SkillSystem.publish(unit)` 也会立即生成完整快照。普通步内阶段仅在原来的时点同步 `view_fields`，避免反复深拷贝整份状态；因此步内 `skill_states` 可能仍是上次完整发布的值。技能逻辑应读取组件 `state`，跨单位的即时状态使用已发布的平面字段，例如哨兵是否已开启护盾。`sim.step()` 返回后，存活单位的完整快照与组件状态一致；嵌套容器仍然独立，修改外部快照不会改动战斗状态。
+
 编辑 units.json 的参数后重启/新建对局，新实例就会使用新值。运行时可通过 `sim.skill_system.get_component(unit, "blink")` 取得具体实例；调整实例 config 只影响该实例，带缓存的武器组件应重新建局而不是绕过生命周期热改参数。
 
 ## 复用示例

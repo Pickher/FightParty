@@ -64,12 +64,18 @@ func attach(sim, unit: Dictionary) -> void:
 	publish(unit)
 
 func components(unit: Dictionary) -> Array: return instances.get(int(unit.get("id",0)),[])
+## 对外的完整快照：出生、死亡、步末与显式调用时生成，容器不引用组件内部状态。
 func publish(unit: Dictionary) -> void:
 	var snapshots: Dictionary = {}
 	for component in components(unit):
 		component.publish()
 		snapshots[component.id]=component.snapshot()
 	unit.skill_states=snapshots
+
+## 步内只同步逻辑/画面读取的平面字段，避免每个阶段重复深拷贝完整技能状态。
+## 光环、架设等字段会被同一步的后续逻辑读取，仍须在原调用位置立即发布。
+func _publish_view(unit: Dictionary) -> void:
+	for component in components(unit):component.publish()
 
 func prune(sim, units: Array) -> void:
 	var alive: Dictionary = {}
@@ -84,7 +90,7 @@ func frame(ctx: Dictionary) -> void:
 	ctx.aura_damage={}
 	for unit in ctx.sim.units:
 		for component in components(unit):component.on_frame(ctx)
-		publish(unit)
+		_publish_view(unit)
 	for value in ctx.aura_damage.values():
 		ctx.sim.queue_hit(ctx.hits,value.victim,float(value.rate)*float(ctx.dt),false,true)
 		ctx.sim.damage_done[int(value.team)]+=float(value.rate)*float(ctx.dt)
@@ -92,19 +98,19 @@ func frame(ctx: Dictionary) -> void:
 func before_target(ctx: Dictionary) -> bool:
 	for component in components(ctx.unit):
 		if component.before_target(ctx):
-			publish(ctx.unit)
+			_publish_view(ctx.unit)
 			return true
-	publish(ctx.unit)
+	_publish_view(ctx.unit)
 	return false
 
 ## 在武器选择前修正目标，空地武器会依据最终目标切换。
 func select_target(sim, unit: Dictionary, target: Dictionary) -> Dictionary:
 	for component in components(unit):target=component.select_target(sim,target)
-	publish(unit)
+	_publish_view(unit)
 	return target
 func after_action(ctx: Dictionary) -> void:
 	for component in components(ctx.unit):component.after_action(ctx)
-	publish(ctx.unit)
+	_publish_view(ctx.unit)
 func moves_while_attacking(unit: Dictionary) -> bool:
 	for component in components(unit):
 		if component.moves_while_attacking():return true
@@ -112,26 +118,26 @@ func moves_while_attacking(unit: Dictionary) -> bool:
 
 func on_target(ctx: Dictionary) -> void:
 	for component in components(ctx.unit):component.on_target(ctx)
-	publish(ctx.unit)
+	_publish_view(ctx.unit)
 func before_action(ctx: Dictionary) -> void:
 	for component in components(ctx.unit):
 		component.before_action(ctx)
 		if ctx.handled:break
-	publish(ctx.unit)
+	_publish_view(ctx.unit)
 func attack(ctx: Dictionary) -> bool:
 	for component in components(ctx.unit):
 		if component.on_attack(ctx):
-			publish(ctx.unit)
+			_publish_view(ctx.unit)
 			return true
 	return false
 func after_attack(ctx: Dictionary) -> void:
 	for component in components(ctx.unit):component.after_attack(ctx)
-	publish(ctx.unit)
+	_publish_view(ctx.unit)
 
 func hit(sim, unit: Dictionary, victim: Dictionary, hits: Dictionary, slows = null, weapon: Dictionary = {}) -> void:
 	var ctx := {"sim":sim,"unit":unit,"victim":victim,"hits":hits,"pending_slows":incoming_slows if slows==null else slows,"weapon":weapon}
 	for component in components(unit):component.on_hit(ctx)
-	publish(unit)
+	_publish_view(unit)
 
 ## 传播攻击带配置快照；不把组件对象塞进世界快照或投射物。
 func impact_configs(unit: Dictionary) -> Dictionary:
@@ -154,11 +160,11 @@ func death(ctx: Dictionary) -> void:
 	publish(ctx.dead)
 func survived(ctx: Dictionary) -> void:
 	for component in components(ctx.unit):component.on_survived(ctx)
-	publish(ctx.unit)
+	_publish_view(ctx.unit)
 func absorb(sim, unit: Dictionary, value: float) -> float:
 	var ctx := {"sim":sim,"unit":unit}
 	for component in components(unit):value=component.absorb(ctx,value)
-	publish(unit)
+	_publish_view(unit)
 	return value
 
 func weapon(sim, unit: Dictionary) -> Dictionary:
@@ -205,7 +211,7 @@ func attack_count(sim, unit: Dictionary, active_weapon: Dictionary = {}) -> int:
 func damage_multiplier(ctx: Dictionary) -> float:
 	var value := 1.0
 	for component in components(ctx.unit):value*=component.damage_multiplier(ctx)
-	publish(ctx.unit)
+	_publish_view(ctx.unit)
 	return value
 
 func contributes_damage(unit: Dictionary) -> bool:

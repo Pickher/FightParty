@@ -49,9 +49,10 @@ func shield_armor_bonus(_sim) -> float: return 0.0
 
 ## 兼容当前画面读取的平面字段；逻辑状态以组件 state 为准，投影为深拷贝。
 func publish() -> void:
+	if view_fields.is_empty() and published_keys.is_empty():return
 	for key in published_keys:
 		if not state.has(key):owner.erase(key)
-	published_keys=[]
+	published_keys.clear()
 	for key in view_fields:
 		if state.has(key):
 			var value = state[key]

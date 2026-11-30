@@ -31,12 +31,15 @@ Godot 请用**控制台版** exe，否则看不到输出。也可以先设置环
 | --- | --- | --- |
 | `import` | `--editor --import --quit` 导入资源、解析全部脚本 | 无脚本错误 |
 | `test_sim` | `tests/test_sim.gd` 规则模拟测试 | `RESULT N checks, 0 failures` |
+| `visual_events` | 事件索引与原全扫描的动画结果等价、边界和死亡表现 | 0 失败 |
+| `skill_snapshots` | 技能即时字段、步末快照、嵌套容器隔离 | 0 失败 |
 | `unit_editor` | `tests/test_unit_editor.gd` 兵种卡片、翻页与简介 | `Unit editor failures: 0` |
 | `ui_smoke` | `tests/ui_smoke.gd` 真实主场景程序化操作与完整对局 | `UI SMOKE: PASS` |
 | `replay` | `tests/replay.gd` 重放 ui_smoke 刚写出的战报 | `REPLAY: PASS` |
 | `importer` | `python -m unittest discover -s tests -p 'test_*.py'` Excel 导入器测试 | `OK` |
 | `unit_table` | `python tools/unit_table.py --check` 兵种总表与数据同步 | 一致 |
 | `crowd_perf`（`-Perf`） | 满兵营纯模拟基准，默认 3 波 | 只输出数据 |
+| `presentation_perf`（`-Perf`） | 100/300/600 名特战队员，分别计时模拟与特战队员动画 CPU 工作 | 只输出数据 |
 | `render_perf`（`-Perf`） | 打开渲染窗口采样 10 秒帧率 | 只输出数据 |
 
 注意：`ui_smoke` 会覆盖本机 `user://` 下的最近阵容（`settings.cfg`）与战报（`last_match.json`）；需要保留时先备份。Windows 的 `user://` 通常在 `%APPDATA%\Godot\app_userdata\FightParty`。`check.ps1` 尚未在 Windows 上实际运行过，首次使用若有问题请反馈。
@@ -46,10 +49,13 @@ Godot 请用**控制台版** exe，否则看不到输出。也可以先设置环
 ```bash
 godot --headless --path . --editor --import --quit
 godot --headless --path . --script res://tests/test_sim.gd
+godot --headless --path . --script res://tests/test_visual_events.gd
+godot --headless --path . --script res://tests/test_skill_snapshots.gd
 godot --headless --path . --script res://tests/test_unit_editor.gd
 godot --headless --path . --script res://tests/ui_smoke.gd -- --capture=/tmp/fightparty.png
 godot --headless --path . --script res://tests/replay.gd -- /path/to/last_match.json
 godot --headless --path . --script res://tests/crowd_perf.gd -- --waves=3
+godot --headless --path . --script res://tests/presentation_perf.gd -- --kind=rifle --count=600
 godot --path . --script res://tests/render_perf.gd
 python tools/import_units.py --check
 python tools/unit_table.py --check
@@ -59,6 +65,7 @@ python tools/unit_table.py --check
 - `ui_smoke.gd`：通过真实主场景验证开局设置与自定义值、种族选择与商店过滤、多兵种放置/移动/删除与翻页、暂停与后台通知、首次交战公开、已出场单位取消确认与不退款、点选建塔、完整对局（缩短为 3 波）、结算与重开、按种族保存兵营；有显示服务时输出截图，无界面时跳过截图。它用程序调用界面动作，不代替实机触摸验证。
 - `replay.gd` 默认读取最近一局战报；规则版本不一致或未完成的日志会拒绝。
 - `render_perf.gd` 需要真实显示环境才能代表画面帧率；headless 下的数字只说明脚本能运行。
+- `presentation_perf.gd` 使用正常地图坐标和高血量固定兵数，预热 60 步、采样 120 步，报告平均/P95/最大耗时；包含模拟与特战队员的快照、索引、动画事件，排除共享 3D 层、通用特效、实际绘图、电脑购买和存档。支持 `--kind=marauder` 等兵种对照，以及 `--warmup=N --samples=N`。这些毫秒数不能换算成实际画面 FPS。
 
 ## 修改兵种数值后
 
