@@ -444,6 +444,38 @@ func spawn() -> bool:
 	actor = host.tanks.entries[tank.id].actor
 	return true
 
+func check_crowded_view() -> void:
+	game.fog = false
+	var limit: int = host.tanks.MAX_LIVE
+	for index in range(limit + 2):
+		var pos := Vector2(4 + (index % 6) * 4, 4 + floori(index / 6.0) * 4)
+		var unit := {"id": 100 + index, "kind": "mortar", "team": index % 2, "hp": 175,
+				"pos": pos, "prev": pos, "siege_state": "mobile", "siege_until_tick": 0}
+		game.sim.units.append(unit)
+		game.sim.by_id[unit.id] = unit
+	var mobile: Dictionary = game.sim.units[limit]
+	var deployed: Dictionary = game.sim.units[limit + 1]
+	mobile.prev = mobile.pos - Vector2.DOWN * 0.1
+	deployed.siege_state = "deployed"
+	host.events([], host.before_tick())
+	frames()
+	check(host.tanks.entries.size() == limit and host.has_model(100) and host.has_model(101),
+			"Both teams should share the live tank rig budget")
+	check(not host.has_model(mobile.id) and not host.has_model(deployed.id),
+			"Overflow tanks should not allocate additional 3D actors")
+	var alpha: float = game.accumulator / DT
+	check(host.tanks.fallback_region(mobile, game, alpha) == Rect2(256, 0, 128, 128),
+			"A southbound mobile tank should use the south-facing mobile frame")
+	check(host.tanks.fallback_region(deployed, game, alpha) == Rect2(512, 512, 128, 128),
+			"A west-facing deployed tank should use the west-facing siege frame")
+	game.fog = true
+	frames()
+	check(not host.has_model(101) and not host.has_model(deployed.id) and host.has_model(mobile.id),
+			"Concealing the opposing team should release slots for visible overflow tanks")
+	game.sim.units.clear()
+	game.sim.by_id.clear()
+	frames()
+
 func run() -> void:
 	game.sim.catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/units.json")).units
 	host.game = game
@@ -478,6 +510,7 @@ func run() -> void:
 			check(actor.deployment_progress > 0.1 and actor.deployment_progress < 0.9, "The interrupted tank should retain its articulated pose before destruction")
 			check_wreck("mid-packing")
 		check(host.viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "An empty battlefield should release the shared render target")
+		check_crowded_view()
 	host.reset()
 	host.free()
 	if failures == 0:

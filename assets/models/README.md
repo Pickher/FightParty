@@ -40,6 +40,8 @@
 
 动画读取战斗已有的 `siege_state` 及结束时刻。完整架起用时 1.5 秒，收回用时 1 秒。架起中途失去目标时，各个关节从当时的位置沿原路径收回。
 
+镜头附近双方合用 16 个完整坦克模型名额。超出名额的坦克使用同一模型预渲染的八方向图集，按当前架设进度显示机动、展开和架起姿态。修改模型、涂装或部署动作后，在项目根目录运行 `godot --path . --script res://tools/art/bake_tank_atlas.gd` 重新生成图集。[战场图集](../units/mortar/battle_atlas.png)
+
 在 Godot 中打开[坦克动作预览](../../scenes/art/tank_actions.tscn)，按 F6 可原速或半速播放，也可暂停后切换观察角度。在项目根目录运行 `python tools/art/build_tank_rig.py`，可从两份源模型重建分件、转轴、炮口和履带路径。脚本使用 Python 3、NumPy 和 SciPy。
 
 ## 招募肖像
