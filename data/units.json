@@ -1,5 +1,5 @@
 {
- "version": "0.13.17",
+ "version": "0.13.18",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -867,7 +867,7 @@
      "interval": 3.0,
      "windup": 0,
      "backswing": 0,
-     "splash": 1.25,
+     "splash": 1.625,
      "target_layers": [
       "ground"
      ],
@@ -885,15 +885,15 @@
      },
      "splash_rings": [
       {
-       "radius": 0.4687,
+       "radius": 0.60931,
        "multiplier": 1
       },
       {
-       "radius": 0.7812,
+       "radius": 1.01556,
        "multiplier": 0.5
       },
       {
-       "radius": 1.25,
+       "radius": 1.625,
        "multiplier": 0.25
       }
      ],

@@ -71,7 +71,7 @@
 
 普通架设炮的主目标承受一次全额伤害。原图在继承的效果中排除主目标，次目标只取敌方地面目标。主目标碰撞半径严格小于 1.25 格时触发三圈溅射。半径恰为 1.25 格的雷兽和人族地堡只触发直击，半径 1.15 格的雷神仍会让周围单位吃到溅射。[沙漠风暴溅射](../reference/desert-storm/Base.SC2Data/GameData/EffectData.xml#L3274) · [直击伤害](../reference/desert-storm/Base.SC2Data/GameData/EffectData.xml#L3859) · [虚空之遗效果选择](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/campaigns/void.sc2campaign/base.sc2data/GameData/EffectData.xml#L17854) · [半径判定](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/liberty.sc2mod/base.sc2data/GameData/ValidatorData.xml#L824)
 
-FightParty 按爆心到次目标中心的距离取第一条覆盖该距离的分圈，半径依次为 0.4687、0.7812、1.25 格，倍率依次为 100%、50%、25%。每个次目标按自身甲型计算加成，乘上分圈倍率后再结算自身防御。原图目录给出了分圈数值，未明确底层引擎对次目标碰撞边缘的取样方式。[继承的原版分圈](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/liberty.sc2mod/base.sc2data/GameData/EffectData.xml#L1668)
+原图内、中、外圈半径依次为 0.4687、0.7812、1.25 格。FightParty 从 0.13.18 起将各圈半径乘以 1.3，分别为 0.60931、1.01556、1.625 格。按爆心到次目标中心的距离选取覆盖该点的最内圈，依次造成 100%、50%、25% 伤害。每个次目标按自身甲型计算加成，乘上分圈倍率后再结算自身防御。原图目录给出了分圈数值，未明确底层引擎对次目标碰撞边缘的取样方式。[继承的原版分圈](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/liberty.sc2mod/base.sc2data/GameData/EffectData.xml#L1668)
 
 ## 射速口径
 
