@@ -1,5 +1,5 @@
 {
- "version": "0.13.14",
+ "version": "0.13.15",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -1700,7 +1700,10 @@
       "type": "projectile",
       "tracking": true,
       "flight": "contact"
-     }
+     },
+     "strike_offsets": [
+      0.0
+     ]
     }
    ],
    "gas_cost": 0,

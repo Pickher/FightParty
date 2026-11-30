@@ -2677,8 +2677,43 @@ func _medivac_patient_priority() -> void:
 	check(primary.hp > 33 and rifle.hp > 20 and other_hellbat.hp == 45, "primary prefers lowest life fraction, secondary prefers lowest current life and biological-mechanical units qualify")
 
 
+## 爆虫从射程外自行接敌，最后一步应停在目标边缘，途中遇到友军仍要绕行。
+func _baneling_approach() -> void:
+	var start := field(0,0)
+	for team in range(2):
+		var forward := Vector2.RIGHT if team == 0 else Vector2.LEFT
+		for blocked in [false, true]:
+			var sim = bare()
+			tune(sim, "dummy", {"speed":0, "damage":0})
+			var bomb: Dictionary = sim.spawn_unit(team, "baneling", start)
+			var heading := forward if blocked else (forward + Vector2.DOWN * 0.75).normalized()
+			var enemy: Dictionary = sim.spawn_unit(1-team, "dummy", start + heading * 1.43)
+			var blocker: Dictionary = {}
+			if blocked:
+				blocker = sim.spawn_unit(team, "dummy", start + forward * 0.5 + Vector2.DOWN * 0.9)
+			var detonated := wait_until(sim, func(): return not sim.units.has(bomb), 24)
+			var label := " (team %s, blocked %s)" % [team, blocked]
+			check(detonated > 0 and enemy.hp == DUMMY.hp - 52, "approaching Baneling reaches its target and explodes once" + label)
+			var touch: float = sim.body_radius(bomb) + sim.body_radius(enemy)
+			check(absf(bomb.pos.distance_to(enemy.pos) - touch) < 0.001, "Baneling detonates at the collision boundary" + label)
+			if blocked:
+				check(blocker.hp == DUMMY.hp and bomb.pos.distance_to(blocker.pos) >= touch - 0.001,
+					"Baneling goes around the friendly blocker without clipping or damaging it" + label)
+
+	# 大目标已贴边，小目标圆心更近但尚在触发圈外。必须在本步接触时引爆。
+	var mixed = bare()
+	tune(mixed, "dummy", {"collision_radius":1.25, "speed":0, "damage":0})
+	tune(mixed, "rifle", {"speed":0, "damage":0, "skills":{}})
+	var bomb: Dictionary = mixed.spawn_unit(0, "baneling", start)
+	var large: Dictionary = mixed.spawn_unit(1, "dummy", start + Vector2.RIGHT * 1.75)
+	var small: Dictionary = mixed.spawn_unit(1, "rifle", start + Vector2.UP * 1.55)
+	mixed.step()
+	check(not mixed.units.has(bomb) and large.hp == DUMMY.hp - 52, "touching a larger enemy detonates immediately despite a closer enemy center")
+	check(small.hp == mixed.catalog.rifle.hp, "the smaller enemy outside the blast remains unharmed")
+
 ## 同样基于碰撞半径的三类命中：贴身、圆形爆炸、带次目标倍率的正面顺劈。
 func _zerg_contact_and_splash() -> void:
+	_baneling_approach()
 	var center := field(0,0)
 	var hp := float(DUMMY.hp)
 	for kind in ["zergling","broodling"]:
