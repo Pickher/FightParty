@@ -424,6 +424,7 @@ def apply():
    if mode['id'] in CONTACT_MODE_IDS:
     for key in ('range','range_from_edge'):entry['fields'][prefix+key]=EDGE_RANGE_SOURCE
    if mode['id']=='volatile_burst':
+    write(uid,prefix+'strike_offsets',mode.get('strike_offsets',[0.0]),'FightParty 毒爆虫在贴边攻击开始时立即引爆')
     entry['fields']['skills/suicide/blast_edge_padding']=BLAST_SOURCE
     entry['fields'][prefix+'splash']=BLAST_SOURCE
    if mode['id']=='kaiser_blades':

@@ -8,6 +8,13 @@ func _blast_radius(sim, unit: Dictionary, stats: Dictionary) -> float:
 
 func _init() -> void: priority=50
 
+func has_target_priority() -> bool: return true
+
+func target_priority(sim, victim: Dictionary) -> int:
+	# 大单位可能已经贴身，即使另一名小单位的圆心更近。能引爆时优先引爆。
+	var reach: float = sim.attack_reach(owner, victim, sim._weapon_stats(owner))
+	return 2 if owner.pos.distance_to(victim.pos) <= reach else 1
+
 func on_attack(ctx: Dictionary) -> bool:
 	var sim = ctx.sim
 	var unit: Dictionary = owner

@@ -132,11 +132,12 @@ func _walk(sim, id: int, delta: Vector2, spacing_only: bool) -> void:
 	if block.is_empty():
 		_set_point(id, end)
 		return
-	var axis := delta.normalized()
-	if not spacing_only and body.massive and body.kind != "colossus" and _push(sim, id, start, end, axis, block):
-		return
-	if spacing_only:
+	# 追击时先走到目标的接触点。只有遇到其他挡路者才需要挤推或绕行。
+	if spacing_only or block.id == body.target:
 		_set_point(id, start.lerp(end, float(block.time)))
+		return
+	var axis := delta.normalized()
+	if body.massive and body.kind != "colossus" and _push(sim, id, start, end, axis, block):
 		return
 	# 普通行走不移动挡路者。尝试朝挡路者的外侧滑动，不足时停在接触边缘。
 	var side := Vector2(-axis.y, axis.x)

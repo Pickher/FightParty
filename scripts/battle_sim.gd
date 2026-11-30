@@ -840,7 +840,6 @@ func discovery_range(unit: Dictionary, weapon: Dictionary) -> float:
 ## 开火后优先保持目标，直到其死亡、撤离或离开攻击范围；0 表示尚未锁定。同距时以稳定 ID 决定。
 func _target(unit: Dictionary) -> Dictionary:
 	var weapon := _search_stats(unit)
-	var reach := float(weapon.range)
 	var radius := discovery_range(unit,weapon)
 	var locked = by_id.get(unit.locked_target_id)
 	if locked != null and locked.team != unit.team and locked.hp > 0 and _can_hit_unit(unit,locked,weapon):
@@ -852,12 +851,11 @@ func _target(unit: Dictionary) -> Dictionary:
 		var priority_distance := INF
 		var priority_weight := -1
 		for other in nearby_team(unit.pos,radius,1-int(unit.team)):
-			if other.hp<=0 or skill_system.target_priority(self,unit,other)<=0 or not _can_hit_unit(unit,other,weapon):
+			if other.hp <= 0 or not _can_hit_unit(unit,other,weapon):
 				continue
-			if other.id == unit.locked_target_id and unit.pos.distance_to(other.pos)<=reach:
-				return other
-			var candidate_distance: float = unit.pos.distance_to(other.pos)
 			var weight: int = skill_system.target_priority(self,unit,other)
+			if weight <= 0: continue
+			var candidate_distance: float = unit.pos.distance_to(other.pos)
 			if weight>priority_weight or (weight==priority_weight and (candidate_distance<priority_distance or (is_equal_approx(candidate_distance,priority_distance) and int(other.id)<int(priority.get("id",2147483647))))):
 				priority=other
 				priority_distance=candidate_distance
@@ -1226,8 +1224,10 @@ func step() -> Array:
 			# limit_length 限制方向长度，避免加上避让向量后跑得更快；clampf 把位置留在场内。
 			var velocity: Vector2 = (direction + separation * 0.65).limit_length(1.0) * _march_speed(unit)
 			moves[unit.id] = clamp_to_field(unit.pos + velocity * dt)
-			if not target.is_empty() and target.team == enemy and reach > 0.0 and reach < body_radius(unit) + body_radius(target):
-				approach_contacts[unit.id] = [int(target.id), reach]
+			if not target.is_empty() and target.team == enemy and reach > 0.0:
+				var edge_contact: bool = bool(stats.range_from_edge) and stats.delivery.get("flight") == "contact"
+				if edge_contact or reach < body_radius(unit) + body_radius(target):
+					approach_contacts[unit.id] = [int(target.id), reach]
 		skill_system.after_action(ctx)
 	GroundContact.new().resolve(self, moves, approach_contacts, spacing_only)
 	# 空间桶保存步初位置；瞬发范围武器和弹体还需搜索可能在步内移进范围的单位。

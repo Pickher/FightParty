@@ -368,6 +368,8 @@ def export_workbook(source=ROOT/'data/units.json', destination=DEFAULT_WORKBOOK)
                 if context == 'medivac_healing': context = '双束医疗'
                 field = p[-2] if p[-1].isdigit() and p[-2] in ('weapon_modes','exclude_tags') else p[-1]
                 label=context+' · '+PARAM_LABELS.get(field,LABELS.get(field,field))
+                if len(p) >= 2 and p[-2] == 'strike_offsets':
+                    label = f'{context} · 第{int(p[-1])+1}段出手时刻（秒）'
                 if len(p) >= 3 and p[-3] == 'splash_rings':
                     ring_field = {'radius':'半径（格）', 'multiplier':'伤害倍率'}.get(field, field)
                     label = f'{context} · 溅射第{int(p[-2])+1}圈{ring_field}'

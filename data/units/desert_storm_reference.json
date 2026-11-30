@@ -1,5 +1,5 @@
 {
-  "version": "0.13.14",
+  "version": "0.13.15",
   "source": "reference/desert-storm",
   "policy": "仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数和生命值沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。",
   "units": {
@@ -321,7 +321,8 @@
         "attack_modes/0/range": "FightParty 近战规则，按双方碰撞边缘的间距开火",
         "attack_modes/0/range_from_edge": "FightParty 近战规则，按双方碰撞边缘的间距开火",
         "skills/suicide/blast_edge_padding": "FightParty 毒爆虫自爆，从自身碰撞边缘向外扩展技能配置的距离",
-        "attack_modes/0/splash": "FightParty 毒爆虫自爆，从自身碰撞边缘向外扩展技能配置的距离"
+        "attack_modes/0/splash": "FightParty 毒爆虫自爆，从自身碰撞边缘向外扩展技能配置的距离",
+        "attack_modes/0/strike_offsets": "FightParty 毒爆虫在贴边攻击开始时立即引爆"
       },
       "abilities": [
         "wanttoattackG",
@@ -2699,6 +2700,15 @@
       "before": "移动单体射程7；架设射程13，溅射内圈60%、外圈30%",
       "after": "架设后三圈溅射，主目标半径达1.25格时只直击",
       "source": "Void Campaign/EffectData/SiegeTankSiegedVoid → CrucioShockCannonBlast、CrucioShockCannonDirected → Liberty/ValidatorData/TargetRadiusSmall、TargetRadiusLarge"
+    },
+    {
+      "id": "baneling",
+      "path": "attack_modes/0/strike_offsets",
+      "before": null,
+      "after": [
+        0.0
+      ],
+      "source": "FightParty 毒爆虫在贴边攻击开始时立即引爆"
     }
   ],
   "unresolved": [
