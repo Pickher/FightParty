@@ -297,8 +297,7 @@ func refund_resources(team: int, cell: int) -> Dictionary:
 	if index<0 or bool(formations[team][index].deployed):return {"minerals":0,"gas":0,"cores":0}
 	return unit_price(str(formations[team][index].kind))
 
-## 在空格购买一名永久单位，立即扣矿。
-func buy(team: int, kind: String, cell: int) -> String:
+func _purchase_error(team: int, kind: String, cell: int) -> String:
 	var error := _editable(team)
 	if error.is_empty():
 		error = kind_error(team, kind)
@@ -308,11 +307,45 @@ func buy(team: int, kind: String, cell: int) -> String:
 		error = "该格已有单位"
 	if error.is_empty():
 		error = resource_error(unit_price(kind),wallet(team))
-	if error.is_empty():
-		change_wallet(team,unit_price(kind),-1)
-		formations[team].append({"kind":kind,"cell":cell,"deployed":false})
-		_log(team, {"type":"buy","kind":kind,"cell":cell})
 	return error
+
+func _commit_buy(team: int, kind: String, cell: int) -> void:
+	change_wallet(team,unit_price(kind),-1)
+	formations[team].append({"kind":kind,"cell":cell,"deployed":false})
+	_log(team, {"type":"buy","kind":kind,"cell":cell})
+
+## 格阵管理与电脑指定格位购买。
+func buy(team: int, kind: String, cell: int) -> String:
+	var error := _purchase_error(team,kind,cell)
+	if error.is_empty():
+		_commit_buy(team,kind,cell)
+	return error
+
+## 招募面板的 cell 只标识购买组。先给整组找齐空位，再扣款并记录实际坐标。
+func recruit(team: int, kind: String, cell: int) -> String:
+	var error := _purchase_error(team,kind,cell)
+	if not error.is_empty():return error
+	var existing := deployment_members(team)
+	var recruits := _formation_members([{"kind":kind,"cell":cell}])
+	var members := existing + recruits
+	var bounds := deployment_bounds()
+	var plan := FormationLayout.scatter_placements(members,recruits,bounds.get_center(),bounds,true)
+	if not str(plan.error).is_empty():return "部署区没有足够空位容纳这一组，请先调整队形。"
+
+	# 旧格阵的坐标取决于已用列。先固定这些成员，避免新增一列时移动旧阵容。
+	var implicit_cells := {}
+	for slot in formations[team]:
+		if not slot.has("member_positions"):implicit_cells[int(slot.cell)]=true
+	if not implicit_cells.is_empty():
+		var anchors := []
+		for unit in existing:
+			if implicit_cells.has(int(unit.cell)):
+				anchors.append({"cell":unit.cell,"member":unit.member,"position":[unit.position.x,unit.position.y]})
+		error = arrange_members(team,anchors)
+		if not error.is_empty():return error
+	_commit_buy(team,kind,cell)
+	_write_member_positions(team,members,plan.placements,"arrange_members")
+	return ""
 
 ## 取消某格单位：只影响之后的波次，战场上已有的单位不受影响。
 func sell(team: int, cell: int) -> String:
@@ -367,19 +400,22 @@ func deployment_bounds() -> Rect2:
 ## 只读展开购买组，旧格位的默认位置与 _spawn_wave 一致，不改变价格、数量或出场标记。
 func deployment_members(team: int) -> Array:
 	if team<0 or team>1:return []
+	return _formation_members(formations[team])
+
+func _formation_members(formation: Array) -> Array:
 	var result: Array = []
 	var layout: Dictionary = rules.layout
 	var origin := Vector2(float(layout.spawn_x),float(layout.spawn_y))
 	var first_col := int(rules.columns)-1
 	var last_col := 0
-	for slot in formations[team]:
+	for slot in formation:
 		var column := int(slot.cell)%int(rules.columns)
 		first_col=mini(first_col,column)
 		last_col=maxi(last_col,column)
 	var center_col := float(first_col+last_col)*0.5
 	var column_spacing := minf(float(layout.spawn_column_spacing),float(layout.spawn_width)/maxi(1,last_col-first_col))
 	var row_spacing := float(layout.spawn_height)/maxi(1,int(rules.rows)-1)
-	for slot in formations[team]:
+	for slot in formation:
 		var stats: Dictionary = catalog[slot.kind]
 		var count := maxi(1,int(stats.get("spawn_count",1)))
 		var pack_columns := ceili(sqrt(float(count)))

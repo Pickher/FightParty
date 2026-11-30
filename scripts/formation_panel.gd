@@ -575,7 +575,7 @@ func _buy_group(kind: String) -> void:
 	if cell<0:
 		_message("兵营组数已满；请在格阵管理中取消不需要的组。",true)
 		return
-	var error: String = game.sim.buy(0,kind,cell)
+	var error: String = game.sim.recruit(0,kind,cell)
 	if not error.is_empty():
 		_message(error,true)
 		return

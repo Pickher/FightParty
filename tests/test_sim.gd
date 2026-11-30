@@ -54,7 +54,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_formation_pace","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
+const SECTIONS := ["_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -1187,6 +1187,45 @@ func _liberators() -> void:
 	var raider = siege.spawn_unit(0,"liberator",siege.base_pos(1)-Vector2(4,0))
 	ticks(siege,200)
 	check(siege.bases[1]==float(siege.rules.base_hp) and raider.siege_state=="mobile","liberator never attacks base")
+
+## 招募只改准备队形；验证玩家连续招募、旧格位、重放以及没有空位时的原子性。
+func _recruit_center() -> void:
+	var sim = bare(42,{"start_minerals":2000})
+	var center: Vector2 = sim.deployment_bounds().get_center()
+	var pack_size: int = int(sim.catalog.rifle.spawn_count)
+	check(sim.recruit(0,"rifle",0)=="","recruit first rifle pack")
+	var first: Array = sim.deployment_members(0)
+	check(first.size()==pack_size and first.any(func(member): return member.position.is_equal_approx(center)),"first pack occupies the board center")
+	check(sim.recruit(0,"rifle",1)=="","recruit another pack beside the first")
+	var members: Array = sim.deployment_members(0)
+	check(members.size()==2*pack_size and members.slice(0,first.size())==first,"second pack preserves the first and places every recruit")
+	check(sim.minerals[0]==2000-2*int(sim.catalog.rifle.cost),"each centered pack charges its price once")
+	for i in range(members.size()):
+		var member: Dictionary = members[i]
+		check(member.position.distance_to(center)<3.0,"recruit %d stays near the occupied center" % i)
+		for j in range(i):
+			var other: Dictionary = members[j]
+			check(member.position.distance_to(other.position)>=float(member.radius)+float(other.radius)+FormationLayout.GAP-0.001,"recruits %d and %d have clearance" % [i,j])
+	check(sim.arrange_members(0,[{"cell":0,"member":0,"position":[5,5]}])=="","customize a member before another recruitment")
+	check(sim.buy(0,"dummy",2)=="","add a legacy slot without explicit positions")
+	var before: Array = sim.deployment_members(0)
+	check(sim.recruit(0,"dummy",int(sim.rules.columns)-1)=="","recruit at a slot that changes the legacy column center")
+	check(sim.deployment_members(0).slice(0,before.size())==before,"recruitment keeps both custom positions and legacy slot positions")
+	var replay = bare(42,sim.journal.settings)
+	var actions: Array = JSON.parse_string(JSON.stringify(sim.journal.actions))
+	for action in actions:
+		check(replay.apply_action(action)=="","saved recruitment action replays: %s" % action.type)
+	check(replay.deployment_members(0)==sim.deployment_members(0) and replay.wallet(0)==sim.wallet(0),"saved actions reproduce the same roster, positions, and funds")
+	# 场地仅够一名假人站立，仍有空购买槽与足够矿物，但放不下整组特战队员。
+	var layout: Dictionary = Catalog.rules().layout
+	layout.bounds={"left":layout.spawn_x-0.55,"right":layout.spawn_x+0.55,"top":layout.spawn_y-0.55,"bottom":layout.spawn_y+0.55}
+	var crowded = bare(42,{"start_minerals":2000,"layout":layout})
+	check(crowded.recruit(0,"dummy",0)=="","a single unit fits in the small deployment region")
+	var roster: Array = crowded.formations[0].duplicate(true)
+	var wallet: Dictionary = crowded.wallet(0)
+	var log_before: Array = crowded.journal.actions.duplicate(true)
+	check(crowded.recruit(0,"rifle",1)!="","reject the whole pack when it cannot fit")
+	check(crowded.formations[0]==roster and crowded.wallet(0)==wallet and crowded.journal.actions==log_before,"failed placement keeps the roster, wallet, and journal intact")
 
 ## 永久兵营的买、卖、移动与退款规则；动作写入战报并可按 tick 重放。
 func _economy() -> void:
