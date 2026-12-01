@@ -56,7 +56,7 @@ var tower_builds: Array = [0, 0]
 var _built_tower_ids: Array[int] = [0, 0]
 var _tower_rebuild_at: Array[int] = [0, 0]
 var units: Array = []
-# 只保存正在普通行军/接敌中绕行的单位；不改变攻击或技能状态。
+# 只保存正在接敌绕行的单位；不改变攻击或技能状态。
 var ground_detours: Dictionary = {}
 # 已发出的传播攻击独立于发射者存活，按固定步推进。
 var attack_waves: Array = []
@@ -1175,7 +1175,7 @@ func step() -> Array:
 	var shield_gains: Dictionary = {}
 	var moves: Dictionary = {}
 	var approach_contacts: Dictionary = {}
-	var ground_walk_goals: Dictionary = {}
+	var combat_detour_goals: Dictionary = {}
 	var spacing_only: Dictionary = {}
 	var self_costs: Dictionary = {}
 	var pending_slows: Dictionary = {}
@@ -1263,14 +1263,16 @@ func step() -> Array:
 			# limit_length 限制方向长度，避免加上避让向量后跑得更快；clampf 把位置留在场内。
 			var velocity: Vector2 = (direction + separation * 0.65).limit_length(1.0) * _march_speed(unit)
 			moves[unit.id] = clamp_to_field(unit.pos + velocity * dt)
-			if ctx.armed and float(stats.damage) > 0.0 and catalog[unit.kind].layer == "ground":
-				ground_walk_goals[unit.id] = goal
+			# 行军只做常规避碰。已有敌方目标但射程不够、且遇阻时，才持续绕向侧翼。
+			if (not target.is_empty() and target.team == enemy and distance > reach and ctx.armed
+					and float(stats.damage) > 0.0 and catalog[unit.kind].layer == "ground"):
+				combat_detour_goals[unit.id] = goal
 			if not target.is_empty() and target.team == enemy and reach > 0.0:
 				var edge_contact: bool = bool(stats.range_from_edge) and stats.delivery.get("flight") == "contact"
 				if edge_contact or reach < body_radius(unit) + body_radius(target):
 					approach_contacts[unit.id] = [int(target.id), reach]
 		skill_system.after_action(ctx)
-	GroundContact.new().resolve(self, moves, approach_contacts, spacing_only, ground_walk_goals, ground_detours)
+	GroundContact.new().resolve(self, moves, approach_contacts, spacing_only, combat_detour_goals, ground_detours)
 	# 空间桶保存步初位置；瞬发范围武器和弹体还需搜索可能在步内移进范围的单位。
 	var motion_margin := 0.0
 	for id in moves:

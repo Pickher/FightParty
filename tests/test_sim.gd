@@ -2906,6 +2906,7 @@ func _massive_traffic() -> void:
 
 ## 两只巨型并排堵住中路；后排沿一侧持续移出，直到能重新接近原目标。
 func _ground_detour() -> void:
+	_ground_detour_combat_gate()
 	for team in range(2):
 		var sim = bare()
 		var forward := Vector2.RIGHT if team == 0 else Vector2.LEFT
@@ -2946,3 +2947,32 @@ func _ground_detour() -> void:
 		routes[walker.id] = {"side":Vector2.UP}
 		GroundContact.new().resolve(sim,{}, {}, {}, {}, routes)
 		check(routes.is_empty(),"ceasing to walk clears the remembered route")
+
+
+## 同一个堵路位置：行军不记路线，接敌够不着时才侧绕，进入射程后回到正常攻击。
+func _ground_detour_combat_gate() -> void:
+	for team in range(2):
+		var sim = bare()
+		var start := field(0,0)
+		var forward := Vector2.RIGHT if team == 0 else Vector2.LEFT
+		tune(sim,"rifle",{"skills":{},"separate_when_stopped":false})
+		tune(sim,"ultralisk",{"speed":0,"damage":0,"skills":{}})
+		tune(sim,"dummy",{"speed":0,"damage":0})
+		var rear: Dictionary = sim.spawn_unit(team,"rifle",start)
+		var front: Dictionary = sim.spawn_unit(team,"ultralisk",start)
+		var touch: float = sim.body_radius(rear) + sim.body_radius(front)
+		var blocker_position := start + forward * (touch + 0.005)
+		front.pos = blocker_position
+		sim.step()
+		check(sim.ground_detours.is_empty() and front.pos == blocker_position,
+			"marching around a blocker without an enemy does not create sustained detours")
+
+		rear.pos = start
+		var enemy: Dictionary = sim.spawn_unit(1-team,"dummy",start + forward * 6.0)
+		sim.step()
+		check(sim.ground_detours.has(rear.id) and front.pos == blocker_position,
+			"blocked rear unit with an attackable enemy outside its reach starts a flank")
+		enemy.pos = Vector2(rear.pos) + forward * 3.0
+		sim.step()
+		check(not sim.ground_detours.has(rear.id) and rear.attack_serial > 0,
+			"entering firing range discards the detour and starts a normal attack")
