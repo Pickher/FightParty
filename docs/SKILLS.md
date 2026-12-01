@@ -14,7 +14,7 @@
 | `healing` | 跟随后排、躲避敌军、治疗友军 | `heal`：单次治疗；`follow_distance`：前排后方距离；`danger_distance`：敌军后方安全距离；使用兵种 range/interval 作为治疗距离/间隔 |
 | `weapon_switch` | 多把武器，按目标自动切换（0.3.0） | `switch_seconds`：换武器耗时，期间不能开火；`weapons`：武器数组，每把可覆盖 `damage`、`bonus`、`interval`、`range`、`splash`、`target_layers`、`attacks_base`，并带 `id`、`label` |
 | `regen` | 脱战后自动回血（0.3.0） | `delay`：最后一次受伤后多少秒开始；`per_second`：每秒回复生命 |
-| `yamato` | 引导后的单体重炮（0.3.2） | `damage`：伤害；`range`：射程；`channel_seconds`：引导秒数；`cooldown_seconds`：冷却秒数；`min_target_hp`：目标生命+护盾至少多少才开炮 |
+| `yamato` | 引导后的单体重炮 | `damage` 伤害，`range` 射程，`channel_seconds` 引导秒数，`cooldown_seconds` 冷却秒数，`min_target_hp` 立即选敌血盾门槛，`fallback_min_target_hp` 候补血盾门槛，`fallback_delay_seconds` 候补等待秒数 |
 
 必填参数按表完整填写；仅 `line_attack.length`、`multi_attack.count` 有默认值。正向直线从自身向目标方向走满 length；横向直线以开火瞬间目标位置为中心，垂直于攻击方向。横向多击从两端交替起始，每条都走完全长。
 
@@ -101,12 +101,14 @@
 
 0.1.5 的顶层 `deploy_seconds` 等字段已迁至 `skills.deployment`，治疗字段迁至 `skills.healing`，`spike_speed`/`spike_half_width` 改为 `skills.line_attack.speed`/`half_width`。自定义旧兵种配置需一并迁移；规则版本 0.1.6 会拒绝旧版本战报重放。
 
-## 大和炮（0.3.2）
+## 大和炮
 
-`yamato.gd` 在每步普通行动之前调用。冷却就绪时，在 `range` 内找生命+护盾不低于 `min_target_hp` 的敌方单位（先非结构体，再按生命+护盾从高到低，同分 ID 小者），记下 `yamato_target` 与开炮 tick，发出 `yamato_charge` 事件。引导期间及开炮那一步，该单位不移动、不走普通攻击流程（普通冷却仍照常恢复）。到时若目标仍在场，按普通命中排队 `damage` 原始伤害（不吃护甲类型加成，经护盾与护甲值结算），发出 `attack_hit` 与 `yamato` 事件，并设置 `yamato_ready_tick`；目标已死亡则取消、不消耗冷却。锁定后不再检查射程。可与 `weapon_switch` 组合，大和舰就是这样配置的：
+`yamato.gd` 在每步普通行动前检查技能状态。冷却就绪时，以目标当前生命值加当前护盾值为准。射程内有血盾达到 `min_target_hp` 的敌人时，立即开始引导，沿用普通单位优先于建筑、同类优先血盾最高者、同分取较小 ID 的规则。仅有血盾达到 `fallback_min_target_hp` 的候补目标时，开始等待 `fallback_delay_seconds` 秒。到时选择射程内当前血盾最高者。等待期间出现高门槛目标会立即引导。候补目标全部离场或跌破门槛会清除等待计时。
+
+开始引导时记录 `yamato_target` 与开炮 tick，发出 `yamato_charge` 事件。引导期间及开炮当步，大和舰停止移动和普通攻击，普通武器冷却照常恢复。锁定后可追踪离开射程的目标。若目标死亡或不再可见，引导取消，下次选敌时即可重新引导。命中时经护盾与护甲结算 `damage`，发出 `attack_hit` 与 `yamato` 事件，然后开始冷却，冷却期间跳过选敌。
 
 ```json
-"yamato": { "damage": 720, "range": 280, "channel_seconds": 2.0, "cooldown_seconds": 71.0, "min_target_hp": 300 }
+"yamato": { "damage": 720, "range": 10, "channel_seconds": 2.0, "cooldown_seconds": 71.0, "min_target_hp": 300, "fallback_min_target_hp": 150, "fallback_delay_seconds": 0.5 }
 ```
 
 ## 防卫区域与武器模式

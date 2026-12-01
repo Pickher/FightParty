@@ -1,5 +1,5 @@
 {
- "version": "0.13.18",
+ "version": "0.13.19",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -1418,7 +1418,9 @@
      "range": 10.0,
      "channel_seconds": 2.0,
      "cooldown_seconds": 71.0,
-     "min_target_hp": 300
+     "min_target_hp": 300,
+     "fallback_min_target_hp": 150,
+     "fallback_delay_seconds": 0.5
     },
     "mobile_attack": {
      "preferred_distance": 5.5,
