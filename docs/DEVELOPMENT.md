@@ -70,6 +70,7 @@ godot --headless --path . --script res://tests/spatial_perf.gd -- --scenario=med
 godot --headless --path . --script res://tests/area_perf.gd -- --areas=8
 godot --headless --path . --script res://tests/sim_equivalence.gd
 godot --path . --script res://tests/render_perf.gd
+godot --path . --script res://tests/live_battle_perf.gd -- --count=600 --hold=20
 python tools/import_units.py --check
 python tools/unit_table.py --check
 ```
@@ -82,6 +83,7 @@ python tools/unit_table.py --check
 - `ui_smoke.gd`：通过真实主场景验证开局设置与自定义值、种族选择与商店过滤、多兵种放置/移动/删除与翻页、暂停与后台通知、恢复首帧时间预算和终局补算/插值、首次交战公开、已出场单位取消确认与不退款、点选建塔、完整对局（缩短为 3 波）、结算与重开、按种族保存兵营；有显示服务时输出截图，无界面时跳过截图。它用程序调用界面动作，不代替实机触摸验证。
 - `replay.gd` 默认读取最近一局战报；规则版本不一致或未完成的日志会拒绝。
 - `render_perf.gd` 需要真实显示环境才能代表画面帧率；headless 下的数字只说明脚本能运行。
+- `live_battle_perf.gd` 打开真实主场景，双方固定同一种基础兵，默认每波共 600 人、正常血量、真实出生与波次、近景追战镜头，仅关闭额外 AI 购买。默认空场采样 5 秒、等待首次敌方伤害最多 180 秒、交战采样 20 秒；支持 `--count=102 --kind=rifle --idle=5 --max-wait=180 --combat=20 --wave-seconds=45 --hold=20 --output-dir=build/live-perf`。`--hold` 在报告之后继续战斗，便于另录视频而不污染正式采样。测试保留实际绘制与存档，首波准备缩为 1 秒，按兵营规模给予测试资金；运行前隔离测试用户目录。输出 GPU/窗口信息、帧分位、超过 50/100 ms 的帧数、模拟 tick/s、每秒人数与按人数分档统计，以及空场/战斗截图。不能使用 `--headless`；软件渲染结果不能代替实体显卡或手机。
 - `presentation_perf.gd` 使用正常地图坐标和高血量固定兵数，预热 60 步、采样 120 步，报告平均/P95/最大耗时；包含模拟与特战队员的快照、索引、动画事件，排除共享 3D 层、通用特效、实际绘图、电脑购买和存档。支持 `--kind=marauder` 等兵种对照，以及 `--warmup=N --samples=N`。这些毫秒数不能换算成实际画面 FPS。
 - `spatial_perf.gd` 只计时完整 `sim.step()`，默认运行 `rifle_100`、`rifle_300`、`rifle_600`、`medic_600`、`sentry_600`、`march_600` 六场；`--scenario=名称` 只选一场。医疗场景有 20% 医疗兵和缺血友军；回盾场景有 20% 哨兵与不朽者，使用原护盾上限和初始缺盾。默认预热 60 步、采样 120 步，可用 `--warmup=N --samples=N` 调整。输出平均/P95/最大耗时、`tick % 10` 分组均值和实际移动/攻击/治疗统计，最终状态 SHA-256 在计时外计算。高血量维持了持续拥堵压力，不代表正常对局的平均负载。
 - `area_perf.gd` 固定 600 单位，默认依次测 1、8、32 个已生效的持续范围技能；用 `--areas=1`、`--areas=8` 或 `--areas=32` 选一组，默认预热 20 次、采样 80 次，也支持 `--warmup=N --samples=N`。它只计时 `Area.advance()`，包含空间建桶、候选排序、精确判定和真实伤害入队；排除单位生成、输入恢复、结果摘要、完整模拟步、生命结算与渲染。报告每次调用的平均/P95/最大耗时、命中与伤害统计及 SHA-256，不能把服务耗时下降直接当作整局模拟提升。
