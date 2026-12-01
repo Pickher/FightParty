@@ -4,6 +4,20 @@ extends SceneTree
 var game
 var failed := false
 
+## 终局回归保留真实模拟，只计数 step 入口，避免 finished 的早退掩盖额外补算。
+class CountedSim:
+	extends "res://scripts/battle_sim.gd"
+	var step_calls := 0
+	func step() -> Array:
+		step_calls+=1
+		return super.step()
+
+## 这项只验证 main 的终局闸门，不让机器耗时触发8ms预算而偶然通过。
+class UntimedFrameBudget:
+	extends "res://scripts/simulation_frame_budget.gd"
+	func take_step(accumulator: float, _now_usec: int) -> bool:
+		return super.take_step(accumulator,_started_usec)
+
 ## 延后到场景树准备好后运行测试。
 func _initialize() -> void:
 	call_deferred("run")
@@ -130,6 +144,7 @@ func run() -> void:
 	game.handle_action("select:rifle")
 	verify(game.unit_page==0,"select keeps chosen card visible")
 	await _tower_placement_flow()
+	_frame_budget_flow()
 	# 完整对局只用会写入战报的设置：开局资金来自设置，缩短的波数与终局上限进入 settings，
 	# 因此 tests/replay.gd 能逐 tick 复现这一局。默认 64 波整局与终局规则由 test_sim 的 _final_phase 覆盖。
 	game.handle_action("restart")
@@ -262,6 +277,56 @@ func run() -> void:
 	game.queue_free()
 	await process_frame
 	quit(1 if failed else 0)
+
+## 使用真实入口验证时间闸门；人工终局在完整对局之前，后者会写出可重放的战报。
+func _frame_budget_flow() -> void:
+	game._new_match()
+	game.setup_open=false
+	game.help_open=false
+	game.economy_open=false
+	game.backgrounded=false
+	game.skip_resumed_delta=false
+	game.accumulator=0.025
+	var before: int=game.sim.tick
+	game._process(0.2)
+	verify(game.sim.tick==before and is_equal_approx(game.accumulator,0.025),"not started preserves fractional time without accumulating wall time")
+	game.started=true
+	for flag in ["paused","help_open","economy_open"]:
+		game.set(flag,true)
+		game.accumulator=0.025
+		game._process(0.2)
+		verify(game.sim.tick==before and is_equal_approx(game.accumulator,0.025),"%s stops simulation and preserves fractional time" % flag)
+		game.set(flag,false)
+	game.accumulator=0.075
+	game._notification(MainLoop.NOTIFICATION_APPLICATION_PAUSED)
+	game._process(5.0)
+	verify(game.sim.tick==before and is_equal_approx(game.accumulator,0.075),"background does not accrue simulation debt")
+	game._notification(MainLoop.NOTIFICATION_APPLICATION_RESUMED)
+	verify(is_zero_approx(game.accumulator),"resume clears existing simulation debt")
+	game._process(5.0)
+	verify(game.sim.tick==before and is_zero_approx(game.accumulator),"first resumed frame ignores a delta containing background time")
+	game._process(0.025)
+	verify(game.sim.tick==before and is_equal_approx(game.accumulator,0.025),"frame after resume starts accumulating normally")
+	game._process(0.025)
+	verify(game.sim.tick==before+1 and is_zero_approx(game.accumulator),"two normal half-steps after resume advance exactly once")
+
+	var probe=CountedSim.new(42,{"structures":false,"first_wave_seconds":1000000.0,"races":game.sim.races.duplicate()})
+	var mover: Dictionary=probe.spawn_unit(0,"rifle",Vector2(80,59))
+	probe.bases[1]=0.0
+	game.sim=probe
+	game.accumulator=0.0
+	var original_budget=game.simulation_frame_budget
+	game.simulation_frame_budget=UntimedFrameBudget.new()
+	# 两步已经到期，并绕开实际耗时预算；只能由 finished 条件阻止第二步。
+	game._process(0.1)
+	verify(probe.finished and probe.tick==1 and probe.step_calls==1,"a terminal first step stops further catch-up even when two steps are due")
+	verify(not Vector2(mover.prev).is_equal_approx(mover.pos),"terminal interpolation fixture moves in its final simulation step")
+	var alpha := clampf(float(game.accumulator)*float(probe.rules.tick_rate),0.0,1.0)
+	verify(is_equal_approx(alpha,1.0) and Vector2(mover.prev).lerp(mover.pos,alpha).is_equal_approx(mover.pos),"terminal frame displays final position instead of previous position")
+	game._process(5.0)
+	verify(probe.step_calls==1 and is_equal_approx(game.accumulator,0.05),"finished match stays frozen at its final interpolation phase")
+	game.simulation_frame_budget=original_budget
+	game._new_match()
 
 ## 发送原生单指触屏事件，位置使用实际窗口坐标，包括宽屏留边。
 func _tower_touch(pressed: bool, screen_point: Vector2) -> void:

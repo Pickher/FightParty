@@ -21,6 +21,9 @@ const FormationLayout = preload("res://scripts/formation_layout.gd")
 var formation_panel = FormationPanel.new()
 # preload 在脚本加载时引入其他脚本；Sim.new() 会创建独立的战斗实例。
 const Sim = preload("res://scripts/battle_sim.gd")
+const SimulationFrameBudget = preload("res://scripts/simulation_frame_budget.gd")
+var simulation_frame_budget = SimulationFrameBudget.new()
+var skip_resumed_delta := false
 const RifleVisual = preload("res://scripts/rifle_visual.gd")
 var rifle_visual = RifleVisual.new()
 const AI = preload("res://scripts/commander_ai.gd")
@@ -382,6 +385,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		backgrounded = false
 		accumulator = 0.0
+		skip_resumed_delta = true
 		if OS.is_debug_build():
 			print("LIFECYCLE resumed tick=",sim.tick)
 	elif what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and is_node_ready():
@@ -391,16 +395,23 @@ func _notification(what: int) -> void:
 		queue_redraw()
 
 ## Godot 每个画面帧调用一次，delta 是上一帧到这一帧经过的秒数。
-## 累计够 0.05 秒才推进一步战斗；特效按画面时间更新，并请求重绘。
+## 累计够 0.05 秒才推进一步战斗；补算有软时间预算，特效仍按画面时间更新。
+func _simulation_running() -> bool:
+	return started and not paused and not backgrounded and not help_open and not economy_open and not sim.finished
+
 func _process(delta: float) -> void:
 	elapsed_ui += delta
-	if started and not paused and not backgrounded and not help_open and not economy_open and not sim.finished:
-		# 每帧最多积累 0.25 秒，防止卡顿后瞬间补算过多步。当前节拍固定 20 Hz。
-		# 如果修改 rules.json 的 tick_rate，必须同步这里的 0.05 和下面插值、时间显示等计算。
-		accumulator += minf(delta, 0.25)
-		while accumulator >= 0.05:
-			accumulator -= 0.05
+	# 恢复首帧的 delta 可能包含整个后台停留时间，不拿它补算战斗。
+	var simulation_delta := 0.0 if skip_resumed_delta else delta
+	skip_resumed_delta = false
+	if _simulation_running():
+		accumulator=simulation_frame_budget.begin_frame(accumulator,simulation_delta,Time.get_ticks_usec())
+		while _simulation_running() and simulation_frame_budget.take_step(accumulator,Time.get_ticks_usec()):
+			accumulator -= SimulationFrameBudget.STEP_SECONDS
 			advance_tick()
+		if sim.finished:
+			# 终局显示最后一步的 pos，而不是因清零插值停回 prev。
+			accumulator=SimulationFrameBudget.STEP_SECONDS
 	desktop_camera.update(self,delta,_desktop_camera_allowed())
 	if camera_follow and not placing_tower and not paused and not backgrounded and not _navigation_blocked():
 		camera_center=_camera_rect().get_center().lerp(_frontline_point(),1.0-exp(-minf(delta,0.25)*6.0))

@@ -1,4 +1,5 @@
 extends "res://scripts/skills/skill.gd"
+const SupportFronts = preload("res://scripts/skills/services/support_fronts.gd")
 ## 哨兵回盾：同时最多锁定若干友军，每名友军只被一名哨兵锁定。
 ## 锁按本步单位顺序认领，先处理的哨兵保留自己上一拍的目标。
 static var _sessions: Dictionary = {}
@@ -110,19 +111,13 @@ func _attackers_nearby(sim, unit: Dictionary, nearby: float) -> bool:
 
 func _follow_goal(sim, unit: Dictionary) -> Vector2:
 	var forward: float = 1.0 if int(unit.team)==0 else -1.0
-	var front: Dictionary = {}
-	for ally in sim.units:
-		if not _can_front(sim, unit, ally):continue
-		if front.is_empty() or float(ally.pos.x)*forward>float(front.pos.x)*forward:front=ally
+	var front: Dictionary = SupportFronts.shield_front(sim, unit)
 	if front.is_empty():return Vector2(sim.mirror_x(unit.team, float(sim.rules.layout.spawn_x)), unit.pos.y)
 	return Vector2(float(front.pos.x)-float(config.follow_distance)*forward, front.pos.y)
 
 func _safe_x(sim, unit: Dictionary) -> float:
 	var forward: float = 1.0 if int(unit.team)==0 else -1.0
-	var front: Dictionary = {}
-	for ally in sim.units:
-		if not _can_front(sim, unit, ally):continue
-		if front.is_empty() or float(ally.pos.x)*forward>float(front.pos.x)*forward:front=ally
+	var front: Dictionary = SupportFronts.shield_front(sim, unit)
 	var spawn_x: float = sim.mirror_x(unit.team, float(sim.rules.layout.spawn_x))
 	var safe: float = float(front.pos.x)*forward-float(config.follow_distance) if not front.is_empty() else spawn_x*forward
 	for enemy in sim.visible_enemies_near(unit.pos, float(config.nearby_radius), int(unit.team)):

@@ -7,6 +7,7 @@ extends RefCounted
 const Economy = preload("res://scripts/economy/desert_storm_economy.gd")
 const WaveMarch = preload("res://scripts/skills/services/wave_march.gd")
 const GroundContact = preload("res://scripts/units/ground_contact.gd")
+const SupportFronts = preload("res://scripts/skills/services/support_fronts.gd")
 const FormationLayout = preload("res://scripts/formation_layout.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Unit = preload("res://scripts/units/unit.gd")
@@ -22,6 +23,7 @@ const AreaService = preload("res://scripts/skills/services/area_service.gd")
 const SummonService = preload("res://scripts/skills/services/summon_service.gd")
 var skill_system = SkillSystem.new()
 var wave_march := WaveMarch.new()
+var support_fronts := SupportFronts.new()
 var skill_areas: Array = []
 var spawn_queue: Array = []
 var pending_effects: Array = []
@@ -83,9 +85,12 @@ var damage_done: Array = [0.0, 0.0]
 var buckets: Dictionary = {}
 # 按阵营分开的同尺寸空间桶，以及本步的 id → 单位索引；只用于索敌加速，不改变选择结果。
 var team_buckets: Array = [{}, {}]
+# 粗桶占用包围盒，只排除原查询不可能遍历到的队伍，不缓存目标/可见性。
+var team_bucket_low: Array[Vector2i] = [Vector2i.ZERO, Vector2i.ZERO]
+var team_bucket_high: Array[Vector2i] = [Vector2i.ZERO, Vector2i.ZERO]
 var by_id: Dictionary = {}
 var detectors: Array = [{}, {}]
-# 分离按模型体积检查邻居；粗桶 4 格，细桶 2 格。
+# 分离按物理层分别建细桶；每层仍按 units 插入顺序保存，粗桶 4 格、细桶 2 格。
 var fine_buckets: Dictionary = {}
 const BUCKET := 4.0
 const FINE := 2.0
@@ -570,6 +575,7 @@ func combat_units(team: int) -> int:
 ## 创建一个在战场上活动的单位：id 是唯一编号，pos 是位置，prev 用于画面插值。
 ## hp 是当前生命，cooldown 是距离下次攻击还要等几秒，born 是出生时的 tick。
 func spawn_unit(team: int, kind: String, pos: Vector2) -> Dictionary:
+	support_fronts.invalidate()
 	# 也支持调试工具在开局后注入新兵种。
 	if not definitions.has(kind):
 		definitions[kind] = Catalog.UnitDefinition.new(kind, catalog[kind], rules)
@@ -737,14 +743,35 @@ func _build_buckets() -> void:
 		if not buckets.has(key):
 			buckets[key] = []
 		buckets[key].append(unit)
-		var side: Dictionary = team_buckets[int(unit.team)]
+		var team := int(unit.team)
+		var side: Dictionary = team_buckets[team]
+		if side.is_empty():
+			team_bucket_low[team] = key
+			team_bucket_high[team] = key
+		else:
+			team_bucket_low[team] = team_bucket_low[team].min(key)
+			team_bucket_high[team] = team_bucket_high[team].max(key)
 		if not side.has(key):
 			side[key] = []
 		side[key].append(unit)
+		var layer = catalog[unit.kind].get("layer","ground")
+		if not fine_buckets.has(layer):fine_buckets[layer] = {}
+		var layer_buckets: Dictionary = fine_buckets[layer]
 		var fine := Vector2i(floori(unit.pos.x / FINE), floori(unit.pos.y / FINE))
-		if not fine_buckets.has(fine):
-			fine_buckets[fine] = []
-		fine_buckets[fine].append(unit)
+		if not layer_buckets.has(fine):layer_buckets[fine] = []
+		layer_buckets[fine].append(unit)
+	support_fronts.begin_step(self)
+
+## 与原搜索的整数桶范围比较，避免用浮点圆/包围盒边界引入舍入差异。
+## 包围盒之外一定没有候选；盒内仍执行原有遍历、隐形和优先级判定。
+func _team_query_is_empty(pos: Vector2, radius: float, team: int) -> bool:
+	if team_buckets[team].is_empty():return true
+	var low: Vector2i = team_bucket_low[team]
+	var high: Vector2i = team_bucket_high[team]
+	return (floori((pos.x + radius) / BUCKET) < low.x
+		or floori((pos.x - radius) / BUCKET) > high.x
+		or floori((pos.y + radius) / BUCKET) < low.y
+		or floori((pos.y - radius) / BUCKET) > high.y)
 
 ## 只检查圆形范围覆盖到的空间桶，再用距离过滤，返回真正位于半径内的单位。
 ## 这里不区分敌我，调用处负责筛选阵营。距离平方比较可以省去开平方。
@@ -767,41 +794,40 @@ func body_radius(unit: Dictionary) -> float:
 ## 行军与停步整理队形共用局部分离；只观察步初位置，避免处理顺序影响结果。
 func _separation(unit: Dictionary) -> Vector2:
 	var separation := Vector2.ZERO
-	for other in _neighbors(unit.pos,body_radius(unit)+max_body_radius):
-		if other.id == unit.id or catalog[other.kind].get("layer","ground") != catalog[unit.kind].get("layer","ground"):
-			continue
-		if str(catalog[unit.kind].get("layer","ground")) == "ground":
-			var massive := has_tag(unit,"massive")
-			var other_massive := has_tag(other,"massive")
-			var other_fixed := is_structure(other)
-			if GroundContact.passes_under(unit.kind, massive, is_structure(unit), other.kind, other_massive, other_fixed):
-				continue
-			# 巨型依靠占位结算挤开移动路线上的普通单位，不受其软分离力反推。
-			if massive and not other_massive and not other_fixed and unit.kind != "colossus":
-				continue
-		var offset: Vector2 = unit.pos-other.pos
-		var contact: float = body_radius(unit)+body_radius(other)
-		var distance: float = offset.length()
-		if distance >= contact:continue
-		# 完全重叠也能分开；用稳定 ID 决定上下方向，左右镜像局仍保持对称。
-		var direction := Vector2(0,1 if int(unit.id)>int(other.id) else -1) if distance<0.00001 else offset/distance
-		separation += direction*(contact-distance)/contact
-	return separation
-
-func _neighbors(pos: Vector2, radius: float = FINE) -> Array:
-	var found: Array = []
-	var fx := floori(pos.x / FINE)
-	var fy := floori(pos.y / FINE)
-	var cells := ceili(radius/FINE)
+	var position: Vector2 = unit.pos
+	var kind: String = unit.kind
+	var layer = catalog[kind].get("layer","ground")
+	var layer_buckets = fine_buckets.get(layer)
+	if layer_buckets == null:return separation
+	var grounded := str(layer) == "ground"
+	var massive := has_tag(unit,"massive") if grounded else false
+	var fixed := is_structure(unit) if grounded else false
+	var radius := body_radius(unit)
+	var query_radius := radius + max_body_radius
+	var query_squared := query_radius * query_radius
+	var fx := floori(position.x / FINE)
+	var fy := floori(position.y / FINE)
+	var cells := ceili(query_radius / FINE)
+	# 保留旧 _neighbors 的 x/y/桶内插入顺序及两次距离判定，浮点累计逐项不变。
 	for x in range(fx - cells, fx + cells + 1):
 		for y in range(fy - cells, fy + cells + 1):
-			var bucket = fine_buckets.get(Vector2i(x, y))
-			if bucket == null:
-				continue
-			for unit in bucket:
-				if pos.distance_squared_to(unit.pos) <= radius * radius:
-					found.append(unit)
-	return found
+			var bucket = layer_buckets.get(Vector2i(x, y))
+			if bucket == null:continue
+			for other in bucket:
+				if other.id == unit.id or not (position.distance_squared_to(other.pos) <= query_squared):continue
+				if grounded:
+					var other_massive := has_tag(other,"massive")
+					var other_fixed := is_structure(other)
+					if GroundContact.passes_under(kind, massive, fixed, other.kind, other_massive, other_fixed):continue
+					# 巨型依靠占位结算挤开普通单位，巨像仍保留自己的穿行规则。
+					if massive and not other_massive and not other_fixed and kind != "colossus":continue
+				var offset: Vector2 = position-other.pos
+				var contact: float = radius+body_radius(other)
+				var distance: float = offset.length()
+				if distance >= contact:continue
+				var direction := Vector2(0,1 if int(unit.id)>int(other.id) else -1) if distance<0.00001 else offset/distance
+				separation += direction*(contact-distance)/contact
+	return separation
 
 ## 当前开火用的武器数据：防卫模式与多武器单位会合并出专用数据，其他单位就是兵种本身。
 func _weapon_stats(unit: Dictionary) -> Dictionary:
@@ -884,6 +910,7 @@ func _target(unit: Dictionary) -> Dictionary:
 		if unit.pos.distance_to(locked.pos) <= attack_reach(unit,locked,_weapon_stats(unit)):
 			return locked
 	unit.locked_target_id=0
+	if _team_query_is_empty(unit.pos,radius,1-int(unit.team)):return {}
 	if skill_system.has_priority(unit):
 		var priority: Dictionary = {}
 		var priority_distance := INF
@@ -950,6 +977,7 @@ func engage_target(unit: Dictionary) -> Dictionary:
 	unit.engage_id = 0
 	if is_structure(unit) or (float(catalog[unit.kind].damage)<=0.0 and not skill_system.contributes_damage(unit)):return {}
 	var weapon := _search_stats(unit)
+	if _team_query_is_empty(unit.pos,radius,1-int(unit.team)):return {}
 	var best: Dictionary = {}
 	var best_distance := INF
 	var enemies: Dictionary = team_buckets[1 - int(unit.team)]
@@ -975,6 +1003,7 @@ func engage_target(unit: Dictionary) -> Dictionary:
 
 ## 距离最近（同距按 ID）的存活敌方地面单位（不含结构体），供防卫圈选择圈地方向。
 func nearest_ground_enemy(unit: Dictionary, radius: float) -> Dictionary:
+	if _team_query_is_empty(unit.pos,radius,1-int(unit.team)):return {}
 	var best: Dictionary = {}
 	var best_distance := INF
 	var enemies: Dictionary = team_buckets[1 - int(unit.team)]
@@ -1033,6 +1062,7 @@ func _ring_cells(area: Dictionary, ring: int) -> Array:
 ## 只返回指定阵营、位于半径内的单位；顺序与 _nearby 无关，调用处不得依赖顺序。
 func nearby_team(pos: Vector2, radius: float, team: int, viewer: int = -1) -> Array:
 	var found: Array = []
+	if _team_query_is_empty(pos,radius,team):return found
 	var side: Dictionary = team_buckets[team]
 	for x in range(floori((pos.x - radius) / BUCKET), floori((pos.x + radius) / BUCKET) + 1):
 		for y in range(floori((pos.y - radius) / BUCKET), floori((pos.y + radius) / BUCKET) + 1):
@@ -1286,6 +1316,7 @@ func step() -> Array:
 	StatusService.apply(self)
 	var deaths: Array = []
 	# 所有决定基于同一份步初状态，最后统一应用；同一步互相造成致命伤害时双方仍能开火。
+	support_fronts.invalidate()
 	alive = []
 	for unit in units:
 		unit.pos = moves.get(unit.id, unit.pos)

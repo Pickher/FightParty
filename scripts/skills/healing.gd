@@ -1,17 +1,13 @@
 extends "res://scripts/skills/skill.gd"
 const AttackTypes = preload("res://scripts/attacks/attack_registry.gd")
+const SupportFronts = preload("res://scripts/skills/services/support_fronts.gd")
 
 func step(sim, unit: Dictionary, dt: float, heals: Dictionary, moves: Dictionary) -> void:
 	var stats: Dictionary = sim.catalog[unit.kind]
 	var weapon: Dictionary = sim._weapon_stats(unit)
 	var attack_behavior := AttackTypes.for_weapon(weapon)
 	var forward: float = 1.0 if unit.team == 0 else -1.0
-	var front: Dictionary = {}
-	for ally in sim.units:
-		if ally.team != unit.team or sim.is_structure(ally) or sim.catalog[ally.kind].get("skills",{}).has("healing") or sim.catalog[ally.kind].get("layer","ground") != "ground":
-			continue
-		if front.is_empty() or float(ally.pos.x) * forward > float(front.pos.x) * forward:
-			front = ally
+	var front: Dictionary = SupportFronts.healer_front(sim, int(unit.team))
 	var goal := Vector2(sim.mirror_x(unit.team, float(sim.rules.layout.spawn_x)), unit.pos.y)
 	var safe_x: float = goal.x * forward
 	if not front.is_empty():
