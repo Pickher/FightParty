@@ -1,5 +1,8 @@
 extends "res://scripts/skills/skill.gd"
 
+enum TargetTier { FALLBACK, STRUCTURE, UNIT }
+const TARGET_FILTER := {"target_layers": ["ground", "air"], "attacks_structures": true}
+
 func step(sim, unit: Dictionary, hits: Dictionary) -> bool:
 	var rate: float = float(sim.rules.tick_rate)
 	if state.has("yamato_target"):
@@ -23,37 +26,46 @@ func step(sim, unit: Dictionary, hits: Dictionary) -> bool:
 		return true
 	if sim.tick < int(state.get("yamato_ready_tick", 0)):
 		return false
-	var target := _pick(sim, unit)
+	var target := _pick_ready_target(sim, unit)
 	if target.is_empty():
 		return false
 	if not pay_energy(sim): return false
+	state.erase("fallback_ready_tick")
 	state.yamato_target = target.id
 	state.yamato_fire_tick = sim.tick + ceili(float(config.channel_seconds) * rate)
 	sim.events.append({"type":"yamato_charge","id":unit.id,"target":target.id,"team":unit.team})
 	return true
-func _pick(sim, unit: Dictionary) -> Dictionary:
+
+func _pick_ready_target(sim, unit: Dictionary) -> Dictionary:
 	var reach: float = float(config.range)
-	var weapon := {"target_layers": ["ground", "air"], "attacks_structures": true}
+	var immediate_hp := float(config.min_target_hp)
+	var fallback_hp := float(config.get("fallback_min_target_hp", immediate_hp))
 	var best: Dictionary = {}
-	var best_unit := false
+	var best_tier := -1
 	var best_health := 0.0
 	for other in sim._nearby(unit.pos, reach):
-		if other.team == unit.team or not sim._can_hit_unit(unit, other, weapon):
+		if other.team == unit.team or not sim._can_hit_unit(unit, other, TARGET_FILTER):
 			continue
 		var health: float = float(other.hp) + float(other.get("shield", 0.0))
-		if health < float(config.min_target_hp):
+		var tier := TargetTier.FALLBACK
+		if health >= immediate_hp:
+			tier = TargetTier.STRUCTURE if sim.is_structure(other) else TargetTier.UNIT
+		elif health < fallback_hp:
 			continue
-		var is_unit: bool = not sim.is_structure(other)
-		var better: bool = best.is_empty() or (is_unit and not best_unit)
-		if not better and is_unit == best_unit:
-			better = health > best_health or (is_equal_approx(health, best_health) and int(other.id) < int(best.id))
-		if better:
+		if tier > best_tier or (tier == best_tier and
+				(health > best_health or (health == best_health and int(other.id) < int(best.id)))):
 			best = other
-			best_unit = is_unit
+			best_tier = tier
 			best_health = health
-	return best
 
-## 引导进度 0～1；不在引导时为 -1。供界面画蓄能光圈。
+	# 空场清除等待。高血盾目标随时可以开始引导，低档则在到点时使用当步的最佳目标。
+	if best_tier != TargetTier.FALLBACK:
+		state.erase("fallback_ready_tick")
+		return best
+	if not state.has("fallback_ready_tick"):
+		var delay_ticks := ceili(float(config.get("fallback_delay_seconds", 0.0)) * float(sim.rules.tick_rate))
+		state.fallback_ready_tick = sim.tick + delay_ticks
+	return best if sim.tick >= int(state.fallback_ready_tick) else {}
 
 func _init() -> void:
 	priority=10
@@ -64,6 +76,7 @@ func before_target(ctx: Dictionary) -> bool:
 	ctx.sim._tick_attack_clock(owner,ctx.dt)
 	return true
 
+## 引导进度 0～1；不在引导时为 -1。供界面画蓄能光圈。
 static func charge(sim, unit: Dictionary) -> float:
 	if not unit.has("yamato_target"):
 		return -1.0

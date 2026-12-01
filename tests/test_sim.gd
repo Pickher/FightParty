@@ -54,7 +54,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
+const SECTIONS := ["_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -1976,13 +1976,13 @@ func _battlecruisers() -> void:
 	cancel.units.erase(doomed)
 	ticks(cancel,1)
 	check(not caster.has("yamato_target") and int(caster.get("yamato_ready_tick",0))==0,"target death cancels channel without cooldown")
-	# 低血目标不值得开炮：跳虫生命低于 min_target_hp，直接用激光。
+	# 低血目标即使过了候补等待时间也只会被激光攻击。
 	var small = bare(42,{"races":["terran","zerg"]})
 	var picky = small.spawn_unit(0,"battlecruiser",field(0,0))
 	small.spawn_unit(1,"zergling",field(5,0))
-	check(float(small.catalog.zergling.hp)<float(yamato.min_target_hp),"zergling is below yamato threshold")
-	ticks(small,2)
-	check(not picky.has("yamato_target"),"yamato ignores targets below min_target_hp")
+	check(float(small.catalog.zergling.hp)<float(yamato.fallback_min_target_hp),"zergling is below the lower yamato threshold")
+	ticks(small,ceili(float(yamato.fallback_delay_seconds)*rate)+1)
+	check(not picky.has("yamato_target"),"yamato ignores targets below the lower threshold")
 	# 选目标：优先单位而不是结构体，单位间取生命+护盾最高者。
 	var choice = Sim.new(1)
 	tune(choice,"dummy",{"speed":0,"damage":0,"hp":1000})
@@ -2002,6 +2002,74 @@ func _battlecruisers() -> void:
 	var survivors: Array = [mirror.units.filter(func(u): return u.team==0),mirror.units.filter(func(u): return u.team==1)]
 	var even: bool = survivors[0].size()==survivors[1].size() and (survivors[0].is_empty() or is_equal_approx(survivors[0][0].hp,survivors[1][0].hp))
 	check(even and mirror.kills[0]==mirror.kills[1] and is_equal_approx(mirror.damage_done[0],mirror.damage_done[1]) and mirror.damage_done[0]>0,"battlecruiser duel is symmetric")
+
+class YamatoSearchProbe extends Sim:
+	var searches := 0
+
+	func _nearby(pos: Vector2, radius: float) -> Array:
+		searches += 1
+		return super._nearby(pos,radius)
+
+## 仅驱动技能组件，每次调用读取当下血盾；不让普通攻击、移动和回血改变边界条件。
+func _yamato_fallback() -> void:
+	var sim := YamatoSearchProbe.new(42,{"structures":false})
+	var ship := sim.spawn_unit(0,"battlecruiser",field(0,0))
+	var cannon = sim.skill_system.get_component(ship,"yamato")
+	var config: Dictionary = cannon.config
+	check(config.min_target_hp==300 and config.fallback_min_target_hp==150 and config.fallback_delay_seconds==0.5,"yamato uses both configured thresholds and the half-second wait")
+	var delay := ceili(float(config.fallback_delay_seconds)*float(sim.rules.tick_rate))
+	var channel := ceili(float(config.channel_seconds)*float(sim.rules.tick_rate))
+	var target := sim.spawn_unit(1,"hellbat_mech",field(8,0))
+	target.hp=149
+	sim.spawn_unit(1,"dummy",field(float(config.range)+1,0))
+	sim._build_buckets()
+	for i in range(delay+1):
+		sim.tick+=1
+		cannon.step(sim,ship,{})
+	check(not cannon.state.has("yamato_target"),"ineligible and out-of-range enemies do not charge the cannon")
+	sim.tick+=1
+	target.hp=235
+	check(not cannon.step(sim,ship,{}),"a full-health hellbat starts a fresh wait after idle time")
+	sim.tick+=delay-1
+	target.hp=149
+	check(not cannon.step(sim,ship,{}),"losing the last eligible target cancels the pending wait")
+	sim.tick+=1
+	target.hp=100
+	target.shield=50
+	check(not cannon.step(sim,ship,{}),"exactly 150 combined health starts a new wait")
+	sim.tick+=delay-1
+	check(not cannon.step(sim,ship,{}),"the lower tier cannot cast one tick early")
+	sim.tick+=1
+	check(cannon.step(sim,ship,{}) and cannon.state.get("yamato_target")==target.id,"exactly 150 combined health qualifies at the deadline")
+	check(cannon.state.get("yamato_fire_tick")==sim.tick+channel,"the waiting period is separate from the normal channel")
+	sim.tick+=channel
+	var hits := {}
+	cannon.step(sim,ship,hits)
+	check(hits.has(target.id),"the fallback shot resolves on its selected target")
+	var searches_before := sim.searches
+	sim.tick=int(cannon.state.yamato_ready_tick)-1
+	check(not cannon.step(sim,ship,{}) and sim.searches==searches_before,"a cooling cannon does not search")
+	sim.tick+=1
+	check(not cannon.step(sim,ship,{}) and sim.searches==searches_before+1,"the delay starts fresh when cooldown finishes")
+	var vault := sim.spawn_unit(1,"treasury",field(8,1))
+	vault.hp=140
+	vault.shield=0
+	sim._build_buckets()
+	sim.tick+=delay-1
+	check(not cannon.step(sim,ship,{}),"a cooling cannon did not prepay any part of the next wait")
+	sim.tick+=1
+	vault.shield=120
+	check(cannon.step(sim,ship,{}) and cannon.state.get("yamato_target")==vault.id,"fallback ranks units and structures by current health plus shields at the deadline")
+
+	# 第二艘单独计时。在等待的第二步同时出现高血建筑和恰好 300 血盾的单位。
+	var reinforcement := sim.spawn_unit(0,"battlecruiser",field(0,1))
+	var second_cannon = sim.skill_system.get_component(reinforcement,"yamato")
+	sim._build_buckets()
+	check(not second_cannon.step(sim,reinforcement,{}),"a new ship starts its own lower-tier wait")
+	sim.tick+=1
+	target.hp=250
+	vault.shield=260
+	check(second_cannon.step(sim,reinforcement,{}) and second_cannon.state.get("yamato_target")==target.id,"the 300 tier interrupts the wait immediately and keeps its unit preference")
 
 ## 按 main.gd 的顺序驱动大和舰精灵动画：步前快照/观察 → step → 观察 → 事件 → 观察；画面时钟每步 0.05 秒。
 ## 历史恶火散开对照，以及当前小型单位碰撞配置和交战行为。
