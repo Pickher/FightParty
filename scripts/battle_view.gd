@@ -1,6 +1,7 @@
 extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
+const DryBasinGround = preload("res://scripts/visuals/dry_basin_ground.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
 const NO_ATTACK_TRACER_KINDS := ["rifle","mortar","ghost","marauder","terran_bunker","viking_assault"]
@@ -25,10 +26,11 @@ func pixels(value: float) -> float:
 	return value*viewport_size().x/game._camera_rect().size.x
 
 func label(pos: Vector2, content: String, color: Color, font_size: int = 12) -> void:
+	draw_string_outline(game.FONT,pos,content,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,2,Color("15222a", 0.88))
 	draw_string(game.FONT,pos,content,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,color)
 
 func bar(pos: Vector2, width: float, value: float, color: Color) -> void:
-	draw_rect(Rect2(pos,Vector2(width,3)),Color("263245"))
+	draw_rect(Rect2(pos-Vector2.ONE,Vector2(width+2,5)),Color("263245"))
 	draw_rect(Rect2(pos,Vector2(width*clampf(value,0,1),3)),color)
 
 func ring(center: Vector2, reach: float, color: Color) -> void:
@@ -45,17 +47,8 @@ func _draw() -> void:
 	if game==null:return
 	var sim = game.sim
 	var view: Rect2 = game._camera_rect()
-	draw_rect(Rect2(Vector2.ZERO,viewport_size()),Color("0d1c2b"))
-	var spacing: float = 1.0 if pixels(1.0)>=12.0 else 5.0
-	for x in range(floori(view.position.x/spacing),ceili(view.end.x/spacing)+1):
-		var px: float = point(Vector2(x*spacing,0)).x
-		draw_line(Vector2(px,0),Vector2(px,viewport_size().y),Color("172a3a"))
-	for y in range(floori(view.position.y/spacing),ceili(view.end.y/spacing)+1):
-		var py: float = point(Vector2(0,y*spacing)).y
-		draw_line(Vector2(0,py),Vector2(viewport_size().x,py),Color("172a3a"))
-	draw_rect(Rect2(point(Vector2.ZERO),Vector2(pixels(sim.rules.world_width),pixels(sim.rules.world_height))),Color("3c4d60"),false,1)
-	var middle_x: float = point(Vector2(float(sim.rules.world_width)*0.5,0)).x
-	draw_line(Vector2(middle_x,0),Vector2(middle_x,viewport_size().y),Color("526579"),1)
+	var world_size := Vector2(sim.rules.world_width, sim.rules.world_height)
+	DryBasinGround.draw(self, view, viewport_size(), world_size, game.placing_tower)
 	# 原图中央战区40×40、环半径18；实际占领范围仅2.5格。
 	var center: Vector2 = sim.economy.center_pos()
 	var center_color: Color = game.MUTED if sim.economy.center_owner<0 else (game.MINT if sim.economy.center_owner==0 else game.CORAL)
