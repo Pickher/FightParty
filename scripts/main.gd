@@ -268,7 +268,7 @@ func _read_formation_preset(config: ConfigFile) -> Array:
 	return saved.duplicate(true) if saved is Array else []
 
 ## 本地阵容允许按旧组数恢复已放置的成员，新成员由排布器补位。
-const PREVIOUS_PACK_COUNTS := {"rifle":4,"zergling":1,"roach":1,"hydralisk":1,"hellbat":1}
+const PREVIOUS_PACK_COUNTS := {"rifle":4,"zergling":1,"roach":1,"hydralisk":1,"hellbat":1,"stalker":1}
 
 func _preset_placements(formation: Array, target) -> Dictionary:
 	var saved_by_cell: Dictionary = {}

@@ -1,6 +1,6 @@
 # 兵种数值总表
 
-> 由 `python tools/unit_table.py` 从 `data/units.json`（规则 0.13.21）生成，请勿手改；改数值后重新生成。
+> 由 `python tools/unit_table.py` 从 `data/units.json`（规则 0.13.22）生成，请勿手改；改数值后重新生成。
 > 价格按组（每组 `spawn_count` 名），生命、护盾、伤害按个体。间隔单位秒，射程与速度单位格、格/秒。
 > 攻击模式列：伤害（类型/标签加成）×每轮段数 / 轮后间隔 / 射程（可打的层，投送类型）。
 
@@ -49,7 +49,7 @@
 |---|---|---|---|---:|---|---|---|---:|---|---|
 | `vanguard` | 先锋 | 可用 | 250/0/0 | 1 | 200/100 | 轻 4 | 地 | 3.125 | 双刃斩击 22×2 / 0.92 / 0.1（地，projectile） | `charge`、`combat_mobility` |
 | `adept` | 使徒 | 可用 | 280/0/0 | 2 | 70/70 | 轻 4 | 地 | 2.5 | 共鸣之刃 13（+15轻） / 1.38472 / 4（地，projectile） | `psionic_transfer`、`combat_mobility` |
-| `stalker` | 追猎者 | 可用 | 180/0/0 | 1 | 80/80 | 重 4 | 地 | 4.13 | 粒子碎裂炮 16（+8重） / 1.34 / 6（地、空，projectile） | `blink`、`formation_pace` |
+| `stalker` | 追猎者 | 可用 | 360/0/0 | 2 | 80/80 | 重 4 | 地 | 4.13 | 粒子碎裂炮 16（+8重） / 1.34 / 6（地、空，projectile） | `blink`、`formation_pace` |
 | `sentry` | 哨兵 | 可用 | 500/0/0 | 2 | 40/40 | 无 4 | 地 | 3.5 | 裂解光束 4.5 / 0 / 5（地、空，beam） | `aura`、`shield_restore` |
 | `immortal` | 不朽者 | 可用 | 470/0/0 | 1 | 200/100 | 重 4 | 地 | 3.15 | 相位炮击 26（+39重） / 1.143 / 6（地，projectile） | `combat_mobility`、`shield_armor_buff` |
 | `high_templar` | 高阶圣堂武士 | 可用 | 780/0/0 | 1 | 40/40 | 轻 3 | 地 | 2.82 | 灵能冲击 7 / 1.25 / 6（地，projectile） | `delayed_area`、`combat_mobility` |

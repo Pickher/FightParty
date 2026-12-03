@@ -1,5 +1,5 @@
 {
- "version": "0.13.21",
+ "version": "0.13.22",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -2779,7 +2779,7 @@
    "race": "protoss",
    "status": "ready",
    "sc2": "追猎者 Stalker",
-   "cost": 180,
+   "cost": 360,
    "hp": 80,
    "shield": 80,
    "armor_type": "heavy",
@@ -2793,7 +2793,7 @@
     1,
     1
    ],
-   "spawn_count": 1,
+   "spawn_count": 2,
    "skills": {
     "blink": {
      "distance": 7,
