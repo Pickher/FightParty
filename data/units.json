@@ -1,5 +1,5 @@
 {
- "version": "0.13.19",
+ "version": "0.13.20",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -1095,7 +1095,7 @@
    "speed": 3.38,
    "color": "f2dc79",
    "role": "扇形防卫 · 对地重击",
-   "counter": "架设后朝敌方展开 40° 扇形，半径 8；不能攻击建筑",
+   "counter": "架设时对准地面目标展开扇形防区，只打区内的地面部队",
    "skills": {
     "defender_zone": {
      "deploy_seconds": 2.9,

@@ -1132,7 +1132,7 @@ func _stimulant_and_slow() -> void:
 	entry.step()
 	check(approaching.hp==2.0*cost and is_equal_approx(entry.skill_system.movement_multiplier(entry,approaching),1.0) and not entry.skill_system.get_component(approaching,"stimulant").active_at(entry.tick),"expired stimulant rechecks the strict double-cost threshold")
 
-## 解放者：空中层、对空普通武器、防卫模式展开时序、前向扇形内对地与不攻击基地。
+## 解放者：对空普通武器，以及围绕架设目标固定的对地扇区。
 func _liberators() -> void:
 	for team in range(2):
 		var sim = bare()
@@ -1142,34 +1142,53 @@ func _liberators() -> void:
 		var reach: float = float(zone_weapon.range)
 		var angle: float = float(config.angle_degrees)
 		var rate: float = float(sim.rules.tick_rate)
-		var forward: float = 1 if team == 0 else -1
+		var aim := Vector2(-0.6,0.8) if team == 0 else Vector2(0.6,-0.8)
 		var ship = sim.spawn_unit(team,"liberator",field(0,0))
 		var start: Vector2 = ship.pos
-		var near = sim.spawn_unit(1-team,"dummy",field(forward*12,0))
-		var aside: float = 12.0*tan(deg_to_rad(angle*0.5+5.0))
-		var outside = sim.spawn_unit(1-team,"dummy",field(forward*12,aside))
+		var near = sim.spawn_unit(1-team,"dummy",start+aim.rotated(deg_to_rad(30))*reach*0.7)
+		var outside = sim.spawn_unit(1-team,"dummy",start-aim*reach*0.85)
 		var zone = sim.skill_system.get_component(ship,"defender_zone")
 		sim._build_buckets()
 		check(sim._target(ship).is_empty(),"mobile liberator cannot target ground %d" % team)
 		check(sim._target(near).is_empty(),"ground-only dummy cannot target air %d" % team)
 		sim.step()
 		check(ship.siege_state=="mobile" and ship.pos==start,"liberator stops to scan ground target %d" % team)
+		near.pos=start+aim*reach*0.7
 		ticks(sim,ceili(float(config.scan_seconds)*rate))
 		check(ship.siege_state=="deploying","confirmed ground target starts defender mode %d" % team)
-		check(zone.in_sector(ship,near.pos,reach,angle) and not zone.in_sector(ship,outside.pos,reach,angle),"forward sector covers target, excludes flank %d" % team)
+		check(aim.is_equal_approx(ship.get("defender_direction",Vector2.ZERO)),"defender publishes the confirmed direction during setup %d" % team)
+		# 目标从初扫位置移到斜后方，扇形两侧均以开始架设时的目标方向为准。
+		near.pos=start+aim.rotated(deg_to_rad(8))*reach*0.7
 		ticks(sim,ceili(float(config.deploy_seconds)*rate)-1)
 		check(near.hp==10000 and ship.siege_state=="deploying","defender transform takes deploy_seconds %d" % team)
+		for side in [-1,1]:
+			var just_inside := aim.rotated(deg_to_rad(side*(angle*0.5-1.0)))
+			var just_outside := aim.rotated(deg_to_rad(side*(angle*0.5+1.0)))
+			check(zone.contains(sim,ship,start+just_inside*reach*0.9) and not zone.contains(sim,ship,start+just_outside*reach*0.9),
+				"defender cone stays centered on the confirmed direction, team %d side %d" % [team,side])
+		check(not zone.contains(sim,ship,start+aim*(reach+0.1)),"defender cone stops at weapon range %d" % team)
 		sim.step()
 		check(ship.siege_state=="deployed","defender mode completes %d" % team)
 		wait_until(sim,func(): return near.hp<10000,40)
 		check(near.hp==10000-sim.expected_damage(zone_weapon,near),"deployed liberator hits ground target in zone %d" % team)
 		check(outside.hp==10000,"ground target outside zone is ignored %d" % team)
 		check(ship.pos==start,"defender mode is stationary %d" % team)
-		near.pos = ship.pos+Vector2(forward*12,-aside)
+		# 原扇区外圈内的接近目标可延缓收起，反侧仍在射程内的敌人不能占住原扇区。
+		var hold_distance := reach*(1.0+float(config.hold_range_multiplier))*0.5
+		near.pos=start+aim*hold_distance
+		near.prev=near.pos+aim*0.1
 		var hp: float = near.hp
-		ship.cooldown = 0
-		ticks(sim,ceili((float(zone_weapon.attack_duration)+float(zone_weapon.interval))*rate))
-		check(near.hp==hp and ship.locked_target_id==0,"target leaving zone releases lock %d" % team)
+		sim.step()
+		check(ship.siege_state=="deployed" and near.hp==hp,"approach through the aimed outer sector holds deployment %d" % team)
+		sim.step()
+		check(ship.siege_state=="packing" and ship.locked_target_id==0,"an empty cone releases the attack lock and packs %d" % team)
+		check(aim.is_equal_approx(ship.get("defender_direction",Vector2.ZERO)),"packing retains the last direction for the visible cone %d" % team)
+		ticks(sim,ceili(float(config.pack_seconds)*rate))
+		check(ship.siege_state=="mobile","defender packs before aiming another way %d" % team)
+		check(ship.get("defender_direction",Vector2.ZERO)==Vector2.ZERO,"mobile defender clears the published cone direction %d" % team)
+		wait_until(sim,func(): return ship.siege_state=="deploying",ceili(float(config.scan_seconds)*rate)+2)
+		check(ship.siege_state=="deploying" and zone.contains(sim,ship,outside.pos) and not zone.contains(sim,ship,start+aim*reach*0.7),
+			"next deployment aims at the opposite target %d" % team)
 	var air = bare()
 	var hunter = air.spawn_unit(0,"liberator",field(0,0))
 	var prey = air.spawn_unit(1,"liberator",field(4,0))
@@ -1439,6 +1458,8 @@ func _spatial_equivalence() -> void:
 			var unit = sim.spawn_unit(i % 2, kinds[rng.randi_range(0, kinds.size()-1)], Vector2(rng.randf_range(2,size.x-2), rng.randf_range(2,size.y-2)))
 			for skill in ["deployment","defender_zone"]:
 				if sim.skill_system.get_component(unit,skill) != null and rng.randf() < 0.5:
+					if skill=="defender_zone":
+						set_skill_state(sim,unit,skill,"defender_direction",Vector2(-0.6,0.8) if unit.team==0 else Vector2(0.6,-0.8))
 					set_skill_state(sim,unit,skill,"siege_state","deployed")
 		# 制造同距并列：复制位置，让 ID 决定先后。
 		sim.units[3].pos = sim.units[5].pos
