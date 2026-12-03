@@ -7,6 +7,10 @@ static func initialize(state: Dictionary) -> void:
 	state["siege_scan_tick"] = 0
 	state["siege_scan_ids"] = []
 
+## 防卫区按目标中心判定。扇尖也属于区域，direction 是本次架设的单位方向向量。
+static func within_sector_angle(offset: Vector2, direction: Vector2, angle_degrees: float) -> bool:
+	return offset.is_zero_approx() or direction.dot(offset.normalized()) >= cos(deg_to_rad(angle_degrees * 0.5)) - 0.000001
+
 ## 少量敌人需要连续两次扫描确认同一 ID，多于阈值则立即架设。
 ## 已展开/正在展开时，120% 射程内仍有靠近的敌人就继续保持。
 ## motion 是统一保存的上一步位移，不依赖本步单位处理顺序。
@@ -24,11 +28,8 @@ static func can_act(sim, unit: Dictionary, state: Dictionary, in_range: bool, ba
 			continue
 		if not layers.has(sim.catalog[other.kind].get("layer","ground")):
 			continue
-		if context.has("sector_angle_degrees"):
-			var offset: Vector2 = other.pos-center
-			var direction := Vector2.RIGHT if unit.team==0 else Vector2.LEFT
-			if offset.length_squared()>0.000001 and direction.dot(offset.normalized())<cos(deg_to_rad(float(context.sector_angle_degrees)*0.5)):
-				continue
+		if context.has("sector_direction") and not within_sector_angle(other.pos-center, context.sector_direction, context.sector_angle_degrees):
+			continue
 		if center.distance_squared_to(other.pos) <= reach * reach:
 			ids.append(other.id)
 		var displacement: Vector2 = motion.get(other.id, Vector2.ZERO)

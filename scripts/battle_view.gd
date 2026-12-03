@@ -97,10 +97,10 @@ func _draw() -> void:
 			var progress: float = clampf(float(sim.tick-int(area.born))/maxf(1.0,float(int(area.ready_tick)-int(area.born))),0,1)
 			draw_circle(point(area.origin.lerp(area.pos,progress)),maxf(2,pixels(0.35)),tint)
 	for unit in sim.units:
-		if not game._hidden_team(int(unit.team)) and unit.has("siege_state") and sim.catalog[unit.kind].get("skills",{}).has("defender_zone") and unit.siege_state!="mobile":
+		if not game._hidden_team(int(unit.team)) and unit.has("defender_direction"):
 			var config: Dictionary = sim.catalog[unit.kind].skills.defender_zone
 			var sector := PackedVector2Array([point(unit.pos)])
-			var axis: float = 0.0 if unit.team==0 else PI
+			var axis: float = unit.defender_direction.angle()
 			var half_angle: float = deg_to_rad(float(config.angle_degrees)*0.5)
 			for i in range(25):
 				var a: float = axis-half_angle+2.0*half_angle*i/24.0
@@ -221,6 +221,12 @@ func _draw() -> void:
 				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,20,Color(color,0.8),1)
 			elif unit.kind == "interceptor":
 				UnitArt.draw_interceptor(self,p,tint,dimensions,unit.get("strafe_heading",Vector2.RIGHT if int(unit.team)==0 else Vector2.LEFT))
+			elif unit.kind == "liberator" and unit.has("defender_direction"):
+				var heading: Vector2 = point(unit.pos + unit.defender_direction) - point(unit.pos)
+				# 解放者图形的舰首朝上，旋转机身时保留血条与其他覆盖层的屏幕朝向。
+				draw_set_transform(p, Vector2.UP.angle_to(heading), Vector2.ONE)
+				UnitArt.draw(self,Vector2.ZERO,unit.kind,tint,minf(dimensions.x,dimensions.y)/3.0)
+				draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
 			else:UnitArt.draw(self,p,unit.kind,tint,minf(dimensions.x,dimensions.y)/3.0,str(stats.get("symbol","?")))
 
 	if game.medivac_visual!=null:

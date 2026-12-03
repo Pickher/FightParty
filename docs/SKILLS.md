@@ -111,46 +111,27 @@
 "yamato": { "damage": 720, "range": 10, "channel_seconds": 2.0, "cooldown_seconds": 71.0, "min_target_hp": 300, "fallback_min_target_hp": 150, "fallback_delay_seconds": 0.5 }
 ```
 
-## 防卫区域与武器模式
+## 解放者防卫扇区
 
-`skills.defender_zone` 组合通用部署状态机与固定圆形警戒区，不需要同时挂 `deployment`。参数包含 `deploy_seconds`、`pack_seconds`、`deploy_enemy_threshold`、`scan_seconds`、`hold_range_multiplier`，再加 `radius`（圆半径）和 `weapon`（防卫模式武器覆盖字段）。展开时固定中心，收起后才能重新圈地。
+飞行模式使用对空武器。准备对地架设时，解放者从自身指向最近可见的敌方地面部队，用该方向扫描防区。符合部署条件的那一刻锁定中线，以机体为扇尖，向两侧各展开 20°。从开始架设到收起完毕，中线保持固定。目标横向移出扇区后，解放者可以攻击扇区内的其他地面部队。下次架设时重新瞄准。
 
-解放者的 `weapon` 覆盖 damage=160、interval=2.56、range=476、splash=0、target_layers=[ground]、attacks_base=false。基础武器配置用于飞行模式。单位自身 `layer=air` 始终保持，所以对地防卫不等于降落。
-
-当前该技能的自动策略专门在对空武器与对地防卫区之间切换，可以给其他具有相同模式规则的兵种复用；不是任意多形态的通用变形编辑器。不要同时挂载另一套 deployment 或 healing，以免争用状态或支援行为优先跳过模式调度。
-
-解放者配置示例（基础属性仍在兵种顶层）：
+`skills.defender_zone` 复用部署状态机。`angle_degrees` 是扇区的总夹角，`mode_id` 指向“武器模式”页的防卫炮击，扇区半径取该武器的射程。部署扫描、开火、外围敌人接近时的保持判定以及战场显示共用同一方向。解放者全程属于空中单位。[兵种与武器数值](UNIT_TABLE.md#人族-terran)
 
 ```json
-"layer": "air",
-"target_layers": ["air"],
-"attacks_base": false,
-"skills": {
-  "defender_zone": {
-    "deploy_seconds": 2.9,
-    "pack_seconds": 1.5,
-    "deploy_enemy_threshold": 2,
-    "scan_seconds": 0.5,
-    "hold_range_multiplier": 1.2,
-    "radius": 140,
-    "mode": "defender",
-    "weapon": {
-      "target_layers": ["ground"],
-      "attacks_base": false,
-      "damage": 160,
-      "interval": 2.56,
-      "range": 476,
-      "splash": 0
-    }
-  }
+"defender_zone": {
+  "deploy_seconds": 2.9,
+  "pack_seconds": 1.5,
+  "deploy_enemy_threshold": 2,
+  "scan_seconds": 0.5,
+  "hold_range_multiplier": 1.2,
+  "mode": "defender",
+  "shape": "sector",
+  "angle_degrees": 40,
+  "mode_id": "defender_cannon"
 }
 ```
 
-对空能力是配置属性（`target_layers`），新增兵种无需在索敌逻辑中添加 ID 分支。0.3.0 的完整对空名单见 [DESIGN.md](DESIGN.md) 兵种表的“层 → 目标”列；每个种族都有可用的对空单位。
-
-## 0.4.0 格数与防卫扇形
-
-旧示例的像素式距离已迁移为“格”。当前 defender_zone 使用 shape=sector、angle_degrees=40、weapon.range=8，不再读取 radius 或存储 defender_center。技能扫描与开火同属前向扇形，外围保持范围为 8×1.2=9.6 格。
+## 武器模式切换
 
 weapon_switch.policy=air_superiority 用于雷神，preferred_layer=air 控制未锁定时优先对空，light_air_threshold=3 与 cluster_radius=2.5 控制成群轻甲模式。weapons 顺序为高爆单体对空、轻甲溅射对空、后备对地。数值与边界见 [WORLD_UNITS.md](WORLD_UNITS.md)。
 
