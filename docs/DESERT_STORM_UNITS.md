@@ -62,7 +62,7 @@
 - `shield_armor_buff.gd`：不朽者护盾受损后触发3秒+40护盾护甲，冷却45秒，替换原吸收盾。生命护甲不享受这40点；伤害结算和选武器的预估共用动态护甲。
 - 坦克部署组件增加 `armor_override`：移动护甲4，架设后护甲7，不再让表里7甲仅停留在文字中。
 - 普通特战队员与劫掠者分别挂载 `DSStimpack` 与 `DSStimpackMarauder`，进攻指令自动施放，扣 10 / 20 生命，冷却 15 游戏秒。两者都调用自身的 `Stimpack` 效果；原版行为持续 15 游戏秒，攻速和移速均乘 1.5。FightParty 沿用步兵的 15 秒计时，并按项目规则增加严格高于两倍扣血量的门槛。地图公开的这两条技能链未指定此门槛。[特战队员能力](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L6494) · [劫掠者能力](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L14030) · [原版增益](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/liberty.sc2mod/base.sc2data/GameData/BehaviorData.xml#L680-L686)
-- 追猎者受伤且护盾低于30时后撤闪烁14格，冷却8秒，并有0.07秒伤害免疫；20Hz下持续时长向上取整。方向仍使用项目的远离攻击者逻辑，没有复现SC2完整朝向/路径与闪烁后的全部状态效果。
+- 追猎者受伤且护盾低于 30 时，向远离当前目标的方向闪现。原图位移为 14 格，FightParty 从 0.13.21 起采用 7 格。闪现冷却为 8 秒，伤害免疫持续 0.07 秒，按 20 Hz 向上取整到模拟步。[原图闪现位移](../reference/desert-storm/Base.SC2Data/GameData/EffectData.xml#L14297)
 - 虫群宿主产蝗冷却改为30秒；医疗兵治疗范围4；灵能风暴使用冷却5秒；虚空辉光舰武器强化冷却60秒。仅这些明确字段覆盖，其余技能参数仍按来源标记区分。
 - 武器支持 `strike_offsets` 独立出手表：先锋两刀在0和0.28秒出手，整轮周期1.2秒，轮后等待0.92秒。未填时仍按原等分时间表。
 - 武器可设置护甲倍率 `armor_multiplier`、溅射分圈 `splash_rings` 和主目标碰撞半径阈值 `splash_target_radius_limit`。未配置分圈的武器沿用各自的溅射半径和倍率。
