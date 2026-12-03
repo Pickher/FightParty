@@ -405,7 +405,8 @@ def apply():
  write('vanguard','attack_modes/0/strike_offsets',[0,0.28],'EffectData/Weapon_LNLR/PeriodicPeriodArray')
  write('vanguard','attack_modes/0/attack_duration',0.28,'EffectData/Weapon_LNLR/PeriodicPeriodArray')
  write('vanguard','attack_modes/0/interval',0.92,'WeaponData/Weapon_LNLR/Period=1.2 减0.28秒出手')
- write('stalker','skills/blink/distance',14,'EffectData/StalkerAutoBlinkCP/InitialOffset')
+ write('stalker','skills/blink/distance',units['stalker']['skills']['blink']['distance'],
+       'FightParty 平衡调整：闪现距离减半，沿用兵种配置；原图参考 EffectData/StalkerAutoBlinkCP/InitialOffset（14 格）')
  write('stalker','skills/blink/cooldown',8,'EffectData/StalkerBlinkSetCooldown/Cost@CooldownTimeUse')
  write('stalker','skills/blink/shield_threshold',30,'ValidatorData/CasterShieldLT30（原图自动闪烁）')
  write('stalker','skills/blink/damage_trigger',True,'BehaviorData/StalkerAutoBlink/DamageResponse')

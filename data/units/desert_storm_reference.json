@@ -1,5 +1,5 @@
 {
-  "version": "0.13.20",
+  "version": "0.13.21",
   "source": "reference/desert-storm",
   "policy": "仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。",
   "units": {
@@ -531,7 +531,7 @@
         "gas_cost": "UnitData/Stalker/CostResource[Vespene] × spawn_count",
         "attack_modes/0/damage": "EffectData/ParticleDisruptorsU/Amount",
         "attack_modes/0/bonus/heavy": "EffectData/ParticleDisruptorsU/AttributeBonus[Armored]",
-        "skills/blink/distance": "EffectData/StalkerAutoBlinkCP/InitialOffset",
+        "skills/blink/distance": "FightParty 平衡调整：闪现距离减半，沿用兵种配置；原图参考 EffectData/StalkerAutoBlinkCP/InitialOffset（14 格）",
         "skills/blink/cooldown": "EffectData/StalkerBlinkSetCooldown/Cost@CooldownTimeUse",
         "skills/blink/shield_threshold": "ValidatorData/CasterShieldLT30（原图自动闪烁）",
         "skills/blink/damage_trigger": "BehaviorData/StalkerAutoBlink/DamageResponse",
@@ -931,8 +931,8 @@
       "id": "stalker",
       "path": "skills/blink/distance",
       "before": 8,
-      "after": 14,
-      "source": "EffectData/StalkerAutoBlinkCP/InitialOffset"
+      "after": 7,
+      "source": "FightParty 平衡调整：闪现距离减半，沿用兵种配置；原图参考 EffectData/StalkerAutoBlinkCP/InitialOffset（14 格）"
     },
     {
       "id": "stalker",

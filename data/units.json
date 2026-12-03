@@ -1,5 +1,5 @@
 {
- "version": "0.13.20",
+ "version": "0.13.21",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -2796,7 +2796,7 @@
    "spawn_count": 1,
    "skills": {
     "blink": {
-     "distance": 14,
+     "distance": 7,
      "cooldown": 8,
      "shield_ratio": 0.25,
      "shield_threshold": 30,
