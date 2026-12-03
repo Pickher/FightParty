@@ -76,7 +76,16 @@
 
 ## 射速口径
 
-原图Weapon.Period是完整出手周期，FightParty.interval是本轮出手结束后的等待。导入明确Period时扣除当前出手持续时间及前后摇，避免再额外增加一段冷却。原图没有明确的Period时，保留现有值并标记，不能据此声称所有DPS均已与原图一致。部分原图武器的生命/护盾加成和弹道同样继承原版，未猜填。
+原图武器的 `Period` 表示连续两次开火之间的完整周期。FightParty 的 `interval` 表示本轮结束后的等待，导入时从完整周期扣除出手时长及前后摇。地图和已核实的依赖都没有给出周期时，沿用现值并在兵种表中标记待确认。
+
+从 0.13.23 起，以下两门部署武器按沙漠风暴开局 Faster 的实战时间计算，每 1.4 游戏秒折合 1 秒。架设和收起的用时另计。[开局速度](../reference/desert-storm/MapScript.galaxy#L21916)
+
+| 部署武器 | 原图标称周期（游戏秒） | 实战周期（秒/炮） | FightParty 出手 + 轮后等待（秒） |
+| --- | ---: | ---: | ---: |
+| 坦克 · 攻城炮击 | 3 | 2.142857 | 0.30 + 1.842857 |
+| 解放者 · 防卫炮击 | 2.56 | 1.828571 | 0.20 + 1.628571 |
+
+普通攻城炮 `CrucioShockCannon` 继承 Liberty 的 3 游戏秒周期。解放者防卫炮 `LiberatorAGWeapon` 的周期由沙漠风暴直接指定。[地图攻城炮](../reference/desert-storm/Base.SC2Data/GameData/WeaponData.xml#L1388) · [继承的攻城炮周期](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/liberty.sc2mod/base.sc2data/GameData/WeaponData.xml#L261) · [地图防卫炮周期](../reference/desert-storm/Base.SC2Data/GameData/WeaponData.xml#L2420)
 
 ## 矿、气与灵核购买
 

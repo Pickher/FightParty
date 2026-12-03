@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT/'reference/desert-storm/Base.SC2Data/GameData'
+FASTER_GAME_SPEED = 1.4  # MapScript sets the opening speed to c_gameSpeedFaster.
 # These packs have editable FightParty group prices. Map resources are per unit.
 PROJECT_PACKS = {'rifle', 'hellbat', 'hellbat_mech', 'zergling', 'roach', 'hydralisk'}
 PACK_COUNT_SOURCE = 'FightParty 试玩平衡：每组数量由兵种配置指定'
@@ -186,11 +187,10 @@ def apply_medivac(cat, write):
  ability = 'MedivacDoubleBeamHeal'
  prefix = 'skills/medivac_healing/'
  weapon = 'attack_modes/0/'
- faster = 1.4
- pulse = round(0.111 / faster, 10)
+ pulse = round(0.111 / FASTER_GAME_SPEED, 10)
  clock = '（Faster：游戏秒÷1.4）'
  period_source = 'Liberty Campaign/EffectData/MedivacHealTargetPersistent/PeriodicPeriodArray=0.111' + clock
- write(uid, 'energy_regen', round(cat.scalar('UnitData','Medivac','EnergyRegenRate') * faster, 6),
+ write(uid, 'energy_regen', round(cat.scalar('UnitData','Medivac','EnergyRegenRate') * FASTER_GAME_SPEED, 6),
        'UnitData/Medivac/EnergyRegenRate=1.125，Faster 实时每秒×1.4')
  write(uid, weapon+'range', 4, 'Liberty Campaign/AbilData/MedivacDoubleBeamHeal/Range；ValidatorData/HealTargetInRange')
  write(uid, weapon+'healing', 1, 'Liberty Campaign/EffectData/MedivacHealModifyTargetLife/VitalArray[Life]')
@@ -200,7 +200,7 @@ def apply_medivac(cat, write):
  write(uid, prefix+'max_targets', 2, 'Liberty Campaign/ValidatorData/HealBeamAvailable：MedivacHealBeamBusy < 2')
  write(uid, prefix+'acquire_range', cat.scalar('AbilData',ability,'AutoCastRange'), 'AbilData/MedivacDoubleBeamHeal/AutoCastRange')
  write(uid, prefix+'secondary_range', 4.5, 'Liberty Campaign/EffectData/MedivacHealSearch/AreaArray@Radius')
- write(uid, prefix+'scan_interval', round(0.0625 / faster, 10),
+ write(uid, prefix+'scan_interval', round(0.0625 / FASTER_GAME_SPEED, 10),
        'Liberty Campaign/EffectData/HealScanPersistent/PeriodicPeriodArray=0.0625' + clock)
  write(uid, prefix+'start_energy', cat.scalar('ValidatorData','healCasterMinEnergy','Value'), 'ValidatorData/healCasterMinEnergy/Value')
  write(uid, prefix+'sustain_energy', 1, 'Liberty Campaign/ValidatorData/HealPeriodicCombine → Liberty/ValidatorData/CasterHasEnergy')
@@ -327,15 +327,22 @@ def apply():
     write(uid,prefix+'splash_target_radius_limit',1.25,validator_source)
     write(uid,'counter','架设后三圈溅射，主目标半径达1.25格时只直击',validator_source)
    period=cat.scalar('WeaponData',wid,'Period')
+   period_source=f'WeaponData/{wid}/Period'
+   if wid=='CrucioShockCannon' and period is None:
+    period=3.0
+    period_source='Liberty/'+period_source
+   if wid in ('CrucioShockCannon','LiberatorAGWeapon') and isinstance(period,(int,float)):
+    period_source+=f'={period:g} 游戏秒，按开局 Faster ÷{FASTER_GAME_SPEED}'
+    period/=FASTER_GAME_SPEED
    if isinstance(period,(int,float)):
     if mode['delivery']['type']=='beam':
      write(uid,prefix+'delivery/tick_interval',period,f'WeaponData/{wid}/Period')
      write(uid,prefix+'attack_duration',period,f'WeaponData/{wid}/Period')
     else:
      wait=max(.001,round(period-mode.get('attack_duration',.1)-mode.get('windup',0)-mode.get('backswing',0),6))
-     write(uid,prefix+'interval',wait,f'WeaponData/{wid}/Period（完整周期减出手与前后摇）')
+     write(uid,prefix+'interval',wait,period_source+'（完整周期减出手与前后摇）')
    if mid not in CONTACT_MODE_IDS and cat.scalar('WeaponData',wid,'Range') is None:pending(uid,prefix+'range',f'WeaponData/{wid}/Range继承原版，不把MinScanRange当成射程')
-   if cat.scalar('WeaponData',wid,'Period') is None:pending(uid,prefix+'interval',f'WeaponData/{wid}/Period继承原版，保留当前轮后间隔')
+   if period is None:pending(uid,prefix+'interval',f'WeaponData/{wid}/Period继承原版，保留当前轮后间隔')
    if cat.scalar('WeaponData',wid,'DisplayAttackCount') is None:pending(uid,prefix+'hit_count','每轮段数未显式覆盖，仍用现有参数；不使用显示Level反推段数')
    if not cat.children('EffectData',eid,'AttributeBonus'):
     pending(uid,prefix+'bonus','加成未显式覆盖，可能继承原版；保留现有加成，不把缺失当作0')

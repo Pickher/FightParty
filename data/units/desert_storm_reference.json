@@ -1,5 +1,5 @@
 {
-  "version": "0.13.22",
+  "version": "0.13.23",
   "source": "reference/desert-storm",
   "policy": "仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。",
   "units": {
@@ -171,7 +171,8 @@
         "attack_modes/1/splash_rings": "Liberty/EffectData/CrucioShockCannonBlast/AreaArray（原半径 0.4687、0.7812、1.25 格）→ FightParty 平衡调整：三圈半径 ×1.3，各圈保留原伤害倍率",
         "attack_modes/1/splash_target_radius_limit": "Void Campaign/EffectData/SiegeTankSiegedVoid → CrucioShockCannonBlast、CrucioShockCannonDirected → Liberty/ValidatorData/TargetRadiusSmall、TargetRadiusLarge",
         "counter": "Void Campaign/EffectData/SiegeTankSiegedVoid → CrucioShockCannonBlast、CrucioShockCannonDirected → Liberty/ValidatorData/TargetRadiusSmall、TargetRadiusLarge",
-        "skills/deployment/armor_override": "UnitData/SiegeTankSieged/LifeArmor"
+        "skills/deployment/armor_override": "UnitData/SiegeTankSieged/LifeArmor",
+        "attack_modes/1/interval": "Liberty/WeaponData/CrucioShockCannon/Period=3 游戏秒，按开局 Faster ÷1.4（完整周期减出手与前后摇）"
       },
       "abilities": [
         "wanttoattackG",
@@ -237,7 +238,7 @@
         "attack_modes/0/damage": "EffectData/LiberatorMissileDamage/Amount",
         "attack_modes/1/range": "WeaponData/LiberatorAGWeapon/Range",
         "attack_modes/1/damage": "EffectData/LiberatorAGDamage/Amount",
-        "attack_modes/1/interval": "WeaponData/LiberatorAGWeapon/Period（完整周期减出手与前后摇）"
+        "attack_modes/1/interval": "WeaponData/LiberatorAGWeapon/Period=2.56 游戏秒，按开局 Faster ÷1.4（完整周期减出手与前后摇）"
       },
       "abilities": [
         "LiberatorAttackLandOrderNormal",
@@ -1722,8 +1723,8 @@
       "id": "liberator",
       "path": "attack_modes/1/interval",
       "before": 1.14,
-      "after": 2.36,
-      "source": "WeaponData/LiberatorAGWeapon/Period（完整周期减出手与前后摇）"
+      "after": 1.628571,
+      "source": "WeaponData/LiberatorAGWeapon/Period=2.56 游戏秒，按开局 Faster ÷1.4（完整周期减出手与前后摇）"
     },
     {
       "id": "thor",
@@ -2778,6 +2779,13 @@
       "before": 0.5,
       "after": 0.375,
       "source": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。原图参考：Core/UnitData/Radius=0.5"
+    },
+    {
+      "id": "mortar",
+      "path": "attack_modes/1/interval",
+      "before": 3.0,
+      "after": 1.842857,
+      "source": "Liberty/WeaponData/CrucioShockCannon/Period=3 游戏秒，按开局 Faster ÷1.4（完整周期减出手与前后摇）"
     }
   ],
   "unresolved": [
@@ -3275,11 +3283,6 @@
       "id": "mortar",
       "path": "attack_modes/1/range",
       "reason": "WeaponData/CrucioShockCannon/Range继承原版，不把MinScanRange当成射程"
-    },
-    {
-      "id": "mortar",
-      "path": "attack_modes/1/interval",
-      "reason": "WeaponData/CrucioShockCannon/Period继承原版，保留当前轮后间隔"
     },
     {
       "id": "mortar",

@@ -1,5 +1,5 @@
 {
- "version": "0.13.22",
+ "version": "0.13.23",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -864,7 +864,7 @@
      "shield_bonus": 0,
      "range_from_edge": false,
      "range": 13,
-     "interval": 3.0,
+     "interval": 1.842857,
      "windup": 0,
      "backswing": 0,
      "splash": 1.625,
@@ -1183,7 +1183,7 @@
      "shield_bonus": 0,
      "range_from_edge": false,
      "range": 17,
-     "interval": 2.36,
+     "interval": 1.628571,
      "windup": 0,
      "backswing": 0,
      "splash": 0.0,
