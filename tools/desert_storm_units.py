@@ -236,6 +236,8 @@ def apply():
   write(uid,'skills/'+key,config,source)
  # Seed inherited values before importing the local damage, round duration and pack price.
  apply_viking_assault(cat, write)
+ write('stalker','spawn_count',cat.scalar('UnitData','CyberneticsCore','EnergyMax'),
+       'UnitData/CyberneticsCore/EnergyMax；GameStrings/Button/Tooltip/DSCyberneticsCore 部署两名追猎者')
  for uid,sid in UNIT_IDS.items():
   unit=units[uid];node=cat.node('UnitData',sid)
   if node is None:pending(uid,'unit','未找到对应UnitData条目');continue
