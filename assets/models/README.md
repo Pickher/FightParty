@@ -83,4 +83,4 @@
 
 ## 解放者
 
-解放者（单位 ID 为 `liberator`）的[飞行形态源模型](liberator/liberator_flight.glb)对应架起前的状态，原文件为 `解放者3d模型.glb`。
+解放者（单位 ID 为 `liberator`）的[飞行形态源模型](liberator/liberator_flight.glb)对应架起前的状态，原文件为 `解放者3d模型.glb`。[架起形态源模型](liberator/liberator_deployed.glb)来自 `解放者_架起3d模型.glb`，内嵌一张贴图。
