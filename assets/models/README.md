@@ -83,7 +83,7 @@
 
 ## 解放者
 
-解放者（单位 ID 为 `liberator`）的[飞行形态源模型](liberator/liberator_flight.glb)对应架起前的状态，原文件为 `解放者3d模型.glb`。
+解放者（单位 ID 为 `liberator`）的[飞行形态源模型](liberator/liberator_flight.glb)对应架起前的状态，原文件为 `解放者3d模型.glb`。[架起形态源模型](liberator/liberator_deployed.glb)来自 `解放者_架起3d模型.glb`，内嵌一张贴图。
 
 战场、招募和布阵使用同一架解放者的分件与涂装。战场的解放者有两侧导弹挂架、可转向的推进器和可伸缩的机腹炮。飞行状态发射对空导弹，在选定方向架起后用机腹炮射击地面目标。若架设中断，按当前展开角度收拢。动画由 Godot 根据移动、防区、开火和被毁事件驱动。[解放者分件模型](liberator/liberator_rig.glb)
 
