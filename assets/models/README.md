@@ -66,7 +66,7 @@
 
 以下八份源模型由用户提供，按 `data/units.json` 中的单位 ID 保存，供后续战场模型、动画与特效接入使用。
 
-- 先锋（`vanguard`）：[vanguard.glb](vanguard/vanguard.glb)，来自 `先锋模型.glb`，未包含纹理图片，无外置文件依赖。
+- 先锋（`vanguard`）：[vanguard.glb](vanguard/vanguard.glb)，来自 `先锋3d模型.glb`，未包含纹理图片，无外置文件依赖。
 - 哨兵（`sentry`）：[sentry.glb](sentry/sentry.glb)，来自 `哨兵模型.glb`，未包含纹理图片，无外置文件依赖。
 - 不朽者（`immortal`）：[immortal.glb](immortal/immortal.glb)，来自 `不朽者模型.glb`，未包含纹理图片，无外置文件依赖。
 - 巨像（`colossus`）：[colossus.glb](colossus/colossus.glb)，来自 `巨像模型.glb`，未包含纹理图片，无外置文件依赖。
