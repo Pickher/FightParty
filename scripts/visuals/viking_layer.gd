@@ -20,10 +20,3 @@ func _sample_form(entry: Dictionary, unit: Dictionary, sim, time: float) -> void
 	if not is_equal_approx(entry.actor.flight_progress, flight):
 		entry.actor.set_flight_progress(flight)
 	entry.height = lerpf(-100.0, 0.0, flight)
-
-func _socket(actor: Node3D, side: int) -> Transform2D:
-	var bore: Vector3 = actor.muzzle_direction_world(MODE, side)
-	return Transform2D(Vector2(bore.x, bore.z).angle(), actor.muzzle_screen_offset(MODE, side))
-
-func _fire_actor(actor: Node3D, offset: Vector2, age: float, side: int) -> void:
-	actor.fire_at(MODE, offset, age, side)

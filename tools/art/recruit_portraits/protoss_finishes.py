@@ -9,7 +9,8 @@ _MODELS = {
     "colossus": ("protoss_walkers", 44),
     "immortal": ("protoss_walkers", 26),
 }
-MODEL_UNITS = tuple(_MODELS)
+# Vanguard already carries the same finishes used on the battlefield.
+MODEL_UNITS = (*_MODELS, "vanguard")
 
 # Polished armour, dark joints, coloured insets and luminous optics.
 # Display hex, metalness, roughness and emission strength.
@@ -39,6 +40,8 @@ CORE_COLORS = {
 
 
 def view(unit):
+    if unit == "vanguard":
+        return (1.0, -.54, .40)
     return import_module(_MODELS[unit][0]).VIEWS[unit]
 
 

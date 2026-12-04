@@ -84,3 +84,20 @@
 ## 解放者
 
 解放者（单位 ID 为 `liberator`）的[飞行形态源模型](liberator/liberator_flight.glb)对应架起前的状态，原文件为 `解放者3d模型.glb`。
+
+战场、招募和布阵使用同一架解放者的分件与涂装。战场的解放者有两侧导弹挂架、可转向的推进器和可伸缩的机腹炮。飞行状态发射对空导弹，在选定方向架起后用机腹炮射击地面目标。若架设中断，按当前展开角度收拢。动画由 Godot 根据移动、防区、开火和被毁事件驱动。[解放者分件模型](liberator/liberator_rig.glb)
+
+## 先锋
+
+战场使用替换后的 5,278 三角面网格。展示模型沿用上传文件的 UV，补上金色甲片、蓝色肩甲和两把灵能刃的材质，并将行进方向统一为 +X。招募头像、布阵棋子和战场单位都从这份模型生成。[先锋展示模型](vanguard/vanguard_display.glb)
+
+在仓库根目录可按以下顺序重建这两个兵种的资源。最后一条命令需在有图形渲染器的环境中执行，用同一战场姿态生成布阵和模型数量达到上限时使用的小图。
+
+```sh
+python tools/art/build_liberator_rig.py
+python tools/art/build_vanguard_display.py
+blender -b --python-exit-code 1 -P tools/art/render_recruit_models.py -- liberator vanguard
+python tools/art/pack_recruit_thumbnails.py
+godot --headless --editor --import
+godot --rendering-method gl_compatibility --script res://tools/art/bake_liberator_vanguard.gd
+```

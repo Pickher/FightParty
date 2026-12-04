@@ -9,14 +9,7 @@ func _init() -> void:
 	super("viking_assault", MODE, "ground", Actor, Ordnance, 2.5)
 	_turn_to_target_at_rest = true
 
-func _socket(actor: Node3D, side: int) -> Transform2D:
-	var bore: Vector3 = actor.muzzle_direction_world(MODE, side)
-	return Transform2D(Vector2(bore.x, bore.z).angle(), actor.muzzle_screen_offset(MODE, side))
-
-func _fire_actor(actor: Node3D, offset: Vector2, age: float, side: int) -> void:
-	actor.fire_at(MODE, offset, age, side)
-
-func _draw_contact(canvas: CanvasItem, view, pos: Vector2, age: float, side: int) -> void:
+func _draw_contact(canvas: CanvasItem, view, pos: Vector2, age: float, side: int, _weapon: GDScript) -> void:
 	draw_contact(canvas, view, pos, age, side)
 
 ## A fixed zero-second round leaves only a small chip flash at the native contact.

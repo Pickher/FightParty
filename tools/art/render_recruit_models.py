@@ -20,7 +20,7 @@ import protoss_finishes
 
 OUTPUT = ROOT / "assets/ui/recruits"
 MODELS = ROOT / "assets/models"
-PROTOSS_DISPLAY_MODELS = {"sentry", "disruptor"}
+PROTOSS_DISPLAY_MODELS = {"sentry", "disruptor", "vanguard"}
 PORTRAIT_ROLL = {"carrier": 30.0, "sentry": -25.5}
 # Camera positions in Blender Z-up space. The GLB models face +X.
 VIEWS = {
@@ -28,6 +28,7 @@ VIEWS = {
     "hellbat": (MODELS / "hellbat/hellbat.glb", (.9, -1.05, .85)),
     "hellbat_mech": (MODELS / "hellbat_mech/hellbat_mech_rig.glb", (1.0, -.68, .46)),
     "marauder": (MODELS / "marauder/marauder_rig.glb", (1.0, -.55, .33)),
+    "liberator": (MODELS / "liberator/liberator_rig.glb", (.92, -.67, .84)),
     "medivac": (MODELS / "medivac/medivac.glb", (.79, -.97, 1.02)),
     "mortar": (MODELS / "mortar/mortar_rig.glb", (.83, -1.0, .87)),
     "viking_assault": (MODELS / "viking/viking_assault_rig.glb", (1.0, -.70, .43)),
@@ -197,8 +198,8 @@ def render(unit, temp, output=OUTPUT):
     scene.render.image_settings.color_depth = "8"
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
-    scene.view_settings.exposure = .68 if unit == "battlecruiser" else 0
-    if unit in PROTOSS_DISPLAY_MODELS:
+    scene.view_settings.exposure = {"battlecruiser": .68, "liberator": -.54, "vanguard": -.40}.get(unit, 0.0)
+    if unit in {"sentry", "disruptor"}:
         # Preserve the saturated core colours in the two baked display models.
         scene.view_settings.view_transform = "Khronos PBR Neutral"
         scene.view_settings.look = "None"
