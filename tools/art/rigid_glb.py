@@ -145,7 +145,7 @@ class Rig:
         self.nodes[node]["mesh"] = len(self.meshes)
         self.meshes.append(mesh)
 
-    def write(self, path):
+    def write(self, path, finish_document=None):
         factors = [mat["pbrMetallicRoughness"] for mat in self.materials]
         palettes = [
             (self.name + "Paint", srgb([p["baseColorFactor"][:3] for p in factors])),
@@ -164,6 +164,9 @@ class Rig:
                "samplers": [{"magFilter": 9728, "minFilter": 9728, "wrapS": 33071, "wrapT": 33071}],
                "buffers": [{"byteLength": len(self.blob)}],
                "bufferViews": self.views, "accessors": self.accessors}
+        if finish_document is not None:
+            finish_document(doc, self.view)
+            doc["buffers"][0]["byteLength"] = len(self.blob)
         js = json.dumps(doc, ensure_ascii=True, separators=(",", ":")).encode()
         js += b" " * (-len(js) % 4)
         self.blob.extend(bytes(-len(self.blob) % 4))

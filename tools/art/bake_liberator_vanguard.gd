@@ -6,6 +6,8 @@ const Bounds = preload("res://scripts/visuals/rig_bounds.gd")
 const Support = preload("res://scripts/visuals/protoss_support_layer.gd")
 const PIXELS := 128
 const SPAN := 1.75
+const FOLD_FRAMES := 20
+const FOLD_SIZE := 96
 
 func _initialize() -> void:
 	_bake.call_deferred()
@@ -47,11 +49,24 @@ func _bake() -> void:
 		push_error("Cannot bind the Liberator rig.")
 		quit(1)
 		return
-	for pose in ["flight", "defender"]:
-		ship.set_deployment_progress(1.0 if pose == "defender" else 0.0)
-		if not await _save(view, "liberator/" + pose):
+	var film := Image.create_empty(FOLD_SIZE, FOLD_SIZE * FOLD_FRAMES, false, Image.FORMAT_RGBA8)
+	for frame in range(FOLD_FRAMES + 2):
+		ship.set_deployment_progress(float(frame) / (FOLD_FRAMES + 1))
+		var image := await _capture(view)
+		if image == null:
 			quit(1)
 			return
+		if frame == 0 or frame == FOLD_FRAMES + 1:
+			var pose := "flight" if frame == 0 else "defender"
+			if not _save(image, "liberator/" + pose):
+				quit(1)
+				return
+		else:
+			image.resize(FOLD_SIZE, FOLD_SIZE, Image.INTERPOLATE_LANCZOS)
+			film.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i(0, (frame - 1) * FOLD_SIZE))
+	if not _save(film, "liberator/fold"):
+		quit(1)
+		return
 	ship.free()
 
 	var packed := load(Support.PATHS["vanguard"]) as PackedScene
@@ -65,19 +80,23 @@ func _bake() -> void:
 	var walker := packed.instantiate() as Node3D
 	facing.add_child(walker)
 	walker.position -= box.get_center()
-	quit(0 if await _save(view, "vanguard/idle") else 1)
+	var idle := await _capture(view)
+	quit(0 if idle != null and _save(idle, "vanguard/idle") else 1)
 
-func _save(view: SubViewport, pose: String) -> bool:
+func _capture(view: SubViewport) -> Image:
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	var image := view.get_texture().get_image()
 	image.convert(Image.FORMAT_RGBA8)
 	var area := image.get_used_rect()
 	if not area.has_area() or not Rect2i(Vector2i.ONE * 6, view.size - Vector2i.ONE * 12).encloses(area):
-		push_error("Empty or clipped render for " + pose)
-		return false
+		push_error("Empty or clipped unit render.")
+		return null
 	image.fix_alpha_edges()
 	image.resize(PIXELS, PIXELS, Image.INTERPOLATE_LANCZOS)
+	return image
+
+func _save(image: Image, pose: String) -> bool:
 	var path := "res://assets/units/" + pose + ".png"
 	var result := image.save_png(path)
 	if result != OK:

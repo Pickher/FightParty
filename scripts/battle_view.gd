@@ -128,7 +128,7 @@ func _draw() -> void:
 	for projectile in sim.projectiles:
 		if not view.grow(1.0).has_point(projectile.pos):continue
 		if game.medivac_visual != null and game.medivac_visual.battlecruisers.owns_projectile(projectile):continue
-		if projectile.kind == "liberator" and not game._hidden_team(int(projectile.team)) and liberators.owns_projectile(projectile):continue
+		if projectile.kind == "liberator" and not liberators.show_native_projectile(projectile, game):continue
 		if projectile.kind == "viking" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.vikings.owns_projectile(projectile):continue
 		if projectile.kind == "marauder" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.marauders.owns_projectile(projectile):continue
 		var tint: Color = game.MINT if int(projectile.team)==0 else game.CORAL
@@ -229,10 +229,10 @@ func _draw() -> void:
 				if heading.is_zero_approx():
 					heading = Vector2.RIGHT if unit.team == 0 else Vector2.LEFT
 				var tick := liberators.render_time(sim, alpha) * float(sim.rules.tick_rate)
-				var deployed := liberators.deployment_progress(unit, sim, tick) >= 0.5
+				var progress := liberators.deployment_progress(unit, sim, tick)
 				# The portrait's bow points up. HUD marks remain in screen coordinates.
 				draw_set_transform(p, Vector2.UP.angle_to(heading), Vector2.ONE)
-				UnitArt.draw_liberator(self, Vector2.ZERO, minf(dimensions.x,dimensions.y)/3.0, tint.a, deployed)
+				UnitArt.draw_liberator(self, Vector2.ZERO, minf(dimensions.x,dimensions.y)/3.0, tint.a, progress)
 				draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
 			else:UnitArt.draw(self,p,unit.kind,tint,minf(dimensions.x,dimensions.y)/3.0,str(stats.get("symbol","?")))
 
