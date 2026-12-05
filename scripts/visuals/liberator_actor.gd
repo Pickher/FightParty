@@ -3,18 +3,11 @@ extends Node3D
 const RIG_PATH := "res://assets/models/liberator/liberator_rig.glb"
 const AIR := "anti_air_burst"
 const CANNON := "defender_cannon"
+const Fold = preload("res://scripts/visuals/liberator_fold.gd")
 const FlightEffects = preload("res://scripts/visuals/viking_effects.gd")
 const AirWreck = preload("res://scripts/visuals/viking_wreck.gd")
 const HOVER_HEIGHT := 0.27
 const BORE_FLASH_SECONDS := 0.070
-
-# On entering defender mode the side housings unlock first, the aft nacelles fan out
-# and the chin breech finally lowers and extends. Packing samples the same path.
-const FOLD_WINDOWS := {
-	"EngineP": Vector2(0.02, 0.61), "EngineN": Vector2(0.02, 0.61),
-	"WingP": Vector2(0.14, 0.79), "WingN": Vector2(0.14, 0.79),
-	"CannonPitch": Vector2(0.37, 0.80), "CannonSlide": Vector2(0.57, 0.985)
-}
 
 var heading := 0.0
 var deployment_progress := 0.0
@@ -26,14 +19,9 @@ var _projection := Node3D.new()
 var _facing := Node3D.new()
 var _body := Node3D.new()
 var _centered := Node3D.new()
-var _joints: Dictionary = {}
-var _flight_pose: Dictionary = {}
-var _defender_pose: Dictionary = {}
-var _fits: Array[Dictionary] = []
-var _last_fold := -1.0
+var _fold := Fold.new()
 var _rockets: Array[Node3D] = []
 var _exhausts: Array[Node3D] = []
-var _hover_nozzles: Array[Node3D] = []
 var _yaw: Node3D
 var _bore_flash: MeshInstance3D
 static var _discharge: ArrayMesh
@@ -48,7 +36,6 @@ var _aim := 0.0
 var _contact := Vector2.INF
 var _ground_shot_age := 10.0
 var _effects := FlightEffects.new()
-var _hover_effects := FlightEffects.new()
 
 func setup(model: PackedScene, bounds: AABB, initial_heading: float, initial_deployment: float = 0.0) -> bool:
 	if model == null:
@@ -80,30 +67,8 @@ func setup(model: PackedScene, bounds: AABB, initial_heading: float, initial_dep
 		_projection.basis = Basis(Vector3.RIGHT, Vector3(0, 1, -shear), Vector3.BACK)
 		_projection.position.z = HOVER_HEIGHT * shear
 
-	for key in FOLD_WINDOWS:
-		var live := model_root.find_child(key, true, false) as Node3D
-		var marker := model_root.find_child("Defender" + key, true, false) as Node3D
-		if live == null or marker == null:
-			return false
-		var parent := live.get_parent_node_3d()
-		var end_parent := model_root.find_child("Defender" + String(parent.name), true, false) as Node3D
-		var parent_frame := end_parent.global_transform if end_parent != null else parent.global_transform
-		_joints[key] = live
-		_flight_pose[key] = live.transform
-		_defender_pose[key] = parent_frame.affine_inverse() * marker.global_transform
-
-	# The two captures differ slightly even after removing rigid part motion.
-	# Each skin follows its own hinge's phase; the small local fits seat the panels.
-	for child in model_root.find_children("*", "MeshInstance3D", true, false):
-		var mesh := child as MeshInstance3D
-		var index := mesh.find_blend_shape_by_name(&"FlightFit")
-		if index >= 0:
-			var ancestor: Node3D = mesh
-			while ancestor != model_root and not FOLD_WINDOWS.has(String(ancestor.name)):
-				ancestor = ancestor.get_parent_node_3d()
-			var window: Vector2 = FOLD_WINDOWS.get(String(ancestor.name), Vector2(0.15, 0.72))
-			_fits.append({"mesh":mesh, "index":index, "window":window})
-
+	if not _fold.bind(model_root):
+		return false
 	_yaw = model_root.find_child("CannonYaw", true, false)
 	_muzzle = model_root.find_child("CannonMuzzle", true, false)
 	if _yaw == null or _muzzle == null:
@@ -112,8 +77,7 @@ func setup(model: PackedScene, bounds: AABB, initial_heading: float, initial_dep
 	for side in ["P", "N"]:
 		_rockets.append(model_root.find_child("Missile" + side, true, false))
 		_exhausts.append(model_root.find_child("Exhaust" + side, true, false))
-		_hover_nozzles.append(model_root.find_child("HoverJet" + side, true, false))
-	if _rockets.has(null) or _exhausts.has(null) or _hover_nozzles.has(null):
+	if _rockets.has(null) or _exhausts.has(null):
 		return false
 	heading = initial_heading
 	_aim = initial_heading
@@ -151,23 +115,17 @@ func advance(delta: float, desired_heading: float, distance: float, aim_heading:
 
 func _pose() -> void:
 	var p := deployment_progress
-	var braking := sin(PI * p)
+	var wing_sweep := smoothstep(0.0, 0.28, p) * (1.0 - smoothstep(0.29, 0.49, p))
+	var settling := smoothstep(0.40, 0.53, p) * (1.0 - smoothstep(0.53, 0.73, p))
 	var speed := _speed * (1.0 - p)
 	_facing.rotation.y = -heading
-	var bob := sin(_clock * 2.15) * 0.012 * (1.0 - p)
-	_body.position.y = HOVER_HEIGHT + bob + 0.034 * braking
-	_body.basis = Basis(Vector3.RIGHT, _bank * (1.0 - p)) * Basis(Vector3.BACK, 0.09 * braking - 0.065 * speed)
-	if not is_equal_approx(_last_fold, p):
-		for key in _joints:
-			var window: Vector2 = FOLD_WINDOWS[key]
-			var t := smoothstep(window.x, window.y, p)
-			var rest: Transform3D = _flight_pose[key]
-			var deployed: Transform3D = _defender_pose[key]
-			_joints[key].transform = rest.interpolate_with(deployed, t)
-		for fit in _fits:
-			var window: Vector2 = fit.window
-			fit.mesh.set_blend_shape_value(fit.index, 1.0 - smoothstep(window.x, window.y, p))
-		_last_fold = p
+	var bob := sin(_clock * 2.15) * 0.012 * (1.0 - smoothstep(0.0, 0.24, p))
+	var dip := smoothstep(0.07, 0.41, p) * (1.0 - smoothstep(0.49, 0.70, p))
+	var rebound := smoothstep(0.58, 0.73, p) * (1.0 - smoothstep(0.79, 0.91, p))
+	_body.position.y = HOVER_HEIGHT + bob - 0.045 * dip + 0.008 * rebound
+	var pitch := -0.103 * wing_sweep + 0.037 * settling - 0.017 * rebound - 0.065 * speed
+	_body.basis = Basis(Vector3.RIGHT, _bank * (1.0 - p)) * Basis(Vector3.BACK, pitch)
+	_fold.seek(p)
 	_yaw.transform = _yaw_rest
 	var bearing := _aim
 	if _contact.is_finite():
@@ -176,11 +134,12 @@ func _pose() -> void:
 		if line.length_squared() > 0.0001:
 			bearing = line.angle()
 	var swivel := clampf(angle_difference(heading, bearing), -PI / 9, PI / 9)
-	_yaw.basis = _yaw_rest.basis * Basis(Vector3.UP, -swivel * smoothstep(0.57, 0.90, p))
+	_yaw.basis = _yaw_rest.basis * Basis(Vector3.UP, -swivel * smoothstep(0.89, 1.0, p))
 	var shimmer := 0.04 * sin(_clock * 26.0)
-	var forward_thrust := (0.48 + speed * 0.56) * (1.0 - smoothstep(0.12, 0.92, p)) * (1.0 + shimmer)
-	_effects.sync_exhausts(_exhausts, forward_thrust, _diameter)
-	_hover_effects.sync_exhausts(_hover_nozzles, smoothstep(0.08, 0.72, p) * (0.53 + shimmer), _diameter)
+	# The same plume stays on the same gimballed nozzle as it turns from aft
+	# to down. Feed in a little thrust as the inboard arm takes the weight.
+	var thrust := lerpf(0.48, 0.53, p) + speed * 0.56 + 0.14 * settling
+	_effects.sync_exhausts(_exhausts, thrust * (1.0 + shimmer), _diameter)
 	_effects.sync_flashes(_rockets, _rockets, _diameter)
 	if _bore_flash != null:
 		var life := _ground_shot_age / BORE_FLASH_SECONDS
@@ -259,8 +218,7 @@ func destroy() -> void:
 	if _bore_flash != null:
 		_bore_flash.hide()
 	_effects.stop()
-	_hover_effects.stop()
-	var groups := {"Hull": "Trunk", "CannonPitch": "GunMount", "CannonSlide": "GunBarrel"}
+	var groups := {"Hull": "Trunk", "GunLink": "GunMount", "CannonPitch": "GunMount", "CannonSlide": "GunBarrel"}
 	for side in ["P", "N"]:
 		groups["Wing" + side] = "Wing" + side
 		groups["Engine" + side] = "Engine" + side

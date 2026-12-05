@@ -52,6 +52,31 @@ def _paint(doc, blob):
     return _encode(albedo, "JPEG", quality=94, subsampling=0), _encode(emissive, "PNG", optimize=True)
 
 
+def cut_lip_uv(points, normals):
+    """Planar stock coordinates for the newly exposed edge and inside return."""
+    # Keep each triangle on one plane, including the mitres. The donor's
+    # external plates keep their original UVs. Units here are in rig space.
+    axes = np.argmax(np.abs(normals.mean(axis=1)), axis=1)
+    plane_axes = np.array([[2, 1], [0, 2], [0, 1]])[axes]
+    projected = np.take_along_axis(points, plane_axes[:, None, :], axis=2)
+    return projected / np.array([0.48, 0.32])
+
+
+def _machined_steel():
+    # A broad machined step with a narrow chamfer. The cast return itself
+    # supplies the highlight at the rim as the moving joint catches the light.
+    # Keep the finish subdued where only a few pixels of the return are visible.
+    v, u = (np.indices((96, 96), dtype=float) + 0.5) / 96.0
+    shoulder = 0.5 * np.maximum(0, 0.22 - np.abs(u - 0.5))
+    across = np.mod(v - shoulder + 0.5, 1.0) - 0.5
+    groove = np.exp(-(across / 0.040)**2)
+    bevel = np.exp(-((across - 0.052) / 0.032)**2)
+    brushed = 1.3 * np.cos(2 * np.pi * (v * 7 + 0.07 * np.sin(2 * np.pi * u)))
+    tone = 4 * np.sin(2 * np.pi * across) - 23 * groove + 19 * bevel + brushed
+    rgb = np.array([108, 104, 114]) + tone[:, :, None]
+    return _encode(rgb / 255, "PNG", optimize=True)
+
+
 def install_livery(doc, deployed_doc, deployed_blob, put_view):
     """Append the source-UV skin to a completed rigid_glb document. Return its material index."""
     # The palette remains nearest-filtered on exposed hardware. Its positions
@@ -82,6 +107,12 @@ def install_livery(doc, deployed_doc, deployed_blob, put_view):
         "name": "Garnet hull and machined steel",
         "pbrMetallicRoughness": {"baseColorTexture": skin, "metallicFactor": 0.25, "roughnessFactor": 0.53},
         "emissiveTexture": lamps, "emissiveFactor": [0.5, 0.5, 0.5],
+        "doubleSided": True,
+    })
+    inside = add_texture("Liberator joint returns", "image/png", _machined_steel())
+    doc["materials"].append({
+        "name": "Machined edges inside the moving joints",
+        "pbrMetallicRoughness": {"baseColorTexture": inside, "metallicFactor": 0.3, "roughnessFactor": 0.54},
         "doubleSided": True,
     })
     return index

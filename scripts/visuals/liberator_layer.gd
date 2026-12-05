@@ -32,7 +32,18 @@ func deployment_progress(unit: Dictionary, sim, tick: float) -> float:
 	var remaining := clampf((float(unit.get("siege_until_tick", tick)) - tick) / duration, 0.0, 1.0)
 	if state == "deploying":
 		return 1.0 - remaining
-	return remaining * float(_packing_from.get(unit.id, 1.0))
+	# Pull the barrel clear early, leaving the aft engines time to turn level
+	# and swing in. A cancelled deploy starts on its exact current joint poses.
+	return packing_progress(remaining, float(_packing_from.get(unit.id, 1.0)))
+
+static func packing_progress(remaining: float, deployed_fraction: float = 1.0) -> float:
+	return deployed_fraction * remaining * lerpf(0.60, 1.0, remaining)
+
+static func hud_clearance(fold: float) -> float:
+	# At an oblique heading the fully swept, still-horizontal nozzle passes
+	# above the usual bar. It drops back under it as the nozzle tips down.
+	var swept := smoothstep(0.07, 0.22, fold) * (1.0 - smoothstep(0.36, 0.58, fold))
+	return 0.66 + 0.18 * swept
 
 func observe_step(game, before: Dictionary) -> void:
 	if not _unclaimed.is_empty():

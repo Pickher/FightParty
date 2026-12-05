@@ -300,9 +300,10 @@ func _draw() -> void:
 				var flight: float = fleet.entries[unit.id].actor.flight_progress
 				# The upper wing is fully extended before the aircraft finishes rising.
 				clearance = maxf(dimensions.x, dimensions.y) * lerpf(0.72, 1.16, smoothstep(0.0, 0.85, flight))
-		elif unit.kind == "liberator" and liberators.has_model(unit.id):
-			# At oblique headings the upper wing projects above half a footprint.
-			clearance = maxf(dimensions.x, dimensions.y) * 0.66
+		elif unit.kind == "liberator":
+			var tick := liberators.render_time(sim, alpha) * float(sim.rules.tick_rate)
+			var fold := liberators.deployment_progress(unit, sim, tick)
+			clearance = maxf(dimensions.x, dimensions.y) * liberators.hud_clearance(fold)
 		elif game.medivac_visual != null and unit.kind in ["sentry", "disruptor"]:
 			clearance = game.medivac_visual.protoss.bar_clearance(unit.id, dimensions)
 		var bar_origin := p + Vector2(-dimensions.x * 0.5, -clearance)

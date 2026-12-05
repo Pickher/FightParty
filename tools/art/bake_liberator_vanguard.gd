@@ -4,10 +4,10 @@ extends SceneTree
 const Liberator = preload("res://scripts/visuals/liberator_actor.gd")
 const Bounds = preload("res://scripts/visuals/rig_bounds.gd")
 const Support = preload("res://scripts/visuals/protoss_support_layer.gd")
+const UnitArt = preload("res://scripts/unit_art.gd")
 const PIXELS := 128
 const SPAN := 1.75
-const FOLD_FRAMES := 20
-const FOLD_SIZE := 96
+const FOLD_GRID := Vector2i(10, 6)
 
 func _initialize() -> void:
 	_bake.call_deferred()
@@ -49,21 +49,24 @@ func _bake() -> void:
 		push_error("Cannot bind the Liberator rig.")
 		quit(1)
 		return
-	var film := Image.create_empty(FOLD_SIZE, FOLD_SIZE * FOLD_FRAMES, false, Image.FORMAT_RGBA8)
-	for frame in range(FOLD_FRAMES + 2):
-		ship.set_deployment_progress(float(frame) / (FOLD_FRAMES + 1))
+	var edge := UnitArt.FOLD_CELL_SIZE
+	var frames := FOLD_GRID.x * FOLD_GRID.y
+	var film := Image.create_empty(FOLD_GRID.x * edge, FOLD_GRID.y * edge, false, Image.FORMAT_RGBA8)
+	for frame in range(frames + 2):
+		ship.set_deployment_progress(float(frame) / (frames + 1))
 		var image := await _capture(view)
 		if image == null:
 			quit(1)
 			return
-		if frame == 0 or frame == FOLD_FRAMES + 1:
+		if frame == 0 or frame == frames + 1:
 			var pose := "flight" if frame == 0 else "defender"
 			if not _save(image, "liberator/" + pose):
 				quit(1)
 				return
 		else:
-			image.resize(FOLD_SIZE, FOLD_SIZE, Image.INTERPOLATE_LANCZOS)
-			film.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i(0, (frame - 1) * FOLD_SIZE))
+			image.resize(edge, edge, Image.INTERPOLATE_LANCZOS)
+			var tile := Vector2i((frame - 1) % FOLD_GRID.x, floori(float(frame - 1) / FOLD_GRID.x))
+			film.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), tile * edge)
 	if not _save(film, "liberator/fold"):
 		quit(1)
 		return

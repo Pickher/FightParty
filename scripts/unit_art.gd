@@ -3,6 +3,7 @@ const INK := Color("e4edf8")
 const MEDIVAC_SPRITE := "res://assets/units/medivac/idle.png"
 const FLIGHT_SPRITE := "res://assets/units/liberator/flight.png"
 const FOLD_SPRITE = preload("res://assets/units/liberator/fold.png")
+const FOLD_CELL_SIZE := 96
 const DEFENDER_SPRITE := "res://assets/units/liberator/defender.png"
 const VANGUARD_SPRITE := "res://assets/units/vanguard/idle.png"
 static var _medivac_texture: Texture2D
@@ -42,14 +43,15 @@ static func _draw_model_sprite(canvas: CanvasItem, center: Vector2, radius: floa
 	canvas.draw_texture_rect(texture, _model_rect(center, radius), false, Color(Color.WHITE, alpha))
 
 static func draw_liberator(canvas: CanvasItem, center: Vector2, radius: float, alpha: float, progress: float) -> void:
-	var edge := FOLD_SPRITE.get_width()
-	var frames := roundi(float(FOLD_SPRITE.get_height()) / edge)
+	var grid := Vector2i(FOLD_SPRITE.get_size()) / FOLD_CELL_SIZE
+	var frames := grid.x * grid.y
 	var index := roundi(clampf(progress, 0.0, 1.0) * (frames + 1))
 	if index == 0 or index == frames + 1:
 		var texture := preload(FLIGHT_SPRITE) if index == 0 else preload(DEFENDER_SPRITE)
 		_draw_model_sprite(canvas, center, radius, alpha, texture)
 		return
-	var source := Rect2(0, (index - 1) * edge, edge, edge)
+	var tile := Vector2i((index - 1) % grid.x, floori(float(index - 1) / grid.x))
+	var source := Rect2i(tile * FOLD_CELL_SIZE, Vector2i.ONE * FOLD_CELL_SIZE)
 	canvas.draw_texture_rect_region(FOLD_SPRITE, _model_rect(center, radius), source, Color(Color.WHITE, alpha))
 
 static func structure(canvas: CanvasItem, p: Vector2, kind: String, race: String, radius: float, tint: Color) -> void:

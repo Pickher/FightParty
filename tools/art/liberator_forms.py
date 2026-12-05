@@ -6,6 +6,7 @@ import numpy as np
 
 from hellbat_mech_joints import split_joint
 from viking_panels import join
+from rigid_glb import labels
 
 X, Y, Z = np.eye(3)
 AXES = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
@@ -36,41 +37,76 @@ def read_scan(path, height):
     return surface, uv, doc, buf
 
 
-def segment_flight(tri):
-    ids = np.arange(len(tri))
-    fore, tail = split_joint(tri, ids, [-.306, 0, 0], X)
-    nose, middle = split_joint(*fore, [.184, 0, 0], X)
-    groups, central = {}, [nose]
-    for name, shell, neck in (("Wing", tail, .130), ("Engine", middle, .222)):
-        for side, suffix in ((1, "P"), (-1, "N")):
-            normal = side * Z - (.41 * X if name == "Wing" else 0)
-            groups[name + suffix], shell = split_joint(*shell, [-.32, 0, side*neck], normal)
-        central.append(shell)
-    groups["Hull"] = join(*central)
-    return groups
-
-
-def segment_deployed(tri):
-    # Sever the rear yoke before isolating the midship pods, since the
-    # outer radiators clear the engine faces in plan view only when deployed.
-    fore, aft = split_joint(tri, np.arange(len(tri)), [-.350, 0, 0], X)
-    groups = {}
+def castings(triangles):
+    """Open both sides of each joint at a casting seam, and cap exposed cut faces."""
+    ids = np.arange(len(triangles))
+    fore, tail = split_joint(triangles, ids, [-.350, 0, 0], X)
+    parts = {}
+    aft_breech = []
     for side, suffix in ((1, "P"), (-1, "N")):
-        groups["Wing" + suffix], aft = split_joint(*aft, [0, 0, side*.196], side*Z)
-    # The gun hangs below the wing roots. Its two forward teeth remain a
-    # single moving carriage. The rear spine above the gun stays with the hull.
-    nose, pod_zone = split_joint(*fore, [.30, 0, 0], X)
-    pod_deck, belly = split_joint(*pod_zone, [0, .50-DEPLOY_HEIGHT, 0], Y)
+        side_tail, tail = split_joint(*tail, [0, 0, side*.196], side*Z)
+        nacelle, yoke = split_joint(*side_tail, [0, 0, side*.511], side*Z)
+        parts["Nozzle"+suffix] = nacelle
+        # The lower rear breech projects across the yoke in plan view.
+        arm, low = split_joint(*yoke, [0, -.07, 0], Y)
+        sleeve, root = split_joint(*arm, [0, 0, side*.312], side*Z)
+        parts["Wing"+suffix] = root
+        parts["WingRail"+suffix] = sleeve
+        aft_breech.append(low)
+
+    spine, aft_hull = split_joint(*tail, [-.50, 0, 0], -X)
+    upper_spine, counterweight = split_joint(*spine, [0,-.054,0], Y)
+    parts["AftSpine"] = upper_spine
+    aft_breech.append(counterweight)
+    deck, aft_gun = split_joint(*aft_hull, [0, -.055, 0], Y)
+    aft_breech.append(aft_gun)
+
+    nose, middle = split_joint(*fore, [.285, 0, 0], X)
+    center, lower = split_joint(*middle, [0, -.048, 0], Y)
+    nose, front_gun = split_joint(*nose, [0, -.057, 0], Y)
     for side, suffix in ((1, "P"), (-1, "N")):
-        groups["Engine"+suffix], pod_deck = split_joint(*pod_deck, [0, 0, side*.282], side*Z)
-    front_deck, forward_gun = split_joint(*nose, [0, .49-DEPLOY_HEIGHT, 0], Y)
-    keel, tail = split_joint(*aft, [-.52, 0, 0], X)
-    keel_top, aft_gun = split_joint(*keel, [0, .47-DEPLOY_HEIGHT, 0], Y)
-    groups["Hull"] = join(pod_deck, front_deck, keel_top, tail)
-    slide, carriage = split_joint(*join(belly, forward_gun, aft_gun), [.19, 0, 0], X)
-    groups["CannonSlide"] = slide
-    groups["CannonPitch"] = carriage
-    return groups
+        upper, center = split_joint(*center, [0, 0, side*.278], side*Z)
+        parts["Engine"+suffix] = upper
+
+    # The two longitudinal cheek plates overlap the fixed central spine and the
+    # gun bay in flight. These are separate hard shells on the uploaded aircraft.
+    nose, center = split_joint(*join(nose, center), [.105,0,0], X)
+    nose_halves = split_joint(*nose, [0,0,0], Z)
+    for i, (side, suffix) in enumerate(((1, "P"), (-1, "N"))):
+        cheek, center = split_joint(*center, [0, 0, side*.075], side*Z)
+        roof, cheek = split_joint(*join(cheek, nose_halves[i]), [0,.30,0], [.23,1,0])
+        parts["Cheek"+suffix] = cheek
+        parts["Crown"+suffix] = roof
+    # The narrow aft keel belongs to the deployable gun under the dorsal spine.
+    center, underbody = split_joint(*join(center, deck), [0,.135,0], Y)
+    parts["Hull"] = center
+    parts["AftSpine"] = join(parts["AftSpine"], underbody)
+    gun = join(lower, front_gun, *aft_breech)
+    for side, suffix in ((1, "P"), (-1, "N")):
+        skirt, gun = split_joint(*gun, [0, 0, side*.284], side*Z)
+        parts["CradleCheek"+suffix] = skirt
+    barrel, breech = split_joint(*gun, [.19, 0, 0], X)
+    parts["CannonSlide"], parts["CannonPitch"] = barrel, breech
+    # The scan is a fused casting. A plane through the pod can also clip a
+    # small patch on the adjacent yoke. Return those islands to the assembly
+    # they touch before the two assemblies start to move apart.
+    for side, suffix in ((1, "P"), (-1, "N")):
+        for family in ("Engine", "Cheek", "CradleCheek"):
+            key = family+suffix
+            faces, tags = parts[key]
+            xyz, idx = np.unique(faces[:,:,:3].reshape(-1,3).round(6), axis=0, return_inverse=True)
+            vertices = idx.reshape(-1, 3)
+            group = labels(xyz, np.column_stack((vertices.ravel(), vertices[:,[1,2,0]].ravel())))[vertices[:,0]]
+            islands, counts = np.unique(group, return_counts=True)
+            main = islands[np.argmax(counts)]
+            parts[key] = faces[group == main], tags[group == main]
+            for i in islands[islands != main]:
+                mask = group == i
+                outward = abs(faces[mask,:,2].mean())
+                neighbor = {"Engine": "Nozzle" if outward>.51 else "WingRail",
+                            "Cheek": "Engine", "CradleCheek": "WingRail"}[family] + suffix
+                parts[neighbor] = join(parts[neighbor], (faces[mask], tags[mask]))
+    return parts
 
 
 def texture_coordinates(tri, tags, original, original_uv):
@@ -87,79 +123,139 @@ def texture_coordinates(tri, tags, original, original_uv):
     return (np.stack((1-u-v, u, v), axis=2) @ original_uv[tags])
 
 
-def cross_sections(faces, stations, spokes):
-    """Measure each casting up to its outer wall, including tapered, offset ends."""
-    ends = faces[:, [1, 2, 0]]
-    sides = ends - faces
-    x = faces[:, :, 0]
-    centers, profiles = [], []
-    for station in x.min() + np.ptp(x) * stations:
-        crosses = (x > station) != (ends[:, :, 0] > station)
-        cut = faces[crosses] + sides[crosses] * ((station-x[crosses]) / sides[:, :, 0][crosses])[:, None]
-        pairs = cut[:, 1:].reshape(-1, 2, 2)
-        center = (pairs.min(axis=(0, 1)) + pairs.max(axis=(0, 1))) * .5
-        start = pairs[:, 0] - center
-        edge = pairs[:, 1] - pairs[:, 0]
-
-        def det(a, b):
-            return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
-
-        denominator = det(spokes[:, None], edge)
-        denominator[np.abs(denominator) < 1e-12] = np.inf
-        radius = det(start, edge) / denominator
-        fraction = det(start, spokes[:, None]) / denominator
-        hit = (radius > 0) & (fraction >= -.0001) & (fraction <= 1.0001)
-        radii = np.where(hit, radius, 0).max(axis=1)
-        found = np.flatnonzero(radii > 0)
-        if len(found) < len(spokes):
-            radii = np.interp(np.arange(len(spokes)), found, radii[found], period=len(spokes))
-        centers.append(center)
-        profiles.append(radii)
-    return np.stack(centers), np.stack(profiles)
-
-
-def match_plates(deployed_local, flight_local):
-    """Reseat the shell of one casting in its measured flight-mode envelope."""
-    points = deployed_local.reshape(-1, 3)
-    source_x = points[:, 0]
-    target_x = flight_local[:, :, 0]
-    position = (source_x - source_x.min()) / np.ptp(source_x)
-    stations = np.linspace(.0015, .9985, 65)
-    angles = np.arange(80) * (2*np.pi/80)
-    spokes = np.column_stack((np.cos(angles), np.sin(angles)))
-    open_center, open_radius = cross_sections(deployed_local, stations, spokes)
-    closed_center, closed_radius = cross_sections(flight_local, stations, spokes)
-
-    x = np.interp(position, stations, np.arange(len(stations)))
-    k = np.minimum(np.floor(x).astype(int), len(stations)-2)
-    axial = (x-k)[:, None]
-    def between(rows):
-        return rows[k] * (1-axial) + rows[k+1] * axial
-
-    radial = points[:, 1:] - between(open_center)
-    azimuth = np.arctan2(radial[:, 1], radial[:, 0]) % (2*np.pi)
-    azimuth *= len(spokes)/(2*np.pi)
-    left = np.floor(azimuth).astype(int) % len(spokes)
-    right = (left+1) % len(spokes)
-    angular = azimuth - np.floor(azimuth)
-    def wall(profiles):
-        # Bilinear in the axial and angular directions.
-        lo = profiles[k, left] * (1-angular) + profiles[k, right] * angular
-        hi = profiles[k+1, left] * (1-angular) + profiles[k+1, right] * angular
-        return lo * (1-axial[:, 0]) + hi * axial[:, 0]
-
-    distance = np.linalg.norm(radial, axis=1)
-    unit = radial / np.maximum(distance[:, None], 1e-8)
-    depth = np.clip(distance / np.maximum(wall(open_radius), 1e-5), 0, 1.04)
-    fitted = between(closed_center) + unit * (depth * wall(closed_radius))[:, None]
-    return np.column_stack((target_x.min() + position*np.ptp(target_x), fitted)).reshape(deployed_local.shape)
+def simplify_ring(points, ring):
+    """Discard nearly collinear stations introduced by intersecting individual triangles."""
+    neighbors = {}
+    for a,b in ring:
+        neighbors.setdefault(a, []).append(b)
+        neighbors.setdefault(b, []).append(a)
+    if any(len(items) != 2 for items in neighbors.values()):
+        return ring
+    def simplify(loop):
+        if len(loop)<3:
+            return loop
+        seq = points[loop]
+        segment = seq[-1]-seq[0]
+        u = np.clip(((seq-seq[0]) @ segment) / max(segment @ segment, 1e-14), 0, 1)
+        offset = np.linalg.norm(seq-seq[0]-u[:,None]*segment, axis=1)
+        far = int(offset.argmax())
+        if offset[far] < .0023:
+            return [loop[0],loop[-1]]
+        return simplify(loop[:far+1])[:-1]+simplify(loop[far:])
+    result = []
+    remaining = set(neighbors)
+    while remaining:
+        first = min(remaining)
+        loop = [first]
+        prev, here = first, neighbors[first][0]
+        while here != first:
+            loop.append(here)
+            a,b = neighbors[here]
+            prev, here = here, b if a == prev else a
+        remaining.difference_update(loop)
+        far = int(np.linalg.norm(points[loop]-points[first],axis=1).argmax())
+        stations = simplify(loop[:far+1])[:-1] + simplify(loop[far:]+[first])
+        result.extend(zip(stations,stations[1:]))
+    return np.array(result)
 
 
-def averaged_normals(xyz, fallback):
-    face = np.cross(xyz[:, 1]-xyz[:, 0], xyz[:, 2]-xyz[:, 0])
-    _, inv = np.unique(xyz.reshape(-1, 3).round(6), axis=0, return_inverse=True)
-    sums = np.zeros((int(inv.max()) + 1, 3))
-    np.add.at(sums, inv, np.repeat(face, 3, axis=0))
-    normals = sums[inv].reshape(xyz.shape)
-    length = np.linalg.norm(normals, axis=2, keepdims=True)
-    return np.where(length > 1e-9, normals / np.maximum(length, 1e-9), fallback)
+def return_lips(triangles, tags):
+    """Fold the open edges back inside the armour; keep the space between overlapping castings hollow."""
+    caps = triangles[tags < 0]
+    if not len(caps):
+        return np.empty((0, 3, 6))
+    # Group each planar seat separately, including the lower shelf under a cowl.
+    planes = np.column_stack((caps[:,0,3:6], (caps[:,0,:3] * caps[:,0,3:6]).sum(axis=1))).round(5)
+    _, seams = np.unique(planes, axis=0, return_inverse=True)
+    lips = []
+    for index in np.unique(seams):
+        cut = caps[seams == index]
+        axis = cut[0,0,3:6]
+        points, inv = np.unique(cut[:,:,:3].reshape(-1,3).round(6), axis=0, return_inverse=True)
+        edges = inv.reshape(-1,3)
+        edges = np.stack((edges,edges[:,[1,2,0]]),axis=2).reshape(-1,2)
+        undirected, count = np.unique(np.sort(edges,axis=1), axis=0, return_counts=True)
+        ring = undirected[count == 1]
+        if not len(ring):
+            continue
+        center = points[np.unique(ring)].mean(0)
+        for i,j in simplify_ring(points, ring):
+            outer = points[[i,j]]
+            radial = outer - center
+            # Inside-facing bevel followed by a short vertical return.
+            bevel = outer - .014*radial/np.maximum(np.linalg.norm(radial,axis=1,keepdims=True),.014) - axis*.009
+            back = bevel - .028*axis
+            for start,end in ((outer,bevel),(bevel,back)):
+                quad = np.stack((start[0],start[1],end[1],end[0]))
+                normal = np.cross(quad[1]-quad[0],quad[2]-quad[0])
+                normal /= max(np.linalg.norm(normal),1e-12)
+                if np.dot(normal,radial.mean(0)) < 0:
+                    quad,normal = quad[::-1],-normal
+                coords = quad[[[0,1,2],[0,2,3]]]
+                lips.append(np.concatenate((coords,np.broadcast_to(normal, coords.shape)), axis=2))
+    return np.concatenate(lips) if lips else np.empty((0,3,6))
+
+
+class FlightClearance:
+    """Scribe the stowed shell lips to the cruise scan when machining each rigid part.
+
+    The two uploaded casts have different wall thicknesses. Only protruding stock
+    is trimmed at build time. A smooth field keeps adjacent edges and UVs joined;
+    neither the resulting vertices nor their lengths change during play.
+    """
+    def __init__(self, flight):
+        from PIL import Image, ImageDraw
+        from scipy.ndimage import distance_transform_edt, gaussian_filter
+        self.views = []
+        self.scale = 132
+        center = np.array([160.,160.])
+        self.center = center
+        for along, up in ((X,Y), (X,Z), (Z,Y), (X,(Y+Z)*.7071), (X,(Y-Z)*.7071),
+                          ((X+Z)*.7071,Y), ((X-Z)*.7071,Y)):
+            view = np.stack((along,up))
+            projected = (flight[:,:,:3] @ view.T)*self.scale + center
+            image = Image.new("L", (320,320))
+            brush = ImageDraw.Draw(image)
+            for triangle in projected:
+                brush.polygon(triangle.ravel().tolist(), fill=255)
+            outside = np.asarray(image) == 0
+            nearest = distance_transform_edt(outside, return_distances=False, return_indices=True)
+            grid_y, grid_x = np.indices(outside.shape)
+            # Broad tapers preserve the facets on the original cast.
+            vector = np.stack([gaussian_filter((nearest[1]-grid_x)/self.scale,2.8),
+                               gaussian_filter((nearest[0]-grid_y)/self.scale,2.8)])
+            self.views.append((view,vector))
+
+    def sculpt(self, triangles, cruise, deployed, strength):
+        from scipy.ndimage import map_coordinates
+        # Sample the folded casting against the flight envelope.
+        # A bounded trim of the exposed lip leaves the main casting and its bore intact.
+        src = triangles[:,:,:3]
+        in_rest = (src-deployed[:3,3]) @ deployed[:3,:3] @ cruise[:3,:3].T + cruise[:3,3]
+        flat = in_rest.reshape(-1,3)
+        revised = flat.copy()
+        for _ in range(2):
+            for view, field in self.views:
+                lookup = (revised @ view.T * self.scale + self.center).T[::-1]
+                uv = np.stack([map_coordinates(plane, lookup, order=1, mode="nearest")
+                               for plane in field], axis=1)
+                revised += .74 * (uv @ view)
+        delta = revised - flat
+        # Most of the cast stays completely uncut. The largest clearance is
+        # just 3.3% of hull length and exists only along an exposed perimeter.
+        length = np.linalg.norm(delta, axis=1, keepdims=True)
+        delta *= strength * np.minimum(1, .063 / np.maximum(length, 1e-9))
+        result = triangles.copy()
+        result[:,:,:3] += (delta @ cruise[:3,:3] @ deployed[:3,:3].T).reshape(src.shape)
+        # Transport vertex normals with the local change of triangle frame.
+        new = result[:,:,:3]
+        def face_basis(q):
+            edge = q[:,1] - q[:,0]
+            cross = np.cross(edge, q[:,2]-q[:,0])
+            edge /= np.maximum(np.linalg.norm(edge, axis=1, keepdims=True),1e-10)
+            cross /= np.maximum(np.linalg.norm(cross, axis=1, keepdims=True),1e-10)
+            return np.stack((edge,np.cross(cross,edge),cross),axis=2)
+        orig, fresh = face_basis(src), face_basis(new)
+        valid = np.linalg.norm(orig[:,:,2],axis=1) * np.linalg.norm(fresh[:,:,2],axis=1) > .8
+        result[valid,:,3:6] = triangles[valid,:,3:6] @ orig[valid] @ fresh[valid].transpose(0,2,1)
+        return result
