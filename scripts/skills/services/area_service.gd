@@ -30,6 +30,12 @@ static func advance(sim, dt: float, moves: Dictionary, hits: Dictionary, base_hi
 			var position: Vector2 = moves.get(victim.id,victim.pos)
 			var reach: float = radius + (float(sim.body_radius(victim)) if intersect_body else 0.0)
 			if position.distance_squared_to(area.pos)>reach*reach:continue
+			if config.get("effect", "") == "temporal_field":
+				if not sim.has_tag(victim, "heroic"):
+					victim.temporal_field_until_tick = sim.tick + 2
+					victim.temporal_move_factor = float(config.move_factor)
+					victim.temporal_attack_factor = float(config.attack_factor)
+				continue
 			if config.get("effect", "") == "emp":
 				if sim.tick < int(victim.get("invulnerable_until_tick", 0)):
 					continue

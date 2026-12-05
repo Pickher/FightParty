@@ -1,4 +1,5 @@
 extends RefCounted
+const RosterSilhouettes = preload("res://scripts/visuals/roster_silhouettes.gd")
 const INK := Color("e4edf8")
 const MEDIVAC_SPRITE := "res://assets/units/medivac/idle.png"
 static var _medivac_texture: Texture2D
@@ -251,6 +252,7 @@ static func draw(canvas: CanvasItem, p: Vector2, kind: String, color: Color, rad
 			canvas.draw_circle(p+Vector2(radius*.2,-radius*.2),radius*.2,Color("3d5329"))
 
 		_:
+			if RosterSilhouettes.draw(canvas,p,kind,color,radius):return
 			# 尚无专属外形的兵种：圆形加兵种字母。
 			canvas.draw_circle(p,radius,color)
 			canvas.draw_string(ThemeDB.fallback_font,p+Vector2(-radius*0.45,radius*0.5),symbol,HORIZONTAL_ALIGNMENT_LEFT,-1,int(maxf(radius*1.2,8)),Color("162334"))

@@ -197,8 +197,11 @@ func _new_match() -> void:
 	saved_formation_preset=[]
 	if config.load("user://settings.cfg")==OK:
 		saved_formation_preset=_read_formation_preset(config)
-		if sim.races[0]=="protoss":
-			sim.set_adept_tactic(0,str(config.get_value("player","adept_tactic",Sim.DEFAULT_ADEPT_TACTIC)))
+		var saved = config.get_value("player","unit_tactics_"+str(sim.races[0]),{})
+		if saved is Dictionary:
+			if sim.races[0]=="protoss" and not saved.has("adept"):
+				sim.set_adept_tactic(0,str(config.get_value("player","adept_tactic",Sim.DEFAULT_ADEPT_TACTIC)))
+			for kind in saved:sim.set_unit_tactic(0,str(kind),str(saved[kind]))
 	if not sim.catalog.has(selected) or sim.kind_error(0, selected) != "":
 		selected = _shop_kinds()[0]
 	started = false
@@ -354,8 +357,7 @@ func _save_settings() -> void:
 		_note("读取设置失败，未覆盖设置文件。")
 		return
 	config.set_value("audio","volume",volume)
-	if sim.races[0]=="protoss":
-		config.set_value("player","adept_tactic",sim.adept_tactics[0])
+	config.set_value("player","unit_tactics_"+str(sim.races[0]),sim.unit_tactics[0])
 	config.set_value("match","economy_schema",1)
 	for field in match_settings:
 		config.set_value("match",field,match_settings[field])
@@ -841,7 +843,7 @@ func _draw_editor() -> void:
 		_draw_recruit_card(rect, kind, balance)
 		i += 1
 	if sim.catalog.has(selected):
-		var stats: Dictionary = sim.catalog[selected]
+		var stats: Dictionary = sim.catalog[sim.tactic_spawn_kind(0,selected)]
 		RecruitPortrait.draw(self, Rect2(762,786,64,64), selected)
 		var summary: String = str(stats.role) + "\n" + UnitSummary.text(stats)
 		var font_size := 14

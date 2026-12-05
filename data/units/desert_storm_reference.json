@@ -1,5 +1,5 @@
 {
-  "version": "0.13.23",
+  "version": "0.14.0",
   "source": "reference/desert-storm",
   "policy": "仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。",
   "units": {
@@ -18,7 +18,8 @@
         "skills/stimulant/speed_multiplier": "AbilData/DSStimpack/Effect=Stimpack → Liberty BehaviorData/Stimpack/Modification@MoveSpeedMultiplier",
         "skills/stimulant/min_health_cost_multiplier": "FightParty 施放条件：当前生命须严格高于本次生命消耗的两倍",
         "skills/stimulant/display_name": "FightParty 技能显示名称",
-        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
+        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。",
+        "food": "UnitData/Marine/Food（补给占用）"
       },
       "abilities": [
         "DSStimpack",
@@ -38,7 +39,8 @@
         "separate_when_stopped": "试玩反馈：同特战队员在攻击冷却中散开，降低溅射叠伤",
         "sc2": "UnitData/Hellion 对应关系（内部ID保留hellbat）",
         "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定",
-        "tags": "机械车型继承 UnitData/Hellion；具有原图变形恶火 HellionMorph/TechAliasArray[4]=1 的冲击性"
+        "tags": "机械车型继承 UnitData/Hellion；具有原图变形恶火 HellionMorph/TechAliasArray[4]=1 的冲击性",
+        "food": "UnitData/Hellion/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackG",
@@ -61,7 +63,8 @@
         "skills/stimulant/attack_multiplier": "AbilData/DSStimpackMarauder/Effect=Stimpack → Liberty BehaviorData/Stimpack/Modification@AttackSpeedMultiplier",
         "skills/stimulant/speed_multiplier": "AbilData/DSStimpackMarauder/Effect=Stimpack → Liberty BehaviorData/Stimpack/Modification@MoveSpeedMultiplier",
         "skills/stimulant/min_health_cost_multiplier": "FightParty 施放条件：当前生命须严格高于本次生命消耗的两倍",
-        "skills/stimulant/display_name": "FightParty 技能显示名称"
+        "skills/stimulant/display_name": "FightParty 技能显示名称",
+        "food": "UnitData/Marauder/Food（补给占用）"
       },
       "abilities": [
         "DSStimpackMarauder",
@@ -78,7 +81,8 @@
         "cost": "UnitData/Medic/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/Medic/CostResource[Vespene] × spawn_count",
         "attack_modes/0/range": "AbilData/heal/Range",
-        "skills/healing/follow_distance": "项目后排治疗AI保留"
+        "skills/healing/follow_distance": "项目后排治疗AI保留",
+        "food": "UnitData/Medic/Food（补给占用）"
       },
       "abilities": [
         "move",
@@ -126,7 +130,8 @@
         "skills/snipe/min_target_hp": "ValidatorData/TargetLifeGE120/Value",
         "skills/snipe/charges": "AbilData/ChannelSnipe/Cost/Charge@CountStart、CountUse",
         "skills/snipe/damage": "EffectData/ChannelSnipeDamage/Amount",
-        "skills/snipe/channel_seconds": "EffectData/ChannelSnipeCreatePersistent/PeriodCount × PeriodicPeriodArray"
+        "skills/snipe/channel_seconds": "EffectData/ChannelSnipeCreatePersistent/PeriodCount × PeriodicPeriodArray",
+        "food": "UnitData/Ghost/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackGA",
@@ -144,7 +149,8 @@
         "armor": "UnitData/WidowMine/LifeArmor",
         "cost": "UnitData/WidowMine/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/WidowMine/CostResource[Vespene] × spawn_count",
-        "skills/combat_mobility": "BehaviorData/speed225; ValidatorData/Speedfixcancel"
+        "skills/combat_mobility": "BehaviorData/speed225; ValidatorData/Speedfixcancel",
+        "food": "UnitData/WidowMine/Food（补给占用）"
       },
       "abilities": [
         "attack",
@@ -172,7 +178,8 @@
         "attack_modes/1/splash_target_radius_limit": "Void Campaign/EffectData/SiegeTankSiegedVoid → CrucioShockCannonBlast、CrucioShockCannonDirected → Liberty/ValidatorData/TargetRadiusSmall、TargetRadiusLarge",
         "counter": "Void Campaign/EffectData/SiegeTankSiegedVoid → CrucioShockCannonBlast、CrucioShockCannonDirected → Liberty/ValidatorData/TargetRadiusSmall、TargetRadiusLarge",
         "skills/deployment/armor_override": "UnitData/SiegeTankSieged/LifeArmor",
-        "attack_modes/1/interval": "Liberty/WeaponData/CrucioShockCannon/Period=3 游戏秒，按开局 Faster ÷1.4（完整周期减出手与前后摇）"
+        "attack_modes/1/interval": "Liberty/WeaponData/CrucioShockCannon/Period=3 游戏秒，按开局 Faster ÷1.4（完整周期减出手与前后摇）",
+        "food": "UnitData/SiegeTank/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackG",
@@ -188,7 +195,8 @@
         "armor": "UnitData/VikingFighter/LifeArmor",
         "cost": "UnitData/VikingFighter/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/VikingFighter/CostResource[Vespene] × spawn_count",
-        "skills/combat_mobility": "BehaviorData/speed225; ValidatorData/Speedfixcancel"
+        "skills/combat_mobility": "BehaviorData/speed225; ValidatorData/Speedfixcancel",
+        "food": "UnitData/VikingFighter/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackA",
@@ -220,7 +228,8 @@
         "gas_cost": "UnitData/VikingAssault/CostResource[Vespene] × spawn_count",
         "attack_modes/0/damage": "EffectData/TwinGatlingCannons/Amount",
         "attack_modes/0/bonus_tags/mechanical": "EffectData/TwinGatlingCannons/AttributeBonus[Mechanical]",
-        "attack_modes/0/interval": "WeaponData/TwinGatlingCannon/Period（完整周期减出手与前后摇）"
+        "attack_modes/0/interval": "WeaponData/TwinGatlingCannon/Period（完整周期减出手与前后摇）",
+        "food": "UnitData/VikingAssault/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackG",
@@ -238,7 +247,8 @@
         "attack_modes/0/damage": "EffectData/LiberatorMissileDamage/Amount",
         "attack_modes/1/range": "WeaponData/LiberatorAGWeapon/Range",
         "attack_modes/1/damage": "EffectData/LiberatorAGDamage/Amount",
-        "attack_modes/1/interval": "WeaponData/LiberatorAGWeapon/Period=2.56 游戏秒，按开局 Faster ÷1.4（完整周期减出手与前后摇）"
+        "attack_modes/1/interval": "WeaponData/LiberatorAGWeapon/Period=2.56 游戏秒，按开局 Faster ÷1.4（完整周期减出手与前后摇）",
+        "food": "UnitData/Liberator/Food（补给占用）"
       },
       "abilities": [
         "LiberatorAttackLandOrderNormal",
@@ -260,7 +270,8 @@
         "attack_modes/1/range": "WeaponData/JavelinMissileLaunchers/Range",
         "attack_modes/1/damage": "EffectData/JavelinMissileLaunchersDamage/Amount",
         "attack_modes/1/bonus/light": "EffectData/JavelinMissileLaunchersDamage/AttributeBonus[Light]",
-        "attack_modes/1/interval": "WeaponData/JavelinMissileLaunchers/Period（完整周期减出手与前后摇）"
+        "attack_modes/1/interval": "WeaponData/JavelinMissileLaunchers/Period（完整周期减出手与前后摇）",
+        "food": "UnitData/Thor/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackGA",
@@ -281,7 +292,8 @@
         "gas_cost": "UnitData/Battlecruiser/CostResource[Vespene] × spawn_count",
         "skills/combat_mobility": "BehaviorData/speed225; ValidatorData/Speedfixcancel",
         "attack_modes/0/damage": "EffectData/ATSLaserBatteryU/Amount",
-        "attack_modes/1/damage": "EffectData/ATALaserBatteryU/Amount"
+        "attack_modes/1/damage": "EffectData/ATALaserBatteryU/Amount",
+        "food": "UnitData/Battlecruiser/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackGA",
@@ -303,7 +315,8 @@
         "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定",
         "attack_modes/0/range": "FightParty 近战规则，按双方碰撞边缘的间距开火",
         "attack_modes/0/range_from_edge": "FightParty 近战规则，按双方碰撞边缘的间距开火",
-        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
+        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。",
+        "food": "UnitData/Zergling/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackG",
@@ -326,7 +339,8 @@
         "skills/suicide/blast_edge_padding": "FightParty 毒爆虫自爆，从自身碰撞边缘向外扩展技能配置的距离",
         "attack_modes/0/splash": "FightParty 毒爆虫自爆，从自身碰撞边缘向外扩展技能配置的距离",
         "attack_modes/0/strike_offsets": "FightParty 毒爆虫在贴边攻击开始时立即引爆",
-        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
+        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。",
+        "food": "UnitData/Baneling/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackG",
@@ -345,7 +359,8 @@
         "cost": "FightParty 试玩平衡：保留兵种配置中的数值；原图参考 UnitData/Roach/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/Roach/CostResource[Vespene] × spawn_count",
         "attack_modes/0/damage": "EffectData/AcidSalivaU/Amount",
-        "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定"
+        "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定",
+        "food": "UnitData/Roach/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackG",
@@ -363,7 +378,8 @@
         "attack_modes/0/damage": "EffectData/NeedleSpinesDamage/Amount",
         "skills/mobility_burst": "AbilData/HydraliskFrenzynormal → BehaviorData/HydraliskFrenzynormal; ValidatorData/NoEnemiesNearbyWidowRange7",
         "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定",
-        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
+        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。",
+        "food": "UnitData/Hydralisk/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackGA",
@@ -381,7 +397,8 @@
         "gas_cost": "UnitData/Ravager/CostResource[Vespene] × spawn_count",
         "attack_modes/0/damage": "EffectData/RavagerWeaponDamage/Amount",
         "attack_modes/0/interval": "WeaponData/RavagerWeapon/Period（完整周期减出手与前后摇）",
-        "skills/delayed_area/range": "AbilData/RavagerCorrosiveBile/AutoCastRange（自动施法范围）"
+        "skills/delayed_area/range": "AbilData/RavagerCorrosiveBile/AutoCastRange（自动施法范围）",
+        "food": "UnitData/Ravager/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackG",
@@ -401,7 +418,8 @@
         "attack_modes/0/bonus/heavy": "EffectData/LurkerMPDamage/AttributeBonus[Armored]",
         "attack_modes/0/interval": "WeaponData/Lurker/Period（完整周期减出手与前后摇）",
         "skills/deployment/deploy_seconds": "AbilData/BurrowLurkerMPDown/InfoArray/SectionArray/DurationArray[Delay]",
-        "attack_modes/0/delivery/length": "WeaponData/Lurker/Range（固定地刺总长）"
+        "attack_modes/0/delivery/length": "WeaponData/Lurker/Range（固定地刺总长）",
+        "food": "UnitData/LurkerMP/Food（补给占用）"
       },
       "abilities": [
         "attack",
@@ -418,7 +436,8 @@
         "speed": "UnitData/SwarmHostMP/Speed",
         "cost": "UnitData/SwarmHostMP/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/SwarmHostMP/CostResource[Vespene] × spawn_count",
-        "skills/summon/interval": "AbilData/SpawnLocustsTargeted/Cost/Cooldown@TimeUse"
+        "skills/summon/interval": "AbilData/SpawnLocustsTargeted/Cost/Cooldown@TimeUse",
+        "food": "UnitData/SwarmHostMP/Food（补给占用）"
       },
       "abilities": [
         "SpawnLocustsTargeted",
@@ -434,7 +453,8 @@
         "armor": "UnitData/Mutalisk/LifeArmor",
         "cost": "UnitData/Mutalisk/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/Mutalisk/CostResource[Vespene] × spawn_count",
-        "attack_modes/0/damage": "EffectData/MutaliskGlaiveWurmDamage/Amount"
+        "attack_modes/0/damage": "EffectData/MutaliskGlaiveWurmDamage/Amount",
+        "food": "UnitData/Mutalisk/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackGA",
@@ -448,7 +468,8 @@
         "armor": "UnitData/Infestor/LifeArmor",
         "initial_energy": "UnitData/Infestor/EnergyStart",
         "cost": "UnitData/Infestor/CostResource[Minerals] × spawn_count",
-        "gas_cost": "UnitData/Infestor/CostResource[Vespene] × spawn_count"
+        "gas_cost": "UnitData/Infestor/CostResource[Vespene] × spawn_count",
+        "food": "UnitData/Infestor/Food（补给占用）"
       },
       "abilities": [
         "attack",
@@ -472,7 +493,8 @@
         "attack_modes/0/splash_multiplier": "FightParty 雷兽顺劈，从自身碰撞前缘向前覆盖扇形，主目标全伤，次目标使用溅射倍率",
         "attack_modes/0/delivery/type": "FightParty 雷兽顺劈，从自身碰撞前缘向前覆盖扇形，主目标全伤，次目标使用溅射倍率",
         "attack_modes/0/delivery/length": "FightParty 雷兽顺劈，从自身碰撞前缘向前覆盖扇形，主目标全伤，次目标使用溅射倍率",
-        "attack_modes/0/delivery/angle_degrees": "FightParty 雷兽顺劈，从自身碰撞前缘向前覆盖扇形，主目标全伤，次目标使用溅射倍率"
+        "attack_modes/0/delivery/angle_degrees": "FightParty 雷兽顺劈，从自身碰撞前缘向前覆盖扇形，主目标全伤，次目标使用溅射倍率",
+        "food": "UnitData/Ultralisk/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackG",
@@ -489,7 +511,8 @@
         "speed": "UnitData/BroodLord/Speed",
         "cost": "UnitData/BroodLord/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/BroodLord/CostResource[Vespene] × spawn_count",
-        "attack_modes/0/damage": "EffectData/BroodlingEscortDamage/Amount"
+        "attack_modes/0/damage": "EffectData/BroodlingEscortDamage/Amount",
+        "food": "UnitData/BroodLord/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackG",
@@ -513,7 +536,8 @@
         "attack_modes/0/interval": "WeaponData/Weapon_LNLR/Period=1.2 减0.28秒出手",
         "attack_modes/0/strike_offsets": "EffectData/Weapon_LNLR/PeriodicPeriodArray",
         "attack_modes/0/attack_duration": "EffectData/Weapon_LNLR/PeriodicPeriodArray",
-        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
+        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。",
+        "food": "UnitData/Zealot/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackG",
@@ -537,7 +561,8 @@
         "skills/blink/shield_threshold": "ValidatorData/CasterShieldLT30（原图自动闪烁）",
         "skills/blink/damage_trigger": "BehaviorData/StalkerAutoBlink/DamageResponse",
         "skills/blink/invulnerable_seconds": "BehaviorData/StalkerBlink0625/Duration 与 StateFlags[Invulnerable]",
-        "spawn_count": "UnitData/CyberneticsCore/EnergyMax；GameStrings/Button/Tooltip/DSCyberneticsCore 部署两名追猎者"
+        "spawn_count": "UnitData/CyberneticsCore/EnergyMax；GameStrings/Button/Tooltip/DSCyberneticsCore 部署两名追猎者",
+        "food": "UnitData/Stalker/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackGA",
@@ -552,7 +577,8 @@
       "source_unit": "Sentry",
       "fields": {
         "attack_modes/0/damage": "EffectData/DisruptionBeamDamage/Amount",
-        "attack_modes/0/shield_bonus": "EffectData/DisruptionBeamDamage/ShieldBonus"
+        "attack_modes/0/shield_bonus": "EffectData/DisruptionBeamDamage/ShieldBonus",
+        "food": "Liberty/UnitData/Sentry/Food=-2（补给占用）"
       },
       "abilities": [],
       "behaviors": []
@@ -569,7 +595,8 @@
         "attack_modes/0/bonus/heavy": "EffectData/PhaseDisruptors/AttributeBonus[Armored]",
         "skills/shield_armor_buff": "AbilData/ImmortalBarrierArmor → EffectData/ImmortalBarrierBaseABArmor → BehaviorData/ImmortalBarrierBase3",
         "role": "BehaviorData/ImmortalBarrierBase3",
-        "counter": "BehaviorData/ImmortalBarrierBase3"
+        "counter": "BehaviorData/ImmortalBarrierBase3",
+        "food": "UnitData/Immortal/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackG",
@@ -590,7 +617,8 @@
         "gas_cost": "UnitData/HighTemplar/CostResource[Vespene] × spawn_count",
         "skills/combat_mobility": "BehaviorData/slowprotoss275; ValidatorData/Speedfixcancel",
         "skills/delayed_area/cooldown": "AbilData/PsiStorm/Cost/Cooldown@TimeUse",
-        "skills/delayed_area/range": "AbilData/PsiStorm/AutoCastRange（只用于自动施法触发）"
+        "skills/delayed_area/range": "AbilData/PsiStorm/AutoCastRange（只用于自动施法触发）",
+        "food": "UnitData/HighTemplar/Food（补给占用）"
       },
       "abilities": [
         "attack",
@@ -614,7 +642,8 @@
         "cost": "UnitData/Archon/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/Archon/CostResource[Vespene] × spawn_count",
         "attack_modes/0/damage": "EffectData/PsionicShockwaveDamage/Amount",
-        "attack_modes/0/bonus_tags/biological": "EffectData/PsionicShockwaveDamage/AttributeBonus[Biological]"
+        "attack_modes/0/bonus_tags/biological": "EffectData/PsionicShockwaveDamage/AttributeBonus[Biological]",
+        "food": "UnitData/Archon/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackGA",
@@ -636,7 +665,8 @@
         "skills/combat_mobility": "BehaviorData/slowprotoss275; ValidatorData/Speedfixcancel",
         "attack_modes/0/damage": "EffectData/ThermalLancesMU/Amount",
         "attack_modes/0/bonus/light": "EffectData/ThermalLancesMU/AttributeBonus[Light]",
-        "attack_modes/0/interval": "WeaponData/ThermalLances/Period（完整周期减出手与前后摇）"
+        "attack_modes/0/interval": "WeaponData/ThermalLances/Period（完整周期减出手与前后摇）",
+        "food": "UnitData/Colossus/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackG",
@@ -656,7 +686,8 @@
         "cost": "UnitData/Disruptor/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/Disruptor/CostResource[Vespene] × spawn_count",
         "armor_type": "UnitData/Disruptor/Attributes[Armored]",
-        "skills/combat_mobility": "BehaviorData/slowprotoss275; ValidatorData/Speedfixcancel"
+        "skills/combat_mobility": "BehaviorData/slowprotoss275; ValidatorData/Speedfixcancel",
+        "food": "UnitData/Disruptor/Food（补给占用）"
       },
       "abilities": [
         "attack",
@@ -677,7 +708,8 @@
         "gas_cost": "UnitData/VoidRay/CostResource[Vespene] × spawn_count",
         "skills/combat_mobility": "BehaviorData/slowprotoss275; ValidatorData/Speedfixcancel",
         "attack_modes/0/damage": "EffectData/VoidRaySwarmDamage/Amount",
-        "skills/weapon_buff/cooldown": "AbilData/DSVoidRaySwarmDamageBoost/Cost/Cooldown@TimeUse"
+        "skills/weapon_buff/cooldown": "AbilData/DSVoidRaySwarmDamageBoost/Cost/Cooldown@TimeUse",
+        "food": "UnitData/VoidRay/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackGA",
@@ -695,7 +727,8 @@
         "shield_armor": "UnitData/Carrier/ShieldArmor",
         "cost": "UnitData/Carrier/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/Carrier/CostResource[Vespene] × spawn_count",
-        "skills/combat_mobility": "BehaviorData/slowprotoss275,CarrierSearchforAttack; ValidatorData/Speedfixcancel"
+        "skills/combat_mobility": "BehaviorData/slowprotoss275,CarrierSearchforAttack; ValidatorData/Speedfixcancel",
+        "food": "UnitData/Carrier/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackGA",
@@ -810,7 +843,8 @@
         "skills/psionic_transfer/retreat_cooldown": "AbilData/AdeptPhaseShift_FSB/Cost/Cooldown",
         "skills/psionic_transfer/attacker_range": "AbilData/AdeptPhaseShift_FSB/AutoCastRange",
         "skills/psionic_transfer/retreat_distance": "EffectData/AdeptPhaseShift_LaunchBack/ImpactOffset",
-        "skills/psionic_transfer/retreat_speed": "MoverData/AdeptPhaseShift/MotionPhases/MaxSpeed"
+        "skills/psionic_transfer/retreat_speed": "MoverData/AdeptPhaseShift/MotionPhases/MaxSpeed",
+        "food": "UnitData/Adept/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackG",
@@ -842,7 +876,8 @@
         "attack_modes/0/backswing": "Core/WeaponData/Backswing=0.5",
         "attack_modes/0/interval": "Void/WeaponData/HellionTank/Period=2游戏秒，扣除0.167出手和0.5后摇",
         "attack_modes/0/delivery/angle_degrees": "Void/EffectData/HellionTankSearch/AreaArray@Arc=45",
-        "attack_modes/0/delivery/length": "FightParty 短扇形调校，自机体前缘起算；原图 Void/EffectData/HellionTankSearch/AreaArray@Radius=2"
+        "attack_modes/0/delivery/length": "FightParty 短扇形调校，自机体前缘起算；原图 Void/EffectData/HellionTankSearch/AreaArray@Radius=2",
+        "food": "UnitData/Hellbat/Food（补给占用）"
       },
       "abilities": [
         "wanttoattackCG2"
@@ -864,7 +899,8 @@
         "skills/medivac_healing/scan_interval": "Liberty Campaign/EffectData/HealScanPersistent/PeriodicPeriodArray=0.0625（Faster：游戏秒÷1.4）",
         "skills/medivac_healing/start_energy": "ValidatorData/healCasterMinEnergy/Value",
         "skills/medivac_healing/sustain_energy": "Liberty Campaign/ValidatorData/HealPeriodicCombine → Liberty/ValidatorData/CasterHasEnergy",
-        "skills/medivac_healing/energy_cost": "Liberty Campaign/EffectData/MedivacHealModifyCasterEnergy/VitalArray[Energy]"
+        "skills/medivac_healing/energy_cost": "Liberty Campaign/EffectData/MedivacHealModifyCasterEnergy/VitalArray[Energy]",
+        "food": "UnitData/Medivac/Food（补给占用）"
       },
       "abilities": [
         "MedivacDoubleBeamHeal",
@@ -902,6 +938,461 @@
         "skills/independent_weapons/weapons/0/attack_speed_multiplier": "FightParty 地堡规则：驻军炮位常驻兴奋剂攻速，沿用 Liberty BehaviorData/Stimpack 的 AttackSpeedMultiplier=1.5。",
         "skills/independent_weapons/weapons/1/attack_speed_multiplier": "FightParty 地堡规则：驻军炮位常驻兴奋剂攻速，沿用 Liberty BehaviorData/Stimpack 的 AttackSpeedMultiplier=1.5。"
       }
+    },
+    "cyclone": {
+      "source_unit": "CycloneNormal",
+      "fields": {
+        "cost": "UnitData/Factory/CostResource[Minerals]",
+        "spawn_count": "UnitData/Factory/EnergyMax；部署说明",
+        "armor": "UnitData/Cyclone/LifeArmor",
+        "hp": "UnitData/CycloneNormal/LifeMax",
+        "speed": "UnitData/CycloneNormal/Speed",
+        "tags": "单位属性及生产建筑普通部署说明",
+        "armor_type": "普通部署说明；UnitData/CycloneNormal/Attributes",
+        "food": "UnitData/CycloneNormal/Food（补给占用）",
+        "skills/combat_mobility": "UnitData/Cyclone → BehaviorData/speed225",
+        "collision_radius": "Void UnitData/Cyclone/Radius",
+        "health_regen": "UnitData/CycloneNormal（两种弹舱均无自愈）",
+        "attack_modes/0/interval": "Void WeaponData/TyphoonMissilePod/Period=1；默认 Faster，扣除出手时长",
+        "attack_modes/0/damage": "EffectData/CycloneAttackWeaponDamage/Amount",
+        "attack_modes/0/range": "WeaponData/TyphoonMissilePod/Range",
+        "attack_modes/1/interval": "WeaponData/TyphoonMissilePodAir/Period=1；默认 Faster，扣除出手时长",
+        "attack_modes/1/damage": "EffectData/CycloneAttackWeaponDamage/Amount",
+        "attack_modes/1/range": "WeaponData/TyphoonMissilePodAir/Range",
+        "tactics": "MapScript 建筑出兵映射普通/高速两套武器；GameStrings/Button/Tooltip/ZSZL_01_0 与 ZSZL_01_1",
+        "attack_modes/0/delivery/speed": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/Speed，按开局 Faster ×1.4",
+        "attack_modes/0/delivery/acceleration": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/Acceleration，按开局 Faster ×1.4²",
+        "attack_modes/0/delivery/max_speed": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/MaxSpeed，按开局 Faster ×1.4",
+        "attack_modes/1/delivery/speed": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/Speed，按开局 Faster ×1.4",
+        "attack_modes/1/delivery/acceleration": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/Acceleration，按开局 Faster ×1.4²",
+        "attack_modes/1/delivery/max_speed": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/MaxSpeed，按开局 Faster ×1.4"
+      },
+      "abilities": [
+        "wanttoattackCGA2"
+      ],
+      "behaviors": [
+        "speed225"
+      ]
+    },
+    "cyclone_rapid": {
+      "source_unit": "CycloneNormal2",
+      "fields": {
+        "cost": "UnitData/Factory/CostResource[Minerals]",
+        "spawn_count": "UnitData/Factory/EnergyMax；部署说明",
+        "armor": "UnitData/Cyclone/LifeArmor",
+        "hp": "UnitData/CycloneNormal2/LifeMax",
+        "speed": "UnitData/CycloneNormal2/Speed",
+        "tags": "单位属性及生产建筑普通部署说明",
+        "armor_type": "普通部署说明；UnitData/CycloneNormal2/Attributes",
+        "food": "UnitData/CycloneNormal2/Food（补给占用）",
+        "skills/combat_mobility": "UnitData/Cyclone → BehaviorData/speed225",
+        "collision_radius": "Void UnitData/Cyclone/Radius",
+        "health_regen": "UnitData/CycloneNormal（两种弹舱均无自愈）",
+        "attack_modes/0/interval": "WeaponData/TyphoonMissilePodRapid/Period=0.2；默认 Faster，扣除出手时长",
+        "attack_modes/0/damage": "EffectData/CycloneAttackWeaponDamage2/Amount",
+        "attack_modes/0/range": "WeaponData/TyphoonMissilePodRapid/Range",
+        "attack_modes/0/bonus/heavy": "EffectData/CycloneAttackWeaponDamage2/AttributeBonus[Armored]",
+        "attack_modes/0/delivery/speed": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/Speed，按开局 Faster ×1.4",
+        "attack_modes/0/delivery/acceleration": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/Acceleration，按开局 Faster ×1.4²",
+        "attack_modes/0/delivery/max_speed": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/MaxSpeed，按开局 Faster ×1.4"
+      },
+      "abilities": [
+        "wanttoattackG",
+        "wanttoattackCG"
+      ],
+      "behaviors": [
+        "speed225"
+      ]
+    },
+    "banshee": {
+      "source_unit": "Banshee",
+      "fields": {
+        "cost": "UnitData/Starport 矿价沿用 Liberty UnitData/Starport/CostResource[Minerals]=150",
+        "spawn_count": "UnitData/Starport/EnergyMax；部署说明",
+        "armor": "UnitData/Banshee/LifeArmor",
+        "hp": "Liberty UnitData/Banshee/LifeMax",
+        "speed": "UnitData/Banshee/Speed",
+        "tags": "单位属性及生产建筑普通部署说明",
+        "armor_type": "普通部署说明；UnitData/Banshee/Attributes",
+        "food": "UnitData/Banshee/Food（补给占用）",
+        "collision_radius": "Liberty UnitData/Banshee/Radius",
+        "initial_energy": "UnitData/Banshee/EnergyStart",
+        "energy": "Liberty UnitData/Banshee/EnergyMax",
+        "energy_regen": "Liberty UnitData/Banshee/EnergyRegenRate，默认 Faster 实战每秒",
+        "skills/reactive_cloak": "AbilData/BansheeCloak2 受伤且能量≥25，只有冷却；EffectData/BansheeCloak2 施加 Liberty BehaviorData/BansheeCloak，每游戏秒耗1.4765能量",
+        "skills/combat_mobility": "UnitData/Banshee → BehaviorData/speed225",
+        "attack_modes/0/damage": "EffectData/BacklashRocketsU/Amount",
+        "attack_modes/0/interval": "Liberty WeaponData/BacklashRockets/Period=1.25；Faster 扣除出手",
+        "attack_modes/0/hit_count": "Liberty EffectData/BacklashRockets/PeriodCount=2",
+        "attack_modes/0/strike_offsets": "Core 武器 DamagePoint=0.167，Liberty EffectData/BacklashRockets/PeriodicPeriodArray=0.15 游戏秒",
+        "attack_modes/0/range": "Liberty WeaponData/BacklashRockets/Range",
+        "attack_modes/0/delivery/speed": "Liberty/MoverData/BacklashRocketsLMWeapon/MotionPhases/Speed，按开局 Faster ×1.4",
+        "attack_modes/0/delivery/acceleration": "Liberty/MoverData/BacklashRocketsLMWeapon/MotionPhases/Acceleration，按开局 Faster ×1.4²",
+        "attack_modes/0/delivery/max_speed": "Liberty/MoverData/BacklashRocketsLMWeapon/MotionPhases/MaxSpeed，按开局 Faster ×1.4"
+      },
+      "abilities": [
+        "BansheeCloak2",
+        "wanttoattackG",
+        "wanttoattackCG"
+      ],
+      "behaviors": [
+        "speed225"
+      ]
+    },
+    "herc": {
+      "source_unit": "HERC",
+      "fields": {
+        "cost": "UnitData/BarracksTechLab/CostResource[Minerals]",
+        "spawn_count": "UnitData/BarracksTechLab/EnergyMax；部署说明",
+        "armor": "UnitData/HERC/LifeArmor",
+        "hp": "Void Campaign UnitData/HERC/LifeMax",
+        "speed": "Void UnitData/HERC/Speed",
+        "tags": "单位属性及生产建筑普通部署说明",
+        "armor_type": "普通部署说明；UnitData/HERC/Attributes",
+        "food": "UnitData/HERC/Food（补给占用）",
+        "collision_radius": "Void UnitData/HERC/Radius",
+        "skills/grapple": "AbilData/HercGrapple、ValidatorData/DSFoodGE2；Void Campaign AbilData/HercGrapple 冷却10游戏秒、射程9",
+        "skills/fatal_guard": "BehaviorData/HERCShieldProcBuff、HERCShield；1.25游戏秒免伤并以每游戏秒300恢复。EffectData/HERCShieldRB移除被动，仅触发一次",
+        "attack_modes/0/damage": "EffectData/HERCWeaponDamage/Amount、AreaArray[0] removed=1",
+        "attack_modes/0/range": "Void Campaign WeaponData/HERCWeapon/Range=1",
+        "attack_modes/0/interval": "Void Campaign WeaponData/HERCWeapon/Period=1.8，默认 Faster 扣除出手",
+        "attack_modes/0/attack_duration": "Void WeaponData/HERCWeapon/DamagePoint=0.2，默认 Faster"
+      },
+      "abilities": [
+        "HercGrapple",
+        "wanttoattackG",
+        "wanttoattackCG2"
+      ],
+      "behaviors": [
+        "HERCShieldProcBuff"
+      ]
+    },
+    "scourge": {
+      "source_unit": "Scourge",
+      "fields": {
+        "hp": "UnitData/Scourge/LifeMax=35",
+        "speed": "UnitData/Scourge/Speed=3.5",
+        "armor": "UnitData/Scourge/LifeArmor=3",
+        "armor_type": "GameStrings/Button/Tooltip/DSScourgeNest：轻甲、生物",
+        "cost": "UnitData/ZergTowerArtillery/CostResource[Minerals]=1080",
+        "spawn_count": "UnitData/ZergTowerArtillery/EnergyMax=9；MapScript.galaxy L35604；GameStrings/Button/Tooltip/DSScourgeNest",
+        "food": "UnitData/Scourge/Food（补给占用）",
+        "collision_radius": "Liberty Campaign/UnitData/Scourge/Radius=0.375",
+        "health_regen": "Liberty Campaign/Scourge/LifeRegenRate=0.2734 × Faster 1.4",
+        "attack_modes/0/damage": "EffectData/SuicideDamage/Amount=190",
+        "attack_modes/0/bonus_tags/structure": "EffectData/SuicideDamage/AttributeBonus[Structure]=-80",
+        "attack_modes/0/range": "Liberty Campaign/WeaponData/Suicide/Range=0.25（近战，按双方碰撞边缘）",
+        "attack_modes/0/target_layers": "WeaponData/Suicide/TargetFilters=Air,Visible",
+        "attack_modes/0/interval": "Liberty Campaign/WeaponData/Suicide/Period=0.833 ÷ Faster 1.4 减出手持续时间；只接触自毁一次",
+        "attack_modes/0/strike_offsets": "Liberty Campaign/WeaponData/Suicide/DamagePoint=0",
+        "skills/contact_self_destruct": "Liberty Campaign/EffectData/SuicideSet 同时命中目标与消耗自身；GameStrings/Button/Tooltip/Scourge：单体空军，高仇恨",
+        "skills/contact_self_destruct/scan_range": "WeaponData/Suicide/MinScanRange=10",
+        "skills/contact_self_destruct/excluded_tags": "WeaponData/Suicide/TargetFilters：排除 Hallucination 与 Resistant"
+      },
+      "abilities": [
+        "wanttoattackA",
+        "wanttoattackCA2"
+      ],
+      "behaviors": []
+    },
+    "corruptor": {
+      "source_unit": "Corruptor",
+      "fields": {
+        "evolution": "UnitData/Spire→AbilData/UpgradeToGreaterSpire→GreaterSpire；生产建筑总价1450减200=1250矿（普通巢虫领主）",
+        "hp": "Liberty/UnitData/Corruptor/LifeMax=200",
+        "health_regen": "Liberty/UnitData/Corruptor/LifeRegenRate=0.2734 × Faster 1.4",
+        "armor": "UnitData/Corruptor/LifeArmor=5",
+        "speed": "UnitData/Corruptor/Speed=3.375",
+        "food": "UnitData/Corruptor/Food（补给占用）",
+        "collision_radius": "Liberty/UnitData/Corruptor/Radius=0.625",
+        "cost": "UnitData/Spire/CostResource[Minerals]=200",
+        "spawn_count": "UnitData/Spire/EnergyMax=1；Button/Tooltip/DSSpire",
+        "attack_modes/0/damage": "EffectData/ParasiteSporeDamage/Amount=17",
+        "attack_modes/0/bonus_tags/massive": "EffectData/ParasiteSporeDamage/AttributeBonus[Massive]=9",
+        "attack_modes/0/range": "Liberty/WeaponData/ParasiteSpore/Range=6",
+        "attack_modes/0/interval": "Liberty/WeaponData/ParasiteSpore/Period=1.9，按开局 Faster ÷1.4 减出手",
+        "skills/combat_mobility": "BehaviorData/speed295：交战时移动上限2.9492，倍率2",
+        "skills/corruption/scan_range": "AbilData/Corruption/AutoCastRange=9",
+        "skills/corruption/min_vital": "ValidatorData/TargetLifeOrShieldGE250",
+        "skills/corruption/min_food": "ValidatorData/DSFoodGE2/Value=2",
+        "skills/corruption/duration": "Liberty/BehaviorData/Corruption/Duration=30 ÷ Faster 1.4",
+        "skills/corruption/cooldown": "Liberty/AbilData/Corruption/Cost/Cooldown@TimeUse=45 ÷ Faster 1.4",
+        "skills/corruption/range": "Swarm/AbilData/Corruption/Range=6",
+        "skills/corruption/damage_multiplier": "Swarm/BehaviorData/Corruption/DamageResponse@ModifyFraction=1.2",
+        "attack_modes/0/delivery/speed": "Liberty/EffectData/ParasiteSporeLaunchMissile/AmmoUnit→UnitData/ParasiteSporeWeapon/Mover→Core/MoverData/MissileDefault/MaxSpeed=18.75 × Faster 1.4"
+      },
+      "abilities": [
+        "Corruption",
+        "wanttoattackA",
+        "wanttoattackCA"
+      ],
+      "behaviors": [
+        "speed295"
+      ]
+    },
+    "queen": {
+      "source_unit": "Queen",
+      "abilities": [
+        "Transfusion"
+      ],
+      "behaviors": [
+        "DSMakeCreep"
+      ],
+      "fields": {
+        "cost": "UnitData/CreepTumor2；Button/Tooltip/DSCreepTumor；AbilData/ZergBuild/Build21 → HaveLair → 跳虫",
+        "gas_cost": "UnitData/CreepTumor2；Button/Tooltip/DSCreepTumor；AbilData/ZergBuild/Build21 → HaveLair → 跳虫",
+        "spawn_count": "UnitData/CreepTumor2；Button/Tooltip/DSCreepTumor；AbilData/ZergBuild/Build21 → HaveLair → 跳虫",
+        "requires": "UnitData/CreepTumor2；Button/Tooltip/DSCreepTumor；AbilData/ZergBuild/Build21 → HaveLair → 跳虫",
+        "hp": "UnitData/Queen",
+        "armor": "UnitData/Queen",
+        "armor_type": "UnitData/Queen",
+        "speed": "UnitData/Queen",
+        "initial_energy": "UnitData/Queen",
+        "food": "UnitData/Queen/Food（补给占用）",
+        "tags": "Button/Tooltip/DSCreepTumor；Liberty/UnitData/Queen",
+        "energy": "Liberty/UnitData/Queen（每秒恢复按 Faster ×1.4）",
+        "collision_radius": "Liberty/UnitData/Queen（每秒恢复按 Faster ×1.4）",
+        "health_regen": "Liberty/UnitData/Queen（每秒恢复按 Faster ×1.4）",
+        "energy_regen": "Liberty/UnitData/Queen（每秒恢复按 Faster ×1.4）",
+        "attack_modes/0/damage": "EffectData/Talons、TalonsMissileDamage=7；Swarm/WeaponData/TalonsMissile（Period=1，默认射程5，双击）及 TalonsMissileBurst；游戏秒 ÷1.4",
+        "attack_modes/0/hit_count": "EffectData/Talons、TalonsMissileDamage=7；Swarm/WeaponData/TalonsMissile（Period=1，默认射程5，双击）及 TalonsMissileBurst；游戏秒 ÷1.4",
+        "attack_modes/0/range": "EffectData/Talons、TalonsMissileDamage=7；Swarm/WeaponData/TalonsMissile（Period=1，默认射程5，双击）及 TalonsMissileBurst；游戏秒 ÷1.4",
+        "attack_modes/0/interval": "EffectData/Talons、TalonsMissileDamage=7；Swarm/WeaponData/TalonsMissile（Period=1，默认射程5，双击）及 TalonsMissileBurst；游戏秒 ÷1.4",
+        "attack_modes/0/strike_offsets": "EffectData/Talons、TalonsMissileDamage=7；Swarm/WeaponData/TalonsMissile（Period=1，默认射程5，双击）及 TalonsMissileBurst；游戏秒 ÷1.4",
+        "attack_modes/1/damage": "EffectData/AcidSpines=12；WeaponData/AcidSpines 射程8；Liberty 同名武器周期1，游戏秒 ÷1.4",
+        "attack_modes/1/range": "EffectData/AcidSpines=12；WeaponData/AcidSpines 射程8；Liberty 同名武器周期1，游戏秒 ÷1.4",
+        "attack_modes/1/interval": "EffectData/AcidSpines=12；WeaponData/AcidSpines 射程8；Liberty 同名武器周期1，游戏秒 ÷1.4",
+        "skills/transfusion": "AbilData/Transfusion；ValidatorData/TargetLifeMAXGE125、TargetLifeNotFullLT50Per；Button/Tooltip/Transfusion2（先75后10次5，50能量，7格）",
+        "skills/creep_source": "BehaviorData/DSMakeCreep；Button/Tooltip/GenerateCreep（3格）；UnitData/Queen/SpeedMultiplierCreep=1.3",
+        "attack_modes/0/delivery/speed": "Swarm/MoverData/TalonsMissileWeapon；Liberty/MoverData/AcidSpinesWeapon（均为40格/游戏秒 × 1.4）",
+        "attack_modes/1/delivery/speed": "Swarm/MoverData/TalonsMissileWeapon；Liberty/MoverData/AcidSpinesWeapon（均为40格/游戏秒 × 1.4）"
+      }
+    },
+    "viper": {
+      "source_unit": "Viper",
+      "abilities": [
+        "ParasiticBomb",
+        "BlindingCloud",
+        "Yoink"
+      ],
+      "behaviors": [],
+      "fields": {
+        "cost": "UnitData/Viper_Egg；Button/Tooltip/DSTaintedRoost；AbilData/ZergBuild/Build24 → HaveGreaterSpire → 巢虫领主",
+        "gas_cost": "UnitData/Viper_Egg；Button/Tooltip/DSTaintedRoost；AbilData/ZergBuild/Build24 → HaveGreaterSpire → 巢虫领主",
+        "spawn_count": "UnitData/Viper_Egg；Button/Tooltip/DSTaintedRoost；AbilData/ZergBuild/Build24 → HaveGreaterSpire → 巢虫领主",
+        "requires": "UnitData/Viper_Egg；Button/Tooltip/DSTaintedRoost；AbilData/ZergBuild/Build24 → HaveGreaterSpire → 巢虫领主",
+        "armor": "UnitData/Viper",
+        "initial_energy": "UnitData/Viper",
+        "food": "UnitData/Viper/Food（补给占用）",
+        "armor_type": "Button/Tooltip/DSTaintedRoost",
+        "tags": "Button/Tooltip/DSTaintedRoost",
+        "hp": "Void/UnitData/Viper",
+        "speed": "Void/UnitData/Viper",
+        "energy": "Swarm/UnitData/Viper（每秒恢复按 Faster ×1.4）",
+        "collision_radius": "Swarm/UnitData/Viper（每秒恢复按 Faster ×1.4）",
+        "energy_regen": "Swarm/UnitData/Viper（每秒恢复按 Faster ×1.4）",
+        "health_regen": "Swarm/UnitData/Viper（每秒恢复按 Faster ×1.4）",
+        "attack_modes/0/damage": "WeaponData/ViperAir；EffectData/ViperAirDamage=13、ViperAttackCP（同时4发）、ViperAttackSearch（半径0.5）；Swarm Campaign/ViperAir 周期1.5、ViperAirDamage 重甲+5",
+        "attack_modes/0/hit_count": "WeaponData/ViperAir；EffectData/ViperAirDamage=13、ViperAttackCP（同时4发）、ViperAttackSearch（半径0.5）；Swarm Campaign/ViperAir 周期1.5、ViperAirDamage 重甲+5",
+        "attack_modes/0/range": "WeaponData/ViperAir；EffectData/ViperAirDamage=13、ViperAttackCP（同时4发）、ViperAttackSearch（半径0.5）；Swarm Campaign/ViperAir 周期1.5、ViperAirDamage 重甲+5",
+        "attack_modes/0/bonus/heavy": "WeaponData/ViperAir；EffectData/ViperAirDamage=13、ViperAttackCP（同时4发）、ViperAttackSearch（半径0.5）；Swarm Campaign/ViperAir 周期1.5、ViperAirDamage 重甲+5",
+        "attack_modes/0/interval": "WeaponData/ViperAir；EffectData/ViperAirDamage=13、ViperAttackCP（同时4发）、ViperAttackSearch（半径0.5）；Swarm Campaign/ViperAir 周期1.5、ViperAirDamage 重甲+5",
+        "attack_modes/0/strike_offsets": "WeaponData/ViperAir；EffectData/ViperAirDamage=13、ViperAttackCP（同时4发）、ViperAttackSearch（半径0.5）；Swarm Campaign/ViperAir 周期1.5、ViperAirDamage 重甲+5",
+        "skills/spore_volley": "WeaponData/ViperAir；EffectData/ViperAirDamage=13、ViperAttackCP（同时4发）、ViperAttackSearch（半径0.5）；Swarm Campaign/ViperAir 周期1.5、ViperAirDamage 重甲+5",
+        "attack_modes/1/range": "WeaponData/FalseWeapon8BACK3Ser；UnitData/ViperSupport；MapScript.galaxy:35612–35620；战术指令 ZSZL_09",
+        "attack_modes/1/damage": "WeaponData/FalseWeapon8BACK3Ser；UnitData/ViperSupport；MapScript.galaxy:35612–35620；战术指令 ZSZL_09",
+        "tactics": "WeaponData/FalseWeapon8BACK3Ser；UnitData/ViperSupport；MapScript.galaxy:35612–35620；战术指令 ZSZL_09",
+        "skills/parasitic_bomb": "AbilData/ParasiticBomb，BehaviorData/ParasiticBomb，ValidatorData/notinviperbomb；Void/EffectData/ParasiticBombDotDamage、ParasiticBombSearchEffect；专属技能说明 Button/Tooltip/ParasiticBomb2 明确对敌方空军",
+        "skills/abduct": "AbilData/Yoink；ValidatorData/TargetLifeOrShieldGE150FoodGE3、RangeCheckGE10、Validator_TechAliasArray_4_0；BehaviorData/YoinkMarker2；Swarm/MoverData/YoinkMissile（18.75格/游戏秒）、YoinkMover（FlightTime=1游戏秒）",
+        "skills/blinding_cloud/hold_units": "EffectData/BlindingCloudAB → ValidatorData/Validator_TechAliasArray_4_0；BehaviorData/BlindingCloud/Modification/SuppressMoving；普通哨兵按 SentryAiur，巨像及免疫狂暴雷兽排除",
+        "skills/blinding_cloud": "AbilData/BlindingCloud；ValidatorData/Validator_JN_BlindingCloud、Validator_BMDY；EffectData/BlindingCloudCP（21次）；Swarm/BlindingCloudSearch、BlindingCloud；Button/Tooltip/DisablingCloud",
+        "attack_modes/0/delivery/speed": "Swarm Campaign/MoverData/ViperAirWeapon → Core/MoverData/MissileDefault，MaxSpeed=18.75格/游戏秒 × 1.4"
+      }
+    },
+    "dark_templar": {
+      "source_unit": "DarkTemplar",
+      "fields": {
+        "hp": "Liberty/UnitData/DarkTemplar（40血、基础移速2.8125、半径0.375、永久隐形）",
+        "speed": "Liberty/UnitData/DarkTemplar（40血、基础移速2.8125、半径0.375、永久隐形）",
+        "collision_radius": "Liberty/UnitData/DarkTemplar（40血、基础移速2.8125、半径0.375、永久隐形）",
+        "tags": "Liberty/UnitData/DarkTemplar（40血、基础移速2.8125、半径0.375、永久隐形）",
+        "armor_type": "Liberty/UnitData/DarkTemplar（40血、基础移速2.8125、半径0.375、永久隐形）",
+        "skills/permanent_cloak": "Liberty/UnitData/DarkTemplar（40血、基础移速2.8125、半径0.375、永久隐形）",
+        "shield": "UnitData/DarkTemplar",
+        "armor": "UnitData/DarkTemplar",
+        "shield_armor": "UnitData/DarkTemplar",
+        "food": "UnitData/DarkTemplar/Food（补给占用）",
+        "shield_regen": "Liberty/UnitData/DarkTemplar：每游戏秒2盾、10游戏秒护盾恢复延迟，按开局Faster换算",
+        "shield_regen_delay": "Liberty/UnitData/DarkTemplar：每游戏秒2盾、10游戏秒护盾恢复延迟，按开局Faster换算",
+        "cost": "UnitData/DarkShrine；DSDarkShrine 部署1名；AbilData 建造要求 HaveTwilightCouncil（执政官）",
+        "spawn_count": "UnitData/DarkShrine；DSDarkShrine 部署1名；AbilData 建造要求 HaveTwilightCouncil（执政官）",
+        "gas_cost": "UnitData/DarkShrine；DSDarkShrine 部署1名；AbilData 建造要求 HaveTwilightCouncil（执政官）",
+        "requires": "UnitData/DarkShrine；DSDarkShrine 部署1名；AbilData 建造要求 HaveTwilightCouncil（执政官）",
+        "skills/offensive_blink": "UnitData/DarkTemplar 挂 ZeratulBlink；AbilData/ZeratulBlink；ValidatorData/DSFoodGE2、RangeCheckGE8、CasterShieldsNotFull；EffectData/ZeratulBlink2；BehaviorData/ZeratulBlink2YY（10和3游戏秒按Faster换算）",
+        "attack_modes/0/damage": "EffectData/WarpBlades/Amount",
+        "attack_modes/0/interval": "Liberty/WeaponData/WarpBlades（周期1.694、出手0.361游戏秒、射程0.1；按Faster换算）",
+        "attack_modes/0/range": "Liberty/WeaponData/WarpBlades（周期1.694、出手0.361游戏秒、射程0.1；按Faster换算）",
+        "attack_modes/0/attack_duration": "Liberty/WeaponData/WarpBlades（周期1.694、出手0.361游戏秒、射程0.1；按Faster换算）"
+      },
+      "abilities": [
+        "ZeratulBlink"
+      ],
+      "behaviors": []
+    },
+    "tempest": {
+      "source_unit": "Tempest",
+      "fields": {
+        "shield": "UnitData/Tempest",
+        "hp": "UnitData/Tempest",
+        "speed": "UnitData/Tempest",
+        "armor": "UnitData/Tempest",
+        "shield_armor": "UnitData/Tempest",
+        "food": "UnitData/Tempest/Food（补给占用）",
+        "cost": "UnitData/Obelisk、UnitData/Tempest；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
+        "spawn_count": "UnitData/Obelisk、UnitData/Tempest；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
+        "gas_cost": "UnitData/Obelisk、UnitData/Tempest；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
+        "requires": "UnitData/Obelisk、UnitData/Tempest；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
+        "collision_radius": "Swarm/UnitData/Tempest（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
+        "tags": "Swarm/UnitData/Tempest（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
+        "armor_type": "Swarm/UnitData/Tempest（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
+        "shield_regen": "Swarm/UnitData/Tempest（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
+        "shield_regen_delay": "Swarm/UnitData/Tempest（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
+        "attack_modes/0/damage": "EffectData/TempestDamageGround（属性为 Massive、Structure）",
+        "attack_modes/0/bonus_tags": "EffectData/TempestDamageGround（属性为 Massive、Structure）",
+        "attack_modes/0/range": "WeaponData/TempestGround；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/0/interval": "WeaponData/TempestGround；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/0/attack_duration": "WeaponData/TempestGround；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/0/delivery": "UnitData/TempestWeapon、TempestWeaponGround → MoverData/DSDefaultMissile，使用最高速度40×1.4格/秒",
+        "attack_modes/1/damage": "EffectData/TempestDamage（属性为 Massive、Structure）",
+        "attack_modes/1/bonus_tags": "EffectData/TempestDamage（属性为 Massive、Structure）",
+        "attack_modes/1/range": "WeaponData/Tempest；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/1/interval": "WeaponData/Tempest；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/1/attack_duration": "WeaponData/Tempest；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/1/delivery": "UnitData/TempestWeapon、TempestWeaponGround → MoverData/DSDefaultMissile，使用最高速度40×1.4格/秒",
+        "skills/air_followup": "EffectData/TempestLaunchMissileGround/LaunchEffect → SearchforAttackTempest（半径15）→ destroyAirunit_CX3；GameStrings/Button_Weapon_TectonicDisruptors",
+        "tactics": "MapScript 普通波次映射 Tempest、TempestRapid；GameStrings/lib_1_17AC7AA9 和 lib_1_E94F6BA3"
+      },
+      "abilities": [],
+      "behaviors": []
+    },
+    "tempest_ground": {
+      "source_unit": "TempestRapid",
+      "fields": {
+        "shield": "UnitData/TempestRapid",
+        "hp": "UnitData/TempestRapid",
+        "speed": "UnitData/TempestRapid",
+        "armor": "UnitData/TempestRapid",
+        "shield_armor": "UnitData/TempestRapid",
+        "food": "UnitData/TempestRapid/Food（补给占用）",
+        "cost": "UnitData/Obelisk、UnitData/TempestRapid；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
+        "spawn_count": "UnitData/Obelisk、UnitData/TempestRapid；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
+        "gas_cost": "UnitData/Obelisk、UnitData/TempestRapid；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
+        "requires": "UnitData/Obelisk、UnitData/TempestRapid；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
+        "collision_radius": "UnitData/TempestRapid（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
+        "tags": "UnitData/TempestRapid（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
+        "armor_type": "UnitData/TempestRapid（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
+        "shield_regen": "UnitData/TempestRapid（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
+        "shield_regen_delay": "UnitData/TempestRapid（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
+        "attack_modes/0/damage": "EffectData/TempestGroundLightning（属性为 Massive、Structure）",
+        "attack_modes/0/bonus_tags": "EffectData/TempestGroundLightning（属性为 Massive、Structure）",
+        "attack_modes/0/range": "WeaponData/TempestGroundLightning；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/0/interval": "WeaponData/TempestGroundLightning；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/0/attack_duration": "WeaponData/TempestGroundLightning；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/1/damage": "EffectData/TempestDamageHuge（属性为 Massive、Structure）",
+        "attack_modes/1/bonus_tags": "EffectData/TempestDamageHuge（属性为 Massive、Structure）",
+        "attack_modes/1/range": "WeaponData/TempestRapid；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/1/interval": "WeaponData/TempestRapid；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/1/attack_duration": "WeaponData/TempestRapid；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/0/delivery": "UnitData/TempestRapid 挂 TempestGroundLightning；Core/WeaponData/CWeaponLegacy 默认引用同名效果，直接伤害",
+        "attack_modes/1/delivery": "EffectData/TempestLaunchMissileHuge → UnitData/TempestWeaponHuge/MissileDefault；Core/MoverData/MissileDefault 最大18.75游戏格/秒"
+      },
+      "abilities": [],
+      "behaviors": []
+    },
+    "oracle": {
+      "source_unit": "OracleNormal",
+      "fields": {
+        "cost": "ProtossBuild/Build29 → ShipGeneratorSmall1，500矿；HaveCyberneticsCore；WarpSleeper1 部署一名；MapScript #35910 → OracleNormal",
+        "spawn_count": "ProtossBuild/Build29 → ShipGeneratorSmall1，500矿；HaveCyberneticsCore；WarpSleeper1 部署一名；MapScript #35910 → OracleNormal",
+        "requires": "ProtossBuild/Build29 → ShipGeneratorSmall1，500矿；HaveCyberneticsCore；WarpSleeper1 部署一名；MapScript #35910 → OracleNormal",
+        "hp": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
+        "shield": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
+        "energy": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
+        "energy_regen": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
+        "collision_radius": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
+        "armor_type": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
+        "tags": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
+        "skills/permanent_cloak": "UnitData/Oracle FlagArray[Cloaked]；OracleNormal/BehaviorArray → Behavior_SJHC_YY；MapScript gt_OracleBack",
+        "skills/damage_retreat": "UnitData/Oracle FlagArray[Cloaked]；OracleNormal/BehaviorArray → Behavior_SJHC_YY；MapScript gt_OracleBack",
+        "armor": "UnitData/OracleNormal 继承 Oracle；普通先知移除武器和被动探测，出生能量200",
+        "shield_armor": "UnitData/OracleNormal 继承 Oracle；普通先知移除武器和被动探测，出生能量200",
+        "food": "UnitData/OracleNormal/Food（补给占用）",
+        "attack_modes": "UnitData/OracleNormal 继承 Oracle；普通先知移除武器和被动探测，出生能量200",
+        "initial_energy": "UnitData/OracleNormal 继承 Oracle；普通先知移除武器和被动探测，出生能量200",
+        "speed": "Void/UnitData/Oracle/Speed=4",
+        "skills/revelation": "AbilData/OracleRevelation_1，Swarm/OracleRevelationSearch 半径6；BehaviorData/OracleRevelation 持续45游戏秒。Faster ÷1.4"
+      },
+      "abilities": [
+        "OracleRevelation_1"
+      ],
+      "behaviors": [
+        "Behavior_SJHC",
+        "RandomMoveBehavior",
+        "slowprotoss275"
+      ]
+    },
+    "mothership": {
+      "source_unit": "Mothership",
+      "fields": {
+        "cost": "UnitData/MothershipCore 3000矿；MapScript #14265–72 登记普通星灵探机，#20408–13 另从该建造工人的 Energy 扣5，EffectData/MPDown_5",
+        "spawn_count": "普通 NexusTrainMothershipCore；成本 MothershipCore 3000 矿，核心限购 MapScript #33123、33158，母舰核心部署一艘",
+        "requires": "普通 NexusTrainMothershipCore；成本 MothershipCore 3000 矿，核心限购 MapScript #33123、33158，母舰核心部署一艘",
+        "roster_limit": "普通 NexusTrainMothershipCore；成本 MothershipCore 3000 矿，核心限购 MapScript #33123、33158，母舰核心部署一艘",
+        "hp": "UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
+        "shield": "UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
+        "armor": "UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
+        "shield_armor": "UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
+        "energy": "UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
+        "speed": "UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
+        "collision_radius": "UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
+        "tags": "UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
+        "food": "UnitData/Mothership/Food（补给占用）",
+        "attack_modes/0": "WeaponData/MothershipBeam；Liberty Period=2.21，地图 MothershipSearch 搜索4目标，MothershipBeamPersistent 和 Secondary 各两段，MothershipBeamDamage=9。Faster ÷1.4",
+        "skills/multi_target_beam": "WeaponData/MothershipBeam；Liberty Period=2.21，地图 MothershipSearch 搜索4目标，MothershipBeamPersistent 和 Secondary 各两段，MothershipBeamDamage=9。Faster ÷1.4",
+        "attack_modes/1": "WeaponData/Mothership_Weapon 周期2.5；Mothership_Weapon_ZQXG 12×0.125；每次 Mothership_Weapon_SSQY 半径11随机1敌人；FSW_SH 技能伤害23；按 Faster 折算",
+        "skills/independent_salvo": "WeaponData/Mothership_Weapon 周期2.5；Mothership_Weapon_ZQXG 12×0.125；每次 Mothership_Weapon_SSQY 半径11随机1敌人；FSW_SH 技能伤害23；按 Faster 折算",
+        "skills/temporal_field": "TemporalField、Validator_Search_TemporalField、TemporalRiftUnit；Void/TemporalFieldCreatePersistent 160×0.0625，搜索3.5；开局 Faster",
+        "skills/cloaking_field": "CloakingFieldSearch 半径6.5；INWORLD_P_ZZZCQ 15游戏秒制造 Observer2",
+        "skills/summon": "CloakingFieldSearch 半径6.5；INWORLD_P_ZZZCQ 15游戏秒制造 Observer2",
+        "tactics": "ZSZL_17_0/1，MapScript #33223 ZH_BIRTH；NexusRecalled 能量0.2、目标生命≤50%；NexusRecalled_SET/SET2 20和60游戏秒",
+        "core_cost": "枢纽训练能力只列 HaveStargate；MapScript/NexusTrainMothershipCore 在执行后扣 Probe 的建造能量。未使用玩家 Custom 灵核资源",
+        "attack_modes/1/delivery": "EffectData/Mothership_Weapon_FSW → UnitData/Mothership_Weapon；Core/UnitData/MISSILE 的 Mover=##id## → MoverData/Mothership_Weapon 三段抛射、制导、制导"
+      },
+      "abilities": [
+        "TemporalField",
+        "INWORLD_P_ZZZCQ"
+      ],
+      "behaviors": [
+        "slowprotoss275"
+      ]
+    },
+    "mothership_observer": {
+      "source_unit": "Observer2",
+      "fields": {
+        "hp": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
+        "shield": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
+        "armor": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
+        "shield_armor": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
+        "skills/detector": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
+        "skills/permanent_cloak": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
+        "speed": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
+        "food": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成"
+      },
+      "abilities": [],
+      "behaviors": [
+        "Detector20",
+        "RandomMoveBehavior"
+      ]
     }
   },
   "changes": [
@@ -3883,6 +4374,26 @@
       "id": "medivac",
       "path": "ability:MedivacSpeedBoost",
       "reason": "原图存在推进加速，本次还原双束治疗，推进加速尚未接入。"
+    },
+    {
+      "id": "corruptor",
+      "path": "attack_modes/0/delivery",
+      "reason": "本项目采用原图默认导弹最高速度 26.25 格/秒的跟踪弹道；原图起步加速度和俯仰运动由编辑器驱动。"
+    },
+    {
+      "id": "viper",
+      "path": "skills/parasitic_bomb/pulse_damage",
+      "reason": "普通飞蛇按公开 Void/EffectData/ParasiticBombDotDamage 继承值每跳2.25，私有依赖未取得。"
+    },
+    {
+      "id": "mothership",
+      "path": "core_cost",
+      "reason": "购买后另扣己方建造探机5点能量（MapScript #20408–13，MPDown_5），与宝库灵核分开。开局探机模板及不同模式给10000/690/330点建造能量，与其他建筑共用。当前未引入此工人能量总账。"
+    },
+    {
+      "id": "mothership",
+      "path": "attack_modes/1/delivery",
+      "reason": "原图为三维 Throw(加速度/限速10)、Guidance(5)、Guidance(20)，包含随机抛射角、对数混合和目标高度。当前二维弹体按末段20×1.4=28格/实秒估算，未复现各段转向、速度曲线及飞行耗时。"
     }
   ]
 }

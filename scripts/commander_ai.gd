@@ -60,10 +60,12 @@ func buy_list(last_enemy: Array, roster: Array, minerals: int, gas: int = 0, cor
 			if answer != "" and answer != support:
 				choices.append(answer)
 	var taken: Dictionary = {}
+	var counts: Dictionary = {}
 	var fronts := 0
 	var has_support := false
 	for slot in roster:
 		taken[int(slot.cell)] = true
+		counts[slot.kind] = int(counts.get(slot.kind,0)) + 1
 		fronts += 1 if slot.kind == front else 0
 		has_support = has_support or slot.kind == support
 	var result: Array = []
@@ -75,11 +77,11 @@ func buy_list(last_enemy: Array, roster: Array, minerals: int, gas: int = 0, cor
 		var kind: String = str(choices[rng.randi_range(0, choices.size()-1)])
 		if front != "" and fronts < int(config.get("front_min", 0)):
 			kind = front
-		elif support != "" and not has_support and _roster_value(roster) + minerals >= int(config.get("support_value", 0)) and _affordable(support, left, gas_left, cores_left):
+		elif support != "" and not has_support and _roster_value(roster) + minerals >= int(config.get("support_value", 0)) and _affordable(support, left, gas_left, cores_left, counts):
 			# 辅助兵种可能需要瓦斯等资源；买不起时照常随机选兵，否则每次都会退回最便宜的兵种。
 			kind = support
-		if not _affordable(kind, left, gas_left, cores_left):
-			var affordable: Array = pool.filter(func(candidate):return _affordable(candidate, left, gas_left, cores_left))
+		if not _affordable(kind, left, gas_left, cores_left, counts):
+			var affordable: Array = pool.filter(func(candidate):return _affordable(candidate, left, gas_left, cores_left, counts))
 			if affordable.is_empty():break
 			kind=str(affordable[0])
 			for candidate in affordable:
@@ -88,6 +90,7 @@ func buy_list(last_enemy: Array, roster: Array, minerals: int, gas: int = 0, cor
 		if cell < 0:
 			break
 		taken[cell] = true
+		counts[kind] = int(counts.get(kind,0)) + 1
 		fronts += 1 if kind == front else 0
 		has_support = has_support or kind == support
 		result.append({"kind":kind,"cell":cell})
@@ -111,8 +114,9 @@ func wants_tower(last_enemy: Array, roster: Array, minerals: int, active_towers:
 func choose(last_enemy: Array, budget: int) -> Array:
 	return buy_list(last_enemy, [], budget)
 
-func _affordable(kind: String, minerals: int, gas: int, cores: int) -> bool:
-	return int(catalog[kind].cost)<=minerals and int(catalog[kind].get("gas_cost",0))<=gas and int(catalog[kind].get("core_cost",0))<=cores
+func _affordable(kind: String, minerals: int, gas: int, cores: int, counts: Dictionary = {}) -> bool:
+	var stats: Dictionary = catalog[kind]
+	return Catalog.roster_limit_error(stats, int(counts.get(kind,0))).is_empty() and int(stats.cost)<=minerals and int(stats.get("gas_cost",0))<=gas and int(stats.get("core_cost",0))<=cores
 
 func _roster_value(roster: Array) -> int:
 	var total := 0

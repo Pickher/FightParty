@@ -197,7 +197,7 @@ func _draw() -> void:
 		var color: Color = game.MINT if unit.team==0 else game.CORAL
 		var hidden: bool = game._hidden_team(int(unit.team))
 		var tint: Color = Color("4a5a6c") if hidden else Color(stats.color)
-		if unit.get("cloaked", false) and sim.tick >= int(unit.get("revealed_until_tick", 0)):
+		if sim.is_cloaked(unit) and sim.tick >= int(unit.get("revealed_until_tick", 0)):
 			tint.a = 0.55
 		# 模型的边界与配置的宽高一致；全图不额外放大，近景下才显示细节。
 		if sim.is_structure(unit):

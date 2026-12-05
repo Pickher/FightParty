@@ -21,6 +21,9 @@ const TAG_NAMES := {"impact":"冲击性","biological":"生物","mechanical":"机
 static func number(value) -> String:
 	return ("%.2f" % float(value)).trim_suffix("0").trim_suffix("0").trim_suffix(".")
 
+static func signed_bonus(label: String, value: float) -> String:
+	return label + ("+" if value > 0 else "") + number(value)
+
 static func weapons(stats: Dictionary) -> Array:
 	var skills: Dictionary = stats.get("skills",{})
 	var result: Array = []
@@ -74,9 +77,9 @@ static func text(stats: Dictionary) -> String:
 		if not ranges.has(reach):ranges.append(reach)
 		var extra: Array = []
 		for armor in weapon.get("bonus",{}):
-			if float(weapon.bonus[armor])>0:extra.append("%s+%s" % [ARMOR_NAMES.get(armor,armor),number(weapon.bonus[armor])])
+			if float(weapon.bonus[armor])!=0:extra.append(signed_bonus(ARMOR_NAMES.get(armor,armor),weapon.bonus[armor]))
 		for tag in weapon.get("bonus_tags",{}):
-			if float(weapon.bonus_tags[tag])>0:extra.append("%s+%s" % [TAG_NAMES.get(tag,tag),number(weapon.bonus_tags[tag])])
+			if float(weapon.bonus_tags[tag])!=0:extra.append(signed_bonus(TAG_NAMES.get(tag,tag),weapon.bonus_tags[tag]))
 		if float(weapon.get("shield_bonus",0))>0:extra.append("护盾+"+number(weapon.shield_bonus))
 		if not extra.is_empty():
 			bonuses.append((str(mode.label)+" " if str(mode.label)!="" else "")+"、".join(extra))
