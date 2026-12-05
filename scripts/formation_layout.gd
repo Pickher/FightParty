@@ -42,7 +42,7 @@ static func _overlaps(buckets: Dictionary, point: Vector2, unit: Dictionary, max
 	return false
 
 ## 只检查被移动者的碰撞；旧格位队形原有的重叠不能阻止别处合法重排。
-static func placement_error(members: Array, placements: Array, bounds: Rect2, check_collisions: bool = true) -> String:
+static func placement_error(members: Array, placements: Array, bounds: Rect2, check_collisions: bool = true, allow_existing_overlap: bool = true) -> String:
 	if placements.size()>members.size():return "排布数量超出现有兵力"
 	var indexed: Dictionary = {}
 	for unit in members:indexed[key(int(unit.cell),int(unit.member))]=unit
@@ -74,7 +74,7 @@ static func placement_error(members: Array, placements: Array, bounds: Rect2, ch
 		var unit: Dictionary = indexed[id]
 		var point: Vector2 = changes[id]
 		# 批次可包含原位成员；允许它们保留旧格阵已有的重叠。
-		if point.distance_squared_to(unit.position)<=EPSILON*EPSILON:continue
+		if allow_existing_overlap and point.distance_squared_to(unit.position)<=EPSILON*EPSILON:continue
 		if _overlaps(buckets[str(unit.layer)],point,unit,maximum_radius,id):
 			return "队形与同层部队重叠，请移到空处或先自动排布"
 	return ""

@@ -2,12 +2,39 @@ extends RefCounted
 ## 弹体不依赖发射者存活；每段独立飞行，命中时才查询范围并结算护盾/护甲。
 const Summons = preload("res://scripts/skills/services/summon_service.gd")
 
+## 按发射距离排定命中时刻。匀加速段按运动学反解时间，达到上限后匀速飞行。
+static func flight_seconds(delivery: Dictionary, distance: float) -> float:
+	var speed := maxf(0.001, float(delivery.speed))
+	var acceleration := float(delivery.get("acceleration", 0.0))
+	if acceleration <= 0.0:
+		return distance / speed
+	var speed_limit := maxf(speed, float(delivery.get("max_speed", INF)))
+	var arrival_speed := sqrt(speed * speed + 2.0 * acceleration * distance)
+	if arrival_speed <= speed_limit:
+		return 2.0 * distance / (speed + arrival_speed)
+	var accelerating_time := (speed_limit - speed) / acceleration
+	var accelerating_distance := 0.5 * (speed + speed_limit) * accelerating_time
+	return accelerating_time + (distance - accelerating_distance) / speed_limit
+
+## 给定飞行时长的累计位移，使显示位置和命中时刻共用同一条速度曲线。
+static func flight_distance(delivery: Dictionary, elapsed: float) -> float:
+	var speed := maxf(0.001, float(delivery.speed))
+	var acceleration := float(delivery.get("acceleration", 0.0))
+	if acceleration <= 0.0:
+		return speed * elapsed
+	var speed_limit := maxf(speed, float(delivery.get("max_speed", INF)))
+	var accelerating_time := minf(elapsed, (speed_limit - speed) / acceleration)
+	return speed * elapsed + acceleration * accelerating_time * (elapsed - 0.5 * accelerating_time)
+
 static func launch(sim, sequence: Dictionary, origin: Vector2, goal: Vector2, strike: int, offset: float) -> void:
 	var weapon: Dictionary = sequence.weapon
 	var delivery: Dictionary = weapon.delivery
 	var duration := 0.0
+	var distance := 0.0
 	if delivery.flight=="fixed":duration=float(delivery.seconds)
-	elif delivery.flight=="distance":duration=origin.distance_to(goal)/maxf(0.001,float(delivery.speed))
+	elif delivery.flight=="distance":
+		distance=origin.distance_to(goal)
+		duration=flight_seconds(delivery,distance)
 	var now: float = float(sim.tick-1)/float(sim.rules.tick_rate)+offset
 	var target_radius := float(sequence.get("target_radius", 0.0))
 	var projectile := {"source_id":sequence.source_id,"team":sequence.team,"kind":sequence.kind,
@@ -16,6 +43,8 @@ static func launch(sim, sequence: Dictionary, origin: Vector2, goal: Vector2, st
 		"weapon":weapon.duplicate(true),"impact_skills":sequence.impact_skills.duplicate(true),
 		"damage_multiplier":sequence.damage_multiplier,"strike":strike,
 		"launch_time":now,"impact_time":now+duration}
+	if distance > 0.0 and float(delivery.get("acceleration", 0.0)) > 0.0:
+		projectile.flight_distance = distance
 	sim.projectiles.append(projectile)
 	sim.next_projectile_id+=1
 	sim.events.append({"type":"attack","from":origin,"to":goal,"kind":sequence.kind,"team":sequence.team,
@@ -35,7 +64,11 @@ static func advance(sim, frame: Dictionary) -> void:
 		if tracking and target!=null and float(target.hp)>0:
 			projectile.goal=target.pos.lerp(frame.moves.get(target.id,target.pos),fraction if float(projectile.impact_time)<=end_time+0.000001 else 1.0)
 		var duration: float = float(projectile.impact_time)-float(projectile.launch_time)
-		projectile.pos=projectile.origin.lerp(projectile.goal,clampf((end_time-float(projectile.launch_time))/maxf(0.000001,duration),0.0,1.0))
+		var elapsed := clampf(end_time - float(projectile.launch_time), 0.0, duration)
+		var progress := elapsed / maxf(0.000001, duration)
+		if projectile.has("flight_distance"):
+			progress = flight_distance(projectile.weapon.delivery, elapsed) / float(projectile.flight_distance)
+		projectile.pos=projectile.origin.lerp(projectile.goal,clampf(progress,0.0,1.0))
 		if float(projectile.impact_time)>end_time+0.000001:
 			active.append(projectile)
 			continue
@@ -43,7 +76,8 @@ static func advance(sim, frame: Dictionary) -> void:
 		if int(projectile.target_id)<0:
 			var enemy: int = -int(projectile.target_id)-1
 			if bool(projectile.weapon.attacks_base):
-				frame.base_hits[enemy]+=float(projectile.weapon.damage)*float(projectile.damage_multiplier)
+				var structure_bonus := float(projectile.weapon.get("bonus_tags",{}).get("structure",0))
+				frame.base_hits[enemy]+=(float(projectile.weapon.damage)+structure_bonus)*float(projectile.damage_multiplier)
 				var summon: Dictionary = projectile.impact_skills.get("summon",{})
 				if summon.get("on","")=="hit":Summons.queue(sim,source,str(summon.kind),int(summon.count),projectile.goal,summon)
 			continue

@@ -1,30 +1,45 @@
 # 沙漠风暴三族基础兵种待办
 
-核对基线为 FightParty `cloud/test` 的 `f27ab5d`（v0.13.11）。本页是[项目待办](PROJECT_BACKLOG.md)中 X01 的缺兵清单和 R04、R05、R11 的机制核对清单。勾选框供排期和验收使用。
+原始缺口清单以 `f27ab5d`（0.13.11）为基线，当前可购名册更新至 0.14.0。本页是[项目待办](PROJECT_BACKLOG.md)中 X01 的缺兵清单和 R04、R05、R11 的机制核对清单。勾选框供排期和验收使用。
 
 | 种族 | 当前可购 | 当前商店中用来对照的单位 |
 | --- | ---: | --- |
-| 人族 | 13 | 特战队员、恶火、恶蝠、劫掠者、医疗运输机、特工、寡妇雷、坦克、维京、维京机甲、解放者、雷神、大和舰 |
-| 虫族 | 11 | 跳虫、毒爆虫、蟑螂、刺蛇、破坏者、穿刺者、虫群宿主、飞龙、感染虫、雷兽、巢虫领主 |
-| 神族 | 11 | 先锋、使徒、追猎者、哨兵、不朽者、高阶圣堂武士、执政官、巨像、干扰者、虚空辉光舰、航母 |
+| 人族 | 16 | 特战队员、恶火、恶蝠、劫掠者、医疗运输机、幽灵、寡妇雷、坦克、维京、维京机甲、解放者、雷神、大和舰、飓风、女妖、赫克 |
+| 虫族 | 15 | 跳虫、毒爆虫、蟑螂、刺蛇、破坏者、穿刺者、虫群宿主、飞龙、感染虫、雷兽、巢虫领主、爆蚊、腐化者、虫后、飞蛇 |
+| 神族 | 15 | 先锋、使徒、追猎者、哨兵、不朽者、高阶圣堂武士、执政官、巨像、干扰者、虚空辉光舰、航母、黑暗圣堂武士、风暴战舰、先知、圣母舰 |
 
 原图开局允许玩家只用「基石兵种和技能」。核对时从三族建造按钮和科技条件追到生产建筑，再按普通波次的建筑索引、战术偏移找出实际单位。原图同时收录了指挥官、虚数强化和召唤物，单凭一个单位名或「基石」前缀不足以判断招募资格。例如普通先知和沃拉尊先知是两个不同单位，虚数辉光舰则继承了基石前缀。[阵营选择](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L8587) · [两种先知的归属](../reference/desert-storm/zhCN.SC2Data/LocalizedData/ObjectStrings.txt#L13969) · [普通与虚数的出兵分支](../reference/desert-storm/MapScript.galaxy#L7472) · [普通波次创建单位](../reference/desert-storm/MapScript.galaxy#L7731)
 
-项目侧按商店实际可购条件核对，共 35 种。巢虫、蝗虫、拦截机随母体登记，基地、驻军、防御塔和腐族不计入这张表。普通生产建筑的升级、附加部署和下波战术在下文标明，便于决定它们在 FightParty 里由哪个入口操作。[商店筛选](../scripts/catalog.gd#L39) · [运行时名册](../data/units.json) · [参考包及依赖范围](../reference/desert-storm/README.md)
+项目侧按商店实际可购条件核对，共 46 种。巢虫、蝗虫、拦截机和圣母舰制造的侦测器随母体登记，基地、驻军、防御塔和腐族不计入这张表。普通生产建筑的升级、附加部署和下波战术在下文标明，便于决定它们在 FightParty 里由哪个入口操作。[商店筛选](../scripts/catalog.gd#L39) · [运行时名册](../data/units.json) · [参考包及依赖范围](../reference/desert-storm/README.md)
+
+## 本轮已接入
+
+0.14.0 接入下列 11 个普通出兵选择。爆蚊每组 9 只，其余每组 1 名。战术由配置面板选择，在新一波出场时生效。下表标记源码已接入，实战验收见本页末尾。[单位与逐字段来源](../data/units/base_roster_reference.json)
+
+| 兵种 | 组价（矿） | 部署与战斗机制 | 原图依据 |
+| --- | ---: | --- | --- |
+| 飓风 | 250 | 台风弹舱可对地对空，高速爆弹专攻地面 | [弹舱][T-cyclone] |
+| 女妖 | 150 | 双发火箭对地，受伤且能量充足时隐形 | [隐形][T-banshee] |
+| 赫克 | 400 | 抓钩切入高补给地面目标，每名赫克有一次濒死自救，外部治疗对它无效 | [技能][T-herc] |
+| 黑暗圣堂武士 | 210 | 永久隐形，受伤后可闪向满足补给门槛的地面敌人 | [突袭](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3348) |
+| 风暴战舰 | 950 | 对空优先战术可在对地出手后接对空射击，另有对地优先战术 | [转火](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3066) |
+| 圣母舰 | 3000 | 每方兵营限购一组。选择母舰支援时提供隐形力场、时空扭曲并制造侦测器，选择战场召回时由枢纽救援重型友军 | [母舰与上限](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3753) |
+| 先知 | 500 | 普通版使用天启临时揭隐，受击可回撤 | [普通先知](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3812) |
+| 爆蚊 | 1080 | 一组九只，每只接触一名空中目标后自毁并造成单体伤害 | [普通爆蚊](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4032) |
+| 腐化者 | 200 | 对巨型空军有额外伤害，腐化提高目标承伤，营位可付费进化为巢虫领主 | [腐化与进化](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3158) |
+| 虫后 | 420 | 对地双击、对空酸刺，哺液先治疗再持续恢复，铺设的小范围菌毯提高地面虫族移速 | [哺液](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4198) · [菌毯](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3438) |
+| 飞蛇 | 1100 | 攻坚战术以孢子和寄生弹打击敌方空军，支援战术使用绑架与蔽目毒云 | [两种战术](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4241) · [寄生弹目标](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3831) |
 
 ## 待补兵种
 
-按原图中能单独取得的普通出兵选择计算，共确认 **37 项缺口**。人族 12 项包括两型各有生产入口的铁鸦。虫族 12 项包括 10 个家族及飞蛇的两条付费进化。神族 13 项包括 12 个出兵选择及刚毅不朽者升级。这个数包括主巢加购的王虫。同一生产设施的免费战术切换随本体列出。另有两个神族单位的解锁条件待核。
+初次核对确认 37 项普通出兵缺口，本轮接入 11 项，尚余 **26 项**，其中人族 9 项、虫族 8 项、神族 9 项。另有两个神族单位的普通解锁入口待核。同一生产设施的免费战术随本体登记。
 
 ### 人族待补单位
 
-普通生产建筑对应 12 项缺口。两座建筑分别生产两型铁鸦，同一工厂可选的两种飓风弹舱合为一项。[普通生产建筑索引][T-prod] · [现有兵种][T-units]
+普通生产建筑还有 9 项缺口，其中两型铁鸦分别由不同建筑生产。[普通生产建筑索引][T-prod] · [现有兵种][T-units]
 
-- [ ] **赫克** `HERC`。用抓钩切入前线，按原图触发濒死免伤和回满生命。[单位说明][T-herc]
 - [ ] **收割者** `Reaper`。高速对地步兵，脱战后快速回血。[单位说明][T-reaper]
 - [ ] **监测飞船** `Blimp`。接入空中巡逻、探测与反隐支援。[飞船行为][T-blimp]
-- [ ] **女妖** `Banshee`。接入隐形对地攻击，和探测支援一起验收进出探测范围时的索敌结果。[隐形能力][T-banshee]
-- [ ] **飓风** `CycloneNormal`。工厂可选通用弹舱（对地、对空，对空射程较远）或速射弹舱（仅对地）。[两种配置][T-cyclone] · [出兵映射][T-cyclone-spawn]
 - [ ] **征服者** `SiegeTank2`。作为坦克的另一生产选择，架设后持续造成小范围伤害，并有近距离盲区。[部署与武器][T-conqueror]
 - [ ] **自由天使** `Liberator2`。部署后优先轰击能对空的地面敌人，防区清空后等待再收起。[索敌与收放][T-angel]
 - [ ] **浮游铁鸦** `Raven`。部署定点靶机，拦截符合条件的敌方弹道。[生产入口][T-ravens-prod] · [单位说明][T-ravens]
@@ -35,35 +50,27 @@
 
 ### 虫族待补单位
 
-普通科技树能部署下列 10 个缺失家族。其中王虫由主巢加购，飞蛇另有两条付费进化。眼虫的两种生产配置、跳虫和爆虫的战术变体各归本体。运行时共有 11 种可购虫族兵种，另有巢虫和蝗虫两种召唤物。[建造条件](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L10164) · [生产索引](../reference/desert-storm/Base.SC2Data/GameData/UpgradeData.xml#L2591) · [Galaxy 单位映射](../reference/desert-storm/MapScript.galaxy#L35436) · [当前名册](../data/units.json#L1537)
+尚缺 6 个普通单位家族及飞蛇的两条付费进化。其中王虫由主巢加购。眼虫的两种生产配置、跳虫和爆虫的战术变体各归本体。运行时共有 15 种可购虫族兵种，另有巢虫和蝗虫两种召唤物。[建造条件](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L10164) · [生产索引](../reference/desert-storm/Base.SC2Data/GameData/UpgradeData.xml#L2591) · [Galaxy 单位映射](../reference/desert-storm/MapScript.galaxy#L35436) · [当前名册](../data/units.json#L1537)
 
 - [ ] **幼雷兽** `Pygalisk`。补轻甲近战前排，保留角质层外壳和对重型单位的优势。[部署](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3174) · [生产建筑被动](../reference/desert-storm/Base.SC2Data/GameData/UnitData.xml#L45340)
 - [ ] **眼虫** `Overseer / Overseer3`。提供空中探测，并让玩家选择下一波是否带超距视界。开启后固定位置、扩大视野和探测范围。[普通建筑入口](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L10261) · [两种出场配置](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3750)
 - [ ] **王虫** `Overlord`。由主巢付费追加部署，提供无武装空中掩护。[主巢说明](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3233) · [购买能力](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L1079) · [王虫用途](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3825)
-- [ ] **虫后** `Queen`。能对地对空、以哺液治疗友方生物，并沿途铺菌毯。与菌毯虫共用菌毯对虫族地面部队的移速效果。[技能](../reference/desert-storm/Base.SC2Data/GameData/UnitData.xml#L28039) · [菌毯规则](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3438)
 - [ ] **菌毯虫** `Zergling22`。能向前线铺设菌毯，死亡时孵出巢虫，后者可复用现有召唤物。[普通部署](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3251) · [死亡效果](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4392)
-- [ ] **腐化者** `Corruptor`。对空、克制重型单位，以腐化提高目标所受伤害，可付费进化为已有的巢虫领主。[武器和进化](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3158) · [普通部署](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3289)
-- [ ] **爆蚊** `Scourge`。成群部署，对单一空中目标自毁，高仇恨。相邻敌机不吃本次爆炸。[部署](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3287) · [普通型和范围型对照](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4032)
-- [ ] **飞蛇** `Viper`。攻坚战术使用对空孢子、向友军空中单位释放寄生弹。支援战术使用蔽目毒云和绑架。[原图说明](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4241)
 
-  - [ ] **瘴化蛇** `Viper_ZW`。付费进化后保留蔽目毒云，可吞噬友军生命回能。[普通进化入口](../reference/desert-storm/Base.SC2Data/GameData/UnitData.xml#L44625)
-  - [ ] **猎首蛇** `Viper_CT`。付费进化后保留绑架，可吞噬友军生命回能。[两条进化的出兵映射](../reference/desert-storm/MapScript.galaxy#L35628)
+- [ ] **瘴化蛇** `Viper_ZW`。付费进化后保留蔽目毒云，可吞噬友军生命回能。[普通进化入口](../reference/desert-storm/Base.SC2Data/GameData/UnitData.xml#L44625)
+- [ ] **猎首蛇** `Viper_CT`。付费进化后保留绑架，可吞噬友军生命回能。[两条进化的出兵映射](../reference/desert-storm/MapScript.galaxy#L35628)
 - [ ] **猎手龙** `BrutaliskHunter`。实现地面巨兽的超远程对空支援与对地武器，分别验证两类目标的射程。[普通部署](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3192) · [武器与对空 AI](../reference/desert-storm/Base.SC2Data/GameData/UnitData.xml#L21065)
 - [ ] **伽迪恩守护者** `SS_SwarmGuardian`。补远程对地范围伤害、吸收部分技能伤害并回血，以及优先攻击对空火力或靠近友军的敌人两种炮击战术。[普通建造条件](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L10241) · [技能](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4021) · [战术](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4357)
 
 ### 神族待补单位
 
-现有 11 个常规可购单位。先锋对应狂热者。使徒已有支援、后撤两种传送战术。航母的拦截机已经是战场实体。下列每一项代表一个缺少的出兵选择，幻象、召唤物与同兵种的战术设置随母单位验收。[现有单位](../data/units.json#L2573) · [普通探机的两页建造卡](../reference/desert-storm/Base.SC2Data/GameData/UnitData.xml#L25921) · [生产建筑与出兵索引](../reference/desert-storm/Base.SC2Data/GameData/UpgradeData.xml#L2651)
+现有 15 个常规可购单位。先锋对应狂热者。使徒已有支援、后撤两种传送战术。航母的拦截机已经是战场实体。下列每一项代表一个缺少的出兵选择，幻象、召唤物与同兵种的战术设置随母单位验收。[现有单位](../data/units.json#L2573) · [普通探机的两页建造卡](../reference/desert-storm/Base.SC2Data/GameData/UnitData.xml#L25921) · [生产建筑与出兵索引](../reference/desert-storm/Base.SC2Data/GameData/UpgradeData.xml#L2651)
 
-- [ ] **侦测器** `Observer` / `Observer2`。接入隐形空中侦测、可架起与保持机动两种方案，实际索敌能受它的侦测覆盖影响。[出兵映射](../reference/desert-storm/MapScript.galaxy#L35886) · [单位说明](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3809)
-- [ ] **黑暗圣堂武士** `DarkTemplar`。实现永久隐形与闪现接敌的近战单位，验证有无反隐支援时的交战区别。[部署入口](../reference/desert-storm/MapScript.galaxy#L35902) · [能力](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3348)
-- [ ] **先知** `OracleNormal`。实现天启临时揭露及受击回撤。本体依赖技能提供侦测。地图另有沃拉尊版 `Oracle`。[出兵映射](../reference/desert-storm/MapScript.galaxy#L35910) · [普通版说明](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3812)
+- [ ] **可独立购买的侦测器** `Observer` / `Observer2`。圣母舰已可制造侦测器。独立购买项仍需接入隐形空中侦测、可架起与保持机动两种方案，实际索敌能受它的侦测覆盖影响。[出兵映射](../reference/desert-storm/MapScript.galaxy#L35886) · [单位说明](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3809)
 - [ ] **保存者** `PreserverC`。补狂热者、凤凰两种幻象战术，幻象吸引火力并承受双倍伤害。[普通出兵及战术](../reference/desert-storm/MapScript.galaxy#L35846) · [幻象说明](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3862) · [两种名称](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L12773)
 - [ ] **凤凰** `Phoenix`。补对空战机、引力光束抬起中小型地面目标，以及攻击召唤物时后撤的行为。[普通出兵](../reference/desert-storm/MapScript.galaxy#L35990) · [单位说明](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3838)
 - [ ] **折跃棱镜** `WarpPrismPhasing` 系列。遇敌展开，按枢纽选择的方案周期性折跃狂热者、先驱者使徒、追猎者或机械哨兵，四种援军的召唤周期各异，默认狂热者。[出兵映射](../reference/desert-storm/MapScript.galaxy#L35998) · [支援规则](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4284)
 - [ ] **歼灭者** `ImmortalShakuras`。接入普通探机可造的黑暗水晶塔产物，分别配置对地与反重甲空军武器。[普通建造槽](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L4640) · [武器定位](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3571)
-- [ ] **风暴战舰** `Tempest`。接入普通方尖碑部署，地面攻击后重新搜空中目标，可重置攻击间隔转火。另有加强对地的下波配置。[普通出兵](../reference/desert-storm/MapScript.galaxy#L36028) · [重型与建筑加成](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4174) · [对空转火](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3066) · [对地方案](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L10174)
-- [ ] **圣母舰** `Mothership`。接入每方限一艘、隐形力场、时空扭曲、周期制造侦测器，以及亲自出战或由枢纽召回的战术选择。[普通枢纽生产](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L6983) · [单位与上限](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3753)
 - [ ] **侦察机** `Scout`。从普通星门升级接入，分别处理对地反轻甲与对空反重甲。与提供侦测的侦测器区分。[星门升级](../reference/desert-storm/Base.SC2Data/GameData/UnitData.xml#L11021) · [双武器](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4225)
 - [ ] **军团士兵** `PrisonZealot`。普通暮光议会可升级为净化者议会。只选建筑为攻击目标，沿途推进并推开地面敌军。[建筑升级](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L14884) · [目标规则](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3872)
 - [ ] **先驱者使徒** `AdeptFenix`。普通虚空传送门可升级获得。接入对空与共奏阴影协同攻击，保留与普通使徒灵能传送的战术区别。[建筑升级](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L14910) · [武器和阴影](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L2827)
@@ -112,8 +119,11 @@
 
 ## 排期与验收
 
-- [ ] **R05 / X04 · 先定隐形与探测的对抗规则。** 幽灵在原图常态隐形，穿刺者潜地后隐形，普通先知靠天启揭隐。以这三例连同探测器进出范围，明确索敌、丢失锁定、显形持续时间和玩家能看到的反馈，再排女妖、黑暗圣堂武士和三族探测支援。[特工隐形标记](../reference/desert-storm/Base.SC2Data/GameData/UnitData.xml#L11932) · [天启](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3812)
-- [ ] **R11 · 复用按波选择战术的入口。** 跳虫随队或全速支援、大和舰支援或后撤、折跃棱镜增援哪种兵，均需记录玩家下波的选择。复用已有使徒战术入口，验收时分别检查场上旧单位与下一波新单位。[现有使徒选择](../scripts/formation_panel.gd#L205) · [普通战术指令](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4347) · [棱镜增援](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4284)
+- [ ] **0.14.0 新兵种实战验收。** 混编验证飓风两种弹舱、风暴战舰对空转火、爆蚊单目标自毁，观察女妖与黑暗圣堂武士在先知揭隐范围内外的索敌。飞蛇需覆盖寄生弹宿主阵亡、绑架后持续拖拽，以及毒云内特战队员原地防守、跳虫仍能移动。虫后需覆盖即刻及后续治疗。复核圣母舰每方兵营限购与下一波选择支援或召回后的实际表现。
+- [ ] **普通依赖与表现。** 复核圣母舰的部署核心能量消耗和实际分段弹道、飞蛇寄生弹的私有依赖伤害，以及人族导弹速度。新增单位的专属模型、动画与技能反馈按 V04/V06 排期。[来源待确认项](../data/units/base_roster_reference.json)
+
+- [ ] **R05 / X04 · 先定隐形与探测的对抗规则。** 幽灵在原图常态隐形，穿刺者潜地后隐形，普通先知靠天启揭隐。以这三例连同探测器进出范围，明确索敌、丢失锁定、显形持续时间和玩家能看到的反馈，用已接入的女妖、黑暗圣堂武士、普通先知与母舰召唤侦测器检验交互，再排其余探测支援。[特工隐形标记](../reference/desert-storm/Base.SC2Data/GameData/UnitData.xml#L11932) · [天启](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3812)
+- [ ] **R11 · 复用按波选择战术的入口。** 跳虫随队或全速支援、大和舰支援或后撤、折跃棱镜增援哪种兵，均需记录玩家下波的选择。复用使徒、飓风、风暴战舰、飞蛇和圣母舰共用的下波战术入口，验收时分别检查场上旧单位与下一波新单位。[现有使徒选择](../scripts/formation_panel.gd#L205) · [普通战术指令](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4347) · [棱镜增援](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4284)
 - [ ] **R04 / R11 · 按能改变交战结果的场景验收。** 优先核对幽灵对带盾施法者、虫群宿主隔前排放蝗虫、高阶圣堂武士耗能后合体。对每项记录触发条件、作用对象、反制手段和采用的简化。地图导出只包含覆盖值时，先补依赖数据，再填写未知参数。[原图数据继承说明](DESERT_STORM_UNITS.md#明确覆盖与继承边界)
 
 保留项目已确认的设计，包括恶火和恶蝠独立招募、解放者扇形防区、雷神自动切换对空武器、兴奋剂的生命门槛、虫族贴碰撞边缘攻击和雷兽扇扫。文中原图秒数沿用地图数据口径，排期实现时再换算为项目采用的实战时间。

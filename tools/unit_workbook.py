@@ -19,11 +19,24 @@ LABELS['available']='可进入游戏（false暂时停用）'
 LABELS['hit_count']='每轮命中次数'
 LABELS['damage']='每段基础伤害'
 LABELS['primary_mode']='默认攻击模式ID'
+LABELS.update(food='补给占用（每名）',roster_limit='每方限购组数',tactics='下一波战术（首项默认）',evolution='可进化为（兵种ID）')
 LABELS['collision_radius']='碰撞半径（最终值）'
 LABELS.update(portrait='复用招募肖像',gas_cost='每组瓦斯价格',core_cost='每组灵核价格',source_profile='参考配置来源')
 LABELS.update(splash_inner_ratio='溅射内圈半径比例',splash_inner_multiplier='溅射内圈伤害倍率')
 LABELS.update(bonus_tags='按单位标签额外伤害',shield_bonus='仅对护盾额外伤害',range_from_edge='按双方碰撞边缘量射程',pending='未研究或待实现项目')
 PARAM_LABELS = {
+    'minimum_food':'目标最低补给','min_food':'目标最低补给','min_targets':'至少命中目标数',
+    'trigger_weapon':'触发本技能的武器ID','mode_id':'使用的武器ID','mode_ids':'武器ID列表',
+    'minimum_energy':'启动所需能量','energy_per_second':'每秒能耗','healing_per_second':'每秒自愈',
+    'range_loss':'减少射程（格）','min_distance':'最短施法距离（格）','pull_duration':'拖拽时长（秒）',
+    'tongue_speed':'舌头速度（格/秒）','immunity_seconds':'重复施法免疫时间（秒）',
+    'min_health_or_shield':'目标生命或护盾最低值','health_ratio':'触发时生命比例上限',
+    'min_max_health':'目标生命上限最低值','pulse_damage':'每次脉冲伤害','pulse_heal':'每次持续治疗量',
+    'period':'作用周期（秒）','pulses':'作用次数','min_vital':'生命或护盾最低值',
+    'draw_fire':'吸引火力','scan_range':'扫描半径（格）','damage_multiplier':'承伤倍率',
+    'move_factor':'移动速度倍率','attack_factor':'攻击速度倍率','radius':'作用半径（格）',
+    'scatter_radius':'散布半径（格）','search_range':'搜索距离（格）','scatter':'横向散布（格）',
+    'reservation_seconds':'友军预留目标时长（秒）','acceleration':'弹体加速度（格/秒²）','max_speed':'弹体速度上限（格/秒）',
     'target_kind':'变形后的兵种ID', 'escort_speed':'随队移速上限（格/秒）',
     'acquire_range':'自动选取目标半径（格）', 'secondary_range':'副束搜索半径（格）', 'scan_interval':'副束扫描间隔（秒）',
     'max_targets':'同时作用目标上限', 'start_energy':'启动所需最低能量', 'sustain_energy':'维持所需最低能量',
@@ -119,9 +132,25 @@ def is_weapon(path):
     return path[0]=='attack_modes' or 'weapon' in path or 'weapons' in path
 
 
+def allows_negative(path):
+    return path[-1] in SIGNED_KEYS or (len(path) > 1 and path[-2] in ('bonus', 'bonus_tags') and is_weapon(path))
+
+
 def validate(units):
     for uid, unit in units.items():
         where = uid + '：'
+        if 'roster_limit' in unit and (type(unit['roster_limit']) is not int or unit['roster_limit'] < 1):
+            raise ValueError(where+'每方限购组数须为正整数。')
+        if 'tactics' in unit:
+            options=unit['tactics']
+            if not isinstance(options,dict) or not options:
+                raise ValueError(where+'战术配置须包含可选项。')
+            for key, option in options.items():
+                if not isinstance(key,str) or not key or ':' in key or not isinstance(option,dict) or not option.get('name'):
+                    raise ValueError(where+'每项战术须有有效 ID 和名称。')
+                variant=option.get('spawn_kind',uid)
+                if variant not in units or units[variant]['race'] != unit['race']:
+                    raise ValueError(where+'战术引用了无效的出兵模板。')
         for key in ('hp',):
             if not isinstance(unit.get(key), (int, float)) or unit[key] <= 0: raise ValueError(where + key + ' 必须大于 0。')
         for key in ('cost', 'spawn_count', 'gas_cost', 'core_cost'):
@@ -190,7 +219,7 @@ def validate(units):
             key = path[-1]
             if key == 'min_health_cost_multiplier' and (not isinstance(value,(int,float)) or isinstance(value,bool) or value < 1):
                 raise ValueError(where + '/'.join(path) + ' 须为不小于1的生命消耗倍数。')
-            if isinstance(value, (int,float)) and not isinstance(value,bool) and (not math.isfinite(value) or (value < 0 and key not in SIGNED_KEYS)): raise ValueError(where + '/'.join(path) + ' 须为非负有限数。')
+            if isinstance(value, (int,float)) and not isinstance(value,bool) and (not math.isfinite(value) or (value < 0 and not allows_negative(path))): raise ValueError(where + '/'.join(path) + ' 须为非负有限数。')
             if key in ('interval','speed','projectile_speed','scan_seconds','scan_interval','length') and isinstance(value,(int,float)) and value <= 0 and path[0]=='skills': raise ValueError(where + '/'.join(path) + ' 必须大于 0。')
             if len(path)>1 and path[-2] in ('target_layers','targetable_layers') and value not in ('ground','air'): raise ValueError(where + '/'.join(path) + ' 只能填 ground/air。')
             if key in ('hit_count','max_targets','min_targets','charges','single_target_limit','count','max_count','bounces','max_stacks','deploy_enemy_threshold','light_air_threshold','default_index') and (not isinstance(value,(int,float)) or isinstance(value,bool) or int(value)!=value): raise ValueError(where + '/'.join(path) + ' 必须为整数。')
@@ -275,7 +304,7 @@ def parse_workbook(path, current, read_rows):
             if key not in expected or key in seen: raise ValueError(sheet+'：未知或重复参数 '+uid+'/'+p)
             seen.add(key)
             if cells.get('F','')=='' and key in review_keys:continue
-            value=keep_precision(decode(cells.get('F',''),kind(expected[key]),sheet+'第%d行 %s/%s'%(n,uid,p),p.split('/')[-1] in SIGNED_KEYS),expected[key])
+            value=keep_precision(decode(cells.get('F',''),kind(expected[key]),sheet+'第%d行 %s/%s'%(n,uid,p),allows_negative(p.split('/'))),expected[key])
             if type(value)!=type(expected[key]) and not (kind(value)==kind(expected[key])=='number'): raise ValueError(uid+'/'+p+' 类型错误。')
             set_path(edited[uid],p.split('/'),value)
             touched[key]=value
@@ -287,7 +316,7 @@ def parse_workbook(path, current, read_rows):
             if (uid,p) not in review_keys:raise ValueError('待确认清单：未知字段 '+uid+'/'+p)
             original=base[uid]
             for part in p.split('/'):original=original[int(part)] if isinstance(original,list) else original[part]
-            value=keep_precision(decode(cells['D'],kind(original),'待确认清单第%d行 %s/%s'%(n,uid,p),p.split('/')[-1] in SIGNED_KEYS),original)
+            value=keep_precision(decode(cells['D'],kind(original),'待确认清单第%d行 %s/%s'%(n,uid,p),allows_negative(p.split('/'))),original)
             if type(value)!=type(original) and not (kind(value)==kind(original)=='number'):raise ValueError('待确认清单：类型错误 '+uid+'/'+p)
             if (uid,p) in touched and touched[(uid,p)]!=value:raise ValueError('同一字段在属性/技能页和待确认清单填了不同值：'+uid+'/'+p)
             set_path(edited[uid],p.split('/'),value)
@@ -364,7 +393,7 @@ def export_workbook(source=ROOT/'data/units.json', destination=DEFAULT_WORKBOOK)
                     i=p.index('weapons')
                     group=u['skills'][p[1]]['weapons'][int(p[i+1])]
                     context=group.get('label',group.get('id',context))
-                elif context == 'stimulant':
+                elif key == 'skills' and len(p)>1:
                     context=u[key][p[1]].get('display_name',context)
                 if context == 'medivac_healing': context = '双束医疗'
                 field = p[-2] if p[-1].isdigit() and p[-2] in ('weapon_modes','exclude_tags') else p[-1]

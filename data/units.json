@@ -1,5 +1,5 @@
 {
- "version": "0.13.23",
+ "version": "0.14.0",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -91,7 +91,8 @@
     "status": "explicit_overrides"
    },
    "gas_cost": 0,
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 1
   },
   "hellbat": {
    "name": "恶火",
@@ -179,7 +180,8 @@
     "status": "explicit_overrides"
    },
    "gas_cost": 0,
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 2
   },
   "hellbat_mech": {
    "name": "恶蝠",
@@ -262,7 +264,8 @@
     "status": "explicit_overrides"
    },
    "gas_cost": 0,
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 2
   },
   "marauder": {
    "name": "劫掠者",
@@ -358,7 +361,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 2
   },
   "medic": {
    "name": "医疗兵",
@@ -446,7 +450,8 @@
     "status": "explicit_overrides"
    },
    "core_cost": 0,
-   "available": false
+   "available": false,
+   "food": 2
   },
   "medivac": {
    "name": "医疗运输机",
@@ -545,7 +550,8 @@
    "pending": [
     "生命150、速度2.5、最大能量200沿用项目参数，地图本体未直接覆盖",
     "推进加速、装载运输、升级分支不在本次范围"
-   ]
+   ],
+   "food": 2
   },
   "ghost": {
    "name": "幽灵",
@@ -667,7 +673,8 @@
     "status": "explicit_overrides"
    },
    "core_cost": 0,
-   "portrait": "agent"
+   "portrait": "agent",
+   "food": 2
   },
   "widow_mine": {
    "name": "寡妇雷",
@@ -767,7 +774,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 2
   },
   "mortar": {
    "name": "坦克",
@@ -906,7 +914,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 3
   },
   "viking": {
    "name": "维京",
@@ -997,7 +1006,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 2
   },
   "viking_assault": {
    "name": "维京机甲",
@@ -1079,7 +1089,8 @@
     "status": "explicit_overrides"
    },
    "core_cost": 0,
-   "separate_when_stopped": true
+   "separate_when_stopped": true,
+   "food": 2
   },
   "liberator": {
    "name": "解放者",
@@ -1213,7 +1224,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 3
   },
   "thor": {
    "name": "雷神",
@@ -1386,7 +1398,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 6
   },
   "battlecruiser": {
    "name": "大和舰",
@@ -1531,7 +1544,439 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 6
+  },
+  "cyclone": {
+   "name": "飓风",
+   "symbol": "C",
+   "race": "terran",
+   "status": "ready",
+   "sc2": "飓风 CycloneNormal",
+   "cost": 250,
+   "hp": 200,
+   "armor_type": "heavy",
+   "armor": 4,
+   "layer": "ground",
+   "speed": 2.9531,
+   "color": "b8c68a",
+   "role": "地空兼顾 · 远程战车",
+   "counter": "台风弹舱对空射程更远，可在布阵时改用专攻地面的高速爆弹。",
+   "size": [
+    1.5,
+    1.5
+   ],
+   "spawn_count": 1,
+   "shield": 0,
+   "shield_armor": 0,
+   "energy": 0,
+   "initial_energy": 0,
+   "health_regen": 0,
+   "health_regen_delay": 0,
+   "shield_regen": 0,
+   "shield_regen_delay": 0,
+   "energy_regen": 0,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "mechanical"
+   ],
+   "collision_radius": 0.75,
+   "primary_mode": "typhoon_ground",
+   "attack_modes": [
+    {
+     "damage": 24,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 6,
+     "interval": 0.595,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground"
+     ],
+     "attacks_base": true,
+     "attacks_structures": true,
+     "id": "typhoon_ground",
+     "label": "台风导弹·对地",
+     "attack_duration": 0.11928571,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "tracking": true,
+      "flight": "distance",
+      "speed": 28.0,
+      "acceleration": 9.8,
+      "max_speed": 49.0
+     }
+    },
+    {
+     "damage": 24,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 8,
+     "interval": 0.595,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": false,
+     "id": "typhoon_air",
+     "label": "台风导弹·对空",
+     "attack_duration": 0.11928571,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "tracking": true,
+      "flight": "distance",
+      "speed": 28.0,
+      "acceleration": 9.8,
+      "max_speed": 49.0
+     }
+    }
+   ],
+   "gas_cost": 0,
+   "skills": {
+    "combat_mobility": {
+     "modifiers": [
+      {
+       "speed_maximum": 2.25,
+       "speed_multiplier": 2.0
+      }
+     ],
+     "display_name": "交战机动"
+    },
+    "weapon_switch": {
+     "switch_seconds": 0,
+     "mode_ids": [
+      "typhoon_ground",
+      "typhoon_air"
+     ]
+    }
+   },
+   "source_profile": {
+    "map_unit": "CycloneNormal",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 3,
+   "tactics": {
+    "typhoon": {
+     "name": "台风弹舱"
+    },
+    "rapid": {
+     "name": "高速爆弹",
+     "spawn_kind": "cyclone_rapid"
+    }
+   }
+  },
+  "cyclone_rapid": {
+   "name": "飓风（高速爆弹）",
+   "symbol": "C",
+   "race": "terran",
+   "status": "ready",
+   "sc2": "飓风（高速爆弹） CycloneNormal2",
+   "cost": 250,
+   "hp": 200,
+   "armor_type": "heavy",
+   "armor": 4,
+   "layer": "ground",
+   "speed": 2.9531,
+   "color": "b8c68a",
+   "role": "高速爆弹 · 对地",
+   "counter": "快速攻击地面敌人，对重甲每发额外造成4点伤害。",
+   "size": [
+    1.5,
+    1.5
+   ],
+   "spawn_count": 1,
+   "shield": 0,
+   "shield_armor": 0,
+   "energy": 0,
+   "initial_energy": 0,
+   "health_regen": 0,
+   "health_regen_delay": 0,
+   "shield_regen": 0,
+   "shield_regen_delay": 0,
+   "energy_regen": 0,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "mechanical"
+   ],
+   "collision_radius": 0.75,
+   "primary_mode": "rapid_pod",
+   "attack_modes": [
+    {
+     "damage": 8,
+     "hit_count": 1,
+     "bonus": {
+      "heavy": 4
+     },
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 6,
+     "interval": 0.02357143,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground"
+     ],
+     "attacks_base": true,
+     "attacks_structures": true,
+     "id": "rapid_pod",
+     "label": "高速爆弹",
+     "attack_duration": 0.11928571,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "tracking": true,
+      "flight": "distance",
+      "speed": 28.0,
+      "acceleration": 9.8,
+      "max_speed": 49.0
+     }
+    }
+   ],
+   "gas_cost": 0,
+   "skills": {
+    "combat_mobility": {
+     "modifiers": [
+      {
+       "speed_maximum": 2.25,
+       "speed_multiplier": 2.0
+      }
+     ],
+     "display_name": "交战机动"
+    }
+   },
+   "source_profile": {
+    "map_unit": "CycloneNormal2",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 3,
+   "available": false
+  },
+  "banshee": {
+   "name": "女妖",
+   "symbol": "B",
+   "race": "terran",
+   "status": "ready",
+   "sc2": "女妖 Banshee",
+   "cost": 150,
+   "hp": 140,
+   "armor_type": "light",
+   "armor": 3,
+   "layer": "air",
+   "speed": 3.75,
+   "color": "9a93ce",
+   "role": "隐形对地 · 双发火箭",
+   "counter": "生命受损且能量足够时自动隐形，惧怕反隐支援。",
+   "size": [
+    1.5,
+    1.5
+   ],
+   "spawn_count": 1,
+   "shield": 0,
+   "shield_armor": 0,
+   "energy": 200,
+   "initial_energy": 200,
+   "health_regen": 0,
+   "health_regen_delay": 0,
+   "shield_regen": 0,
+   "shield_regen_delay": 0,
+   "energy_regen": 0.7875,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "mechanical"
+   ],
+   "collision_radius": 0.75,
+   "primary_mode": "backlash_rockets",
+   "attack_modes": [
+    {
+     "damage": 15,
+     "hit_count": 2,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 6,
+     "interval": 0.66642857,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground"
+     ],
+     "attacks_base": true,
+     "attacks_structures": true,
+     "id": "backlash_rockets",
+     "label": "反冲火箭",
+     "attack_duration": 0.22642857,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "tracking": true,
+      "flight": "distance",
+      "speed": 14.0,
+      "acceleration": 39.2,
+      "max_speed": 70.0
+     },
+     "strike_offsets": [
+      0.11928571,
+      0.22642857
+     ]
+    }
+   ],
+   "gas_cost": 0,
+   "skills": {
+    "reactive_cloak": {
+     "display_name": "应激隐形",
+     "minimum_energy": 25,
+     "energy_per_second": 2.0671,
+     "cooldown": 7.14285714
+    },
+    "combat_mobility": {
+     "modifiers": [
+      {
+       "speed_maximum": 2.25,
+       "speed_multiplier": 2.0
+      }
+     ],
+     "display_name": "交战机动"
+    }
+   },
+   "source_profile": {
+    "map_unit": "Banshee",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 2
+  },
+  "herc": {
+   "name": "赫克",
+   "symbol": "H",
+   "race": "terran",
+   "status": "ready",
+   "sc2": "赫克 HERC",
+   "cost": 400,
+   "hp": 125,
+   "armor_type": "none",
+   "armor": 4,
+   "layer": "ground",
+   "speed": 2.25,
+   "color": "d69464",
+   "role": "抓钩切入 · 濒死自救",
+   "counter": "用抓钩接近高补给地面敌人；每场生命仅一次临界响应，无法接受外部治疗。",
+   "size": [
+    1.375,
+    1.375
+   ],
+   "spawn_count": 1,
+   "shield": 0,
+   "shield_armor": 0,
+   "energy": 0,
+   "initial_energy": 0,
+   "health_regen": 0,
+   "health_regen_delay": 0,
+   "shield_regen": 0,
+   "shield_regen_delay": 0,
+   "energy_regen": 0,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "massive",
+    "unhealable"
+   ],
+   "collision_radius": 0.6875,
+   "primary_mode": "herc_weapon",
+   "attack_modes": [
+    {
+     "damage": 26,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": true,
+     "range": 1,
+     "interval": 1.14285715,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground"
+     ],
+     "attacks_base": true,
+     "attacks_structures": true,
+     "id": "herc_weapon",
+     "label": "近战重击",
+     "attack_duration": 0.14285714,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "tracking": true,
+      "flight": "contact"
+     }
+    }
+   ],
+   "gas_cost": 0,
+   "skills": {
+    "grapple": {
+     "display_name": "抓钩",
+     "range": 9,
+     "minimum_food": 2,
+     "cooldown": 7.14285714
+    },
+    "fatal_guard": {
+     "display_name": "临界响应系统",
+     "duration": 0.89285714,
+     "healing_per_second": 420.0
+    }
+   },
+   "source_profile": {
+    "map_unit": "HERC",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 3
   },
   "zergling": {
    "name": "跳虫",
@@ -1621,7 +2066,8 @@
     "status": "explicit_overrides"
    },
    "gas_cost": 0,
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 0.5
   },
   "baneling": {
    "name": "毒爆虫",
@@ -1714,7 +2160,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 0.5
   },
   "roach": {
    "name": "蟑螂",
@@ -1796,7 +2243,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 2
   },
   "hydralisk": {
    "name": "刺蛇",
@@ -1889,7 +2337,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 2
   },
   "ravager": {
    "name": "破坏者",
@@ -1989,7 +2438,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 3
   },
   "piercer": {
    "name": "穿刺者",
@@ -2089,7 +2539,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 3
   },
   "tunneler": {
    "name": "虫群宿主",
@@ -2186,7 +2637,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 3
   },
   "mutalisk": {
    "name": "飞龙",
@@ -2276,7 +2728,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 2
   },
   "infestor": {
    "name": "感染虫",
@@ -2382,7 +2835,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 2
   },
   "ultralisk": {
    "name": "雷兽",
@@ -2477,7 +2931,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 6
   },
   "brood_lord": {
    "name": "巢虫领主",
@@ -2570,7 +3025,573 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 4
+  },
+  "scourge": {
+   "name": "爆蚊",
+   "symbol": "爆",
+   "race": "zerg",
+   "status": "ready",
+   "sc2": "爆蚊 Scourge",
+   "cost": 1080,
+   "hp": 35,
+   "armor_type": "light",
+   "armor": 3,
+   "layer": "air",
+   "speed": 3.5,
+   "color": "b9c779",
+   "role": "对空自毁 · 高仇恨",
+   "counter": "冲向一名空中敌人并自毁，造成190点伤害；容易被对空火力优先拦截。",
+   "skills": {
+    "contact_self_destruct": {
+     "display_name": "自毁撞击",
+     "draw_fire": true,
+     "scan_range": 10,
+     "excluded_tags": [
+      "hallucination",
+      "resistant"
+     ]
+    }
+   },
+   "size": [
+    0.75,
+    0.75
+   ],
+   "spawn_count": 9,
+   "shield": 0,
+   "shield_armor": 0,
+   "energy": 0,
+   "initial_energy": 0,
+   "health_regen": 0.38276,
+   "health_regen_delay": 0,
+   "shield_regen": 0,
+   "shield_regen_delay": 0,
+   "energy_regen": 0,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "biological",
+    "impact"
+   ],
+   "collision_radius": 0.375,
+   "pending": [],
+   "primary_mode": "scourge_collision",
+   "attack_modes": [
+    {
+     "damage": 190,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {
+      "structure": -80
+     },
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": true,
+     "range": 0.25,
+     "interval": 0.594,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": true,
+     "id": "scourge_collision",
+     "label": "自毁撞击",
+     "attack_duration": 0.001,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "tracking": true,
+      "flight": "contact"
+     },
+     "strike_offsets": [
+      0.0
+     ]
+    }
+   ],
+   "gas_cost": 0,
+   "source_profile": {
+    "map_unit": "Scourge",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 0.5
+  },
+  "corruptor": {
+   "name": "腐化者",
+   "symbol": "蚀",
+   "race": "zerg",
+   "status": "ready",
+   "sc2": "腐化者 Corruptor",
+   "cost": 200,
+   "hp": 200,
+   "armor_type": "heavy",
+   "armor": 5,
+   "layer": "air",
+   "speed": 3.375,
+   "color": "ae83b1",
+   "role": "空中反巨型 · 腐化增伤",
+   "counter": "寄生孢子克制巨型空军；腐化使高血量或高护盾的敌军承受额外伤害。",
+   "skills": {
+    "corruption": {
+     "display_name": "腐化",
+     "scan_range": 9,
+     "range": 6,
+     "min_vital": 250,
+     "min_food": 2,
+     "duration": 21.428571,
+     "cooldown": 32.142857,
+     "damage_multiplier": 1.2
+    },
+    "combat_mobility": {
+     "modifiers": [
+      {
+       "speed_maximum": 2.9492,
+       "speed_multiplier": 2.0
+      }
+     ],
+     "display_name": "交战机动"
+    }
+   },
+   "size": [
+    1.25,
+    1.25
+   ],
+   "spawn_count": 1,
+   "shield": 0,
+   "shield_armor": 0,
+   "energy": 0,
+   "initial_energy": 0,
+   "health_regen": 0.38276,
+   "health_regen_delay": 0,
+   "shield_regen": 0,
+   "shield_regen_delay": 0,
+   "energy_regen": 0,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "biological"
+   ],
+   "collision_radius": 0.625,
+   "pending": [],
+   "primary_mode": "parasite_spore",
+   "attack_modes": [
+    {
+     "damage": 17,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {
+      "massive": 9
+     },
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 6,
+     "interval": 1.157143,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": true,
+     "id": "parasite_spore",
+     "label": "寄生孢子",
+     "attack_duration": 0.2,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "speed": 26.25,
+      "tracking": true,
+      "flight": "distance"
+     }
+    }
+   ],
+   "gas_cost": 0,
+   "source_profile": {
+    "map_unit": "Corruptor",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 2,
+   "evolution": "brood_lord"
+  },
+  "queen": {
+   "name": "虫后",
+   "symbol": "Q",
+   "race": "zerg",
+   "status": "ready",
+   "requires": [
+    "zergling"
+   ],
+   "sc2": "虫后 Queen",
+   "cost": 420,
+   "hp": 175,
+   "armor_type": "none",
+   "armor": 4,
+   "speed": 2.5,
+   "color": "c3976b",
+   "role": "混合火力 · 生物治疗",
+   "counter": "双击对地、脊刺对空，菌毯支援地面虫群",
+   "skills": {
+    "weapon_switch": {
+     "switch_seconds": 0.0,
+     "mode_ids": [
+      "talons",
+      "acid_spines"
+     ]
+    },
+    "transfusion": {
+     "display_name": "哺液",
+     "range": 7,
+     "energy_cost": 50,
+     "min_max_health": 125,
+     "health_ratio": 0.5,
+     "cooldown": 0.7142857,
+     "heal": 75,
+     "pulses": 10,
+     "period": 0.7142857,
+     "pulse_heal": 5
+    },
+    "creep_source": {
+     "display_name": "生成菌毯",
+     "period": 0.5951429,
+     "radius": 3,
+     "speed_multiplier": 1.3
+    }
+   },
+   "layer": "ground",
+   "size": [
+    1.75,
+    1.75
+   ],
+   "spawn_count": 1,
+   "shield": 0,
+   "shield_armor": 0,
+   "energy": 200,
+   "initial_energy": 200,
+   "health_regen": 0.38276,
+   "health_regen_delay": 0,
+   "shield_regen": 0,
+   "shield_regen_delay": 0,
+   "energy_regen": 0.7875,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "biological",
+    "psionic"
+   ],
+   "collision_radius": 0.875,
+   "primary_mode": "talons",
+   "attack_modes": [
+    {
+     "damage": 7,
+     "hit_count": 2,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 5,
+     "interval": 0.3807143,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground"
+     ],
+     "attacks_base": true,
+     "attacks_structures": true,
+     "id": "talons",
+     "label": "双刃虫爪",
+     "attack_duration": 0.3335714,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "distance",
+      "tracking": true,
+      "speed": 56
+     },
+     "strike_offsets": [
+      0.1192857,
+      0.3335714
+     ]
+    },
+    {
+     "damage": 12,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 8,
+     "interval": 0.595,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": false,
+     "id": "acid_spines",
+     "label": "酸性脊刺",
+     "attack_duration": 0.1192857,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "distance",
+      "tracking": true,
+      "speed": 56
+     },
+     "strike_offsets": [
+      0.1192857
+     ]
+    }
+   ],
+   "gas_cost": 0,
+   "source_profile": {
+    "map_unit": "Queen",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 2
+  },
+  "viper": {
+   "name": "飞蛇",
+   "symbol": "V",
+   "race": "zerg",
+   "status": "ready",
+   "requires": [
+    "brood_lord"
+   ],
+   "sc2": "飞蛇 Viper",
+   "cost": 1100,
+   "hp": 150,
+   "armor_type": "heavy",
+   "armor": 4,
+   "speed": 2.9531,
+   "color": "b784bf",
+   "role": "远程对空 · 战术支援",
+   "counter": "攻坚孢子齐射空军，支援模组绑架强敌并压制地面射程",
+   "skills": {
+    "spore_volley": {
+     "display_name": "孢子齐射",
+     "scatter_radius": 0.5,
+     "support_mode": "support_hold"
+    },
+    "parasitic_bomb": {
+     "display_name": "寄生弹",
+     "energy_cost": 125,
+     "range": 12,
+     "radius": 3,
+     "range_loss": 4,
+     "duration": 7.1428571,
+     "period": 0.1785714,
+     "pulses": 40,
+     "pulse_damage": 2.25,
+     "max_stacks": 3
+    },
+    "blinding_cloud": {
+     "display_name": "蔽目毒云",
+     "energy_cost": 100,
+     "range": 10,
+     "radius": 2,
+     "min_targets": 5,
+     "min_food": 2,
+     "duration": 7.8571429,
+     "cooldown": 7.1428571,
+     "range_loss": 20,
+     "hold_units": [
+      "Adept",
+      "CycloneNormal",
+      "CycloneNormal2",
+      "Disruptor",
+      "Ghost",
+      "Hellion",
+      "HighTemplar",
+      "Hydralisk",
+      "Immortal",
+      "Infestor",
+      "LocustMP",
+      "LurkerMP",
+      "Marauder",
+      "Marine",
+      "Medic",
+      "Queen",
+      "Ravager",
+      "Roach",
+      "Sentry",
+      "SiegeTank",
+      "Stalker",
+      "SwarmHostMP",
+      "Thor",
+      "VikingAssault",
+      "WidowMine"
+     ]
+    },
+    "abduct": {
+     "display_name": "绑架",
+     "energy_cost": 100,
+     "range": 13,
+     "min_distance": 10,
+     "min_health_or_shield": 150,
+     "min_food": 3,
+     "cooldown": 3.5714286,
+     "immunity_seconds": 7.1428571,
+     "pull_duration": 0.7142857,
+     "tongue_speed": 26.25,
+     "excluded_units": [
+      "Archon",
+      "Baneling",
+      "Broodling",
+      "DarkTemplar",
+      "HERC",
+      "Mutalisk",
+      "Scourge",
+      "Ultralisk",
+      "Zealot",
+      "Zergling"
+     ]
+    }
+   },
+   "layer": "air",
+   "size": [
+    2,
+    2
+   ],
+   "spawn_count": 1,
+   "shield": 0,
+   "shield_armor": 0,
+   "energy": 200,
+   "initial_energy": 200,
+   "health_regen": 0.38276,
+   "health_regen_delay": 0,
+   "shield_regen": 0,
+   "shield_regen_delay": 0,
+   "energy_regen": 0.7875,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "biological",
+    "psionic"
+   ],
+   "collision_radius": 1,
+   "primary_mode": "acid_spore_volley",
+   "attack_modes": [
+    {
+     "damage": 13,
+     "hit_count": 4,
+     "bonus": {
+      "heavy": 5
+     },
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 12,
+     "interval": 0.9521429,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": false,
+     "id": "acid_spore_volley",
+     "label": "酸性孢子",
+     "attack_duration": 0.1192857,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "distance",
+      "tracking": true,
+      "speed": 26.25
+     },
+     "strike_offsets": [
+      0.1192857,
+      0.1192857,
+      0.1192857,
+      0.1192857
+     ]
+    },
+    {
+     "damage": 0,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 8,
+     "interval": 2.0235714,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground",
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": false,
+     "id": "support_hold",
+     "label": "战术支援",
+     "attack_duration": 0.1192857,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "distance",
+      "tracking": true,
+      "speed": 20
+     },
+     "strike_offsets": [
+      0.1192857
+     ]
+    }
+   ],
+   "gas_cost": 0,
+   "source_profile": {
+    "map_unit": "Viper",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 3,
+   "tactics": {
+    "assault": {
+     "name": "攻坚孢子"
+    },
+    "support": {
+     "name": "战术支援"
+    }
+   }
   },
   "vanguard": {
    "name": "先锋",
@@ -2669,7 +3690,8 @@
     "status": "explicit_overrides"
    },
    "gas_cost": 0,
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 2
   },
   "adept": {
    "name": "使徒",
@@ -2771,7 +3793,16 @@
     "map_unit": "Adept",
     "source": "desert-storm",
     "status": "explicit_overrides"
-   }
+   },
+   "tactics": {
+    "retreat": {
+     "name": "后撤传送"
+    },
+    "support": {
+     "name": "支援传送"
+    }
+   },
+   "food": 2
   },
   "stalker": {
    "name": "追猎者",
@@ -2868,7 +3899,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 2
   },
   "sentry": {
    "name": "哨兵",
@@ -2975,7 +4007,8 @@
     "status": "explicit_overrides"
    },
    "gas_cost": 0,
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 2
   },
   "immortal": {
    "name": "不朽者",
@@ -3077,7 +4110,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 4
   },
   "high_templar": {
    "name": "高阶圣堂武士",
@@ -3190,7 +4224,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 2
   },
   "archon": {
    "name": "执政官",
@@ -3283,7 +4318,8 @@
     "formation_pace": {
      "radius": 12
     }
-   }
+   },
+   "food": 4
   },
   "colossus": {
    "name": "巨像",
@@ -3389,7 +4425,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 6
   },
   "disruptor": {
    "name": "干扰者",
@@ -3501,7 +4538,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 4
   },
   "void_ray": {
    "name": "虚空辉光舰",
@@ -3606,7 +4644,8 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 4
   },
   "carrier": {
    "name": "航母",
@@ -3713,7 +4752,762 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "core_cost": 0
+   "core_cost": 0,
+   "food": 6
+  },
+  "dark_templar": {
+   "name": "黑暗圣堂武士",
+   "symbol": "D",
+   "race": "protoss",
+   "status": "ready",
+   "sc2": "黑暗圣堂武士 DarkTemplar",
+   "cost": 210,
+   "gas_cost": 0,
+   "core_cost": 0,
+   "spawn_count": 1,
+   "food": 2,
+   "hp": 40,
+   "shield": 160,
+   "shield_armor": 3,
+   "armor_type": "light",
+   "armor": 4,
+   "speed": 2.8125,
+   "color": "a887df",
+   "role": "隐形近战 · 闪现突袭",
+   "counter": "永久隐形；受损后闪向补给至少为 2 的地面敌人",
+   "layer": "ground",
+   "size": [
+    0.75,
+    0.75
+   ],
+   "collision_radius": 0.375,
+   "energy": 0,
+   "initial_energy": 0,
+   "health_regen": 0,
+   "health_regen_delay": 0,
+   "shield_regen": 2.8,
+   "shield_regen_delay": 7.1428571,
+   "energy_regen": 0,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "biological",
+    "psionic"
+   ],
+   "requires": [
+    "archon"
+   ],
+   "skills": {
+    "permanent_cloak": {
+     "display_name": "永久隐形"
+    },
+    "offensive_blink": {
+     "display_name": "暗影闪现",
+     "min_range": 8,
+     "range": 9,
+     "distance": 8,
+     "min_food": 2,
+     "cooldown": 7.1428571,
+     "reservation_seconds": 2.1428571
+    }
+   },
+   "attack_modes": [
+    {
+     "id": "warp_blades",
+     "label": "暗影曲光战刃",
+     "damage": 60,
+     "hit_count": 1,
+     "damage_type": "physical",
+     "bonus": {},
+     "bonus_tags": {},
+     "shield_bonus": 0,
+     "range_from_edge": true,
+     "range": 0.1,
+     "interval": 0.9521429,
+     "windup": 0,
+     "backswing": 0,
+     "attack_duration": 0.2578571,
+     "splash": 0,
+     "splash_multiplier": 1,
+     "target_layers": [
+      "ground"
+     ],
+     "attacks_base": true,
+     "attacks_structures": true,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "contact",
+      "tracking": true
+     }
+    }
+   ],
+   "source_profile": {
+    "map_unit": "DarkTemplar",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "primary_mode": "warp_blades"
+  },
+  "tempest": {
+   "name": "风暴战舰",
+   "symbol": "T",
+   "race": "protoss",
+   "status": "ready",
+   "sc2": "风暴战舰 Tempest",
+   "cost": 950,
+   "gas_cost": 0,
+   "core_cost": 0,
+   "spawn_count": 1,
+   "food": 5,
+   "hp": 200,
+   "shield": 100,
+   "shield_armor": 3,
+   "armor_type": "heavy",
+   "armor": 5,
+   "speed": 2.25,
+   "color": "72ceff",
+   "role": "超远程炮舰 · 对空转火",
+   "counter": "对地发射后可立即转火空军，对重型和建筑有加成",
+   "layer": "air",
+   "size": [
+    2.5,
+    2.5
+   ],
+   "collision_radius": 1.25,
+   "energy": 0,
+   "initial_energy": 0,
+   "health_regen": 0,
+   "health_regen_delay": 0,
+   "shield_regen": 2.8,
+   "shield_regen_delay": 7.1428571,
+   "energy_regen": 0,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "mechanical",
+    "massive"
+   ],
+   "requires": [
+    "void_ray"
+   ],
+   "skills": {
+    "weapon_switch": {
+     "display_name": "地空炮组",
+     "preferred_layer": "air",
+     "mode_ids": [
+      "tectonic_disruptor",
+      "kinetic_overload"
+     ],
+     "switch_seconds": 0
+    },
+    "air_followup": {
+     "display_name": "对空转火",
+     "trigger_weapon": "tectonic_disruptor",
+     "range": 15
+    }
+   },
+   "attack_modes": [
+    {
+     "id": "tectonic_disruptor",
+     "label": "谐振盘",
+     "damage": 58,
+     "hit_count": 1,
+     "damage_type": "physical",
+     "bonus": {},
+     "bonus_tags": {
+      "massive": 21,
+      "structure": 20
+     },
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 14,
+     "interval": 1.7847143,
+     "windup": 0,
+     "backswing": 0,
+     "attack_duration": 0.001,
+     "splash": 0,
+     "splash_multiplier": 1,
+     "target_layers": [
+      "ground"
+     ],
+     "attacks_base": true,
+     "attacks_structures": true,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "distance",
+      "speed": 56.0,
+      "tracking": true
+     },
+     "strike_offsets": [
+      0.0
+     ]
+    },
+    {
+     "id": "kinetic_overload",
+     "label": "动能过载",
+     "damage": 48,
+     "hit_count": 1,
+     "damage_type": "physical",
+     "bonus": {},
+     "bonus_tags": {
+      "massive": 42,
+      "structure": 40
+     },
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 14,
+     "interval": 1.7847143,
+     "windup": 0,
+     "backswing": 0,
+     "attack_duration": 0.001,
+     "splash": 0,
+     "splash_multiplier": 1,
+     "target_layers": [
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": true,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "distance",
+      "speed": 56.0,
+      "tracking": true
+     },
+     "strike_offsets": [
+      0.0
+     ]
+    }
+   ],
+   "source_profile": {
+    "map_unit": "Tempest",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "primary_mode": "tectonic_disruptor",
+   "tactics": {
+    "anti_air": {
+     "name": "对空优先"
+    },
+    "ground": {
+     "name": "对地优先",
+     "spawn_kind": "tempest_ground"
+    }
+   }
+  },
+  "tempest_ground": {
+   "name": "风暴战舰（对地）",
+   "symbol": "T",
+   "race": "protoss",
+   "status": "ready",
+   "sc2": "风暴战舰（对地） TempestRapid",
+   "cost": 950,
+   "gas_cost": 0,
+   "core_cost": 0,
+   "spawn_count": 1,
+   "food": 5,
+   "hp": 200,
+   "shield": 100,
+   "shield_armor": 3,
+   "armor_type": "heavy",
+   "armor": 5,
+   "speed": 2.25,
+   "color": "72ceff",
+   "role": "对地炮舰 · 建筑打击",
+   "counter": "对地距离14格，对建筑额外造成40点伤害",
+   "layer": "air",
+   "size": [
+    2.5,
+    2.5
+   ],
+   "collision_radius": 1.25,
+   "energy": 0,
+   "initial_energy": 0,
+   "health_regen": 0,
+   "health_regen_delay": 0,
+   "shield_regen": 2.8,
+   "shield_regen_delay": 7.1428571,
+   "energy_regen": 0,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "mechanical",
+    "massive"
+   ],
+   "requires": [
+    "void_ray"
+   ],
+   "skills": {
+    "weapon_switch": {
+     "display_name": "地空炮组",
+     "preferred_layer": "ground",
+     "mode_ids": [
+      "ground_lightning",
+      "rapid_overload"
+     ],
+     "switch_seconds": 0
+    }
+   },
+   "attack_modes": [
+    {
+     "id": "ground_lightning",
+     "label": "动能冲击",
+     "damage": 45,
+     "hit_count": 1,
+     "damage_type": "physical",
+     "bonus": {},
+     "bonus_tags": {
+      "structure": 40
+     },
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 14,
+     "interval": 1.6664286,
+     "windup": 0,
+     "backswing": 0,
+     "attack_duration": 0.1192857,
+     "splash": 0,
+     "splash_multiplier": 1,
+     "target_layers": [
+      "ground"
+     ],
+     "attacks_base": true,
+     "attacks_structures": true,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "fixed",
+      "seconds": 0,
+      "tracking": true
+     }
+    },
+    {
+     "id": "rapid_overload",
+     "label": "动能过载",
+     "damage": 42,
+     "hit_count": 1,
+     "damage_type": "physical",
+     "bonus": {},
+     "bonus_tags": {
+      "structure": 40
+     },
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 10,
+     "interval": 2.2378572,
+     "windup": 0,
+     "backswing": 0,
+     "attack_duration": 0.1192857,
+     "splash": 0,
+     "splash_multiplier": 1,
+     "target_layers": [
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": true,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "distance",
+      "speed": 26.25,
+      "tracking": true
+     }
+    }
+   ],
+   "source_profile": {
+    "map_unit": "TempestRapid",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "available": false,
+   "primary_mode": "ground_lightning"
+  },
+  "oracle": {
+   "name": "先知",
+   "symbol": "O",
+   "race": "protoss",
+   "status": "ready",
+   "sc2": "先知 OracleNormal",
+   "cost": 500,
+   "hp": 100,
+   "shield": 60,
+   "armor_type": "light",
+   "armor": 3,
+   "layer": "air",
+   "speed": 4.0,
+   "color": "f0e0b0",
+   "role": "天启揭隐 · 受击回撤",
+   "counter": "自动寻找隐形敌人，以天启揭露目标周围的敌军",
+   "skills": {
+    "permanent_cloak": {
+     "display_name": "隐形"
+    },
+    "damage_retreat": {
+     "display_name": "受击回撤",
+     "duration": 3.57142857,
+     "speed_multiplier": 2,
+     "speed_cap": 4.0,
+     "scatter": 3
+    },
+    "revelation": {
+     "display_name": "天启",
+     "search_range": 15,
+     "range": 9,
+     "radius": 6,
+     "energy_cost": 50,
+     "cooldown": 1.78571429,
+     "duration": 32.14285714
+    }
+   },
+   "size": [
+    1.5,
+    1.5
+   ],
+   "spawn_count": 1,
+   "shield_armor": 3,
+   "energy": 200,
+   "initial_energy": 200,
+   "health_regen": 0,
+   "health_regen_delay": 0,
+   "shield_regen": 2.8,
+   "shield_regen_delay": 7.14285714,
+   "energy_regen": 0.7875,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "mechanical",
+    "psionic"
+   ],
+   "collision_radius": 0.75,
+   "pending": [],
+   "primary_mode": "reconnaissance",
+   "attack_modes": [
+    {
+     "damage": 0,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 0,
+     "interval": 0.9,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground",
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": false,
+     "id": "reconnaissance",
+     "label": "侦察",
+     "attack_duration": 0.1,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "fixed",
+      "seconds": 0,
+      "tracking": true
+     }
+    }
+   ],
+   "gas_cost": 0,
+   "source_profile": {
+    "map_unit": "OracleNormal",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 2,
+   "requires": [
+    "stalker"
+   ]
+  },
+  "mothership": {
+   "name": "圣母舰",
+   "symbol": "M",
+   "race": "protoss",
+   "status": "ready",
+   "sc2": "圣母舰 Mothership",
+   "cost": 3000,
+   "hp": 500,
+   "shield": 500,
+   "armor_type": "heavy",
+   "armor": 5,
+   "layer": "air",
+   "speed": 1.875,
+   "color": "f0e0b0",
+   "role": "旗舰 · 隐形力场 · 时空扭曲",
+   "counter": "隐蔽友军，减慢密集地面部队，可选择枢纽召回重型单位",
+   "skills": {
+    "multi_target_beam": {
+     "display_name": "多目标净化光束",
+     "max_targets": 4,
+     "mode_id": "purifier_beams"
+    },
+    "independent_salvo": {
+     "display_name": "净化光幕",
+     "mode_id": "purifier_salvo"
+    },
+    "cloaking_field": {
+     "display_name": "隐形力场",
+     "radius": 6.5
+    },
+    "temporal_field": {
+     "display_name": "时空扭曲",
+     "effect": "temporal_field",
+     "range": 9,
+     "search_range": 11,
+     "min_food": 3,
+     "min_targets": 6,
+     "radius": 3.5,
+     "duration": 7.14285714,
+     "cooldown": 21.42857143,
+     "move_factor": 0.5,
+     "attack_factor": 0.5,
+     "target_layers": [
+      "ground"
+     ]
+    },
+    "summon": {
+     "display_name": "制造侦测器",
+     "on": "timer",
+     "kind": "mothership_observer",
+     "interval": 10.71428571,
+     "count": 1,
+     "requires_combat": false,
+     "spawn_at_owner": true,
+     "spawn_radius": 1
+    },
+    "combat_mobility": {
+     "display_name": "交战机动",
+     "modifiers": [
+      {
+       "speed_maximum": 2.75,
+       "speed_multiplier": 2.0
+      }
+     ]
+    }
+   },
+   "size": [
+    3.5,
+    3.5
+   ],
+   "spawn_count": 1,
+   "shield_armor": 3,
+   "energy": 0,
+   "initial_energy": 0,
+   "health_regen": 0,
+   "health_regen_delay": 0,
+   "shield_regen": 2.8,
+   "shield_regen_delay": 7.14285714,
+   "energy_regen": 0,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "mechanical",
+    "massive",
+    "heroic"
+   ],
+   "collision_radius": 1.75,
+   "pending": [],
+   "primary_mode": "purifier_beams",
+   "attack_modes": [
+    {
+     "damage": 9,
+     "hit_count": 4,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 7,
+     "interval": 0.86428572,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground",
+      "air"
+     ],
+     "attacks_base": true,
+     "attacks_structures": true,
+     "id": "purifier_beams",
+     "label": "净化光束",
+     "attack_duration": 0.71428571,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "fixed",
+      "seconds": 0,
+      "tracking": true
+     },
+     "strike_offsets": [
+      0.26785714,
+      0.44642857,
+      0.53571429,
+      0.71428571
+     ]
+    },
+    {
+     "damage": 23,
+     "hit_count": 12,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "spell",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 11,
+     "interval": 0.71428572,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground",
+      "air"
+     ],
+     "attacks_base": true,
+     "attacks_structures": true,
+     "id": "purifier_salvo",
+     "label": "净化光幕",
+     "attack_duration": 1.07142857,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "distance",
+      "speed": 28,
+      "tracking": true
+     }
+    }
+   ],
+   "gas_cost": 0,
+   "source_profile": {
+    "map_unit": "Mothership",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 20,
+   "roster_limit": 1,
+   "requires": [
+    "void_ray"
+   ],
+   "tactics": {
+    "assault": {
+     "name": "母舰支援"
+    },
+    "recall": {
+     "name": "战场召回",
+     "charges": 5,
+     "hp_ratio": 0.5,
+     "hold_seconds": 14.28571429,
+     "immunity_seconds": 42.85714286
+    }
+   }
+  },
+  "mothership_observer": {
+   "name": "侦测器",
+   "symbol": "o",
+   "race": "protoss",
+   "status": "summoned",
+   "sc2": "侦测器 Observer2",
+   "cost": 0,
+   "hp": 40,
+   "shield": 20,
+   "armor_type": "light",
+   "armor": 3,
+   "layer": "air",
+   "speed": 1.875,
+   "color": "f0e0b0",
+   "role": "召唤物 · 隐形侦测",
+   "counter": "母舰制造的侦测器，移动中维持探测",
+   "skills": {
+    "permanent_cloak": {
+     "display_name": "永久隐形"
+    },
+    "detector": {
+     "display_name": "侦测",
+     "radius": 20
+    }
+   },
+   "size": [
+    1.0,
+    1.0
+   ],
+   "spawn_count": 1,
+   "shield_armor": 3,
+   "energy": 0,
+   "initial_energy": 0,
+   "health_regen": 0,
+   "health_regen_delay": 0,
+   "shield_regen": 2.8,
+   "shield_regen_delay": 7.14285714,
+   "energy_regen": 0,
+   "energy_regen_delay": 0,
+   "unit_type": "summon",
+   "tags": [
+    "mechanical",
+    "summoned"
+   ],
+   "collision_radius": 0.5,
+   "pending": [],
+   "primary_mode": "reconnaissance",
+   "attack_modes": [
+    {
+     "damage": 0,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 0,
+     "interval": 0.9,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground",
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": false,
+     "id": "reconnaissance",
+     "label": "侦察",
+     "attack_duration": 0.1,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "fixed",
+      "seconds": 0,
+      "tracking": true
+     }
+    }
+   ],
+   "gas_cost": 0,
+   "source_profile": {
+    "map_unit": "Observer2",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 1
   },
   "swarm": {
    "name": "蜂群兵",

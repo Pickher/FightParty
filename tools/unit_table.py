@@ -20,8 +20,8 @@ def number(value):
 
 def weapon(mode):
     text = number(mode['damage'])
-    bonuses = ['+%s%s' % (number(v), {'light': '轻', 'heavy': '重'}.get(k, k)) for k, v in (mode.get('bonus') or {}).items()]
-    bonuses += ['+%s %s' % (number(v), k) for k, v in (mode.get('bonus_tags') or {}).items()]
+    bonuses = ['%+g%s' % (v, {'light': '轻', 'heavy': '重'}.get(k, k)) for k, v in (mode.get('bonus') or {}).items()]
+    bonuses += ['%+g %s' % (v, k) for k, v in (mode.get('bonus_tags') or {}).items()]
     if bonuses: text += '（' + '、'.join(bonuses) + '）'
     if mode.get('hit_count', 1) > 1: text += '×%d' % mode['hit_count']
     text += ' / %s / %s' % (number(mode['interval']), number(mode['range']))

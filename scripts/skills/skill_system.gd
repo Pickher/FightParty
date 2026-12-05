@@ -1,6 +1,25 @@
 extends RefCounted
 ## 配置键 → 独立组件类。新增技能只注册一次，兵种只需挂参数。
 const TYPES := {
+	"abduct":preload("res://scripts/skills/abduct.gd"),
+	"air_followup":preload("res://scripts/skills/air_followup.gd"),
+	"blinding_cloud":preload("res://scripts/skills/blinding_cloud.gd"),
+	"cloaking_field":preload("res://scripts/skills/cloaking_field.gd"),
+	"contact_self_destruct":preload("res://scripts/skills/contact_self_destruct.gd"),
+	"corruption":preload("res://scripts/skills/corruption.gd"),
+	"creep_source":preload("res://scripts/skills/creep_source.gd"),
+	"damage_retreat":preload("res://scripts/skills/damage_retreat.gd"),
+	"fatal_guard":preload("res://scripts/skills/fatal_guard.gd"),
+	"grapple":preload("res://scripts/skills/grapple.gd"),
+	"independent_salvo":preload("res://scripts/skills/independent_salvo.gd"),
+	"multi_target_beam":preload("res://scripts/skills/multi_target_beam.gd"),
+	"offensive_blink":preload("res://scripts/skills/offensive_blink.gd"),
+	"parasitic_bomb":preload("res://scripts/skills/parasitic_bomb.gd"),
+	"reactive_cloak":preload("res://scripts/skills/reactive_cloak.gd"),
+	"revelation":preload("res://scripts/skills/revelation.gd"),
+	"spore_volley":preload("res://scripts/skills/spore_volley.gd"),
+	"temporal_field":preload("res://scripts/skills/temporal_field.gd"),
+	"transfusion":preload("res://scripts/skills/transfusion.gd"),
 	"proximity_morph":preload("res://scripts/skills/proximity_morph.gd"),
 	"formation_pace":preload("res://scripts/skills/formation_pace.gd"),
 	"combat_mobility":preload("res://scripts/skills/combat_mobility.gd"),
@@ -200,6 +219,8 @@ func march_multiplier(sim, unit: Dictionary) -> float:
 	return clampf(value,0.0,1.0)
 func attack_rate(sim, unit: Dictionary) -> float:
 	var value: float = float(sim.aura_modifiers.get(unit.id,{}).get("attack_rate",1))
+	if sim.tick < int(unit.get("temporal_field_until_tick",0)):
+		value *= float(unit.temporal_attack_factor)
 	for component in components(unit):value*=component.attack_rate(sim)
 	return value
 ## 武器按模式配置段数；旧 multi_attack 组件仍可额外乘算。

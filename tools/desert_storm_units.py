@@ -208,8 +208,6 @@ def apply_medivac(cat, write):
 
 def apply():
  cat=Catalog();path=ROOT/'data/units.json';data=json.loads(path.read_text(encoding='utf-8'));units=data['units']
- extension_path=ROOT/'data/units/defense_reference.json'
- extension=json.loads(extension_path.read_text(encoding='utf-8')) if extension_path.exists() else {}
  profile_version=data['version']
  previous_path=ROOT/'data/units/desert_storm_reference.json'
  previous=json.loads(previous_path.read_text(encoding='utf-8')) if previous_path.exists() else {}
@@ -475,8 +473,20 @@ def apply():
  pending('medivac','ability:MedivacSpeedBoost','原图存在推进加速，本次还原双束治疗，推进加速尚未接入。')
  for unit in units.values():
   unit.setdefault('gas_cost',0);unit.setdefault('core_cost',0)
- audit['units'].update(extension.get('units',{}))
- audit['unresolved'].extend(extension.get('unresolved',[]))
+ for filename in ('defense_reference.json','base_roster_reference.json'):
+  extension_path=ROOT/'data/units'/filename
+  if extension_path.exists():
+   extension=json.loads(extension_path.read_text(encoding='utf-8'))
+   audit['units'].update(extension['units'])
+   audit['unresolved'].extend(extension.get('unresolved',[]))
+ for uid,entry in audit['units'].items():
+  if units[uid].get('unit_type')!='unit':continue
+  sid=entry['source_unit']
+  food=cat.scalar('UnitData',sid,'Food')
+  if food is not None:
+   write(uid,'food',abs(food),f'UnitData/{sid}/Food（补给占用）')
+  elif sid=='Sentry':
+   write(uid,'food',2,'Liberty/UnitData/Sentry/Food=-2（补给占用）')
  path.write_text(json.dumps(data,ensure_ascii=False,indent=1)+'\n',encoding='utf-8')
  # Preserve original before-values when a developer reapplies the same profile.
  if previous.get('version')==audit['version']:

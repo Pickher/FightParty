@@ -20,6 +20,10 @@ const StatusService = preload("res://scripts/skills/services/status_service.gd")
 const SlowService = preload("res://scripts/skills/services/slow_service.gd")
 const AreaService = preload("res://scripts/skills/services/area_service.gd")
 const SummonService = preload("res://scripts/skills/services/summon_service.gd")
+const ZergSupportEffects = preload("res://scripts/skills/services/zerg_support_effects.gd")
+const NexusRecall = preload("res://scripts/skills/services/nexus_recall.gd")
+var support_fields: Array = []
+var nexus_recalls := [0,0]
 var skill_system = SkillSystem.new()
 var wave_march := WaveMarch.new()
 var skill_areas: Array = []
@@ -44,7 +48,9 @@ var revealed_tick: int = -1
 var formations: Array = [[], []]
 # 每方分别选择下一波使徒战术，原图开局用后撤传送。
 const DEFAULT_ADEPT_TACTIC := "retreat"
-var adept_tactics: Array[String] = [DEFAULT_ADEPT_TACTIC, DEFAULT_ADEPT_TACTIC]
+var unit_tactics: Array[Dictionary] = [{},{}]
+var adept_tactics: Array:
+	get: return [unit_tactic(0,"adept"),unit_tactic(1,"adept")]
 # 上一波已出兵阵容（kind/cell及可选member_positions），按原公开时机供双方查看。
 var last_formations: Array = [[], []]
 # 双方当前矿物；收入和瓦斯分流由独立经济组件结算。
@@ -83,6 +89,7 @@ var damage_done: Array = [0.0, 0.0]
 var buckets: Dictionary = {}
 # 按阵营分开的同尺寸空间桶，以及本步的 id → 单位索引；只用于索敌加速，不改变选择结果。
 var team_buckets: Array = [{}, {}]
+var high_threat_buckets: Array = [{}, {}]
 var by_id: Dictionary = {}
 var detectors: Array = [{}, {}]
 # 分离按模型体积检查邻居；粗桶 4 格，细桶 2 格。
@@ -222,12 +229,19 @@ func _cell_error(cell) -> String:
 ## 返回空字符串表示合法；其他字符串是展示给玩家的错误原因。空阵容是合法的。
 func validate_formation(formation: Array, allowed_budget: int, team: int = 0) -> String:
 	var occupied: Dictionary = {}
+	var counts: Dictionary = {}
 	for slot in formation:
 		if not slot is Dictionary:
 			return "未知兵种"
-		var kind_problem := kind_error(team, Catalog.saved_unit_kind(slot.get("kind")))
+		var kind := Catalog.saved_unit_kind(slot.get("kind"))
+		var kind_problem := kind_error(team, kind)
 		if not kind_problem.is_empty():
 			return kind_problem
+		var owned := int(counts.get(kind, 0))
+		var limit_error := Catalog.roster_limit_error(catalog[kind], owned)
+		if not limit_error.is_empty():
+			return limit_error
+		counts[kind] = owned + 1
 		var error := _cell_error(slot.get("cell", -1))
 		if not error.is_empty():
 			return error
@@ -246,10 +260,7 @@ func _slot_index(team: int, cell: int) -> int:
 
 ## 取消某格单位可退还的矿物：本轮新买未出场退全款，已出场过的不退。
 func refund_value(team: int, cell: int) -> int:
-	var index := _slot_index(team, cell)
-	if index < 0 or bool(formations[team][index].deployed):
-		return 0
-	return int(catalog[formations[team][index].kind].cost)
+	return int(refund_resources(team,cell).get("minerals",0))
 
 func is_deployed(team: int, cell: int) -> bool:
 	var index := _slot_index(team, cell)
@@ -264,13 +275,27 @@ func _log(team: int, action: Dictionary) -> void:
 	journal.actions.append(action)
 
 func set_adept_tactic(team: int, tactic: String) -> String:
+	return set_unit_tactic(team,"adept",tactic)
+
+func unit_tactic(team: int, kind: String) -> String:
+	var options: Dictionary = catalog[kind].get("tactics",{})
+	if options.is_empty():return ""
+	return str(unit_tactics[team].get(kind,options.keys()[0]))
+
+func tactic_spawn_kind(team: int, kind: String) -> String:
+	var tactic := unit_tactic(team,kind)
+	if tactic.is_empty():return kind
+	return str(catalog[kind].tactics[tactic].get("spawn_kind",kind))
+
+func set_unit_tactic(team: int, kind: String, tactic: String) -> String:
 	var error := _editable(team)
 	if not error.is_empty():return error
-	if races[team] != "protoss":return "使徒战术只能由神族选择"
-	if tactic not in ["retreat", "support"]:return "未知的使徒战术"
-	if adept_tactics[team] != tactic:
-		adept_tactics[team] = tactic
-		_log(team, {"type":"adept_tactic", "tactic":tactic})
+	error = kind_error(team,kind)
+	if not error.is_empty():return error
+	if not catalog[kind].get("tactics",{}).has(tactic):return "未知的兵种战术"
+	if unit_tactic(team,kind) != tactic:
+		unit_tactics[team][kind] = tactic
+		_log(team, {"type":"unit_tactic", "kind":kind, "tactic":tactic})
 	return ""
 
 ## 所有购买入口共用矿/气/灵核钱包；价格按当前组配置，校验完成后一次性扣费。
@@ -294,8 +319,61 @@ func change_wallet(team: int, price: Dictionary, direction: int) -> void:
 
 func refund_resources(team: int, cell: int) -> Dictionary:
 	var index := _slot_index(team,cell)
-	if index<0 or bool(formations[team][index].deployed):return {"minerals":0,"gas":0,"cores":0}
-	return unit_price(str(formations[team][index].kind))
+	if index<0:return {"minerals":0,"gas":0,"cores":0}
+	var slot: Dictionary = formations[team][index]
+	if slot.deployed:return slot.get("pending_evolution_price",{"minerals":0,"gas":0,"cores":0})
+	return unit_price(str(slot.kind))
+
+func evolution_cost(kind: String) -> Dictionary:
+	var target_kind := str(catalog.get(kind,{}).get("evolution",""))
+	if not catalog.has(target_kind):return {}
+	var difference := unit_price(target_kind)
+	var original := unit_price(kind)
+	for resource in difference:
+		difference[resource]=maxi(0,int(difference[resource])-int(original[resource]))
+	return difference
+
+## 永久升级一个营位，已在战场的单位继续用原形态；从下一波起部署进化形态。
+func evolve_recruit(team: int, cell: int) -> String:
+	var error := _editable(team)
+	if not error.is_empty():return error
+	var index := _slot_index(team,cell)
+	if index<0:return "该格没有单位"
+	var slot: Dictionary = formations[team][index]
+	var price := evolution_cost(slot.kind)
+	if price.is_empty():return "该部队没有可用的进化"
+	var target_kind: String = catalog[slot.kind].evolution
+	error=kind_error(team,target_kind)
+	if error.is_empty():error=recruit_limit_error(team,target_kind)
+	if error.is_empty():error=resource_error(price,wallet(team))
+	if not error.is_empty():return error
+	var placements := []
+	for member in deployment_members(team):
+		if int(member.cell)==cell:
+			placements.append({"cell":cell,"member":member.member,"position":[member.position.x,member.position.y]})
+	var upgraded: Array = formations[team].duplicate(true)
+	upgraded[index].kind=target_kind
+	if placements.size()!=int(catalog[target_kind].spawn_count):return "两种形态的每组人数不匹配"
+	error=FormationLayout.placement_error(_formation_members(upgraded),placements,deployment_bounds(),true,false)
+	if not error.is_empty():return "进化后需要更多空间，请先调整该组位置"
+	change_wallet(team,price,-1)
+	slot.kind=target_kind
+	slot.member_positions=[]
+	for placement in placements:slot.member_positions.append(placement.position)
+	# 原组已经出过场时，只退还尚未出场的进化差价。
+	if slot.deployed:slot.pending_evolution_price=price
+	_log(team,{"type":"evolve_recruit","cell":cell})
+	return ""
+
+func recruit_limit_error(team: int, kind: String) -> String:
+	var stats: Dictionary = catalog[kind]
+	if int(stats.get("roster_limit", 0)) <= 0:
+		return ""
+	var owned := 0
+	for slot in formations[team]:
+		if slot.kind == kind:
+			owned += 1
+	return Catalog.roster_limit_error(stats, owned)
 
 func _purchase_error(team: int, kind: String, cell: int) -> String:
 	var error := _editable(team)
@@ -305,6 +383,8 @@ func _purchase_error(team: int, kind: String, cell: int) -> String:
 		error = _cell_error(cell)
 	if error.is_empty() and _slot_index(team, cell) >= 0:
 		error = "该格已有单位"
+	if error.is_empty():
+		error = recruit_limit_error(team, kind)
 	if error.is_empty():
 		error = resource_error(unit_price(kind),wallet(team))
 	return error
@@ -526,8 +606,12 @@ func apply_action(action: Dictionary) -> String:
 	match str(action.get("type", "")):
 		"adept_tactic":
 			return set_adept_tactic(int(action.get("team",-1)), str(action.get("tactic","")))
+		"unit_tactic":
+			return set_unit_tactic(int(action.get("team",-1)),str(action.get("kind","")),str(action.get("tactic","")))
 		"buy":
 			return buy(int(action.team), Catalog.saved_unit_kind(action.kind), int(action.cell))
+		"evolve_recruit":
+			return evolve_recruit(int(action.get("team",-1)),int(action.get("cell",-1)))
 		"sell":
 			return sell(int(action.team), int(action.cell))
 		"move":
@@ -560,6 +644,8 @@ func combat_units(team: int) -> int:
 		if float(catalog[unit.kind].damage)>0.0 or skill_system.contributes_damage(unit):
 			count += 1
 	if count==0:
+		for field in support_fields:
+			if field.type=="bomb" and field.team==team:return 1
 		for area in skill_areas:
 			if int(area.team)==team and float(area.config.get("damage",0))>0:return 1
 		for enemy in units:
@@ -570,6 +656,8 @@ func combat_units(team: int) -> int:
 ## 创建一个在战场上活动的单位：id 是唯一编号，pos 是位置，prev 用于画面插值。
 ## hp 是当前生命，cooldown 是距离下次攻击还要等几秒，born 是出生时的 tick。
 func spawn_unit(team: int, kind: String, pos: Vector2) -> Dictionary:
+	var tactic := unit_tactic(team,kind)
+	kind = tactic_spawn_kind(team,kind)
 	# 也支持调试工具在开局后注入新兵种。
 	if not definitions.has(kind):
 		definitions[kind] = Catalog.UnitDefinition.new(kind, catalog[kind], rules)
@@ -577,8 +665,9 @@ func spawn_unit(team: int, kind: String, pos: Vector2) -> Dictionary:
 	var instance = Unit.new(definitions[kind], next_id, team, pos, tick)
 	var unit: Dictionary = instance.state
 	unit.wave_id = wave
+	if not tactic.is_empty():unit.tactic = tactic
 	if kind == "adept":
-		unit.adept_tactic = adept_tactics[team]
+		unit.adept_tactic = tactic
 	unit_instances[next_id] = instance
 	skill_system.attach(self,unit)
 	next_id += 1
@@ -592,8 +681,11 @@ func has_tag(unit: Dictionary, tag: String) -> bool:
 	return definitions[unit.kind].has_tag(tag)
 
 ## 本队总能看见友军。永久隐形只阻止敌人直接选中，已经发出的攻击和范围命中独立结算。
+func is_cloaked(unit: Dictionary) -> bool:
+	return bool(unit.get("cloaked",false)) or tick < int(unit.get("cloak_field_until_tick",0))
+
 func is_visible_to(team: int, target: Dictionary) -> bool:
-	if int(target.team) == team or not bool(target.get("cloaked", false)):
+	if int(target.team) == team or not is_cloaked(target):
 		return true
 	if tick < int(target.get("revealed_until_tick", 0)):
 		return true
@@ -638,8 +730,11 @@ func _spawn_wave() -> void:
 		last_formations[team] = []
 		for slot in formations[team]:
 			slot.deployed = true
+			slot.erase("pending_evolution_price")
 			var deployed_slot := {"kind":slot.kind,"cell":slot.cell}
-			if slot.kind == "adept":deployed_slot.adept_tactic = adept_tactics[team]
+			var tactic := unit_tactic(team,slot.kind)
+			if not tactic.is_empty():deployed_slot.tactic = tactic
+			if slot.kind == "adept":deployed_slot.adept_tactic = tactic
 			if slot.has("member_positions"):deployed_slot.member_positions=slot.member_positions.duplicate(true)
 			last_formations[team].append(deployed_slot)
 	journal.waves.append({"tick":tick,"wave":wave,"minerals":minerals.duplicate(),"formations":last_formations.duplicate(true),"economy":economy.ledger()})
@@ -657,6 +752,9 @@ func _spawn_wave() -> void:
 		var row_spacing: float = float(layout.spawn_height)/maxi(1,int(rules.rows)-1)
 		for slot in last_formations[team]:
 			# 18×8 仍是兵营组槽位；世界出生区不再由旧版格距向前铺开几十格。
+			if slot.kind == "mothership" and slot.get("tactic","") == "recall":
+				NexusRecall.arm(self,team)
+				continue
 			var col: int = int(slot.cell) % int(rules.columns)
 			var row: int = int(slot.cell) / int(rules.columns)
 			var x: float = float(layout.spawn_x) + (float(col)-center_col)*column_spacing
@@ -728,6 +826,7 @@ func _build_buckets() -> void:
 	max_body_radius = 0.5
 	buckets.clear()
 	team_buckets = [{}, {}]
+	high_threat_buckets = [{}, {}]
 	fine_buckets.clear()
 	by_id.clear()
 	for unit in units:
@@ -741,6 +840,10 @@ func _build_buckets() -> void:
 		if not side.has(key):
 			side[key] = []
 		side[key].append(unit)
+		if unit.get("draw_fire",false):
+			var threats: Dictionary = high_threat_buckets[int(unit.team)]
+			if not threats.has(key):threats[key]=[]
+			threats[key].append(unit)
 		var fine := Vector2i(floori(unit.pos.x / FINE), floori(unit.pos.y / FINE))
 		if not fine_buckets.has(fine):
 			fine_buckets[fine] = []
@@ -805,7 +908,7 @@ func _neighbors(pos: Vector2, radius: float = FINE) -> Array:
 
 ## 当前开火用的武器数据：防卫模式与多武器单位会合并出专用数据，其他单位就是兵种本身。
 func _weapon_stats(unit: Dictionary) -> Dictionary:
-	return skill_system.weapon(self,unit)
+	return ZergSupportEffects.weapon(self,unit,skill_system.weapon(self,unit))
 
 ## 显式启用的武器按两个碰撞圆边缘量射程；零间距武器只留浮点误差容差。
 func attack_reach(unit: Dictionary, target: Dictionary, weapon: Dictionary) -> float:
@@ -901,10 +1004,16 @@ func _target(unit: Dictionary) -> Dictionary:
 		if not priority.is_empty():
 			unit.locked_target_id=0
 			return priority
+	var enemy := 1 - int(unit.team)
+	var area := _search_area(unit.pos, radius)
+	if not high_threat_buckets[enemy].is_empty():
+		var threat := _nearest_attackable(unit, weapon, radius, area, high_threat_buckets[enemy])
+		if not threat.is_empty():return threat
+	return _nearest_attackable(unit, weapon, radius, area, team_buckets[enemy])
+
+func _nearest_attackable(unit: Dictionary, weapon: Dictionary, radius: float, area: Dictionary, enemies: Dictionary) -> Dictionary:
 	var best: Dictionary = {}
 	var best_score := INF
-	var enemies: Dictionary = team_buckets[1 - int(unit.team)]
-	var area := _search_area(unit.pos, radius)
 	# 按空间桶的环由近到远搜索。第 ring 环内任何单位距离至少 (ring-1)×BUCKET，
 	# 已找到更近目标时可以提前结束。
 	for ring in range(int(area.rings)):
@@ -1124,7 +1233,10 @@ func queue_strike_hit(ctx: Dictionary, weapon: Dictionary, victim: Dictionary, s
 func _movement_speed(unit: Dictionary) -> float:
 	if tick<int(unit.get("root_until_tick",0)):return 0.0
 	if unit_model(unit).blocks_movement() and not skill_system.moves_while_attacking(unit): return 0.0
-	return definitions[unit.kind].speed * skill_system.movement_multiplier(self,unit) * SlowService.speed_multiplier(unit,tick)
+	var speed: float = definitions[unit.kind].speed * skill_system.movement_multiplier(self,unit) * SlowService.speed_multiplier(unit,tick)
+	if tick < int(unit.get("temporal_field_until_tick",0)):
+		speed *= float(unit.temporal_move_factor)
+	return speed * ZergSupportEffects.movement_multiplier(self,unit)
 
 ## 武器或进攻技能处于交战时保留一次短暂记录，依附子机的作战也归属母舰。
 func mark_engaged(unit: Dictionary) -> void:
@@ -1168,6 +1280,7 @@ func step() -> Array:
 	_prune_unit_instances()
 	if wave < int(rules.wave_limit) and tick >= next_wave_tick:
 		_spawn_wave()
+	if nexus_recalls[0] > 0 or nexus_recalls[1] > 0:NexusRecall.step(self)
 	_build_buckets()
 	# 先把命中伤害和移动结果存下来，不立即改目标生命或位置，避免先处理的一方占便宜。
 	var hits: Dictionary = {}
@@ -1184,6 +1297,7 @@ func step() -> Array:
 	var frame := {"sim":self,"dt":dt,"hits":hits,"heals":heals,"shield_gains":shield_gains,"moves":moves,"self_costs":self_costs,"base_hits":base_hits,"pending_slows":pending_slows,"motion":motion}
 	var form_changes: Dictionary = {}
 	frame.form_changes = form_changes
+	ZergSupportEffects.advance(self,frame)
 	skill_system.frame(frame)
 	StatusService.tick(self,dt,hits)
 	BaseDefense.fire(self, frame)
@@ -1195,7 +1309,7 @@ func step() -> Array:
 		ctx.armed=true
 		ctx.handled=false
 		ctx.target={}
-		if skill_system.before_target(ctx):
+		if tick < int(unit.get("recall_hold_until_tick",0)) or skill_system.before_target(ctx):
 			unit_model(unit).cancel_attack()
 			continue
 		ctx.target=skill_system.select_target(self,unit,_target(unit))
@@ -1272,6 +1386,7 @@ func step() -> Array:
 				if edge_contact or reach < body_radius(unit) + body_radius(target):
 					approach_contacts[unit.id] = [int(target.id), reach]
 		skill_system.after_action(ctx)
+	ZergSupportEffects.resolve_pulls(self,moves)
 	GroundContact.new().resolve(self, moves, approach_contacts, spacing_only, combat_detour_goals, ground_detours)
 	# 空间桶保存步初位置；瞬发范围武器和弹体还需搜索可能在步内移进范围的单位。
 	var motion_margin := 0.0
@@ -1292,7 +1407,7 @@ func step() -> Array:
 		if pending_slows.has(unit.id):
 			SlowService.apply(unit,pending_slows[unit.id],tick)
 		# 治疗按步初缺血量封顶后再承受本步伤害，过量治疗不能充当护盾。
-		if heals.has(unit.id):
+		if heals.has(unit.id) and not has_tag(unit,"unhealable"):
 			unit.hp = minf(float(catalog[unit.kind].hp), float(unit.hp) + float(heals[unit.id]))
 		# 回盾按步初缺口封顶，再承受本步伤害；超额不提高护盾上限。
 		if shield_gains.has(unit.id):
@@ -1303,6 +1418,7 @@ func step() -> Array:
 			var shield_before: float = float(unit.shield)
 			var hp_loss := 0.0
 			var took_hit := false
+			var guard = skill_system.get_component(unit,"fatal_guard")
 			for hit in hits[unit.id]:
 				if hit is Dictionary and hit.has("shield_damage"):
 					var shield_at_impact := minf(float(unit.shield), float(hit.shield_damage))
@@ -1315,11 +1431,15 @@ func step() -> Array:
 				took_hit = true
 				var raw: float = float(hit.raw) if hit is Dictionary else float(hit)
 				var ignore_armor: bool = bool(hit.ignore_armor) if hit is Dictionary else false
+				var damage_taken := float(unit.corruption_damage_multiplier) if tick<int(unit.get("corruption_until_tick",0)) else 1.0
+				raw*=damage_taken
 				raw=skill_system.absorb(self,unit,raw)
-				var shield_bonus: float = float(hit.get("shield_bonus",0)) if hit is Dictionary and raw>0 else 0.0
+				var shield_bonus: float = float(hit.get("shield_bonus",0))*damage_taken if hit is Dictionary and raw>0 else 0.0
 				var armor_multiplier: float = float(hit.get("armor_multiplier",1)) if hit is Dictionary else 1.0
 				var prior_shield := float(unit.shield)
 				var lost_hp := Shield.absorb(self, unit, raw, ignore_armor,shield_bonus,armor_multiplier)
+				if guard != null:
+					lost_hp = guard.prevent_fatal(self,float(unit.hp)-lost-hp_loss,lost_hp)
 				hp_loss += lost_hp
 				if hit is Dictionary and hit.has("direct_source_id") and (lost_hp>0 or unit.shield<prior_shield):
 					if int(unit.get("direct_hit_tick",-1))!=tick:unit.direct_hit_sources.clear()

@@ -54,7 +54,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
+const SECTIONS := ["_expanded_roster","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -1899,6 +1899,18 @@ func _races() -> void:
 	check(ai.counter_for("liberator")!="" and Catalog.units()[ai.counter_for("liberator")].target_layers.has("air"),"AI counter picks a unit that can hit air")
 	check(AI.new(1,"terran").counter_for("immortal")!="","AI finds counters across races")
 	check(bare(1,{"races":["martian","zerg"]}).races==["terran","zerg"],"unknown race falls back to terran")
+	var fleet = bare(1,{"races":["protoss","protoss"]})
+	var flagship_cost := int(fleet.catalog.mothership.cost)
+	fleet.minerals = [flagship_cost*3,flagship_cost]
+	var duplicate_fleet := [{"kind":"mothership","cell":0},{"kind":"mothership","cell":1}]
+	check(not fleet.submit_formation(0,duplicate_fleet).is_empty() and fleet.formations[0].is_empty() and fleet.minerals[0]==flagship_cost*3,"a preset with two motherships fails before spending")
+	check(fleet.buy(0,"mothership",0).is_empty() and fleet.buy(1,"mothership",0).is_empty(),"each team may recruit its own mothership")
+	check(not fleet.recruit(0,"mothership",1).is_empty() and fleet.minerals[0]==flagship_cost*2,"recruit panel cannot add a second mothership")
+	var fleet_ai = AI.new(1,"protoss")
+	fleet_ai.pool=["mothership"]
+	fleet_ai.config={}
+	check(fleet_ai.buy_list([],[],flagship_cost*3).size()==1 and fleet_ai.buy_list([],fleet.formations[0],flagship_cost).is_empty(),"AI counts existing and planned recruits against its roster limit")
+	check(fleet.sell(0,0).is_empty() and fleet.buy(0,"mothership",1).is_empty(),"removing the purchase frees its roster slot")
 	# 首次交战前看不到对方种族与上一波阵容；首次受伤后双方同时公开，之后保持公开。
 	var zerg_starter: Array = Catalog.starter("zerg")
 	var blight_starter: Array = Catalog.starter("blight")
@@ -3065,3 +3077,130 @@ func _ground_detour_combat_gate() -> void:
 		sim.step()
 		check(not sim.ground_detours.has(rear.id) and rear.attack_serial > 0,
 			"entering firing range discards the detour and starts a normal attack")
+
+
+## 战术选择、可选目标及一次性保护通过正常入口验证；只有购买槽会影响后续波次。
+func _expanded_roster() -> void:
+	var missiles = preload("res://scripts/skills/services/projectile_service.gd")
+	var accelerating := {"speed":2.0,"acceleration":4.0,"max_speed":6.0}
+	# 0.5 秒时尚在加速；1 秒后走完 4 格，转入 6 格/秒的巡航段。
+	check(is_equal_approx(missiles.flight_seconds(accelerating,1.5),0.5) and is_equal_approx(missiles.flight_distance(accelerating,0.5),1.5), "short flight uses the accelerating part of the mover")
+	check(is_equal_approx(missiles.flight_seconds(accelerating,13.0),2.5) and is_equal_approx(missiles.flight_distance(accelerating,2.5),13.0), "long flight switches to cruising speed and arrives on the rendered path")
+	check(is_equal_approx(missiles.flight_seconds({"speed":6.0},12.0),2.0), "legacy distance projectiles retain constant travel speed")
+	var waves = bare(42, {"races":["terran","zerg"], "start_minerals":1000})
+	var roster: Dictionary = {
+		"terran":["cyclone","banshee","herc"],
+		"protoss":["dark_templar","tempest","mothership","oracle"],
+		"zerg":["scourge","corruptor","queen","viper"],
+	}
+	for race in roster:
+		var shop: Array = Catalog.race_units(waves.catalog, race)
+		for kind in roster[race]:
+			check(shop.has(kind), "%s is available in its race shop" % kind)
+	check(not Catalog.race_units(waves.catalog,"terran").has("cyclone_rapid"), "rapid pod is a tactic of the purchased cyclone")
+	check(waves.buy(0,"cyclone",0)=="", "buy a standard cyclone pack")
+	waves._spawn_wave()
+	var first: Dictionary = waves.units[0]
+	check(first.kind=="cyclone" and first.tactic=="typhoon", "first wave defaults to typhoon pods")
+	var action := {"type":"unit_tactic", "team":0, "kind":"cyclone", "tactic":"rapid"}
+	check(waves.apply_action(action)=="", "the formation and replay tactic command accepts rapid pods")
+	check(not waves.set_unit_tactic(0,"cyclone","unknown").is_empty(), "reject a tactic absent from the purchased unit")
+	waves._spawn_wave()
+	var second: Dictionary = waves.units.back()
+	check(first.kind=="cyclone" and first.tactic=="typhoon" and second.kind=="cyclone_rapid" and second.tactic=="rapid", "only the new wave receives the changed loadout")
+	check(waves.formations[0][0].kind=="cyclone" and waves.last_formations[0][0].tactic=="rapid", "formation identity and recorded wave tactic agree")
+	check(waves._search_stats(first).target_layers.has("air") and not waves._search_stats(second).target_layers.has("air"), "only the standard pod can acquire aircraft")
+
+	var sim = bare()
+	var banshee: Dictionary = sim.spawn_unit(1,"banshee",field(0,0))
+	var cloak = sim.skill_system.get_component(banshee,"reactive_cloak")
+	var update := {"sim":sim, "unit":banshee, "dt":0.05}
+	sim.skill_system.survived(update)
+	check(sim.is_visible_to(0,banshee), "undamaged banshee is visible")
+	banshee.hp -= 1
+	banshee.energy = float(cloak.config.minimum_energy) - 1
+	sim.skill_system.survived(update)
+	check(sim.is_visible_to(0,banshee), "injured banshee needs enough energy to cloak")
+	banshee.energy = float(cloak.config.minimum_energy)
+	sim.skill_system.survived(update)
+	check(not sim.is_visible_to(0,banshee), "injury and energy threshold trigger reactive cloak")
+	sim.reveal_unit(banshee,1)
+	check(sim.is_visible_to(0,banshee), "revelation reveals a cloaked target")
+	banshee.energy = 0
+	sim.skill_system.survived(update)
+	check(not sim.is_cloaked(banshee), "exhausted cloak ends")
+
+	var herc: Dictionary = sim.spawn_unit(0,"herc",field(0,0))
+	var hook = sim.skill_system.get_component(herc,"grapple")
+	var rifle: Dictionary = sim.spawn_unit(1,"rifle",field(4,0))
+	var marauder: Dictionary = sim.spawn_unit(1,"marauder",field(6,0))
+	sim._build_buckets()
+	var hook_action := {"sim":sim,"unit":herc,"target":rifle,"moves":{},"weapon":sim._weapon_stats(herc),"can_act":true,"handled":false}
+	hook.before_action(hook_action)
+	check(hook_action.handled and hook_action.moves.has(herc.id), "grapple finds a qualifying enemy despite a closer low-food soldier")
+	if hook_action.moves.has(herc.id):
+		var landing: Vector2 = hook_action.moves[herc.id]
+		check(is_equal_approx(landing.distance_to(marauder.pos),sim.body_radius(herc)+sim.body_radius(marauder)), "grapple lands on the qualifying target's contact edge")
+	var guard = sim.skill_system.get_component(herc,"fatal_guard")
+	check(guard.prevent_fatal(sim,5,4)==4, "critical response ignores a survivable post-armor hit")
+	check(guard.prevent_fatal(sim,5,5)==0 and guard.prevent_fatal(sim,1,99)==0, "fatal hit opens a single immunity window")
+	herc.hp = 1.0
+	sim.skill_system.survived({"sim":sim,"unit":herc,"dt":0.05})
+	check(herc.hp>1, "critical response restores health during immunity")
+	sim.tick = int(guard.state.protected_until)
+	check(guard.prevent_fatal(sim,5,5)==5, "fatal protection is spent when the window expires")
+
+	var swarm = bare()
+	var scourge: Dictionary = swarm.spawn_unit(0,"scourge",field(0,0))
+	var flyer: Dictionary = swarm.spawn_unit(1,"banshee",field(2,0))
+	var marine: Dictionary = swarm.spawn_unit(1,"rifle",field(1,0))
+	var arms: Dictionary = swarm._search_stats(scourge)
+	check(swarm._can_hit_unit(scourge,flyer,arms) and not swarm._can_hit_unit(scourge,marine,arms), "scourge targets an aircraft and ignores a closer ground unit")
+
+## 原位进化与退款走购买、重放和出兵入口；腐化增伤在每次实际扣血时结算。
+func _swarm_evolution() -> void:
+	var sim = bare(42,{"races":["zerg","terran"]})
+	sim.minerals[0]=1450
+	check(sim.buy(0,"corruptor",63)=="" and sim.evolution_cost("corruptor").minerals==1250,"spire morph cost is the catalog price difference")
+	var slot: Dictionary=sim.formations[0][0]
+	slot.member_positions=[[0,0]]
+	sim.minerals[0]=1249
+	check(not sim.evolve_recruit(0,63).is_empty() and slot.kind=="corruptor" and sim.minerals[0]==1249,"failed evolution leaves the unit and wallet intact")
+	sim.minerals[0]=1250
+	check(sim.evolve_recruit(0,63)=="" and slot.member_positions==[[0,0]] and sim.minerals[0]==0,"new group evolves at its original coordinates")
+	check(sim.refund_value(0,63)==1450,"both payments refundable before the group's first wave")
+	var replay = bare(42,{"races":["zerg","terran"]})
+	replay.minerals[0]=1450
+	check(replay.buy(0,"corruptor",63)=="","prepare deployed corruptor")
+	replay._spawn_wave()
+	var fielded: Dictionary=replay.units.filter(func(unit):return unit.kind=="corruptor")[0]
+	check(replay.apply_action(sim.journal.actions.back())=="" and fielded.kind=="corruptor","replaying evolution affects the barracks and preserves the fielded aircraft")
+	check(replay.refund_value(0,63)==1250,"only unpaid-in-combat upgrade is refundable after the original unit fielded")
+	replay._spawn_wave()
+	check(replay.refund_value(0,63)==0 and replay.units.any(func(unit):return unit.kind=="brood_lord"),"evolved group fields brood lords and consumes the evolution refund")
+
+	var fight=bare()
+	tune(fight,"rifle",{"hp":500,"speed":0,"damage":0,"food":2,"armor":0,"health_regen":0,"skills":{}})
+	var source: Dictionary=fight.spawn_unit(0,"corruptor",field(0,0))
+	var victim: Dictionary=fight.spawn_unit(1,"rifle",field(3,0))
+	var control: Dictionary=fight.spawn_unit(1,"rifle",field(15,0))
+	for unit in [victim,control]:
+		unit.dots=[{"rate":200,"until_tick":4,"team":0,"kind":"test_dot"}]
+	fight.step()
+	check(victim.get("corruption_until_tick",0)>fight.tick and not control.has("corruption_until_tick"),"corruption selects an eligible ground target even without an air opponent")
+	var damage: float=200.0/float(fight.rules.tick_rate)
+	check(is_equal_approx(victim.hp,500-damage*1.2) and is_equal_approx(control.hp,500-damage),"corruption increases damage taken by twenty percent")
+	var sc: Dictionary=fight.spawn_unit(1,"scourge",field(4,0))
+	var flier: Dictionary=fight.spawn_unit(1,"mutalisk",field(1,0))
+	fight._build_buckets()
+	check(fight._target(source).get("id",0)==sc.id,"fresh anti-air targeting prefers high-threat scourge")
+	source.locked_target_id=flier.id
+	check(fight._target(source).get("id",0)==flier.id,"scourge cannot steal an already locked target")
+
+	var impact=bare()
+	tune(impact,"mutalisk",{"hp":500,"armor":0,"speed":0,"damage":0,"health_regen":0,"skills":{}})
+	var bomber: Dictionary=impact.spawn_unit(0,"scourge",field(0,0))
+	var first: Dictionary=impact.spawn_unit(1,"mutalisk",field(0.6,0))
+	var neighbor: Dictionary=impact.spawn_unit(1,"mutalisk",field(0.9,0))
+	impact.step()
+	check(not impact.units.has(bomber) and first.hp==310 and neighbor.hp==500,"ordinary scourge pays its life for a single air hit, with no splash to the second aircraft")

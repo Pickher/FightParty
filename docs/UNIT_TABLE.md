@@ -1,6 +1,6 @@
 # 兵种数值总表
 
-> 由 `python tools/unit_table.py` 从 `data/units.json`（规则 0.13.23）生成，请勿手改；改数值后重新生成。
+> 由 `python tools/unit_table.py` 从 `data/units.json`（规则 0.14.0）生成，请勿手改；改数值后重新生成。
 > 价格按组（每组 `spawn_count` 名），生命、护盾、伤害按个体。间隔单位秒，射程与速度单位格、格/秒。
 > 攻击模式列：伤害（类型/标签加成）×每轮段数 / 轮后间隔 / 射程（可打的层，投送类型）。
 
@@ -22,6 +22,10 @@
 | `liberator` | 解放者 | 可用 | 1200/0/0 | 1 | 180 | 重 3 | 空 | 3.38 | 对空散射 10 / 1.29 / 5（空，projectile）<br>防卫炮击 160（+30重） / 1.62857 / 17（地，projectile） | `defender_zone`、`combat_mobility` |
 | `thor` | 雷神 | 可用 | 1250/0/0 | 1 | 400 | 特殊 4 | 地 | 1.88 | 高射炮击 23（+15重）×2 / 1 / 10（空，projectile）<br>雷神之锤导弹 9（+9轻）×4 / 1.9 / 14，溅射 1.2（空，projectile）<br>重炮射击 39（+11重）×2 / 1 / 7（地，projectile） | `weapon_switch`、`combat_mobility` |
 | `battlecruiser` | 大和舰 | 可用 | 1200/0/0 | 1 | 550 | 重 6 | 空 | 1.875 | 对地激光炮组 11 / 0.16 / 6（地，projectile）<br>对空激光炮组 9 / 0.16 / 6（空，projectile） | `weapon_switch`、`yamato`、`mobile_attack`、`combat_mobility` |
+| `cyclone` | 飓风 | 可用 | 250/0/0 | 1 | 200 | 重 4 | 地 | 2.9531 | 台风导弹·对地 24 / 0.595 / 6（地，projectile）<br>台风导弹·对空 24 / 0.595 / 8（空，projectile） | `combat_mobility`、`weapon_switch` |
+| `cyclone_rapid` | 飓风（高速爆弹） | 暂时停用 | 250/0/0 | 1 | 200 | 重 4 | 地 | 2.9531 | 高速爆弹 8（+4重） / 0.0235714 / 6（地，projectile） | `combat_mobility` |
+| `banshee` | 女妖 | 可用 | 150/0/0 | 1 | 140 | 轻 3 | 空 | 3.75 | 反冲火箭 15×2 / 0.666429 / 6（地，projectile） | `reactive_cloak`、`combat_mobility` |
+| `herc` | 赫克 | 可用 | 400/0/0 | 1 | 125 | 无 4 | 地 | 2.25 | 近战重击 26 / 1.14286 / 1（地，projectile） | `grapple`、`fatal_guard` |
 | `terran_bunker` | 地堡 | 结构体 | 600/0/0 | 1 | 1800 | 重 3 | 地 | 0 | 驻军特战队员 9 / 0.2526 / 7（地、空，projectile）<br>驻军劫掠者 13（+13重） / 0.499 / 8（地，projectile）<br>尖牙炮塔 6 / 0.186933 / 5（地、空，projectile） | `independent_weapons`、`regen`、`on_hit_slow` |
 
 ## 虫族 `zerg`
@@ -39,6 +43,10 @@
 | `infestor` | 感染虫 | 可用 | 400/0/0 | 1 | 90 | 重 3 | 地 | 3.15 | 感染支援（无普通攻击） 0 / 1 / 10（地、空，projectile） | `delayed_area` |
 | `ultralisk` | 雷兽 | 可用 | 700/0/0 | 1 | 500 | 重 6 | 地 | 4.13 | 巨刃横扫 44 / 0.61 / 1（地，cone） | `combat_mobility` |
 | `brood_lord` | 巢虫领主 | 可用 | 1450/0/0 | 1 | 225 | 重 4 | 空 | 2.5 | 巢虫轰击 26×2 / 1.79 / 10（地，projectile） | `summon` |
+| `scourge` | 爆蚊 | 可用 | 1080/0/0 | 9 | 35 | 轻 3 | 空 | 3.5 | 自毁撞击 190（-80 structure） / 0.594 / 0.25（空，projectile） | `contact_self_destruct` |
+| `corruptor` | 腐化者 | 可用 | 200/0/0 | 1 | 200 | 重 5 | 空 | 3.375 | 寄生孢子 17（+9 massive） / 1.15714 / 6（空，projectile） | `corruption`、`combat_mobility` |
+| `queen` | 虫后 | 可用 | 420/0/0 | 1 | 175 | 无 4 | 地 | 2.5 | 双刃虫爪 7×2 / 0.380714 / 5（地，projectile）<br>酸性脊刺 12 / 0.595 / 8（空，projectile） | `weapon_switch`、`transfusion`、`creep_source` |
+| `viper` | 飞蛇 | 可用 | 1100/0/0 | 1 | 150 | 重 4 | 空 | 2.9531 | 酸性孢子 13（+5重）×4 / 0.952143 / 12（空，projectile）<br>战术支援 0 / 2.02357 / 8（地、空，projectile） | `spore_volley`、`parasitic_bomb`、`blinding_cloud`、`abduct` |
 | `broodling` | 巢虫 | 召唤物 | 0/0/0 | 1 | 20 | 轻 3 | 地 | 4.13 | 巢虫撕咬 7 / 0.57 / 0（地，projectile） | — |
 | `locust` | 蝗虫 | 召唤物 | 0/0/0 | 1 | 130 | 轻 3 | 地 | 2.62 | 蝗虫喷吐 13 / 0.5 / 3（地，projectile） | — |
 | `zerg_tower_cluster` | 爬虫防御群 | 结构体 | 500/0/0 | 1 | 2400 | 重 1 | 地 | 0 | 脊针爬虫 25（+5重） / 0.399 / 7（地，projectile）<br>孢子爬虫 15（+5 biological） / 0.249 / 7（空，projectile） | `independent_weapons`、`detector` |
@@ -58,6 +66,12 @@
 | `disruptor` | 干扰者 | 可用 | 1250/0/0 | 1 | 100/100 | 重 4 | 地 | 3.15 | 净化支援（无普通攻击） 0 / 1 / 13（地，projectile） | `delayed_area`、`combat_mobility` |
 | `void_ray` | 虚空辉光舰 | 可用 | 300/0/0 | 1 | 150/100 | 重 3 | 空 | 3.3203 | 棱镜光束 9（+4重） / 0 / 6（地、空，beam） | `weapon_buff`、`combat_mobility` |
 | `carrier` | 航母 | 可用 | 1600/0/0 | 1 | 300/150 | 重 5 | 空 | 2.62 | 舰载机支援（无普通攻击） 0 / 1 / 8（地、空，projectile） | `summon`、`combat_mobility` |
+| `dark_templar` | 黑暗圣堂武士 | 可用 | 210/0/0 | 1 | 40/160 | 轻 4 | 地 | 2.8125 | 暗影曲光战刃 60 / 0.952143 / 0.1（地，projectile） | `permanent_cloak`、`offensive_blink` |
+| `tempest` | 风暴战舰 | 可用 | 950/0/0 | 1 | 200/100 | 重 5 | 空 | 2.25 | 谐振盘 58（+21 massive、+20 structure） / 1.78471 / 14（地，projectile）<br>动能过载 48（+42 massive、+40 structure） / 1.78471 / 14（空，projectile） | `weapon_switch`、`air_followup` |
+| `tempest_ground` | 风暴战舰（对地） | 暂时停用 | 950/0/0 | 1 | 200/100 | 重 5 | 空 | 2.25 | 动能冲击 45（+40 structure） / 1.66643 / 14（地，projectile）<br>动能过载 42（+40 structure） / 2.23786 / 10（空，projectile） | `weapon_switch` |
+| `oracle` | 先知 | 可用 | 500/0/0 | 1 | 100/60 | 轻 3 | 空 | 4 | 侦察 0 / 0.9 / 0（地、空，projectile） | `permanent_cloak`、`damage_retreat`、`revelation` |
+| `mothership` | 圣母舰 | 可用 | 3000/0/0 | 1 | 500/500 | 重 5 | 空 | 1.875 | 净化光束 9×4 / 0.864286 / 7（地、空，projectile）<br>净化光幕 23×12 / 0.714286 / 11（地、空，projectile） | `multi_target_beam`、`independent_salvo`、`cloaking_field`、`temporal_field`、`summon`、`combat_mobility` |
+| `mothership_observer` | 侦测器 | 召唤物 | 0/0/0 | 1 | 40/20 | 轻 3 | 空 | 1.875 | 侦察 0 / 0.9 / 0（地、空，projectile） | `permanent_cloak`、`detector` |
 | `interceptor` | 拦截机 | 召唤物 | 0/0/0 | 1 | 40/40 | 轻 3 | 空 | 10.5 | 脉冲炮击 8×2 / 2.14 / 2（地、空，projectile） | `strafe_attack` |
 | `protoss_photon_cannon` | 光子炮台 | 结构体 | 600/0/0 | 1 | 1500/1500 | 重 1 | 地 | 0 | 光子炮 20 / 0.124 / 9（地、空，projectile） | `detector` |
 

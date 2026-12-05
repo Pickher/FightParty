@@ -46,6 +46,13 @@ static func saved_unit_kind(kind: Variant) -> String:
 static func is_ready(stats: Dictionary) -> bool:
 	return str(stats.get("status", "")) == "ready" and bool(stats.get("available", true)) and not bool(stats.get("structure", false))
 
+## roster_limit 按本方兵营已购买的组数计算；缺省或 0 表示不限购。
+static func roster_limit_error(stats: Dictionary, owned_groups: int) -> String:
+	var limit := int(stats.get("roster_limit", 0))
+	if limit > 0 and owned_groups >= limit:
+		return "%s每方限购 %d 组" % [stats.name, limit]
+	return ""
+
 ## 某种族的兵种 ID，顺序与 units.json 一致；include_stubs 为 true 时包含未实装兵种。
 static func race_units(catalog: Dictionary, race: String, include_stubs: bool = false) -> Array:
 	return catalog.keys().filter(func(kind): return bool(catalog[kind].get("available", true)) and str(catalog[kind].get("race", "")) == race and not bool(catalog[kind].get("structure", false)) and str(catalog[kind].get("status","")) != "summoned" and (include_stubs or is_ready(catalog[kind])))
