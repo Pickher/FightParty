@@ -177,6 +177,9 @@ func sync(game, view, dt: float, _clock: float, alpha: float) -> void:
 				_remove(id)
 		elif not retained.has(id):
 			_remove(id)
+	_advance_shots(game, now, dt, diameter)
+
+func _advance_shots(game, now: float, dt: float, diameter: float) -> void:
 	if game.sim.get("finished") == true:
 		now = maxf(now, _presented_at + dt)
 	_presented_at = now

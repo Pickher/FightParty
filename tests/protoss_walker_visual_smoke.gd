@@ -12,9 +12,10 @@ class FallbackSample extends Node2D:
 	var game
 	var unit: Dictionary
 	var sampled := false
+	var alpha := 0.5
 
 	func _draw() -> void:
-		layer.draw_fallback(self, Vector2(32, 32), 12.0, 1.0, unit, game, 0.5)
+		layer.draw_fallback(self, Vector2(32, 32), 12.0, 1.0, unit, game, alpha)
 		sampled = true
 
 var game := Fixture.FixtureGame.new()
@@ -388,6 +389,158 @@ func remove_unit(unit: Dictionary) -> void:
 	game.sim.by_id.erase(unit.id)
 	deliver({"type":"death", "id":unit.id, "team":unit.team, "pos":unit.pos}, before)
 
+func toe_positions(actor) -> PackedVector3Array:
+	var feet := PackedVector3Array()
+	for leg in actor.legs:
+		feet.append(leg.toe.global_position)
+	return feet
+
+func foot_drift(actor, planted: PackedVector3Array) -> float:
+	var furthest := 0.0
+	for i in planted.size():
+		furthest = maxf(furthest, planted[i].distance_to(actor.legs[i].toe.global_position))
+	return furthest
+
+func check_stalker_aim_and_stride() -> void:
+	var layer = host.stalkers
+	var source := add_unit(31, "stalker", 0, Vector2(14, 9))
+	var ground := add_unit(32, "roach", 1, Vector2(18, 10))
+	var air := add_unit(33, "mutalisk", 1, Vector2(10, 8))
+	frames(1)
+	var actor = layer.entries[source.id].actor
+	var planted := toe_positions(actor)
+	var chassis: float = actor.heading
+	source.attack_phase = "firing"
+	for side in 2:
+		var target := ground if side == 0 else air
+		source.attack_target_id = target.id
+		source.locked_target_id = target.id
+		frames(2)
+		var event := launch(source, target, 0, now())
+		event.target_id = target.id
+		check(deliver(event, host.before_tick()), "The Stalker should claim its ground and air releases.")
+		host.sync(view, 0.001)
+		var shot: Dictionary = layer.shots[[source.id, 0, event.time]]
+		var muzzle: Node3D = actor.muzzles[side]
+		var port := Vector2(muzzle.global_position.x, muzzle.global_position.z)
+		var expected := Vector2(shot.origin).direction_to(target.pos)
+		check(shot.side == side and port.distance_to(view.point(shot.origin)) < 0.5
+			and expected.dot(Vector2(shot.direction).normalized()) >= 0.995,
+			"Alternating ground and air releases must leave the selected barrel aimed at the target.")
+		var drift := foot_drift(actor, planted)
+		for frame in 8:
+			frames(1)
+			drift = maxf(drift, foot_drift(actor, planted))
+		check(drift < 0.25 and absf(angle_difference(chassis, actor.heading)) < 0.001,
+			"Stationary retargeting and recoil must leave all four toes and the chassis in place.")
+	source.attack_phase = "idle"
+	source.attack_target_id = 0
+	source.locked_target_id = 0
+	var old_phase: float = actor.walk_phase
+	for frame in 8:
+		source.prev = source.pos
+		source.pos += Vector2.DOWN * 0.09
+		frames(1)
+	check(not is_equal_approx(old_phase, actor.walk_phase) and actor.heading > 0.7,
+		"A real change in travel direction should advance the gait and turn the chassis.")
+	source.prev = source.pos
+	frames(10)
+	planted = toe_positions(actor)
+	frames(7)
+	check(foot_drift(actor, planted) < 0.25, "A Stalker should settle on four stable contacts after travel.")
+	# One last eastward move leaves the chassis facing mostly south. After
+	# its actual translation ends, it completes that turn on grounded pairs.
+	source.pos += Vector2.RIGHT * 0.08
+	frames(1)
+	source.prev = source.pos
+	frames(2)
+	var pivots := 0
+	var planted_intervals := 0
+	for frame in 24:
+		planted = toe_positions(actor)
+		var previous: float = actor.heading
+		frames(1)
+		if absf(angle_difference(previous, actor.heading)) > 0.001:
+			pivots += 1
+			var grounded := 0
+			var supporting := 0
+			for i in planted.size():
+				var floor_y: float = actor.model_root.to_global(actor.legs[i].neutral).y
+				if absf(actor.legs[i].toe.global_position.y - floor_y) < 0.25:
+					grounded += 1
+				if planted[i].distance_to(actor.legs[i].toe.global_position) < 0.25:
+					supporting += 1
+			check(grounded >= 2, "A chassis turn should keep a supporting diagonal on the ground.")
+			if supporting >= 2:
+				planted_intervals += 1
+	# A 50ms sample can span the handoff between the two planted pairs.
+	check(planted_intervals >= 2 and pivots > 0 and absf(actor.heading) < 0.15,
+		"The turn should finish the movement heading while holding successive supporting feet in place.")
+	for unit in [source, ground, air]:
+		game.sim.units.erase(unit)
+		game.sim.by_id.erase(unit.id)
+	frames(1)
+
+func check_sprite_only_stalker() -> void:
+	var layer = host.stalkers.get_script().new("stalker")
+	var source := add_unit(35, "stalker", 0, Vector2(12, 9))
+	var target := add_unit(36, "mutalisk", 1, Vector2(9, 11))
+	var sample := FallbackSample.new()
+	sample.layer = layer
+	sample.unit = source
+	sample.game = game
+	sample.alpha = 1.0
+	game.accumulator = STEP
+	root.add_child(sample)
+	await process_frame
+	await process_frame
+	source.attack_target_id = target.id
+	source.locked_target_id = target.id
+	source.attack_phase = "firing"
+	var phase_at_stop := 0.0
+	for side in 2:
+		source.prev = source.pos
+		if side == 0:
+			source.pos += Vector2.RIGHT * 0.21
+		game.sim.tick += 1
+		var event := launch(source, target, 0, now())
+		event.target_id = target.id
+		var weapon: Dictionary = game.sim.catalog.stalker.attack_modes[0]
+		var native := {"id":80 + side, "source_id":source.id, "kind":"stalker", "team":0, "weapon":weapon,
+			"strike":0, "pos":source.pos, "goal":target.pos, "target_id":target.id, "launch_time":event.time,
+			"impact_time":event.time + source.pos.distance_to(target.pos) / float(weapon.delivery.speed)}
+		game.sim.projectiles.append(native)
+		check(layer.event(event, {}, game, host.clock) and layer.event(event, {}, game, host.clock),
+			"A sprite-only Stalker must own the same native launch exactly once.")
+		layer.sync(game, view, STEP, host.clock, 1.0)
+		sample.queue_redraw()
+		await process_frame
+		await process_frame
+		var step: Dictionary = layer._steps[source.id]
+		var shot: Dictionary = layer.shots[[source.id, 0, event.time]]
+		var socket: Transform2D = layer._flat_socket(step, step.aim, side)
+		check(shot.released and shot.side == side and layer.owns_projectile(native) and layer.shots.size() == 1 and layer.entries.is_empty()
+			and Vector2(shot.origin).is_equal_approx(source.pos + socket.origin * layer._diameter(game.sim))
+			and Vector2(shot.direction).is_equal_approx(socket.x.normalized()),
+			"The sprite and its single tracked bolt must use the same planted chassis, gait and firing port.")
+		game.sim.projectiles.erase(native)
+		if side == 0:
+			check(step.action == &"move" and step.phase > 0.0, "Firing while moving must preserve the walking legs.")
+			game.sim.tick += ceili(float(game.sim.catalog.stalker.attack_modes[0].interval) / STEP)
+			layer.sync(game, view, STEP, host.clock, 1.0)
+			sample.queue_redraw()
+			await process_frame
+			await process_frame
+			phase_at_stop = layer._steps[source.id].phase
+		else:
+			check(step.action == &"settle" and is_equal_approx(step.phase, phase_at_stop) and is_zero_approx(step.heading),
+				"The first stationary shot must land the last stride without resetting its feet or rotating toward the target.")
+	sample.free()
+	for unit in [source, target]:
+		game.sim.units.erase(unit)
+		game.sim.by_id.erase(unit.id)
+	game.accumulator = STEP * 0.5
+
 func check_crowd_and_death(stalker: Dictionary, vanguard: Dictionary, target: Dictionary) -> void:
 	var layer = host.stalkers
 	var last: Dictionary
@@ -409,17 +562,52 @@ func check_crowd_and_death(stalker: Dictionary, vanguard: Dictionary, target: Di
 	await process_frame
 	await process_frame
 	check(sample.sampled and layer._steps.has(last.id), "The capped unit's live snapshot should reach the fallback draw path.")
-	sample.free()
 	var ports: Array[Vector2] = []
+	var released: Dictionary
 	for side in 2:
 		var event := launch(last, target, 0, now())
 		check(deliver(event, host.before_tick()), "An over-cap Stalker should claim its firing event.")
 		var shot: Dictionary = layer.shots[[last.id, 0, event.time]]
+		released = shot
 		check(shot.socket_bound and shot.side == side, "The baked firing pose and projectile must select the same side.")
 		ports.append(shot.origin)
 		if side == 0:
 			frames(ceili(float(game.sim.catalog.stalker.attack_modes[0].interval) / STEP))
+			sample.queue_redraw()
+			await process_frame
+			await process_frame
+			last.prev = last.pos
+			last.pos += Vector2.RIGHT * 0.40
+			frames(1)
+			sample.queue_redraw()
+			await process_frame
+			await process_frame
+			last.prev = last.pos
+			frames(1)
 	check(ports[0].distance_to(ports[1]) > 0.03, "Capped Stalkers must fire from two distinct cannon ports.")
+	host.sync(view, 0.001)
+	sample.queue_redraw()
+	await process_frame
+	await process_frame
+	var step: Dictionary = layer._steps[last.id]
+	var gait := floorf(float(step.phase) * 8.0) / 8.0
+	var emitted: Vector2 = released.origin
+	var shot_count: int = layer.shots.size()
+	game.sim.units.erase(last)
+	game.sim.units.push_front(last)
+	host.sync(view, 0.0)
+	var promoted = layer.entries[last.id].actor
+	check(step.action == &"settle" and gait > 0.0 and is_equal_approx(promoted.walk_phase, gait)
+		and promoted._shot_side == 1 and promoted._shot_age < promoted.RECOIL_TIME
+		and released.released and Vector2(released.origin).is_equal_approx(emitted) and layer.shots.size() == shot_count,
+		"Promotion mid-shot must restore the last landing and recoil without moving or duplicating the bolt.")
+	sample.free()
+	frames(10)
+	game.sim.units.erase(last)
+	game.sim.units.append(last)
+	host.sync(view, 0.0)
+	check(layer._steps[last.id].action == &"settle" and layer._steps[last.id].settle_age > 0.4,
+		"A fully planted Stalker returning to the atlas must keep its landing age.")
 	remove_unit(last)
 	check(layer._flat_wrecks.has(last.id), "A capped unit should leave a timed sprite wreck.")
 	remove_unit(stalker)
@@ -453,6 +641,8 @@ func run() -> void:
 		check_blades(vanguard, target)
 		check_blade_promotion(target)
 		check_particle_and_blink(stalker, target)
+		check_stalker_aim_and_stride()
+		await check_sprite_only_stalker()
 		await check_crowd_and_death(stalker, vanguard, target)
 	host.reset()
 	host.free()

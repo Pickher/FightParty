@@ -80,7 +80,11 @@ func _bake_unit(kind: String) -> bool:
 				actor.free()
 				return false
 			actor.free()
-	return atlas.save_png(Sprites.PATHS[kind]) == OK
+	if atlas.save_png(Sprites.PATHS[kind]) != OK:
+		return false
+	if kind == "stalker":
+		return await _bake_articulation(rig, bounds)
+	return true
 
 func _run(actor, from: float, until: float, speed: float, heading: float) -> void:
 	var t := from
@@ -158,4 +162,120 @@ func _record(atlas: Image, actor, kind: String, direction: int, heading: float, 
 		frame.fix_alpha_edges()
 		frame.resize(Sprites.CELL, Sprites.CELL, Image.INTERPOLATE_LANCZOS)
 		atlas.blit_rect(frame, Rect2i(Vector2i.ZERO, frame.get_size()), Sprites.tile(kind, direction, clip.x + i) * Sprites.CELL)
+	return true
+
+# Render the actual leg meshes and the upper assembly separately. A walk
+# cycle can then continue under either gun without restarting a footstep.
+func _bake_articulation(rig: PackedScene, bounds: AABB) -> bool:
+	var end := Sprites.upper_region(7, 7, Sprites.UPPER_PER_AIM - 1).end.y
+	var parts := Image.create_empty(Sprites.PARTS_WIDTH, end, false, Image.FORMAT_RGBA8)
+	var ports := []
+	var mounts := []
+	camera.size = Sprites.span("stalker", &"idle")
+	for d in Sprites.DIRECTIONS:
+		var heading := TAU * d / Sprites.DIRECTIONS
+		var walk_mounts := []
+		walk_mounts.resize(Sprites.LEGS_PER_HEADING)
+		walk_mounts[0] = [1, 0, 0, 1, 0, 0]
+		for i in 8:
+			var walker := Stalker.new()
+			view.add_child(walker)
+			if not walker.setup(rig, bounds, heading):
+				walker.free()
+				return false
+			_show_legs_only(walker)
+			var rest := _project_body(walker)
+			if i == 0 and not await _stamp(parts, Sprites.leg_region(d, 0), Vector2i.ZERO):
+				walker.free()
+				return false
+			var cycle := 0.62
+			_run(walker, 0, cycle * (2.0 + float(i) / 8), Stalker.STRIDE / cycle, heading)
+			# Stop from this exact gait phase: a planted foot stays in place,
+			# while a raised foot first lands and then holds the same spot.
+			var t := 0.0
+			for stage in 3:
+				var next := [0.0, 0.045, 0.15][stage] as float
+				_run(walker, t, next, 0.0, heading)
+				t = next
+				var gait := 1 + stage * 8 + i
+				if not await _stamp(parts, Sprites.leg_region(d, gait), Vector2i.ZERO):
+					walker.free()
+					return false
+				var m := _project_body(walker) * rest.affine_inverse()
+				walk_mounts[gait] = [m.x.x, m.x.y, m.y.x, m.y.y, m.origin.x, m.origin.y]
+			walker.free()
+		mounts.append(walk_mounts)
+		var directions := []
+		for a in Sprites.DIRECTIONS:
+			var aim := TAU * a / Sprites.DIRECTIONS
+			var actor := Stalker.new()
+			view.add_child(actor)
+			if not actor.setup(rig, bounds, heading):
+				actor.free()
+				return false
+			for leg in actor.legs:
+				leg.hip.hide()
+			# Let the upper assembly acquire the full rear arc before sampling
+			# the muzzle position and each weapon frame from the same pose.
+			for i in 150:
+				actor.advance(STEP, heading, 0.0, aim)
+			if not await _stamp(parts, Sprites.upper_region(d, a, 0), Sprites.UPPER_ORIGIN):
+				actor.free()
+				return false
+			var sockets := []
+			for side in 2:
+				actor.fire_at(Stalker.MODE, Vector2.from_angle(aim) * 2.5, 0.0, side)
+				var muzzle := actor.muzzle_screen_offset(Stalker.MODE, side)
+				var axis := actor.muzzle_direction_world(Stalker.MODE, side)
+				var forward := Vector2(axis.x, axis.z).normalized()
+				sockets.append([muzzle.x, muzzle.y, forward.x, forward.y])
+				for i in Sprites.SHOT_SAMPLES:
+					var slot := 1 + side * Sprites.SHOT_SAMPLES + i
+					if not await _stamp(parts, Sprites.upper_region(d, a, slot), Sprites.UPPER_ORIGIN):
+						actor.free()
+						return false
+					var delta := Stalker.SHOT_DURATION / Sprites.SHOT_SAMPLES
+					actor.advance(delta, heading, 0.0, aim)
+			actor.free()
+			directions.append(sockets)
+		ports.append(directions)
+	if parts.save_png(Sprites.STALKER_PARTS) != OK:
+		return false
+	return _save_table(Sprites.STALKER_PORTS, ports) and _save_table(Sprites.STALKER_MOUNTS, mounts)
+
+func _show_legs_only(actor: Node3D) -> void:
+	for mesh in actor.model_root.find_children("*", "MeshInstance3D", true, false):
+		mesh.hide()
+		for leg in actor.legs:
+			if leg.hip.is_ancestor_of(mesh):
+				mesh.show()
+				break
+
+# Map the upper rig's plane at the gun mounts into the battle camera. This
+# retains the roll, pitch and bob of a moving stalker when it fires sideways.
+func _project_body(actor: Node3D) -> Transform2D:
+	var transform: Transform3D = actor.global_transform.affine_inverse() * actor.body.global_transform
+	return Transform2D(Vector2(transform.basis.x.x, transform.basis.x.z),
+		Vector2(transform.basis.z.x, transform.basis.z.z), Vector2(transform.origin.x, transform.origin.z))
+
+func _save_table(path: String, values: Array) -> bool:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_line(JSON.stringify(values))
+	return file.get_error() == OK
+
+func _stamp(parts: Image, region: Rect2i, crop: Vector2i) -> bool:
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	var frame := view.get_texture().get_image()
+	frame.convert(Image.FORMAT_RGBA8)
+	var used := frame.get_used_rect()
+	var source := Rect2i(crop, region.size)
+	if not used.has_area() or not Rect2i(source.position * 3, source.size * 3).grow(-2).encloses(used):
+		push_error("Articulation frame %s crops visible pixels %s in %s." % [region, used, source])
+		return false
+	frame.fix_alpha_edges()
+	frame.resize(Sprites.CELL, Sprites.CELL, Image.INTERPOLATE_LANCZOS)
+	parts.blit_rect(frame, source, region.position)
 	return true

@@ -65,20 +65,22 @@ var _blade_sampled := -INF
 var _blade_alpha := -1.0
 var _charge_targets: Dictionary = {}
 var _charge_tick := -1
-var _flat_ports: Dictionary = {}
+static var _flat_ports: Array = []
+static var _ports_loaded := false
 var _blinks: Dictionary = {}
 var _flat_wrecks: Dictionary = {}
 var _steps: Dictionary = {}
+var _sync_roster: Dictionary = {}
 var _tick := -1
 
 func _init(kind: String) -> void:
 	_melee = kind == "vanguard"
 	super(kind, "psi_blades" if _melee else "particle_disruptor", "ground" if _melee else "both",
 		Vanguard if _melee else Stalker, Blades if _melee else Particle, 2.5)
-	_turn_to_target_at_rest = true
+	# The Stalker's guns aim independently of its planted chassis.
+	_turn_to_target_at_rest = _melee
 
 func load_model() -> void:
-	_flat_ports.clear()
 	var path: String = _actor_script.RIG_PATH
 	if ResourceLoader.exists(path):
 		model = load(path) as PackedScene
@@ -164,14 +166,23 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		_strikes.erase(id)
 		_preparations.erase(id)
 		return owned
+	if model == null and not _melee and type == "attack_hit" and data.get("kind") == _kind and _weapons.has(data.get("mode")):
+		_record_hit(data, game.sim)
+		return false
 	if type == "attack" and data.get("kind") == _kind and model == null and _weapons.has(data.get("mode")):
 		var shooter: Dictionary = game.sim.by_id.get(data.source_id, before.get(data.source_id, {}))
 		if not shooter.is_empty() and not game._hidden_team(int(data.team)) and (not shooter.get("cloaked", false) or game.sim.is_visible_to(0, shooter)):
 			var sides: Dictionary = next_sides.get_or_add(data.source_id, {})
 			var side := int(sides.get(data.mode, 0))
-			if _note_strike(data, side, shooter):
+			if _melee:
+				if _note_strike(data, side, shooter):
+					sides[data.mode] = 1 - side
+				return true
+			var key := [int(data.source_id), int(data.strike), float(data.time)]
+			if not shots.has(key):
+				_register(key, data, shooter, side, data.from, Vector2(data.from).direction_to(data.to), game.sim)
 				sides[data.mode] = 1 - side
-			return _melee # Other native rounds remain visible if loading the Stalker rig failed.
+			return true
 	return super(data, before, game, clock)
 
 func _note_strike(data: Dictionary, side: int, source: Dictionary) -> bool:
@@ -368,32 +379,58 @@ func blade_bar_clearance(id: int, now: float) -> float:
 		lift = maxf(lift, raised * (1.0 - lowered))
 	return lerpf(0.90, 1.35, lift)
 
-# Sample each of the eight baked attack headings once, in the same camera as
-# the walkers. The projectile starts on the firing port even beyond the 3D cap.
-func _flat_socket(direction: int, side: int) -> Transform2D:
-	if not _flat_ports.has(direction):
-		var heading := TAU * direction / Sprites.DIRECTIONS
-		var probe := Stalker.new()
-		probe.hide()
-		scene.add_child(probe)
-		var sockets: Array[Transform2D] = []
-		if probe.setup(model, bounds, heading):
-			for slot in 2:
-				probe.fire_at(Stalker.MODE, Vector2.from_angle(heading) * 2.5, 0.0, slot)
-				sockets.append(_socket(probe, Stalker.MODE, slot))
-		probe.free()
-		_flat_ports[direction] = sockets
-	var ports: Array = _flat_ports[direction]
-	return ports[side] if ports.size() == 2 else Transform2D(TAU * direction / Sprites.DIRECTIONS, Vector2.ZERO)
+# These sockets are sampled alongside the layered sprite, including the live
+# muzzle position after recoil. Both indices follow the atlas's world headings.
+func _flat_socket(step: Dictionary, aim_heading: float, side: int) -> Transform2D:
+	var body_heading: float = step.heading
+	if not _ports_loaded:
+		_ports_loaded = true
+		if FileAccess.file_exists(Sprites.STALKER_PORTS):
+			var ports = JSON.parse_string(FileAccess.get_file_as_string(Sprites.STALKER_PORTS))
+			if ports is Array and ports.size() == Sprites.DIRECTIONS:
+				_flat_ports = ports
+	if _flat_ports.is_empty():
+		return Transform2D(aim_heading, Vector2.ZERO)
+	var body_bin := posmod(roundi(body_heading * Sprites.DIRECTIONS / TAU), Sprites.DIRECTIONS)
+	var aim_bin := posmod(roundi(aim_heading * Sprites.DIRECTIONS / TAU), Sprites.DIRECTIONS)
+	var port: Array = _flat_ports[body_bin][aim_bin][side]
+	var mount := Sprites.stalker_mount(body_heading, step.action, step.phase, step.settle_age)
+	return mount * Transform2D(atan2(port[3], port[2]), Vector2(port[0], port[1]))
+
+func _initial_heading(id: int, source: Dictionary) -> float:
+	var step: Dictionary = _steps.get(id, {})
+	if not _melee and not step.is_empty() and _presented_at - float(step.sample) <= 0.15:
+		return step.heading
+	return super(id, source)
+
+func _remove(id: int) -> void:
+	if not _melee and _sync_roster.has(id) and has_model(id):
+		var entry: Dictionary = entries[id]
+		# The sprite inherits the actual stance at the 3D limit, even if
+		# the chassis was only halfway through a turn when it was culled.
+		var settled: float = entry.actor.stride_stop_age
+		_steps[id] = {"pos":entry.pos, "heading":entry.actor.heading, "travel_heading":entry.heading,
+			"phase":entry.actor.walk_phase, "aim":entry.actor.gun_heading, "sample":_presented_at,
+			"action":&"idle", "settle_age":0.0}
+		if is_finite(settled):
+			_steps[id].action = &"move" if is_zero_approx(settled) else &"settle"
+			_steps[id].settle_age = settled
+			_steps[id].last_step = _presented_at - settled
+	super(id)
 
 func _register(key: Array, data: Dictionary, source: Dictionary, side: int, origin: Vector2, direction: Vector2, sim) -> void:
 	super(key, data, source, int(data.strike) if _melee else side, origin, direction, sim)
 	_note_strike(data, side, source)
+	if not _melee:
+		shots[key].aim_offset = (Vector2(data.to) - origin) / _diameter(sim)
 	if not _melee and not has_model(int(key[0])):
-		var bin := posmod(roundi(direction.angle() * Sprites.DIRECTIONS / TAU), Sprites.DIRECTIONS)
-		var socket := _flat_socket(bin, side)
-		shots[key].origin = origin + socket.origin * _diameter(sim)
-		shots[key].direction = socket.x
+		var step: Dictionary = _steps.get(key[0], {}).duplicate()
+		var diameter := _diameter(sim)
+		var motion := Vector2(source.pos) - display_position(source, 0.0, sim.tick)
+		_sample_stalker_gait(step, source, origin, motion, float(data.time), diameter)
+		var socket := _flat_socket(step, direction.angle(), side)
+		shots[key].origin = origin + socket.origin * diameter
+		shots[key].direction = socket.x.normalized()
 		shots[key].socket_bound = true
 
 func _create(id: int, source: Dictionary, pos: Vector2) -> bool:
@@ -406,6 +443,19 @@ func _create(id: int, source: Dictionary, pos: Vector2) -> bool:
 			var key := [id, strike.strike, strike.time]
 			if shots.has(key):
 				shots[key].released = false
+	elif created and _steps.has(id):
+		var step: Dictionary = _steps[id]
+		if step.has("action") and _presented_at - float(step.sample) <= 0.15:
+			var actor = entries[id].actor
+			entries[id].pos = step.pos
+			actor.restore_sprite_pose(step.action, step.phase, step.settle_age, step.get("aim", step.heading))
+			# Restore recoil only. A released bolt keeps the trajectory it
+			# started from the sprite muzzle, even after promotion.
+			for strike: Dictionary in _strikes.get(id, []):
+				var age := _presented_at - float(strike.time)
+				var shot: Dictionary = shots.get([id, strike.strike, strike.time], {})
+				if age >= 0.0 and age < Stalker.SHOT_DURATION and shot.get("released", false):
+					actor.fire_at(Stalker.MODE, shot.aim_offset, age, int(strike.side))
 	return created
 
 func _sample_form(entry: Dictionary, unit: Dictionary, sim, now: float) -> void:
@@ -451,12 +501,20 @@ func sync(game, view, dt: float, clock: float, alpha: float) -> void:
 	_tick = game.sim.tick
 	if _melee:
 		_sample_preparations(game, render_time(game.sim, alpha), alpha)
+	else:
+		_sync_roster = game.sim.by_id
 	super(game, view, dt, clock, alpha)
+	if not _melee:
+		_sync_roster = {}
 	var now := render_time(game.sim, alpha)
 	if model == null:
-		if game.sim.get("finished") == true:
-			now = maxf(now, _presented_at + dt)
-		_presented_at = now
+		if not _melee and game.sim.catalog.has(_kind):
+			_advance_shots(game, now, dt, _diameter(game.sim))
+			now = _presented_at
+		else:
+			if game.sim.get("finished") == true:
+				now = maxf(now, _presented_at + dt)
+			_presented_at = now
 	for id in _blinks.keys():
 		if now - float(_blinks[id].start) >= Particle.BLINK_DURATION or game._hidden_team(int(_blinks[id].team)):
 			_blinks.erase(id)
@@ -491,6 +549,9 @@ func draw_fallback(canvas: CanvasItem, center: Vector2, radius: float, opacity: 
 	var now := render_time(game.sim, alpha)
 	var pos := display_position(unit, alpha, game.sim.tick)
 	var motion: Vector2 = unit.pos - display_position(unit, 0.0, game.sim.tick)
+	if not _melee:
+		_draw_stalker_fallback(canvas, center, radius, opacity, unit, game, alpha, now, pos, motion)
+		return
 	var initial: float = _last_headings.get(unit.id, motion.angle() if not motion.is_zero_approx() else (0.0 if unit.team == 0 else PI))
 	var step: Dictionary = _steps.get_or_add(unit.id, {"pos":pos, "phase":0.0, "heading":initial, "sample":now})
 	var dt := clampf(now - float(step.sample), 0.0, 0.1)
@@ -501,37 +562,73 @@ func draw_fallback(canvas: CanvasItem, center: Vector2, radius: float, opacity: 
 	var turn := absf(angle_difference(step.heading, heading))
 	var action: StringName = &"idle"
 	var phase := 0.0
-	var has_blink := not _melee and _blinks.has(unit.id)
-	if has_blink:
-		action = &"skill"
-		phase = clampf((now - float(_blinks[unit.id].start)) / Particle.BLINK_DURATION, 0.0, 1.0)
-	elif not motion.is_zero_approx() or turn > 0.001:
-		var charging := _melee and float(unit.get("charge_until_tick", 0)) > now * float(game.sim.rules.tick_rate)
+	if not motion.is_zero_approx() or turn > 0.001:
+		var charging := float(unit.get("charge_until_tick", 0)) > now * float(game.sim.rules.tick_rate)
 		action = &"skill" if charging else &"move"
-		var stride: float = Vanguard.CHARGE_STRIDE if charging else (Vanguard.STRIDE if _melee else Stalker.STRIDE)
+		var stride: float = Vanguard.CHARGE_STRIDE if charging else Vanguard.STRIDE
 		var traveled := pos.distance_to(step.pos) / _diameter(game.sim) if now - float(step.sample) <= 0.15 else 0.0
 		step.phase = fposmod(float(step.phase) + (traveled + 0.26 * turn) / stride, 1.0)
 		phase = step.phase
 	step.pos = pos
 	step.heading = heading
 	step.sample = now
-	if _melee:
-		var blade := _blade_frame(unit.id, now)
-		if not blade.is_empty():
-			action = blade.action
-			phase = blade.phase
-			heading = blade.heading
-	elif not has_blink:
-		var strikes: Array = _strikes.get(unit.id, [])
-		for i in range(strikes.size() - 1, -1, -1):
-			var shot: Dictionary = strikes[i]
-			var age := now - float(shot.time)
-			if age >= 0.0 and age < Stalker.SHOT_DURATION:
-				action = &"attack_alt" if shot.side == 1 else &"attack"
-				phase = age / Stalker.SHOT_DURATION
-				heading = shot.heading
-				break
+	var blade := _blade_frame(unit.id, now)
+	if not blade.is_empty():
+		action = blade.action
+		phase = blade.phase
+		heading = blade.heading
 	UnitArt.draw_protoss_walker(canvas, center, radius, opacity, _kind, heading, action, phase)
+
+# The release uses a copy of exactly the same stride sample as the sprite.
+# Sampling an in-between native launch must not advance the displayed legs.
+func _sample_stalker_gait(step: Dictionary, unit: Dictionary, pos: Vector2, motion: Vector2,
+		now: float, diameter: float) -> void:
+	if step.is_empty():
+		var heading: float = _last_headings.get(unit.id, motion.angle() if not motion.is_zero_approx() else (0.0 if unit.team == 0 else PI))
+		step.merge({"heading":heading, "travel_heading":heading, "phase":0.0, "sample":now, "pos":pos})
+	var elapsed: float = now - float(step.sample)
+	var dt := clampf(elapsed, 0.0, 0.1)
+	if not motion.is_zero_approx():
+		step.travel_heading = motion.angle()
+	var heading := rotate_toward(float(step.heading), float(step.travel_heading), 4.4 * dt)
+	var turn := absf(angle_difference(step.heading, heading))
+	if not motion.is_zero_approx() or turn > 0.001:
+		var distance := pos.distance_to(step.pos) / diameter if elapsed <= 0.15 else 0.0
+		step.phase = fposmod(float(step.phase) + (distance + 0.43 * turn) / Stalker.STRIDE, 1.0)
+		step.last_step = now
+		step.action = &"move"
+	else:
+		step.action = &"settle" if step.has("last_step") else &"idle"
+	step.settle_age = maxf(0.0, now - float(step.get("last_step", now)))
+	step.pos = pos
+	step.heading = heading
+	step.sample = now
+
+func _draw_stalker_fallback(canvas: CanvasItem, center: Vector2, radius: float, opacity: float,
+		unit: Dictionary, game, alpha: float, now: float, pos: Vector2, motion: Vector2) -> void:
+	var step: Dictionary = _steps.get_or_add(unit.id, {})
+	var dt := clampf(now - float(step.get("sample", now)), 0.0, 0.1)
+	_sample_stalker_gait(step, unit, pos, motion, now, _diameter(game.sim))
+	if _blinks.has(unit.id):
+		var blink_phase := clampf((now - float(_blinks[unit.id].start)) / Particle.BLINK_DURATION, 0.0, 1.0)
+		UnitArt.draw_protoss_walker(canvas, center, radius, opacity, _kind, step.heading, &"skill", blink_phase)
+		return
+	var aim := _aim(unit, game, pos, alpha)
+	var gun_heading := rotate_toward(float(step.get("aim", step.heading)), aim if is_finite(aim) else float(step.heading), 6.5 * dt)
+	var side := -1
+	var shot_phase := 0.0
+	var strikes: Array = _strikes.get(unit.id, [])
+	for i in range(strikes.size() - 1, -1, -1):
+		var shot: Dictionary = strikes[i]
+		var age := now - float(shot.time)
+		if age >= 0.0 and age < Stalker.SHOT_DURATION:
+			gun_heading = shot.heading
+			shot_phase = age / Stalker.SHOT_DURATION
+			side = shot.side
+			break
+	step.aim = gun_heading
+	Sprites.draw_stalker(canvas, center, radius * 3.0, opacity, step.heading, step.action, step.phase,
+		gun_heading, side, shot_phase, step.settle_age)
 
 func _blade_frame(id: int, now: float) -> Dictionary:
 	var pose: Dictionary = _preparations.get(id, {})
