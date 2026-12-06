@@ -105,3 +105,7 @@ python tools/art/pack_recruit_thumbnails.py
 godot --headless --editor --import
 godot --rendering-method gl_compatibility --script res://tools/art/bake_liberator_vanguard.gd
 ```
+
+## 飓风与女妖
+
+[飓风源模型](cyclone/cyclone.glb)对应单位 `cyclone`，[女妖源模型](banshee/banshee.glb)对应单位 `banshee`。
