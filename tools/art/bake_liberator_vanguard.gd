@@ -72,7 +72,7 @@ func _bake() -> void:
 		return
 	ship.free()
 
-	var packed := load(Support.PATHS["vanguard"]) as PackedScene
+	var packed := load("res://assets/models/vanguard/vanguard_display.glb") as PackedScene
 	var box := Bounds.from_scene(packed)
 	var outer := Node3D.new()
 	view.add_child(outer)

@@ -5,6 +5,7 @@ const LENGTH := 0.46
 const STANCE := 0.58
 const TURN_RADIUS := 0.235
 
+var cycle_length := LENGTH
 var phase := 0.0
 var weight := 0.0
 var home: Array[Vector2] = []
@@ -56,7 +57,7 @@ func advance(dt: float, heading_before: float, heading: float, distance: float, 
 	root += Vector2.from_angle(heading_before + yaw*.5) * distance
 	var old_phase := phase
 	if moving:
-		phase = fposmod(phase + travel/LENGTH, 1.0)
+		phase = fposmod(phase + travel/cycle_length, 1.0)
 	weight = move_toward(weight, 1.0 if moving else 0.0, dt * (8.0 if moving else 6.0))
 	for i in 2:
 		var t := fposmod(phase + .5*i, 1.0)
@@ -71,10 +72,10 @@ func advance(dt: float, heading_before: float, heading: float, distance: float, 
 			continue
 		# Predict the middle of the next contact, including the foot's arc
 		# around the vertical axis during an in-place turn.
-		var ahead := .5*STANCE*LENGTH/maxf(.00001,travel)
+		var ahead := .5*STANCE*cycle_length/maxf(.00001,travel)
 		var next_heading := heading + clampf(yaw*ahead,-.62,.62)
 		var target := root + home[i].rotated(next_heading) + Vector2.from_angle(heading)*distance*ahead
-		if moving and (t < last or travel >= LENGTH):
+		if moving and (t < last or travel >= cycle_length):
 			anchors[i] = target
 			anchor_yaw[i] = next_heading
 		var swing := clampf((t-STANCE)/(1.0-STANCE),0.0,1.0)

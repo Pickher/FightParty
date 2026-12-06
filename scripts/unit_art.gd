@@ -1,5 +1,6 @@
 extends RefCounted
 const RosterSilhouettes = preload("res://scripts/visuals/roster_silhouettes.gd")
+const WalkerSprites = preload("res://scripts/visuals/protoss_walker_sprites.gd")
 const INK := Color("e4edf8")
 const MEDIVAC_SPRITE := "res://assets/units/medivac/idle.png"
 const FLIGHT_SPRITE := "res://assets/units/liberator/flight.png"
@@ -42,6 +43,9 @@ static func _model_rect(center: Vector2, radius: float) -> Rect2:
 
 static func _draw_model_sprite(canvas: CanvasItem, center: Vector2, radius: float, alpha: float, texture: Texture2D) -> void:
 	canvas.draw_texture_rect(texture, _model_rect(center, radius), false, Color(Color.WHITE, alpha))
+
+static func draw_protoss_walker(canvas: CanvasItem, center: Vector2, radius: float, alpha: float, kind: String, heading: float, action: StringName, phase: float) -> void:
+	WalkerSprites.draw(canvas, center, radius * 3.0, alpha, kind, heading, action, phase)
 
 static func draw_liberator(canvas: CanvasItem, center: Vector2, radius: float, alpha: float, progress: float) -> void:
 	var grid := Vector2i(FOLD_SPRITE.get_size()) / FOLD_CELL_SIZE
@@ -218,11 +222,7 @@ static func draw(canvas: CanvasItem, p: Vector2, kind: String, color: Color, rad
 			for side in [-1,1]:
 				canvas.draw_line(p+Vector2(radius*0.6,side*radius*0.4),p+Vector2(radius*1.4,side*radius*0.9),INK,2)
 		"stalker":
-			for side in [-1,1]:
-				for vertical in [-1,1]:
-					canvas.draw_line(p,p+Vector2(side*radius*1.2,vertical*radius*1.1),color,2)
-			canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-radius*0.8),p+Vector2(radius*0.6,0),p+Vector2(0,radius*0.6),p+Vector2(-radius*0.6,0)]),color)
-			canvas.draw_circle(p+Vector2(0,-radius*0.1),radius*0.2,INK)
+			draw_protoss_walker(canvas, p, radius, color.a, kind, PI * 0.25, &"idle", 0.0)
 		"immortal":
 			var hull := PackedVector2Array()
 			for i in range(6):

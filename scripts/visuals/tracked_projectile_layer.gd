@@ -96,6 +96,9 @@ func _place(entry: Dictionary, view, diameter: float) -> void:
 	entry.actor.position = Vector3(screen.x, entry.height, screen.y)
 	entry.actor.scale = Vector3.ONE * view.pixels(diameter)
 
+func _previous_position(unit: Dictionary) -> Vector2:
+	return unit.prev
+
 func _target_layer_for(_unit: Dictionary) -> String:
 	return _target_layer
 
@@ -105,7 +108,7 @@ func _aim(unit: Dictionary, game, pos: Vector2, alpha: float) -> float:
 	var ids := [unit.get("attack_target_id", 0) if firing else 0, unit.get("locked_target_id", 0), unit.get("engage_id", 0)]
 	for id in ids:
 		var goal: Vector2
-		if int(id) < 0 and firing and layer == "ground":
+		if int(id) < 0 and firing and layer in ["ground", "both"]:
 			goal = game.sim.base_pos(1 - int(unit.team))
 		else:
 			var target = game.sim.by_id.get(id)
@@ -113,7 +116,7 @@ func _aim(unit: Dictionary, game, pos: Vector2, alpha: float) -> float:
 				continue
 			if target.get("cloaked", false) and not game.sim.is_visible_to(0, target):
 				continue
-			if game.sim.catalog.get(target.kind, {}).get("layer", "ground") != layer:
+			if layer != "both" and game.sim.catalog.get(target.kind, {}).get("layer", "ground") != layer:
 				continue
 			goal = target.prev.lerp(target.pos, alpha)
 		if goal.distance_squared_to(pos) > 0.000001:
@@ -137,12 +140,13 @@ func sync(game, view, dt: float, _clock: float, alpha: float) -> void:
 			continue
 		if unit.get("cloaked", false) and not game.sim.is_visible_to(0, unit):
 			continue
-		var motion: Vector2 = unit.pos - unit.prev
+		var previous := _previous_position(unit)
+		var motion: Vector2 = unit.pos - previous
 		if motion.length_squared() > 0.000001:
 			_last_headings[unit.id] = motion.angle()
 		if retained.size() >= MAX_LIVE:
 			continue
-		var pos: Vector2 = unit.prev.lerp(unit.pos, alpha)
+		var pos := previous.lerp(unit.pos, alpha)
 		if not area.has_point(pos):
 			continue
 		if not entries.has(unit.id) and not _create(unit.id, unit, pos):
@@ -184,7 +188,7 @@ func sync(game, view, dt: float, _clock: float, alpha: float) -> void:
 			continue
 		# Base damage is settled directly by the projectile service, without an
 		# attack_hit event. The native step must actually reach the delivery time.
-		if _target_layer == "ground" and shot.target_id < 0 and not shot.hit and step_end >= float(shot.impact_time) - 0.000001:
+		if _target_layer in ["ground", "both"] and shot.target_id < 0 and not shot.hit and step_end >= float(shot.impact_time) - 0.000001:
 			shot.hit = true
 			shot.hit_pos = shot.native.get("goal", shot.goal)
 		if not shot.released and now >= shot.release_time:
