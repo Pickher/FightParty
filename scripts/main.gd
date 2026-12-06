@@ -459,6 +459,10 @@ func advance_tick() -> void:
 				continue
 			if medivac_visual.assault_vikings.event(event, aircraft_before, self, medivac_visual.clock):
 				continue
+			if medivac_visual.cyclones.event(event, aircraft_before, self, medivac_visual.clock):
+				continue
+			if medivac_visual.banshees.event(event, aircraft_before, self, medivac_visual.clock):
+				continue
 			if medivac_visual.liberators.event(event, aircraft_before, self, medivac_visual.clock):
 				continue
 			if medivac_visual.vikings.event(event, aircraft_before, self, medivac_visual.clock):

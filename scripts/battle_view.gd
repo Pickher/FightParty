@@ -2,6 +2,7 @@ extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
 const DryBasinGround = preload("res://scripts/visuals/dry_basin_ground.gd")
+const CycloneBansheeSprites = preload("res://scripts/visuals/cyclone_banshee_sprites.gd")
 const LiberatorLayer = preload("res://scripts/visuals/liberator_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
@@ -128,6 +129,9 @@ func _draw() -> void:
 	for projectile in sim.projectiles:
 		if not view.grow(1.0).has_point(projectile.pos):continue
 		if game.medivac_visual != null and game.medivac_visual.battlecruisers.owns_projectile(projectile):continue
+		if game.medivac_visual != null and projectile.kind in ["cyclone", "banshee"]:
+			var fleet = game.medivac_visual.cyclones if projectile.kind == "cyclone" else game.medivac_visual.banshees
+			if not fleet.show_native_projectile(projectile, game):continue
 		if projectile.kind == "liberator" and not liberators.show_native_projectile(projectile, game):continue
 		if projectile.kind == "viking" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.vikings.owns_projectile(projectile):continue
 		if projectile.kind == "marauder" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.marauders.owns_projectile(projectile):continue
@@ -222,6 +226,16 @@ func _draw() -> void:
 			elif game.medivac_visual != null and game.medivac_visual.has_model(int(unit.id)):
 				# Shared 3D layer is composited below, before all tactical overlays.
 				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,20,Color(color,0.8),1)
+			elif unit.kind in ["cyclone", "banshee"]:
+				var diameter := maxf(dimensions.x, dimensions.y)
+				draw_arc(p, diameter*0.55, 0, TAU, 20, Color(color,0.8), 1)
+				if game.medivac_visual != null:
+					var fleet = game.medivac_visual.cyclones if unit.kind == "cyclone" else game.medivac_visual.banshees
+					fleet.draw_fallback(self, p, diameter, unit, game, alpha)
+				else:
+					var motion: Vector2 = unit.pos - unit.prev
+					var heading := motion.angle() if not motion.is_zero_approx() else (0.0 if unit.team == 0 else PI)
+					CycloneBansheeSprites.draw_unit(self, unit.kind, p, diameter, heading, heading, 0.0, INF, 0, tint.a)
 			elif unit.kind == "interceptor":
 				UnitArt.draw_interceptor(self,p,tint,dimensions,unit.get("strafe_heading",Vector2.RIGHT if int(unit.team)==0 else Vector2.LEFT))
 			elif unit.kind == "liberator":
@@ -244,6 +258,8 @@ func _draw() -> void:
 		game.medivac_visual.marauders.draw_ordnance(self, self, game, game.medivac_visual.marauders.render_time(sim, alpha))
 		game.medivac_visual.tanks.draw_ordnance(self, self, game, game.medivac_visual.clock)
 		game.medivac_visual.assault_vikings.draw_ordnance(self, self, game, game.medivac_visual.assault_vikings.render_time(sim, alpha))
+		game.medivac_visual.cyclones.draw_ordnance(self, self, game, game.medivac_visual.cyclones.render_time(sim, alpha))
+		game.medivac_visual.banshees.draw_ordnance(self, self, game, game.medivac_visual.banshees.render_time(sim, alpha))
 		liberators.draw_ordnance(self, self, game, liberators.render_time(sim, alpha))
 		game.medivac_visual.vikings.draw_ordnance(self, self, game, game.medivac_visual.vikings.render_time(sim, alpha))
 		game.medivac_visual.draw_healing(self,self)
@@ -304,6 +320,9 @@ func _draw() -> void:
 			var tick := liberators.render_time(sim, alpha) * float(sim.rules.tick_rate)
 			var fold := liberators.deployment_progress(unit, sim, tick)
 			clearance = maxf(dimensions.x, dimensions.y) * liberators.hud_clearance(fold)
+		elif unit.kind == "cyclone":
+			# An oblique track corner extends beyond half the square footprint.
+			clearance = maxf(dimensions.x, dimensions.y) * 0.59
 		elif game.medivac_visual != null and unit.kind in ["sentry", "disruptor"]:
 			clearance = game.medivac_visual.protoss.bar_clearance(unit.id, dimensions)
 		var bar_origin := p + Vector2(-dimensions.x * 0.5, -clearance)
