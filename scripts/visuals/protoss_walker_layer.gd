@@ -12,8 +12,59 @@ const BLADE_BAR_SETTLE := 1.10
 class Blades:
 	const IMPACT_DURATION := Vanguard.SLASH_DURATION
 
+# A sequence can cross a real contact during the renderer's current tick.
+# Each window covers a single arm and keeps the exact sub-tick release time.
+class BladeWindow:
+	var id: int
+	var start: float
+	var end: float
+	var contact: float
+	var pos: Vector2
+	var travel: Vector2
+	var offset: Vector2
+	var relative_travel: Vector2
+	var reach: float
+	var closing: float
+	var confirmed: bool
+	var approaching: bool
+	var diameter: float
+	var pose := {"strike":0, "offset":Vector2.ZERO, "seconds":0.0}
+
+	func sample(now: float, alpha: float, area: Rect2, result: Dictionary) -> void:
+		if now < start or now >= end or not area.has_point(pos + alpha * travel):
+			return
+		var seconds := contact - now
+		if seconds < 0 or seconds > Vanguard.PREP_DURATION:
+			return
+		if relative_travel != Vector2.ZERO:
+			var direction := offset + alpha * relative_travel
+			var gap := direction.length() - reach
+			if gap > 0.0001:
+				if not approaching:
+					return
+				var approach := gap / closing
+				if approach > Vanguard.PREP_DURATION or (confirmed and approach > seconds + 0.0001):
+					return
+				seconds = maxf(seconds, approach)
+			elif gap - closing * seconds > 0.0001:
+				return
+			pose.offset = direction / diameter
+		pose.seconds = seconds
+		result[id] = pose
+
 var _melee: bool
 var _strikes: Dictionary = {}
+var _preparations: Dictionary = {}
+var _blade_count := 0
+var _blade_windows: Array[BladeWindow] = []
+var _blade_tick := -1
+var _blade_area: Rect2
+var _blade_hidden := false
+var _blade_sample_area: Rect2
+var _blade_sampled := -INF
+var _blade_alpha := -1.0
+var _charge_targets: Dictionary = {}
+var _charge_tick := -1
 var _flat_ports: Dictionary = {}
 var _blinks: Dictionary = {}
 var _flat_wrecks: Dictionary = {}
@@ -36,6 +87,11 @@ func load_model() -> void:
 func reset() -> void:
 	super()
 	_strikes.clear()
+	_preparations.clear()
+	_blade_windows.clear()
+	_blade_tick = -1
+	_charge_targets.clear()
+	_charge_tick = -1
 	_blinks.clear()
 	_flat_wrecks.clear()
 	_steps.clear()
@@ -86,6 +142,11 @@ func _record_blink(data: Dictionary, before: Dictionary, game) -> bool:
 
 func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 	var type: String = data.type
+	if _melee:
+		# A batch can reveal, move or remove either the attacker or its target.
+		# Build once after the batch, even if the render tick did not change.
+		_blade_tick = -1
+		_charge_tick = -1
 	if type == "mobility" and not _melee and data.get("kind") == _kind:
 		return _record_blink(data, before, game)
 	if type in ["death", "expired"]:
@@ -101,31 +162,201 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		next_sides.erase(id)
 		_steps.erase(id)
 		_strikes.erase(id)
+		_preparations.erase(id)
 		return owned
 	if type == "attack" and data.get("kind") == _kind and model == null and _weapons.has(data.get("mode")):
 		var shooter: Dictionary = game.sim.by_id.get(data.source_id, before.get(data.source_id, {}))
 		if not shooter.is_empty() and not game._hidden_team(int(data.team)) and (not shooter.get("cloaked", false) or game.sim.is_visible_to(0, shooter)):
 			var sides: Dictionary = next_sides.get_or_add(data.source_id, {})
 			var side := int(sides.get(data.mode, 0))
-			if _note_strike(data, side):
+			if _note_strike(data, side, shooter):
 				sides[data.mode] = 1 - side
 			return _melee # Other native rounds remain visible if loading the Stalker rig failed.
 	return super(data, before, game, clock)
 
-func _note_strike(data: Dictionary, side: int) -> bool:
+func _note_strike(data: Dictionary, side: int, source: Dictionary) -> bool:
 	var events: Array = _strikes.get_or_add(int(data.source_id), [])
 	for shot: Dictionary in events:
 		if shot.time == data.time and shot.strike == data.strike:
 			return false
 	if events.size() >= 2:
 		events.pop_front()
-	events.append({"time":float(data.time), "strike":int(data.strike), "side":side, "heading":Vector2(data.from).direction_to(data.to).angle()})
+	events.append({"time":float(data.time), "strike":int(data.strike), "side":side,
+		"target_id":int(data.get("target_id", source.get("attack_target_id", 0))), "serial":int(source.get("attack_serial", -1)), "heading":Vector2(data.from).direction_to(data.to).angle()})
 	return true
+
+# The first blade has zero native windup. A real pursuit or expiring cooldown
+# can raise the guard. Only the contact event below may release a blade.
+func _sample_preparations(game, now: float, alpha: float) -> void:
+	var sim = game.sim
+	if sim.get("finished") == true or not sim.catalog.has(_kind):
+		_preparations.clear()
+		_blade_tick = -1
+		return
+	var diameter := _diameter(sim)
+	var area: Rect2 = game._camera_rect().grow(diameter * 2.0)
+	var hidden: bool = game._hidden_team(1)
+	if _blade_tick != int(sim.tick) or hidden != _blade_hidden or not _blade_area.encloses(area):
+		_blade_tick = sim.tick
+		_blade_hidden = hidden
+		_blade_area = area.grow(diameter * 2.0)
+		_blade_sampled = -INF
+		_index_preparations(game, diameter)
+	if now == _blade_sampled and alpha == _blade_alpha and area == _blade_sample_area:
+		return
+	_blade_sampled = now
+	_blade_alpha = alpha
+	_blade_sample_area = area
+	_preparations.clear()
+	for window in _blade_windows:
+		window.sample(now, alpha, area, _preparations)
+
+func _index_preparations(game, diameter: float) -> void:
+	_blade_count = 0
+	var targets: Array[Dictionary] = [{}, {}]
+	var sim = game.sim
+	var mode: Dictionary = sim.catalog[_kind].attack_modes[0]
+	var rate := float(sim.rules.tick_rate)
+	var tick_end := float(sim.tick) / rate
+	var tick_start := float(sim.tick - 1) / rate
+	var reach := float(mode.range) + float(sim.catalog[_kind].collision_radius)
+	var sequences := {}
+	var active_sequences = sim.get("attack_sequences")
+	for seq: Dictionary in active_sequences if active_sequences != null else []:
+		if seq.next_strike == 1 and seq.count > 1 and seq.weapon.get("id") == mode.id:
+			sequences[seq.source_id] = seq
+	for unit: Dictionary in sim.units:
+		if unit.kind != _kind or unit.hp <= 0 or game._hidden_team(int(unit.team)):
+			continue
+		if not _blade_area.has_point(unit.prev) and not _blade_area.has_point(unit.pos) and not _blade_area.intersects(Rect2(unit.prev, Vector2.ZERO).expand(unit.pos), true):
+			continue
+		var speed := float(unit.get("attack_rate", 1.0))
+		if speed <= 0 or _concealed(unit, game, 0):
+			continue
+		var start := tick_start
+		var first_serial := -1
+		for strike: Dictionary in _strikes.get(unit.id, []):
+			if strike.time > start:
+				_add_blade_window(game, unit, strike.target_id, strike.strike, start, strike.time,
+					strike.time, true, true, reach, rate, diameter, targets[unit.team])
+				start = strike.time
+			if strike.strike == 0:
+				first_serial = strike.serial
+		var seq: Dictionary = sequences.get(unit.id, {})
+		if not seq.is_empty() and first_serial == int(seq.serial) and first_serial == int(unit.get("attack_serial", -1)) and first_serial > int(unit.get("attack_cancelled_through", -1)):
+			var due := tick_end + (float(seq.weapon.strike_offsets[1]) + float(seq.weapon.windup) - float(seq.elapsed)) / speed
+			if due - tick_end <= Vanguard.PREP_DURATION and due >= start:
+				_add_blade_window(game, unit, seq.target_id, 1, start, INF, due, true, true, reach, rate, diameter, targets[unit.team])
+			continue
+		var cooldown := float(unit.get("cooldown", 0.0))
+		if unit.get("attack_phase", "idle") in ["firing", "backswing"]:
+			cooldown = float(unit.get("attack_phase_left", 0.0)) + float(unit.get("attack_interval", mode.interval))
+		if cooldown / speed > Vanguard.PREP_DURATION:
+			continue
+		var target_id := int(unit.get("locked_target_id", 0))
+		if target_id == 0:
+			target_id = int(unit.get("engage_id", 0))
+		if target_id == 0:
+			target_id = mini(0, int(unit.get("attack_target_id", 0)))
+		if target_id == 0 and int(unit.get("charge_until_tick", 0)) >= int(sim.tick) and int(unit.get("charge_until_tick", 0)) > 0:
+			target_id = _charge_target_id(game, unit, mode)
+		if target_id != 0:
+			_add_blade_window(game, unit, target_id, 0, start, INF, tick_end + cooldown / speed,
+				false, cooldown > 0.0, reach, rate, diameter, targets[unit.team])
+	_blade_windows.resize(_blade_count)
+
+func _add_blade_window(game, unit: Dictionary, target_id: int, side: int, start: float, end: float,
+		contact: float, confirmed: bool, may_hold: bool, blade_reach: float, rate: float, diameter: float,
+		targets: Dictionary) -> void:
+	if not targets.has(target_id):
+		targets[target_id] = _preparation_target(game, unit, target_id)
+	var target: Dictionary = targets[target_id]
+	if target.is_empty():
+		return
+	var offset: Vector2 = target.prev - unit.prev
+	var final_offset: Vector2 = target.pos - unit.pos
+	var reach := blade_reach + float(target.radius)
+	var closing := (offset.length() - final_offset.length()) * rate
+	# An idle, stationary pair with no pending hit or cooldown never raises
+	# a blade. Cull it once instead of testing both units every display frame.
+	if (not may_hold and closing <= 0.001) or (offset == final_offset and offset.length() - reach > 0.0001):
+		return
+	if _blade_count == _blade_windows.size():
+		_blade_windows.append(BladeWindow.new())
+	var window := _blade_windows[_blade_count]
+	_blade_count += 1
+	window.id = unit.id
+	window.start = start
+	window.end = end
+	window.contact = contact
+	window.pos = unit.prev
+	window.travel = Vector2(unit.pos) - window.pos
+	window.offset = offset
+	window.relative_travel = final_offset - offset
+	window.reach = reach
+	window.closing = closing
+	window.approaching = closing > 0.001 and not game.sim.teleports.has(unit.id) and not game.sim.teleports.has(target_id)
+	window.confirmed = confirmed
+	window.diameter = diameter
+	window.pose.strike = side
+	window.pose.offset = offset / diameter
+
+# A charge started immediately after deployment may have no engagement ID
+# yet. The native charge moves straight toward its target. Only a unique,
+# visible opponent on that line can supply a guard pose.
+func _charge_target_id(game, unit: Dictionary, mode: Dictionary) -> int:
+	var sim = game.sim
+	var motion: Vector2 = unit.pos - unit.prev
+	if motion.is_zero_approx() or sim.teleports.has(unit.id) or not sim is Object or not sim.has_method("visible_enemies_near"):
+		return 0
+	if _charge_tick != int(sim.tick):
+		_charge_targets.clear()
+		_charge_tick = int(sim.tick)
+	if _charge_targets.has(unit.id):
+		return int(_charge_targets[unit.id])
+	var reach := float(mode.range) + float(sim.catalog[_kind].collision_radius)
+	var stride := motion.length() * float(sim.rules.tick_rate) * Vanguard.PREP_DURATION
+	var candidates: Array = sim.visible_enemies_near(unit.pos, reach + float(sim.max_body_radius) + stride, int(unit.team))
+	var found := 0
+	for candidate: Dictionary in candidates:
+		var direction: Vector2 = candidate.prev - unit.prev
+		if motion.normalized().dot(direction.normalized()) < 0.995:
+			continue
+		var target := _preparation_target(game, unit, int(candidate.id))
+		if target.is_empty() or Vector2(unit.pos).distance_to(target.pos) > reach + float(target.radius) + stride:
+			continue
+		if found != 0:
+			found = 0
+			break
+		found = int(candidate.id)
+	_charge_targets[unit.id] = found
+	return found
+
+func _concealed(unit: Dictionary, game, observer: int) -> bool:
+	var cloaked: bool = unit.get("cloaked", false) or int(unit.get("cloak_field_until_tick", 0)) > int(game.sim.tick)
+	return cloaked and not game.sim.is_visible_to(observer, unit)
+
+func _preparation_target(game, unit: Dictionary, id: int) -> Dictionary:
+	if id == 0 or game._hidden_team(1 - int(unit.team)):
+		return {}
+	if id < 0:
+		var base: Vector2 = game.sim.base_pos(1 - int(unit.team))
+		return {"pos":base, "prev":base, "radius":float(game.sim.rules.layout.base_radius)}
+	var target: Dictionary = game.sim.by_id.get(id, {})
+	if target.is_empty() or target.team == unit.team or target.hp <= 0:
+		return {}
+	var stats: Dictionary = game.sim.catalog[target.kind]
+	if not stats.get("targetable_layers", [stats.get("layer", "ground")]).has("ground"):
+		return {}
+	if _concealed(target, game, int(unit.team)) or _concealed(target, game, 0):
+		return {}
+	return {"pos":target.pos, "prev":target.prev, "radius":float(stats.collision_radius)}
 
 # Keep the bars clear of a raised blade through consecutive cuts. The same
 # contact clock drives the 3D actor, the atlas and this offset while paused.
 func blade_bar_clearance(id: int, now: float) -> float:
-	var lift := 0.0
+	var pose: Dictionary = _preparations.get(id, {})
+	var lift := 0.0 if pose.is_empty() else 0.65 * smoothstep(0.0, 1.0, 1.0 - float(pose.seconds) / Vanguard.PREP_DURATION)
 	for strike: Dictionary in _strikes.get(id, []):
 		var age := now - float(strike.time)
 		if age < 0.0:
@@ -157,7 +388,7 @@ func _flat_socket(direction: int, side: int) -> Transform2D:
 
 func _register(key: Array, data: Dictionary, source: Dictionary, side: int, origin: Vector2, direction: Vector2, sim) -> void:
 	super(key, data, source, int(data.strike) if _melee else side, origin, direction, sim)
-	_note_strike(data, side)
+	_note_strike(data, side, source)
 	if not _melee and not has_model(int(key[0])):
 		var bin := posmod(roundi(direction.angle() * Sprites.DIRECTIONS / TAU), Sprites.DIRECTIONS)
 		var socket := _flat_socket(bin, side)
@@ -180,6 +411,11 @@ func _create(id: int, source: Dictionary, pos: Vector2) -> bool:
 func _sample_form(entry: Dictionary, unit: Dictionary, sim, now: float) -> void:
 	if _melee:
 		entry.actor.set_charging(float(unit.get("charge_until_tick", 0)) > now * float(sim.rules.tick_rate))
+		var pose: Dictionary = _preparations.get(unit.id, {})
+		if pose.is_empty():
+			entry.actor.set_attack_preparation(-1, Vector2.ZERO, 0.0)
+		else:
+			entry.actor.set_attack_preparation(pose.strike, pose.offset, pose.seconds)
 	elif _blinks.has(unit.id):
 		var start: float = _blinks[unit.id].start
 		var age := now - start
@@ -213,6 +449,8 @@ func _previous_position(unit: Dictionary) -> Vector2:
 
 func sync(game, view, dt: float, clock: float, alpha: float) -> void:
 	_tick = game.sim.tick
+	if _melee:
+		_sample_preparations(game, render_time(game.sim, alpha), alpha)
 	super(game, view, dt, clock, alpha)
 	var now := render_time(game.sim, alpha)
 	if model == null:
@@ -227,8 +465,14 @@ func sync(game, view, dt: float, clock: float, alpha: float) -> void:
 			_flat_wrecks.erase(id)
 	var remember_strikes := BLADE_BAR_SETTLE if _melee else 0.6
 	for id in _strikes.keys():
-		if now - float(_strikes[id].back().time) > remember_strikes:
-			_strikes.erase(id)
+		var last: Dictionary = _strikes[id].back()
+		if now - float(last.time) <= remember_strikes:
+			continue
+		if _melee and last.strike == 0:
+			var source: Dictionary = game.sim.by_id.get(id, {})
+			if source.get("attack_phase") == "firing" and source.get("attack_serial") == last.serial and last.serial > int(source.get("attack_cancelled_through", -1)):
+				continue
+		_strikes.erase(id)
 
 func draw_effects(canvas: CanvasItem, view, game, now: float) -> void:
 	if not _melee:
@@ -271,21 +515,42 @@ func draw_fallback(canvas: CanvasItem, center: Vector2, radius: float, opacity: 
 	step.pos = pos
 	step.heading = heading
 	step.sample = now
-	var strikes: Array = _strikes.get(unit.id, [])
+	if _melee:
+		var blade := _blade_frame(unit.id, now)
+		if not blade.is_empty():
+			action = blade.action
+			phase = blade.phase
+			heading = blade.heading
+	elif not has_blink:
+		var strikes: Array = _strikes.get(unit.id, [])
+		for i in range(strikes.size() - 1, -1, -1):
+			var shot: Dictionary = strikes[i]
+			var age := now - float(shot.time)
+			if age >= 0.0 and age < Stalker.SHOT_DURATION:
+				action = &"attack_alt" if shot.side == 1 else &"attack"
+				phase = age / Stalker.SHOT_DURATION
+				heading = shot.heading
+				break
+	UnitArt.draw_protoss_walker(canvas, center, radius, opacity, _kind, heading, action, phase)
+
+func _blade_frame(id: int, now: float) -> Dictionary:
+	var pose: Dictionary = _preparations.get(id, {})
+	var strikes: Array = _strikes.get(id, [])
 	for i in range(strikes.size() - 1, -1, -1):
 		var shot: Dictionary = strikes[i]
 		var age := now - float(shot.time)
-		var duration: float = Vanguard.SLASH_DURATION if _melee else Stalker.SHOT_DURATION
-		if age < 0 or age >= duration or has_blink:
+		if age < 0.0:
 			continue
-		action = &"attack_alt" if not _melee and shot.side == 1 else &"attack"
-		phase = age / duration
-		if _melee:
+		if shot.strike == 0 and pose.get("strike", -1) == 1:
+			# Compress or stretch the first half of the combination to the
+			# actual time between contacts, including modified attack rates.
+			var fraction := age / maxf(0.0001, age + float(pose.seconds))
+			return {"action":&"attack", "phase":minf(0.4999, 0.5 * fraction), "heading":shot.heading}
+		if age < Vanguard.SLASH_DURATION:
+			var phase := age / Vanguard.SLASH_DURATION
 			if shot.strike == 0:
-				var offsets: Array = game.sim.catalog.vanguard.attack_modes[0].strike_offsets
-				phase = minf(0.4999, 0.5 * age / float(offsets[1]))
-			else:
-				phase = 0.5 + 0.5 * phase
-		heading = shot.heading
-		break
-	UnitArt.draw_protoss_walker(canvas, center, radius, opacity, _kind, heading, action, phase)
+				return {"action":&"attack_single", "phase":phase, "heading":shot.heading}
+			return {"action":&"attack", "phase":0.5 + 0.5 * phase, "heading":shot.heading}
+	if pose.get("strike", -1) == 0:
+		return {"action":&"prepare", "phase":1.0 - float(pose.seconds) / Vanguard.PREP_DURATION, "heading":Vector2(pose.offset).angle()}
+	return {}

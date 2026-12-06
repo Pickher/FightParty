@@ -1,6 +1,7 @@
 extends SceneTree
 ## Bake the exact live poses for units beyond the 3D actor cap.
 ## godot --rendering-method gl_compatibility --script res://tools/art/bake_protoss_walkers.gd
+## Append -- vanguard or -- stalker to rebuild just one sheet.
 const Sprites = preload("res://scripts/visuals/protoss_walker_sprites.gd")
 const Bounds = preload("res://scripts/visuals/rig_bounds.gd")
 const Vanguard = preload("res://scripts/visuals/vanguard_actor.gd")
@@ -41,7 +42,14 @@ func _bake() -> void:
 	view.add_child(light)
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/units.json")).units
 	second_blade_time = catalog.vanguard.attack_modes[0].strike_offsets[1]
-	for kind in Sprites.PATHS:
+	var selected := OS.get_cmdline_user_args()
+	if selected.is_empty():
+		selected = PackedStringArray(Sprites.PATHS.keys())
+	for kind in selected:
+		if not Sprites.PATHS.has(kind):
+			push_error("Unknown walker: " + kind)
+			quit(1)
+			return
 		if not await _bake_unit(kind):
 			quit(1)
 			return
@@ -50,11 +58,14 @@ func _bake() -> void:
 func _bake_unit(kind: String) -> bool:
 	var rig := load("res://assets/models/%s/%s_rig.glb" % [kind, kind]) as PackedScene
 	var bounds := Bounds.from_scene(rig)
-	var rows := ceili(float(Sprites.heading_cells(kind) * Sprites.DIRECTIONS) / Sprites.COLUMNS)
-	var atlas := Image.create_empty(Sprites.CELL * Sprites.COLUMNS, Sprites.CELL * rows, false, Image.FORMAT_RGBA8)
+	var columns := Sprites.columns(kind)
+	var rows := ceili(float(Sprites.heading_cells(kind) * Sprites.DIRECTIONS) / columns)
+	var atlas := Image.create_empty(Sprites.CELL * columns, Sprites.CELL * rows, false, Image.FORMAT_RGBA8)
 	var actions := Sprites.CLIPS.keys()
-	if kind == "stalker":
-		actions.append(&"attack_alt")
+	actions.append(&"attack_alt")
+	if kind == "vanguard":
+		actions.append(&"prepare")
+		actions.append(&"attack_single")
 	for direction in Sprites.DIRECTIONS:
 		var heading := TAU * direction / Sprites.DIRECTIONS
 		for action in actions:
@@ -78,6 +89,17 @@ func _run(actor, from: float, until: float, speed: float, heading: float) -> voi
 		actor.advance(dt, heading, speed * dt, heading)
 		t += dt
 
+# Pose the approaching arm in exactly the same clock as the contact event.
+# The leading cut recovers while the other arm is winding up.
+func _prepare_blade(actor, strike: int, aim: Vector2, contact: float,
+		from: float, until: float, heading: float) -> void:
+	var t := from
+	while until - t > 0.000001:
+		var dt := minf(STEP, until - t)
+		t += dt
+		actor.set_attack_preparation(strike, aim, contact - t)
+		actor.advance(dt, heading, 0.0, heading)
+
 func _record(atlas: Image, actor, kind: String, direction: int, heading: float, action: StringName) -> bool:
 	var vanguard := kind == "vanguard"
 	var clip := Sprites.clip_range(action)
@@ -93,12 +115,21 @@ func _record(atlas: Image, actor, kind: String, direction: int, heading: float, 
 		duration = 0.43 if action == &"skill" else 0.62
 		speed = stride / duration
 		_run(actor, 0, duration * 2, speed, heading)
-	elif action in [&"attack", &"attack_alt"]:
+	elif vanguard and action == &"prepare":
+		duration = Vanguard.PREP_DURATION
+		actor.set_attack_preparation(0, aim, duration)
+	elif action in [&"attack", &"attack_alt", &"attack_single"]:
 		if vanguard:
+			_prepare_blade(actor, 0, aim, 0.0, -Vanguard.PREP_DURATION, 0.0, heading)
 			actor.fire_at(0, aim)
+			duration = Vanguard.SLASH_DURATION if action == &"attack_single" else second_blade_time
+			if action == &"attack_alt":
+				_prepare_blade(actor, 1, aim, second_blade_time, 0.0, second_blade_time, heading)
+				actor.fire_at(1, aim)
+				duration = Vanguard.SLASH_DURATION
 		else:
 			actor.fire_at("particle_disruptor", aim, 0.0, int(action == &"attack_alt"))
-		duration = Stalker.SHOT_DURATION
+			duration = Stalker.SHOT_DURATION
 	elif action == &"skill":
 		actor.blink()
 		duration = Stalker.BLINK_TIME
@@ -109,19 +140,12 @@ func _record(atlas: Image, actor, kind: String, direction: int, heading: float, 
 	var t := 0.0
 	for i in clip.y:
 		var next := duration * float(i) / clip.y
-		if vanguard and action == &"attack":
-			# The host maps each native hit into half the clip. The second
-			# blade starts at its actual release time, independently of FPS.
-			var half := clip.y >> 1
-			if i < half:
-				next = second_blade_time * float(i) / half
-			else:
-				next = second_blade_time + Vanguard.SLASH_DURATION * float(i - half) / half
-			if i == half:
-				_run(actor, t, next, speed, heading)
-				t = next
-				actor.fire_at(1, aim)
-		_run(actor, t, next, speed, heading)
+		if vanguard and action == &"prepare":
+			_prepare_blade(actor, 0, aim, duration, t, next, heading)
+		elif vanguard and action == &"attack":
+			_prepare_blade(actor, 1, aim, second_blade_time, t, next, heading)
+		else:
+			_run(actor, t, next, speed, heading)
 		t = next
 		view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw

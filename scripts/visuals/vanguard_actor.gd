@@ -5,8 +5,40 @@ const Stride = preload("res://scripts/visuals/viking_stride.gd")
 const Dissolve = preload("res://scripts/visuals/vanguard_phase.gdshader")
 const STRIDE := 0.88
 const CHARGE_STRIDE := 1.10
+const PREP_DURATION := 0.24
 const SLASH_DURATION := 0.38
 const WRECK_DURATION := 0.95
+
+# Paired forearm cuts. Forward is +X, the right shoulder is +Z. Each row
+# has the body's turn / forward weight / sideways weight, then shoulder-to-
+# elbow, elbow-to-wrist and edge directions in chest space for both arms.
+const CUT_TIMES := [0.00, 0.06, 0.105, 0.16, 0.25, 0.32, 0.39, 0.45, 0.51, 0.60, 0.70, 0.86]
+const CUT_POSES := [
+	[Vector3(-0.24, 0.00, 0.00), Vector3(-0.36,-0.84,0.40), Vector3(0.52,-0.48,0.68), Vector3(0.69,-0.42,0.54),
+		Vector3(0.06,-0.88,-0.48), Vector3(0.91,-0.38,-0.17), Vector3(0.94,-0.32,-0.12)],
+	[Vector3(-0.62,-0.055,0.018), Vector3(-0.77,-0.40,0.49), Vector3(0.42,-0.10,0.90), Vector3(0.49,-0.15,0.86),
+		Vector3(-0.14,-0.83,-0.54), Vector3(0.90,-0.26,-0.36), Vector3(0.96,-0.27,-0.10)],
+	[Vector3(-0.28,-0.034,0.012), Vector3(-0.33,-0.66,0.68), Vector3(0.83,0.00,0.56), Vector3(0.93,-0.03,0.36),
+		Vector3(-0.38,-0.75,-0.54), Vector3(0.78,-0.44,-0.45), Vector3(0.88,-0.44,-0.18)],
+	[Vector3(0.36,0.085,-0.014), Vector3(0.56,-0.59,0.58), Vector3(0.98,-0.04,-0.19), Vector3(0.93,-0.15,-0.34),
+		Vector3(-0.63,-0.50,-0.60), Vector3(0.58,-0.43,-0.69), Vector3(0.68,-0.50,-0.52)],
+	[Vector3(0.72,0.139,-0.025), Vector3(0.73,-0.54,0.40), Vector3(0.94,-0.13,-0.32), Vector3(0.80,-0.14,-0.58),
+		Vector3(-0.79,-0.30,-0.53), Vector3(0.22,0.11,-0.97), Vector3(0.32,-0.05,-0.95)],
+	[Vector3(0.71,0.142,-0.020), Vector3(0.57,-0.74,0.35), Vector3(0.93,-0.07,-0.37), Vector3(0.82,-0.04,-0.57),
+		Vector3(-0.78,-0.33,-0.53), Vector3(0.25,0.47,-0.85), Vector3(0.38,0.41,-0.83)],
+	[Vector3(0.42,0.144,-0.012), Vector3(0.21,-0.93,0.29), Vector3(0.99,0.00,-0.15), Vector3(0.94,0.04,-0.34),
+		Vector3(-0.50,-0.48,-0.72), Vector3(0.67,0.40,-0.62), Vector3(0.73,0.28,-0.63)],
+	[Vector3(-0.18,0.145,0.000), Vector3(-0.11,-0.91,0.39), Vector3(0.92,-0.10,0.38), Vector3(0.98,-0.06,0.19),
+		Vector3(0.20,-0.47,-0.86), Vector3(0.94,0.03,-0.33), Vector3(0.98,-0.06,-0.20)],
+	[Vector3(-0.61,0.145,0.016), Vector3(-0.29,-0.85,0.44), Vector3(0.88,-0.16,0.46), Vector3(0.95,-0.14,0.29),
+		Vector3(0.66,-0.49,-0.57), Vector3(0.97,-0.23,0.10), Vector3(0.93,-0.29,0.24)],
+	[Vector3(-0.73,0.139,0.024), Vector3(-0.48,-0.76,0.43), Vector3(0.74,-0.23,0.64), Vector3(0.82,-0.27,0.51),
+		Vector3(0.75,-0.56,-0.33), Vector3(0.90,-0.22,0.39), Vector3(0.78,-0.27,0.57)],
+	[Vector3(-0.64,0.094,0.019), Vector3(-0.49,-0.77,0.40), Vector3(0.69,-0.33,0.64), Vector3(0.82,-0.37,0.43),
+		Vector3(0.66,-0.66,-0.36), Vector3(0.93,-0.19,0.32), Vector3(0.82,-0.22,0.53)],
+	[Vector3(-0.39,0.010,0.006), Vector3(-0.41,-0.81,0.42), Vector3(0.63,-0.39,0.67), Vector3(0.75,-0.34,0.57),
+		Vector3(0.26,-0.86,-0.44), Vector3(0.99,-0.07,0.16), Vector3(0.90,-0.13,0.41)]
+]
 
 var heading := 0.0
 var death_age := -1.0
@@ -27,6 +59,17 @@ var _charge := 0.0
 var _clock := 0.0
 var _contact_angle := 0.0
 var _ages := PackedFloat32Array([1.0, 1.0])
+var _preparing := -1
+var _preparation_age := -PREP_DURATION
+var _preparation_weight := 0.0
+var _preparation_time := 0.0
+var _cancel_preparation := false
+var _cancel_time := 0.0
+var _handoff_age := 1.0
+var _handoff_duration := 0.07
+var _handoff: Dictionary = {}
+var _edge_samples: Array = [[], []]
+var _edge_time := 0.0
 var _trail := ImmediateMesh.new()
 var _trail_instance := MeshInstance3D.new()
 static var _light: StandardMaterial3D
@@ -78,6 +121,35 @@ func setup(model: PackedScene, bounds: AABB, initial_heading: float) -> bool:
 func set_charging(active: bool) -> void:
 	_charge_target = active
 
+# An approach or a queued second blade can raise a guard. Only fire_at can
+# carry that blade into the target. On cancellation it relaxes from its pose.
+func set_attack_preparation(strike: int, target_offset: Vector2, seconds_to_contact: float) -> void:
+	if death_age >= 0.0:
+		return
+	if strike < 0 or strike > 1 or not is_finite(seconds_to_contact) or seconds_to_contact > PREP_DURATION:
+		if not _cancel_preparation:
+			_cancel_time = _edge_time
+		_cancel_preparation = true
+		return
+	var age := -clampf(seconds_to_contact, 0.001, PREP_DURATION)
+	var angle := _contact_angle if target_offset.is_zero_approx() else target_offset.angle()
+	if strike == _preparing and not _cancel_preparation and is_equal_approx(age,_preparation_age) and is_equal_approx(angle,_contact_angle):
+		return
+	# A target can suddenly come into reach or change its closure speed.
+	# Enter a late telegraph from the visible pose as well as a late hit.
+	var late := strike != _preparing and seconds_to_contact < PREP_DURATION-0.05
+	var expected := _preparation_age+_edge_time-_preparation_time
+	var rescheduled := strike == _preparing and absf(age-expected) > 0.065
+	if late or rescheduled or (_cancel_preparation and strike == _preparing and _preparation_weight < 0.75):
+		_take_current_pose(clampf(seconds_to_contact,0.042,0.080))
+	_preparing = strike
+	_cancel_preparation = false
+	_preparation_age = age
+	_preparation_time = _edge_time
+	_preparation_weight = 1.0
+	_contact_angle = angle
+	_pose()
+
 func advance(delta: float, desired_heading: float, distance: float, aim_heading: float = NAN) -> void:
 	if delta <= 0.0:
 		return
@@ -87,13 +159,23 @@ func advance(delta: float, desired_heading: float, distance: float, aim_heading:
 		return
 	var before := heading
 	var desired := desired_heading
-	if minf(_ages[0], _ages[1]) < 0.22:
+	if minf(_ages[0], _ages[1]) < 0.22 or (_preparing >= 0 and not _cancel_preparation):
 		desired = _contact_angle
 	elif is_finite(aim_heading) and absf(distance) < 0.0001:
 		desired = aim_heading
 	heading = rotate_toward(heading, desired, delta*8.5)
+	_edge_time += delta
+	_handoff_age += delta
 	_clock = fmod(_clock+delta, 500.0)
 	_charge = move_toward(_charge, float(_charge_target), delta*7.0)
+	# During the last display frame the host may clear the plan, advance the
+	# actor, then deliver a confirmed contact. Hold the drawn pose through
+	# that frame; an actual cancellation can still only lower the blade.
+	var awaiting_contact := _preparation_age >= -0.07 and _edge_time-_cancel_time <= 0.045
+	if _cancel_preparation and _preparing >= 0 and not awaiting_contact:
+		_preparation_weight = move_toward(_preparation_weight, 0.0, delta*12.0)
+		if _preparation_weight == 0.0:
+			_preparing = -1
 	_stride.cycle_length = lerpf(STRIDE, CHARGE_STRIDE, _charge)
 	_stride.advance(delta, before, heading, distance, 1.0)
 	for i in 2:
@@ -107,8 +189,22 @@ func fire_at(strike: int, target_offset: Vector2, elapsed: float = 0.0) -> void:
 		_contact_angle = target_offset.angle()
 	else:
 		_contact_angle = heading
+	# When a target is already touching there may be no advance notice. Take
+	# up the cut from the pose on screen instead of teleporting the sword.
+	var guard_ready := _preparing == strike and _preparation_age >= -0.075 and _preparation_weight >= 0.8
+	if elapsed < 0.055 and not guard_ready:
+		_take_current_pose(0.070, maxf(elapsed,0.0))
+	if _preparing == strike:
+		_preparing = -1
+		_preparation_weight = 0.0
 	_ages[strike] = maxf(0.0, elapsed)
 	_pose()
+
+func _take_current_pose(duration: float, elapsed: float = 0.0) -> void:
+	_handoff_age = elapsed
+	_handoff_duration = duration
+	for key in ["Pelvis","Chest","Head","ShoulderP","ShoulderN","ElbowP","ElbowN","WristP","WristN"]:
+		_handoff[key] = _joints[key].transform
 
 func _pose() -> void:
 	_facing.rotation.y = -heading
@@ -119,42 +215,52 @@ func _pose() -> void:
 		_feet[i].basis = Basis.IDENTITY
 	_stride.pose(_joints.Pelvis, _hips, _knees, _feet, 1.0)
 	var gait := sin(_stride.phase*TAU)*_stride.weight
-	var first := _follow_through(_ages[0])
-	var second := _follow_through(_ages[1])
-	var attack := maxf(first, second)
-	var twist := first - second
-	if attack > 0.0:
-		_combat_step()
-	var aim := -clampf(angle_difference(heading,_contact_angle),-0.75,0.75)*attack
+	var first_age := _preparation_age if _preparing == 0 else _ages[0]
+	var second_age := _preparation_age if _preparing == 1 else _ages[1]
+	var first := _cut_weight(first_age) * (_preparation_weight if _preparing == 0 else 1.0)
+	var second := _cut_weight(second_age) * (_preparation_weight if _preparing == 1 else 1.0)
+	var weight := first + (1.0-first)*second
+	# The first cut can chamber the left arm but cannot release it. A valid
+	# second preparation or an actual second hit continues that same motion.
+	var time := clampf(0.156+1.15*first_age, 0.0, 0.38)
+	if second > 0.0:
+		var counter_time := clampf(0.478+1.15*second_age, 0.21, 0.86)
+		time = lerpf(time, counter_time, second/weight)
+	var frame := clampi(CUT_TIMES.bsearch(time)-1, 0, CUT_TIMES.size()-2)
+	var fraction := inverse_lerp(float(CUT_TIMES[frame]),float(CUT_TIMES[frame+1]),time)
+	var body := _cut_vector(frame,fraction,0)*weight
 	var breath := sin(_clock*2.6)*(1.0-_stride.weight)
-	_joints.Chest.basis = Basis(Vector3.UP, aim+0.53*twist-0.15*gait) * Basis(Vector3.BACK, -0.27*_charge-0.18*attack+0.018*breath) * Basis(Vector3.RIGHT,-0.08*twist)
-	_joints.Head.basis = Basis(Vector3.UP,-0.30*twist+0.09*gait) * Basis(Vector3.BACK,0.17*_charge+0.10*attack)
+	var aim := -clampf(angle_difference(heading,_contact_angle),-0.75,0.75)*weight
+	_joints.Chest.basis = Basis(Vector3.UP, aim+body.x-0.15*gait) * Basis(Vector3.BACK, -0.27*_charge-0.10*weight+0.018*breath)
+	_joints.Head.basis = Basis(Vector3.UP,-0.61*body.x+0.09*gait) * Basis(Vector3.BACK,0.17*_charge+0.06*weight)
 	for i in 2:
-		_arm_pose(i, _ages[i], gait)
-	_blade_light(gait)
+		_arm_pose(i, gait, frame, fraction, weight)
+	var stride_origin: Vector3 = _joints.Pelvis.position
+	_joints.Pelvis.position += Vector3(body.y, -0.035*weight, body.z)*_diameter
+	if not _handoff.is_empty():
+		if _handoff_age < _handoff_duration:
+			var takeup := smoothstep(0.0,_handoff_duration,_handoff_age)
+			for key in _handoff:
+				_joints[key].transform = _handoff[key].interpolate_with(_joints[key].transform,takeup)
+		else:
+			_handoff.clear()
+	if weight > 0.0:
+		# Both soles brace the lunge. Carry the weight into the next blade
+		# without stepping the feet forward and back on each individual hit.
+		for i in 2:
+			_plant_leg(i,stride_origin-_joints.Pelvis.position)
+	for i in 2:
+		if _guards[i] != null:
+			_guards[i].basis = Basis.IDENTITY.slerp(_joints["Shoulder"+("P" if i == 0 else "N")].basis,0.25)
+	_blade_light()
 
-# The first contact grazes the near side; the chest carries the edge through
-# the centre and rolls to a stop. The second cut unwinds in the other direction.
-func _follow_through(age: float) -> float:
-	return (0.28+0.72*smoothstep(0.0,0.085,age)) * (1.0-smoothstep(0.16,SLASH_DURATION,age))
+func _cut_weight(age: float) -> float:
+	return smoothstep(-PREP_DURATION,-0.133,age)*(1.0-smoothstep(0.158,SLASH_DURATION,age))
 
-func _combat_step() -> void:
-	var reach := PackedFloat32Array()
-	var lift := PackedFloat32Array()
-	for i in 2:
-		var age := _ages[i]
-		var step_out := smoothstep(0.0,0.105,age)
-		var step_back := smoothstep(0.17,0.28,age) if i == 0 else smoothstep(0.225,SLASH_DURATION,age)
-		reach.append(step_out*(1.0-step_back))
-		lift.append(sin(PI*step_out)+0.70*sin(PI*step_back))
-	# Shift weight over the leading boot. Moving the body and solving the
-	# legs separately leaves the supporting sole where it was planted.
-	var weight := maxf(reach[0],reach[1])
-	var shift := Vector3(0.105*weight,-0.048*weight,0.025*(reach[0]-reach[1]))*_diameter
-	_joints.Pelvis.position += shift
-	for i in 2:
-		var step := Vector3(0.18*reach[i],0.048*lift[i],0.0)*_diameter
-		_plant_leg(i, step-shift)
+func _cut_vector(frame: int, fraction: float, channel: int) -> Vector3:
+	var a: Vector3 = CUT_POSES[frame][channel]
+	var b: Vector3 = CUT_POSES[frame+1][channel]
+	return a.lerp(b,fraction)
 
 func _plant_leg(i: int, delta: Vector3) -> void:
 	if delta.length_squared() < 0.0000001:
@@ -181,63 +287,25 @@ func _plant_leg(i: int, delta: Vector3) -> void:
 	_knees[i].basis = thigh.inverse()*shin
 	_feet[i].basis = shin.inverse()*foot
 
-# Poses describe directions of the upper arm and forearm in chest space.
-# X is forward. The signed Z axis is outboard for the arm making this cut.
-# Mirroring only the lateral axis preserves the descending first cut and the
-# ascending second cut. The blades stay rigidly attached to their bracers.
-func _arm_pose(i: int, age: float, gait: float) -> void:
+func _arm_pose(i: int, gait: float, frame: int, fraction: float, weight: float) -> void:
 	var suffix := "P" if i == 0 else "N"
 	var side := 1.0 if i == 0 else -1.0
 	var walk := side*gait
 	var shoulder := Basis(Vector3.UP,side*0.06) * Basis(Vector3.RIGHT,-side*(0.10+0.07*_charge)) * Basis(Vector3.BACK,0.14+0.48*walk-0.48*_charge)
 	var elbow := Basis(Vector3.BACK,0.15+0.14*maxf(0.0,walk))
 	var wrist := Basis(Vector3.UP,side*0.08)
-	var load_upper := Vector3(-0.68,0.05,0.73) if i == 0 else Vector3(-0.76,-0.31,0.57)
-	var load_lower := Vector3(-0.46,0.85,0.26) if i == 0 else Vector3(-0.52,-0.33,0.79)
-	var upper := load_upper
-	var lower := load_lower
-	var stroke := 0.0
-	# While the leading hand clears the centre line the other elbow goes
-	# behind the ribs. An interrupted combo only draws this hand back to guard.
-	if i == 1:
-		stroke = smoothstep(0.025,0.19,_ages[0])*(1.0-smoothstep(0.23,SLASH_DURATION,_ages[0]))
-	if age < SLASH_DURATION:
-		var entry_upper := Vector3(0.12,0.34,0.93) if i == 0 else Vector3(0.21,-0.38,0.90)
-		var entry_lower := Vector3(0.81,0.41,0.46) if i == 0 else Vector3(0.81,-0.23,0.54)
-		var cut_upper := Vector3(0.91,0.14,0.39) if i == 0 else Vector3(0.87,0.23,0.44)
-		var cut_lower := Vector3(0.96,-0.15,-0.25) if i == 0 else Vector3(0.90,0.34,-0.27)
-		var finish_upper := Vector3(0.98,0.18,-0.12) if i == 0 else Vector3(0.91,0.40,-0.11)
-		var finish_lower := Vector3(0.80,-0.35,-0.49) if i == 0 else Vector3(0.65,0.57,-0.50)
-		if age < 0.0:
-			var approach := smoothstep(-0.10,0.0,age)
-			upper = upper.lerp(entry_upper,approach)
-			lower = lower.lerp(entry_lower,approach)
-		elif age < 0.056:
-			var extension := smoothstep(0.0,0.056,age)
-			upper = entry_upper.lerp(cut_upper,extension)
-			lower = entry_lower.lerp(cut_lower,extension)
-		else:
-			var carry := smoothstep(0.056,0.127,age)
-			upper = cut_upper.lerp(finish_upper,carry)
-			lower = cut_lower.lerp(finish_lower,carry)
-		# Arrest the edge in front of the opposing shoulder. Then draw the
-		# elbow back along the outside of the armour to make room for the
-		# returning blade; a direct blend to rest cuts through the waist.
-		var recoil := smoothstep(0.187,0.292,age)
-		upper = upper.normalized().slerp(Vector3(-0.68,-0.30,0.67).normalized(),recoil)
-		lower = lower.normalized().slerp(Vector3(-0.12,0.17,0.98).normalized(),recoil)
-		stroke = 1.0-smoothstep(0.27,SLASH_DURATION,age)
-	if stroke > 0.0:
-		upper.z *= side
-		lower.z *= side
-		var aimed_shoulder := Basis(Quaternion(_joints["Elbow"+suffix].position.normalized(),upper.normalized()))
-		var aimed_elbow := Basis(Quaternion(_joints["Wrist"+suffix].position.normalized(),(aimed_shoulder.inverse()*lower).normalized()))
-		shoulder = shoulder.slerp(aimed_shoulder,stroke)
-		elbow = elbow.slerp(aimed_elbow,stroke)
-		wrist = wrist.slerp(Basis.IDENTITY,stroke)
+	if weight > 0.0:
+		var channel := 1+3*i
+		var upper := _cut_vector(frame,fraction,channel).normalized()
+		var lower := _cut_vector(frame,fraction,channel+1).normalized()
+		var edge := _cut_vector(frame,fraction,channel+2).normalized()
+		var aimed_shoulder := Basis(Quaternion(_joints["Elbow"+suffix].position.normalized(),upper))
+		var aimed_elbow := Basis(Quaternion(_joints["Wrist"+suffix].position.normalized(),aimed_shoulder.inverse()*lower))
+		var aimed_wrist := Basis(Quaternion(_joints["BladeTip"+suffix].position.normalized(),(aimed_shoulder*aimed_elbow).inverse()*edge))
+		shoulder = shoulder.slerp(aimed_shoulder,weight)
+		elbow = elbow.slerp(aimed_elbow,weight)
+		wrist = wrist.slerp(aimed_wrist,weight)
 	_joints["Shoulder"+suffix].basis = shoulder
-	if _guards[i] != null:
-		_guards[i].basis = Basis.IDENTITY.slerp(shoulder,0.25)
 	_joints["Elbow"+suffix].basis = elbow
 	_joints["Wrist"+suffix].basis = wrist
 
@@ -251,30 +319,37 @@ func _begin_light() -> void:
 		_light.vertex_color_use_as_albedo = true
 	_trail.surface_begin(Mesh.PRIMITIVE_TRIANGLES,_light)
 
-func _blade_light(gait: float) -> void:
+func _blade_light() -> void:
 	_trail.clear_surfaces()
+	if _preparing < 0 and minf(_ages[0],_ages[1]) >= 0.17 and _charge <= 0.10:
+		_edge_samples[0].clear()
+		_edge_samples[1].clear()
+		return
 	var active := false
 	for i in 2:
 		var suffix := "P" if i == 0 else "N"
 		var age := _ages[i]
-		if age < 0.19:
+		var samples: Array = _edge_samples[i]
+		var tip := to_local(_joints["BladeTip"+suffix].global_position)
+		var grip := to_local(_joints["BladeBase"+suffix].global_position)
+		var inner := grip.lerp(tip,0.60)
+		if _preparing == i or age < 0.17:
+			while not samples.is_empty() and _edge_time-float(samples.front()[0]) > 0.067:
+				samples.pop_front()
+			if not samples.is_empty() and float(samples.back()[0]) == _edge_time:
+				samples.pop_back()
+			samples.append([_edge_time,inner,tip])
+		else:
+			samples.clear()
+		if age < 0.15 and samples.size() > 1:
 			if not active:
 				_begin_light()
 				active = true
-			var tip: Node3D = _joints["BladeTip"+suffix]
-			var hilt: Node3D = _joints["BladeBase"+suffix]
-			var previous := Vector3.ZERO
-			var previous_inner := Vector3.ZERO
-			for j in range(6):
-				var t := float(j)/5.0
-				_arm_pose(i,age-0.056*(1.0-t),gait)
-				var edge := to_local(tip.global_position)
-				var inner := to_local(hilt.global_position).lerp(edge,0.50)
-				if j > 0:
-					var fade := (1.0-smoothstep(0.115,0.19,age))*t
-					_strip(previous_inner, previous, inner, edge, 0.46*fade)
-				previous = edge
-				previous_inner = inner
+			var strength := 0.32*(1.0-smoothstep(0.035,0.15,age))
+			for j in range(1,samples.size()):
+				var back: Array = samples[j-1]
+				var front: Array = samples[j]
+				_strip(back[1],back[2],front[1],front[2],strength*(1.0-(_edge_time-float(front[0]))/0.067))
 		elif _charge > 0.10:
 			if not active:
 				_begin_light()
