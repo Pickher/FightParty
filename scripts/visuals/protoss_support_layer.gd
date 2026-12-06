@@ -1,7 +1,8 @@
 extends RefCounted
-## Visible ground support units in the battlefield's shared orthographic viewport.
+## Visible Protoss ground units in the battlefield's shared orthographic viewport.
 const RigBounds = preload("res://scripts/visuals/rig_bounds.gd")
 const PATHS := {
+	"vanguard": "res://assets/models/vanguard/vanguard_display.glb",
 	"sentry": "res://assets/models/sentry/sentry_display.glb",
 	"disruptor": "res://assets/models/disruptor/disruptor_display.glb",
 }
@@ -32,7 +33,7 @@ func reset() -> void:
 	_headings.clear()
 
 func bar_clearance(id: int, dimensions: Vector2) -> float:
-	# At full turn the upper edge of either model projects up to 0.56 footprints north.
+	# At any heading the models project at most 0.56 footprints north.
 	if entries.has(id):
 		return maxf(dimensions.x, dimensions.y) * 0.58
 	return dimensions.y * 0.5
@@ -86,6 +87,8 @@ func _target_direction(game, unit: Dictionary, pos: Vector2, alpha: float, activ
 	var target = game.sim.by_id.get(target_id)
 	if target == null or game._hidden_team(int(target.team)) or float(target.get("hp", 1.0)) <= 0.0:
 		return Vector2.ZERO
+	if target.get("cloaked", false) and not game.sim.is_visible_to(0, target):
+		return Vector2.ZERO
 	return pos.direction_to(Vector2(target.get("prev", target.pos)).lerp(target.pos, alpha))
 
 func sync(scene: Node3D, game, view, dt: float, clock: float, alpha: float) -> void:
@@ -98,6 +101,8 @@ func sync(scene: Node3D, game, view, dt: float, clock: float, alpha: float) -> v
 	var indexed := false
 	for unit in game.sim.units:
 		if not models.has(unit.kind) or float(unit.get("hp", 1.0)) <= 0.0 or game._hidden_team(int(unit.team)):
+			continue
+		if unit.get("cloaked", false) and not game.sim.is_visible_to(0, unit):
 			continue
 		var motion: Vector2 = unit.pos - unit.prev
 		var desired: float = motion.angle() if not motion.is_zero_approx() else _headings.get(unit.id, 0.0 if unit.team == 0 else PI)

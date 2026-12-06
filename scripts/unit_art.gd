@@ -2,6 +2,11 @@ extends RefCounted
 const RosterSilhouettes = preload("res://scripts/visuals/roster_silhouettes.gd")
 const INK := Color("e4edf8")
 const MEDIVAC_SPRITE := "res://assets/units/medivac/idle.png"
+const FLIGHT_SPRITE := "res://assets/units/liberator/flight.png"
+const FOLD_SPRITE = preload("res://assets/units/liberator/fold.png")
+const FOLD_CELL_SIZE := 96
+const DEFENDER_SPRITE := "res://assets/units/liberator/defender.png"
+const VANGUARD_SPRITE := "res://assets/units/vanguard/idle.png"
 static var _medivac_texture: Texture2D
 static var _medivac_texture_checked := false
 
@@ -29,6 +34,26 @@ static func _draw_medivac_model(canvas: CanvasItem, p: Vector2, radius: float, a
 	size*=radius*3.0/maxf(size.x,size.y)
 	canvas.draw_texture_rect(_medivac_texture,Rect2(p-size*0.5,size),false,Color(1,1,1,alpha))
 	return true
+
+## Each square orthographic bake spans 1.75 unit footprints.
+static func _model_rect(center: Vector2, radius: float) -> Rect2:
+	var span := Vector2.ONE * radius * 3.0 * 1.75
+	return Rect2(center - span * 0.5, span)
+
+static func _draw_model_sprite(canvas: CanvasItem, center: Vector2, radius: float, alpha: float, texture: Texture2D) -> void:
+	canvas.draw_texture_rect(texture, _model_rect(center, radius), false, Color(Color.WHITE, alpha))
+
+static func draw_liberator(canvas: CanvasItem, center: Vector2, radius: float, alpha: float, progress: float) -> void:
+	var grid := Vector2i(FOLD_SPRITE.get_size()) / FOLD_CELL_SIZE
+	var frames := grid.x * grid.y
+	var index := roundi(clampf(progress, 0.0, 1.0) * (frames + 1))
+	if index == 0 or index == frames + 1:
+		var texture := preload(FLIGHT_SPRITE) if index == 0 else preload(DEFENDER_SPRITE)
+		_draw_model_sprite(canvas, center, radius, alpha, texture)
+		return
+	var tile := Vector2i((index - 1) % grid.x, floori(float(index - 1) / grid.x))
+	var source := Rect2i(tile * FOLD_CELL_SIZE, Vector2i.ONE * FOLD_CELL_SIZE)
+	canvas.draw_texture_rect_region(FOLD_SPRITE, _model_rect(center, radius), source, Color(Color.WHITE, alpha))
 
 static func structure(canvas: CanvasItem, p: Vector2, kind: String, race: String, radius: float, tint: Color) -> void:
 	var dark := Color(Color("162334"), tint.a)
@@ -97,10 +122,7 @@ static func draw(canvas: CanvasItem, p: Vector2, kind: String, color: Color, rad
 			canvas.draw_circle(p+Vector2(0,-radius*0.3),radius*0.55,color)
 			canvas.draw_line(p+Vector2(0,-radius*0.3),p+Vector2(0,-radius*1.2),Color(INK,color.a),3)
 		"liberator":
-			canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-radius*1.4),p+Vector2(radius*1.5,radius*0.8),p+Vector2(0,radius*0.35),p+Vector2(-radius*1.5,radius*0.8)]),color)
-			for side in [-1,1]:
-				canvas.draw_circle(p+Vector2(side*radius*0.8,radius*0.4),radius*0.3,Color("223751"))
-			canvas.draw_line(p+Vector2(0,-radius*0.65),p+Vector2(0,radius*0.25),INK,2)
+			draw_liberator(canvas, p, radius, color.a, 0.0)
 		"marauder":
 			# 重装躯干和双侧榴弹发射器；外观不改变单次攻击次数。
 			canvas.draw_rect(Rect2(p-Vector2(radius*0.65,radius*0.8),Vector2(radius*1.3,radius*1.6)),color)
@@ -139,7 +161,7 @@ static func draw(canvas: CanvasItem, p: Vector2, kind: String, color: Color, rad
 			canvas.draw_rect(Rect2(p-Vector2(radius*0.65,radius*0.2),Vector2(radius*1.3,radius*0.4)),Color("162334"))
 			canvas.draw_rect(Rect2(p-Vector2(radius*0.2,radius*0.65),Vector2(radius*0.4,radius*1.3)),Color("162334"))
 		"vanguard":
-			canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(-radius,-radius),p+Vector2(radius,-radius),p+Vector2(radius,radius*0.4),p+Vector2(0,radius*1.3),p+Vector2(-radius,radius*0.4)]),color)
+			_draw_model_sprite(canvas, p, radius, color.a, preload(VANGUARD_SPRITE))
 		"adept":
 			# 披风、头盔和月牙形共鸣刃；投影沿用本体剪影。
 			canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(-0.45,-0.38)*radius,p+Vector2(0.32,-0.38)*radius,p+Vector2(0.52,0.85)*radius,p+Vector2(-0.81,1)*radius]),color)

@@ -7,6 +7,7 @@ Protoss IDs use their original game model or painted master via render_protoss.
 import json
 import math
 import sys
+import tempfile
 from pathlib import Path
 
 import bpy
@@ -228,17 +229,23 @@ def main():
         units = json.loads((HERE.parents[2] / 'data/units.json').read_text(encoding='utf-8'))['units']
         selection = [units.get(unit, {}).get('portrait', unit) for unit in sys.argv[sys.argv.index('--')+1:]]
     else:
-        selection = [*terran, *protoss]
+        selection = [*terran, "liberator", *protoss]
     for unit in selection:
-        if unit not in terran and unit not in protoss:
+        if unit not in terran and unit not in protoss and unit != "liberator":
             raise ValueError(f"Unknown recruit portrait: {unit}")
 
     OUT.mkdir(exist_ok=True,parents=True)
-    angles={'agent':(3.1,-7.7,2.5),'widow_mine':(3.2,-7.,4.7),'viking':(4.6,-7.,5.8),'liberator':(4.4,-7.2,5.2)}
+    angles={'agent':(3.1,-7.7,2.5),'widow_mine':(3.2,-7.,4.7),'viking':(4.6,-7.,5.8)}
     # GLB import resets Blender's scene and materials. Finish the modeled Terran portraits first.
     for unit in selection:
         if unit in terran:
             render(unit,terran[unit],angles.get(unit,(4.6,-7.7,4.4)),OUT)
+    if "liberator" in selection:
+        sys.path.insert(0, str(HERE.parent))
+        from render_recruit_models import render as render_model
+
+        with tempfile.TemporaryDirectory() as work:
+            render_model("liberator", Path(work) / "portrait.png", OUT)
     rebuild([unit for unit in selection if unit in protoss])
 
 

@@ -84,3 +84,24 @@
 ## 解放者
 
 解放者（单位 ID 为 `liberator`）的[飞行形态源模型](liberator/liberator_flight.glb)对应架起前的状态，原文件为 `解放者3d模型.glb`。[架起形态源模型](liberator/liberator_deployed.glb)来自 `解放者_架起3d模型.glb`，内嵌一张贴图。
+
+解放者沿用架起模型的红灰涂装。两侧翼根先向外摆，翼端喷口随后朝下转，喷流始终从同一喷口排出。机腹摇臂托住炮座下降，炮管沿导轨前伸并锁定。收架时先退炮，再收回动力舱和翼根。部署途中撤销会从当前关节角度接续。这些部件的运动顺序参考了《星际争霸 II》皇家卫队解放者的架收动作。[解放者分件模型](liberator/liberator_rig.glb) · [动作参考](https://github.com/Ziktofel/Archipelago-SC2-data/tree/master/Mods/ArchipelagoPlayer.SC2Mod/Base.SC2Assets/AP/Assets/Units/Terran/LiberatorMengsk)
+
+同屏解放者超过三维模型显示上限时，战场依照同一部署进度从 62 个俯视姿态中取帧。两端使用独立图像，60 个中间姿态按行排列在折叠图集中。[架收图集](../units/liberator/fold.png)
+
+飞行时，两侧挂架同时各发射一枚对空飞弹，在目标附近绽开短促的空爆火花。完全架起后，机腹炮以高速弹迹攻击地面目标，机身保持稳定，弹迹在命中处收束。架起和收回途中，两种武器都停止显示开火。
+
+## 先锋
+
+战场使用替换后的 5,278 三角面网格。展示模型沿用上传文件的 UV，补上金色甲片、蓝色肩甲和两把灵能刃的材质，并将行进方向统一为 +X。招募头像、布阵棋子和战场单位都从这份模型生成。[先锋展示模型](vanguard/vanguard_display.glb)
+
+在仓库根目录可按以下顺序重建这两个兵种的资源。最后一条命令需在有图形渲染器的环境中执行，用同一战场姿态生成布阵和模型数量达到上限时使用的小图。
+
+```sh
+python tools/art/build_liberator_rig.py
+python tools/art/build_vanguard_display.py
+blender -b --python-exit-code 1 -P tools/art/render_recruit_models.py -- liberator vanguard
+python tools/art/pack_recruit_thumbnails.py
+godot --headless --editor --import
+godot --rendering-method gl_compatibility --script res://tools/art/bake_liberator_vanguard.gd
+```

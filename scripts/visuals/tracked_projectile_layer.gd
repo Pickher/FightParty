@@ -3,12 +3,11 @@ extends RefCounted
 const MAX_LIVE := 24
 const MAX_WRECKS := 8
 var _kind: String
-var _mode: String
 var _target_layer: String
 var _wreck_margin: float
 var _turn_to_target_at_rest := false
 var _actor_script: GDScript
-var _ordnance: GDScript
+var _weapons: Dictionary = {}
 var model: PackedScene
 var scene: Node3D
 var bounds: AABB
@@ -23,24 +22,29 @@ var _presented_at := -INF
 
 func _init(kind: String, mode: String, target_layer: String, actor_script: GDScript, ordnance: GDScript, wreck_margin: float = 2.0) -> void:
 	_kind = kind
-	_mode = mode
 	_target_layer = target_layer
 	_wreck_margin = wreck_margin
 	_actor_script = actor_script
-	_ordnance = ordnance
+	_weapons[mode] = ordnance
 
 # Units with a timed entry animation can sample it at simulation time, even on reentry.
 func _sample_form(_entry: Dictionary, _unit: Dictionary, _sim, _time: float) -> void:
 	pass
 
-func _socket(_actor: Node3D, _side: int) -> Transform2D:
-	return Transform2D.IDENTITY
+func _socket(actor: Node3D, mode: String, side: int) -> Transform2D:
+	var bore: Vector3 = actor.muzzle_direction_world(mode, side)
+	return Transform2D(Vector2(bore.x, bore.z).angle(), actor.muzzle_screen_offset(mode, side))
 
-func _fire_actor(_actor: Node3D, _offset: Vector2, _age: float, _side: int) -> void:
-	pass
+func _bind_sockets(shot: Dictionary, actor: Node3D, pos: Vector2, diameter: float) -> void:
+	var socket := _socket(actor, shot.mode, shot.side)
+	shot.origin = pos + socket.origin * diameter
+	shot.direction = socket.x
 
-func _draw_contact(canvas: CanvasItem, view, pos: Vector2, age: float, side: int) -> void:
-	_ordnance.draw_impact(canvas, view, pos, age, side)
+func _fire_actor(actor: Node3D, mode: String, offset: Vector2, age: float, side: int) -> void:
+	actor.fire_at(mode, offset, age, side)
+
+func _draw_contact(canvas: CanvasItem, view, pos: Vector2, age: float, side: int, weapon: GDScript) -> void:
+	weapon.draw_impact(canvas, view, pos, age, side)
 
 func configure(shared: Node3D, resource: PackedScene, model_bounds: AABB) -> void:
 	scene = shared
@@ -71,9 +75,12 @@ func _diameter(sim) -> float:
 	var size: Array = sim.catalog[_kind].size
 	return maxf(float(size[0]), float(size[1]))
 
-func _create(id: int, source: Dictionary, pos: Vector2) -> bool:
+func _initial_heading(id: int, source: Dictionary) -> float:
 	var motion: Vector2 = source.pos - source.get("prev", source.pos)
-	var heading: float = motion.angle() if motion.length_squared() > 0.000001 else _last_headings.get(id, 0.0 if source.team == 0 else PI)
+	return motion.angle() if motion.length_squared() > 0.000001 else _last_headings.get(id, 0.0 if source.team == 0 else PI)
+
+func _create(id: int, source: Dictionary, pos: Vector2) -> bool:
+	var heading := _initial_heading(id, source)
 	var actor = _actor_script.new()
 	scene.add_child(actor)
 	if not actor.setup(model, bounds, heading):
@@ -89,18 +96,24 @@ func _place(entry: Dictionary, view, diameter: float) -> void:
 	entry.actor.position = Vector3(screen.x, entry.height, screen.y)
 	entry.actor.scale = Vector3.ONE * view.pixels(diameter)
 
+func _target_layer_for(_unit: Dictionary) -> String:
+	return _target_layer
+
 func _aim(unit: Dictionary, game, pos: Vector2, alpha: float) -> float:
+	var layer := _target_layer_for(unit)
 	var firing: bool = unit.get("attack_phase", "") in ["windup", "firing", "backswing"]
 	var ids := [unit.get("attack_target_id", 0) if firing else 0, unit.get("locked_target_id", 0), unit.get("engage_id", 0)]
 	for id in ids:
 		var goal: Vector2
-		if int(id) < 0 and firing and _target_layer == "ground":
+		if int(id) < 0 and firing and layer == "ground":
 			goal = game.sim.base_pos(1 - int(unit.team))
 		else:
 			var target = game.sim.by_id.get(id)
 			if target == null or target.team == unit.team or target.get("hp", 1.0) <= 0 or game._hidden_team(int(target.team)):
 				continue
-			if game.sim.catalog.get(target.kind, {}).get("layer", "ground") != _target_layer:
+			if target.get("cloaked", false) and not game.sim.is_visible_to(0, target):
+				continue
+			if game.sim.catalog.get(target.kind, {}).get("layer", "ground") != layer:
 				continue
 			goal = target.prev.lerp(target.pos, alpha)
 		if goal.distance_squared_to(pos) > 0.000001:
@@ -121,6 +134,8 @@ func sync(game, view, dt: float, _clock: float, alpha: float) -> void:
 	var retained: Dictionary = {}
 	for unit in game.sim.units:
 		if unit.kind != _kind or game._hidden_team(int(unit.team)):
+			continue
+		if unit.get("cloaked", false) and not game.sim.is_visible_to(0, unit):
 			continue
 		var motion: Vector2 = unit.pos - unit.prev
 		if motion.length_squared() > 0.000001:
@@ -164,7 +179,7 @@ func sync(game, view, dt: float, _clock: float, alpha: float) -> void:
 	var step_end := float(game.sim.tick) / float(game.sim.rules.tick_rate)
 	for key in shots.keys():
 		var shot: Dictionary = shots[key]
-		if game._hidden_team(int(shot.team)) or now >= float(shot.impact_time) + _ordnance.IMPACT_DURATION:
+		if game._hidden_team(int(shot.team)) or now >= float(shot.impact_time) + _weapons[shot.mode].IMPACT_DURATION:
 			_forget(key, shot)
 			continue
 		# Base damage is settled directly by the projectile service, without an
@@ -172,15 +187,13 @@ func sync(game, view, dt: float, _clock: float, alpha: float) -> void:
 		if _target_layer == "ground" and shot.target_id < 0 and not shot.hit and step_end >= float(shot.impact_time) - 0.000001:
 			shot.hit = true
 			shot.hit_pos = shot.native.get("goal", shot.goal)
-		if not shot.released and now >= shot.launch_time:
+		if not shot.released and now >= shot.release_time:
 			shot.released = true
 			if has_model(key[0]):
 				var entry: Dictionary = entries[key[0]]
 				var goal := _goal(shot, game.sim, now)
-				_fire_actor(entry.actor, (goal - Vector2(entry.pos)) / diameter, now - float(shot.launch_time), shot.side)
-				var socket := _socket(entry.actor, shot.side)
-				shot.origin = Vector2(entry.pos) + socket.origin * diameter
-				shot.direction = socket.x
+				_fire_actor(entry.actor, shot.mode, (goal - Vector2(entry.pos)) / diameter, now - float(shot.release_time), shot.side)
+				_bind_sockets(shot, entry.actor, entry.pos, diameter)
 	if _indexed_tick != game.sim.tick:
 		_native.clear()
 
@@ -196,7 +209,10 @@ func _key(projectile: Dictionary) -> Array:
 	return [int(projectile.get("source_id", -1)), int(projectile.get("strike", -1)), float(projectile.get("launch_time", -1))]
 
 func owns_projectile(projectile: Dictionary) -> bool:
-	return projectile.get("kind") == _kind and projectile.get("weapon", {}).get("id") == _mode and shots.has(_key(projectile))
+	return projectile.get("kind") == _kind and _weapons.has(projectile.get("weapon", {}).get("id")) and shots.has(_key(projectile))
+
+func _launch_source(id: int, _data: Dictionary, before: Dictionary, game) -> Dictionary:
+	return game.sim.by_id.get(id, before.get(id, {}))
 
 func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 	if model == null or not game.sim.catalog.has(_kind):
@@ -213,7 +229,7 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 					_destroy(entries[id], data.pos, clock)
 		_last_headings.erase(id)
 		return false
-	if data.type not in ["attack", "attack_hit"] or data.get("kind") != _kind or data.get("mode") != _mode or not data.has("time"):
+	if data.type not in ["attack", "attack_hit"] or data.get("kind") != _kind or not _weapons.has(data.get("mode")) or not data.has("time"):
 		return false
 	if game._hidden_team(int(data.team)):
 		return false
@@ -226,26 +242,24 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 	var key := [id, int(data.get("strike", 0)), float(data.time)]
 	if shots.has(key):
 		return true
-	var source: Dictionary = game.sim.by_id.get(id, before.get(id, {}))
-	if source.get("kind") != _kind:
+	var source := _launch_source(id, data, before, game)
+	if source.get("kind") != _kind or (source.get("cloaked", false) and not game.sim.is_visible_to(0, source)):
 		return false
-	# Each native attack has one strike (index zero). Alternate across attack
-	# sequences, preserving the shooter's next launcher even when its model is culled.
-	var side := int(next_sides.get(id, 0))
-	next_sides[id] = 1 - side
+	# Each launcher alternates independently across attack sequences, even offscreen.
+	var launchers: Dictionary = next_sides.get(id, {})
+	var side := int(launchers.get(data.mode, 0))
+	launchers[data.mode] = 1 - side
+	next_sides[id] = launchers
 	var pos: Vector2 = data.from
 	var goal: Vector2 = data.to
-	var origin := pos
-	var direction := pos.direction_to(goal)
-	if _ensure_visible(id, source, pos, game):
+	var visible := _ensure_visible(id, source, pos, game)
+	if model == null:
+		return false
+	_register(key, data, source, side, pos, pos.direction_to(goal), game.sim)
+	if visible:
 		var entry: Dictionary = entries[id]
 		_sample_form(entry, source, game.sim, float(data.time))
-		var socket := _socket(entry.actor, side)
-		origin += socket.origin * _diameter(game.sim)
-		direction = socket.x
-	elif model == null:
-		return false
-	_register(key, data, source, side, origin, direction, game.sim)
+		_bind_sockets(shots[key], entry.actor, pos, _diameter(game.sim))
 	return true
 
 func _ensure_visible(id: int, source: Dictionary, pos: Vector2, game, margin: float = 2.0) -> bool:
@@ -259,8 +273,8 @@ func _ensure_visible(id: int, source: Dictionary, pos: Vector2, game, margin: fl
 			count += 1
 	return count < MAX_LIVE and _create(id, source, pos)
 
-func _contact_key(team: int, strike: int, time: float) -> Array:
-	return [team, strike, roundi(time * 1000000.0)]
+func _contact_key(event: Dictionary, time: float) -> Array:
+	return [event.team, event.mode, int(event.get("strike", 0)), roundi(time * 1000000.0)]
 
 func _register(key: Array, data: Dictionary, source: Dictionary, side: int, origin: Vector2, direction: Vector2, sim) -> void:
 	var traveling := bool(data.get("projectile", true))
@@ -268,10 +282,10 @@ func _register(key: Array, data: Dictionary, source: Dictionary, side: int, orig
 		_indexed_tick = sim.tick
 		_native.clear()
 		for p in sim.projectiles:
-			if p.kind == _kind and p.weapon.id == _mode:
+			if p.kind == _kind and _weapons.has(p.weapon.id):
 				_native[_key(p)] = p
 	var native: Dictionary = _native.get(key, {}) if traveling else {}
-	var target_id := int(source.get("attack_target_id", 0))
+	var target_id := int(data.get("target_id", source.get("attack_target_id", 0)))
 	if target_id == 0:
 		target_id = int(source.get("locked_target_id", 0))
 	var due := float(data.time)
@@ -281,16 +295,16 @@ func _register(key: Array, data: Dictionary, source: Dictionary, side: int, orig
 	elif traveling:
 		# The projectile can leave the native list in its launch tick.
 		for weapon in sim.catalog[_kind].attack_modes:
-			if weapon.id == _mode:
+			if weapon.id == data.mode:
 				var delivery: Dictionary = weapon.delivery
 				if delivery.flight == "fixed":
 					due += float(delivery.seconds)
 				else:
 					due += Vector2(data.from).distance_to(data.to) / maxf(0.001, float(delivery.speed))
 				break
-	var token := _contact_key(data.team, key[1], due)
-	shots[key] = {"team":data.team, "side":side, "origin":origin, "direction":direction, "goal":data.to,
-		"native":native, "target_id":target_id, "launch_time":float(data.time), "impact_time":due,
+	var token := _contact_key(data, due)
+	shots[key] = {"mode":data.mode, "team":data.team, "side":side, "origin":origin, "direction":direction, "goal":data.to,
+		"native":native, "target_id":target_id, "launch_time":float(data.time), "release_time":float(data.time), "impact_time":due,
 		"hit":false, "hit_pos":data.to, "released":false, "contact_key":token}
 	if not _contacts.has(token):
 		_contacts[token] = []
@@ -299,13 +313,15 @@ func _register(key: Array, data: Dictionary, source: Dictionary, side: int, orig
 func _record_hit(data: Dictionary, sim) -> void:
 	# Native attack_hit identifies the victim, strike and exact delivery time.
 	# Identical simultaneous contacts follow the simulator's projectile ID order.
-	var token := _contact_key(data.team, data.strike, data.time)
+	var token := _contact_key(data, data.time)
 	var candidates: Array = _contacts.get(token, [])
 	var selected: Dictionary = {}
 	for key in candidates:
 		var shot: Dictionary = shots[key]
 		if shot.has("hit_event") and is_same(shot.hit_event, data):
 			return
+		if data.has("source_id") and key[0] != data.source_id:
+			continue
 		if shot.hit or (shot.target_id != 0 and shot.target_id != data.id):
 			continue
 		if selected.is_empty() or int(shot.native.get("id", 2147483647)) < int(selected.native.get("id", 2147483647)):
@@ -338,17 +354,21 @@ func _goal(shot: Dictionary, sim, now: float) -> Vector2:
 func draw_ordnance(canvas: CanvasItem, view, game, now: float) -> void:
 	var area: Rect2 = game._camera_rect().grow(1.5)
 	for shot in shots.values():
-		if game._hidden_team(int(shot.team)) or now < shot.launch_time:
+		if game._hidden_team(int(shot.team)) or now < shot.release_time:
 			continue
+		var weapon: GDScript = _weapons[shot.mode]
 		var age := now - float(shot.impact_time)
 		if age >= 0.0:
-			if shot.hit and age < _ordnance.IMPACT_DURATION and area.has_point(shot.hit_pos):
-				_draw_contact(canvas, view, shot.hit_pos, age, shot.side)
+			if shot.hit and age < weapon.IMPACT_DURATION and area.has_point(shot.hit_pos):
+				_draw_contact(canvas, view, shot.hit_pos, age, shot.side, weapon)
 		elif shot.released:
-			var progress := (now - float(shot.launch_time)) / (float(shot.impact_time) - float(shot.launch_time))
-			var goal := _goal(shot, game.sim, now)
-			if area.has_point(_ordnance.flight_position(shot.origin, goal, shot.direction, progress)):
-				_ordnance.draw_flight(canvas, view, shot.origin, goal, shot.direction, progress)
+			var progress := (now - float(shot.release_time)) / (float(shot.impact_time) - float(shot.release_time))
+			_draw_in_flight(canvas, view, area, shot, _goal(shot, game.sim, now), progress)
+
+func _draw_in_flight(canvas: CanvasItem, view, area: Rect2, shot: Dictionary, goal: Vector2, progress: float) -> void:
+	var weapon: GDScript = _weapons[shot.mode]
+	if area.has_point(weapon.flight_position(shot.origin, goal, shot.direction, progress)):
+		weapon.draw_flight(canvas, view, shot.origin, goal, shot.direction, progress)
 
 func _destroy(entry: Dictionary, pos: Vector2, clock: float) -> void:
 	var count := 0

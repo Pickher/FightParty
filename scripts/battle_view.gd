@@ -2,11 +2,13 @@ extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
 const DryBasinGround = preload("res://scripts/visuals/dry_basin_ground.gd")
+const LiberatorLayer = preload("res://scripts/visuals/liberator_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
 const NO_ATTACK_TRACER_KINDS := ["rifle","mortar","ghost","marauder","terran_bunker","viking_assault"]
 ## 独立的战场画布由 SubViewport 裁剪；缩放只影响显示，不改模拟单位。
 var game
+@onready var liberators: LiberatorLayer = game.medivac_visual.liberators if game != null and game.medivac_visual != null else LiberatorLayer.new()
 @onready var tanks: TankLayer = game.medivac_visual.tanks if game != null and game.medivac_visual != null else TankLayer.new()
 
 func viewport_size() -> Vector2:
@@ -97,7 +99,7 @@ func _draw() -> void:
 			var progress: float = clampf(float(sim.tick-int(area.born))/maxf(1.0,float(int(area.ready_tick)-int(area.born))),0,1)
 			draw_circle(point(area.origin.lerp(area.pos,progress)),maxf(2,pixels(0.35)),tint)
 	for unit in sim.units:
-		if not game._hidden_team(int(unit.team)) and unit.has("defender_direction"):
+		if not game._hidden_team(int(unit.team)) and unit.has("defender_direction") and sim.is_visible_to(0, unit):
 			var config: Dictionary = sim.catalog[unit.kind].skills.defender_zone
 			var sector := PackedVector2Array([point(unit.pos)])
 			var axis: float = unit.defender_direction.angle()
@@ -126,6 +128,7 @@ func _draw() -> void:
 	for projectile in sim.projectiles:
 		if not view.grow(1.0).has_point(projectile.pos):continue
 		if game.medivac_visual != null and game.medivac_visual.battlecruisers.owns_projectile(projectile):continue
+		if projectile.kind == "liberator" and not liberators.show_native_projectile(projectile, game):continue
 		if projectile.kind == "viking" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.vikings.owns_projectile(projectile):continue
 		if projectile.kind == "marauder" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.marauders.owns_projectile(projectile):continue
 		var tint: Color = game.MINT if int(projectile.team)==0 else game.CORAL
@@ -221,11 +224,15 @@ func _draw() -> void:
 				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,20,Color(color,0.8),1)
 			elif unit.kind == "interceptor":
 				UnitArt.draw_interceptor(self,p,tint,dimensions,unit.get("strafe_heading",Vector2.RIGHT if int(unit.team)==0 else Vector2.LEFT))
-			elif unit.kind == "liberator" and unit.has("defender_direction"):
-				var heading: Vector2 = point(unit.pos + unit.defender_direction) - point(unit.pos)
-				# 解放者图形的舰首朝上，旋转机身时保留血条与其他覆盖层的屏幕朝向。
+			elif unit.kind == "liberator":
+				var heading: Vector2 = unit.get("defender_direction", unit.pos - unit.prev)
+				if heading.is_zero_approx():
+					heading = Vector2.RIGHT if unit.team == 0 else Vector2.LEFT
+				var tick := liberators.render_time(sim, alpha) * float(sim.rules.tick_rate)
+				var progress := liberators.deployment_progress(unit, sim, tick)
+				# The portrait's bow points up. HUD marks remain in screen coordinates.
 				draw_set_transform(p, Vector2.UP.angle_to(heading), Vector2.ONE)
-				UnitArt.draw(self,Vector2.ZERO,unit.kind,tint,minf(dimensions.x,dimensions.y)/3.0)
+				UnitArt.draw_liberator(self, Vector2.ZERO, minf(dimensions.x,dimensions.y)/3.0, tint.a, progress)
 				draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
 			else:UnitArt.draw(self,p,unit.kind,tint,minf(dimensions.x,dimensions.y)/3.0,str(stats.get("symbol","?")))
 
@@ -237,6 +244,7 @@ func _draw() -> void:
 		game.medivac_visual.marauders.draw_ordnance(self, self, game, game.medivac_visual.marauders.render_time(sim, alpha))
 		game.medivac_visual.tanks.draw_ordnance(self, self, game, game.medivac_visual.clock)
 		game.medivac_visual.assault_vikings.draw_ordnance(self, self, game, game.medivac_visual.assault_vikings.render_time(sim, alpha))
+		liberators.draw_ordnance(self, self, game, liberators.render_time(sim, alpha))
 		game.medivac_visual.vikings.draw_ordnance(self, self, game, game.medivac_visual.vikings.render_time(sim, alpha))
 		game.medivac_visual.draw_healing(self,self)
 		for effect in game.effects:
@@ -292,6 +300,10 @@ func _draw() -> void:
 				var flight: float = fleet.entries[unit.id].actor.flight_progress
 				# The upper wing is fully extended before the aircraft finishes rising.
 				clearance = maxf(dimensions.x, dimensions.y) * lerpf(0.72, 1.16, smoothstep(0.0, 0.85, flight))
+		elif unit.kind == "liberator":
+			var tick := liberators.render_time(sim, alpha) * float(sim.rules.tick_rate)
+			var fold := liberators.deployment_progress(unit, sim, tick)
+			clearance = maxf(dimensions.x, dimensions.y) * liberators.hud_clearance(fold)
 		elif game.medivac_visual != null and unit.kind in ["sentry", "disruptor"]:
 			clearance = game.medivac_visual.protoss.bar_clearance(unit.id, dimensions)
 		var bar_origin := p + Vector2(-dimensions.x * 0.5, -clearance)

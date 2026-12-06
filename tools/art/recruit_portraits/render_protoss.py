@@ -1,4 +1,4 @@
-"""Rebuild the Protoss recruit portraits from six game models and five painted masters."""
+"""Rebuild the Protoss recruit portraits from game models and painted masters."""
 import argparse
 import subprocess
 import sys
@@ -13,7 +13,7 @@ from protoss_finishes import MODEL_UNITS
 
 MASTERS = HERE / "protoss"
 OUT = HERE.parents[2] / "assets/ui/recruits"
-PAINTED_UNITS = ("adept", "archon", "high_templar", "vanguard", "void_ray")
+PAINTED_UNITS = ("adept", "archon", "high_templar", "void_ray")
 UNITS = tuple(sorted((*MODEL_UNITS, *PAINTED_UNITS)))
 
 
