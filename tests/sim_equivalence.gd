@@ -126,12 +126,12 @@ func run_case(name: String) -> void:
 		travelers.sort()
 		var state := {
 			"world":sim.get_snapshot(0),"all_units":sim.units,"events":events,"components":component_states,
-			"minerals":sim.minerals,"kills":sim.kills,"damage_done":sim.damage_done,
+			"minerals":sim.minerals,"kills":sim.kills,"losses":sim.losses,"damage_done":sim.damage_done,
 			"next_id":sim.next_id,"revealed_tick":sim.revealed_tick,"final_wave_tick":sim.final_wave_tick,
 			"spawn_queue":sim.spawn_queue,"pending_effects":sim.pending_effects,
 			"aura_modifiers":sim.aura_modifiers,"teleports":sim.teleports,"self_destruct":sim.self_destruct,
-			"ground_detours":sim.ground_detours,"wave_travelers":travelers,"unit_tactics":sim.unit_tactics,
-			"nexus_recalls":sim.nexus_recalls,"support_fields":sim.support_fields,
+			"ground_detours":sim.ground_detours,"wave_travelers":travelers,"adept_tactics":sim.adept_tactics,
+			"support_fields":sim.support_fields,
 			"tower_builds":sim.tower_builds,"built_tower_ids":sim._built_tower_ids,"tower_rebuild_at":sim._tower_rebuild_at,
 			"formations":sim.formations,"last_formations":sim.last_formations,"journal":sim.journal,
 			"economy":sim.economy.ledger(),"income_tick":sim.economy.last_income_tick,

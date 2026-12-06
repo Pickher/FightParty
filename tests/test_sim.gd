@@ -54,7 +54,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_expanded_roster","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
+const SECTIONS := ["_expanded_roster","_automatic_roster","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -3079,7 +3079,7 @@ func _ground_detour_combat_gate() -> void:
 			"entering firing range discards the detour and starts a normal attack")
 
 
-## 战术选择、可选目标及一次性保护通过正常入口验证；只有购买槽会影响后续波次。
+## 核对可购名册、出兵后的武器、可选目标及一次性保护。
 func _expanded_roster() -> void:
 	var missiles = preload("res://scripts/skills/services/projectile_service.gd")
 	var accelerating := {"speed":2.0,"acceleration":4.0,"max_speed":6.0}
@@ -3097,19 +3097,15 @@ func _expanded_roster() -> void:
 		var shop: Array = Catalog.race_units(waves.catalog, race)
 		for kind in roster[race]:
 			check(shop.has(kind), "%s is available in its race shop" % kind)
-	check(not Catalog.race_units(waves.catalog,"terran").has("cyclone_rapid"), "rapid pod is a tactic of the purchased cyclone")
-	check(waves.buy(0,"cyclone",0)=="", "buy a standard cyclone pack")
+	check(waves.buy(0,"cyclone",0)=="", "buy a cyclone pack")
 	waves._spawn_wave()
-	var first: Dictionary = waves.units[0]
-	check(first.kind=="cyclone" and first.tactic=="typhoon", "first wave defaults to typhoon pods")
-	var action := {"type":"unit_tactic", "team":0, "kind":"cyclone", "tactic":"rapid"}
-	check(waves.apply_action(action)=="", "the formation and replay tactic command accepts rapid pods")
-	check(not waves.set_unit_tactic(0,"cyclone","unknown").is_empty(), "reject a tactic absent from the purchased unit")
-	waves._spawn_wave()
-	var second: Dictionary = waves.units.back()
-	check(first.kind=="cyclone" and first.tactic=="typhoon" and second.kind=="cyclone_rapid" and second.tactic=="rapid", "only the new wave receives the changed loadout")
-	check(waves.formations[0][0].kind=="cyclone" and waves.last_formations[0][0].tactic=="rapid", "formation identity and recorded wave tactic agree")
-	check(waves._search_stats(first).target_layers.has("air") and not waves._search_stats(second).target_layers.has("air"), "only the standard pod can acquire aircraft")
+	var cyclone: Dictionary = waves.units[0]
+	var ground: Dictionary = waves.spawn_unit(1,"roach",field(4,0))
+	var air: Dictionary = waves.spawn_unit(1,"banshee",field(4,1))
+	for target in [ground, air, ground]:
+		waves.skill_system.on_target({"sim":waves,"unit":cyclone,"target":target,"armed":true})
+		var expected := "typhoon_air" if target == air else "rapid_pod"
+		check(waves._weapon_stats(cyclone).id == expected, "fielded cyclone automatically equips " + expected)
 
 	var sim = bare()
 	var banshee: Dictionary = sim.spawn_unit(1,"banshee",field(0,0))
@@ -3156,6 +3152,106 @@ func _expanded_roster() -> void:
 	var marine: Dictionary = swarm.spawn_unit(1,"rifle",field(1,0))
 	var arms: Dictionary = swarm._search_stats(scourge)
 	check(swarm._can_hit_unit(scourge,flyer,arms) and not swarm._can_hit_unit(scourge,marine,arms), "scourge targets an aircraft and ignores a closer ground unit")
+
+## 自动索敌、母舰撤退和飞蛇资源分配。
+func _automatic_roster() -> void:
+	var fleet = bare()
+	var tempest: Dictionary = fleet.spawn_unit(0,"tempest",field(0,0))
+	var mech: Dictionary = fleet.spawn_unit(1,"viking_assault",field(3,0))
+	var banshee: Dictionary = fleet.spawn_unit(1,"banshee",field(5,0))
+	var marine: Dictionary = fleet.spawn_unit(1,"rifle",field(7,0))
+	fleet._build_buckets()
+	tempest.locked_target_id = banshee.id
+	check(fleet._target(tempest).get("id") == marine.id,"a marine takes priority over a locked banshee and a closer assault viking")
+	marine.hp = 0
+	check(fleet._target(tempest).get("id") == banshee.id,"an aircraft wins against harmless ground when neither can retaliate")
+	for target in [mech,banshee]:
+		fleet.skill_system.on_target({"sim":fleet,"unit":tempest,"target":target,"armed":true})
+		check(fleet._weapon_stats(tempest).range == (14 if target == banshee else 12),"tempest range follows the target layer")
+
+	var escort = bare()
+	var ship: Dictionary = escort.spawn_unit(0,"mothership",field(0,0))
+	var friend: Dictionary = escort.spawn_unit(0,"vanguard",field(-1,0))
+	escort.spawn_unit(1,"dummy",field(8,0))
+	var before: float = ship.pos.x
+	escort.step()
+	check(ship.pos.x < before and not escort.is_visible_to(1,friend),"escorted mothership cloaks allies and opens distance instead of closing to seven")
+	var fallback = bare()
+	var lone: Dictionary = fallback.spawn_unit(1,"mothership",field(0,0))
+	fallback.spawn_unit(1,"protoss_photon_cannon",field(3,0))
+	var home: Vector2 = fallback.base_pos(1)
+	var initial_distance: float = lone.pos.distance_to(home)
+	fallback.step()
+	check(lone.pos.distance_to(home) < initial_distance,"a structure cannot keep an otherwise isolated mothership at the front")
+
+	_viper_spells()
+	_viper_consume()
+
+func _viper_spells() -> void:
+	var sim = bare()
+	var viper: Dictionary = sim.spawn_unit(0,"viper",field(0,0))
+	var donor: Dictionary = sim.spawn_unit(0,"ultralisk",field(-3,0))
+	var pull: Dictionary = sim.spawn_unit(1,"cyclone",field(11,0))
+	var aircraft: Dictionary = sim.spawn_unit(1,"banshee",field(5,0))
+	for i in range(5):
+		sim.spawn_unit(1,"marauder",field(6,i*0.25))
+	viper.energy = 50
+	sim.step()
+	check(pull.get("abduct_until",0) > sim.tick and aircraft.get("bomb_until",0) == 0,"hungry viper refills for the first eligible spell and pulls before bombing")
+	# 回能按实际上限计算，再扣除绑架消耗。同一步的被动恢复允许少量浮动。
+	check(absf(donor.hp - (sim.catalog.ultralisk.hp - 100.0)) < 0.2 and absf(viper.energy - 150.0) < 0.2,"viper consumes only the health needed to refill to 250")
+	sim.step()
+	check(aircraft.get("bomb_until",0) > sim.tick and not sim.support_fields.any(func(effect): return effect.type=="cloud"),"parasitic bomb precedes blinding cloud while abduct cools down")
+	sim.step()
+	check(sim.support_fields.any(func(effect): return effect.type=="cloud"),"an eligible ground cluster receives the next ready spell")
+
+	var idle = bare()
+	var hungry: Dictionary = idle.spawn_unit(0,"viper",field(0,0))
+	var spare: Dictionary = idle.spawn_unit(0,"ultralisk",field(-2,0))
+	hungry.energy = 0
+	idle.step()
+	check(spare.hp == idle.catalog.ultralisk.hp,"missing energy alone never consumes a friendly unit")
+	idle.spawn_unit(1,"cyclone",field(11,0))
+	idle.skill_system.get_component(hungry,"abduct").state.ready_tick = idle.tick + 100
+	idle.step()
+	check(spare.hp == idle.catalog.ultralisk.hp,"an otherwise eligible target cannot trigger consumption for a cooling-down spell")
+
+func _viper_consume() -> void:
+	var sim = bare()
+	var viper: Dictionary = sim.spawn_unit(0,"viper",field(0,0))
+	var hurt: Dictionary = sim.spawn_unit(0,"zergling",field(2,1))
+	var cheap: Dictionary = sim.spawn_unit(0,"zergling",field(2,0))
+	var roach: Dictionary = sim.spawn_unit(0,"roach",field(5,0))
+	var ultra: Dictionary = sim.spawn_unit(0,"ultralisk",field(-1,0))
+	sim.spawn_unit(0,"rifle",field(0,1))
+	sim._build_buckets()
+	viper.energy = 50
+	hurt.hp = 25
+	var frame := {"sim":sim,"self_costs":{},"sacrifices":{}}
+	var consume = sim.skill_system.get_component(viper,"consume")
+	consume.refill(frame)
+	check(frame.self_costs == {roach.id:100.0} and viper.energy == 250,"cheapest survivor at exactly five tiles beats an expensive survivor and a cheap lethal donor")
+	viper.energy = 120
+	roach.pos = field(5.01,0)
+	ultra.pos = field(-6,0)
+	sim._build_buckets()
+	frame.self_costs.clear()
+	consume.refill(frame)
+	check(frame.self_costs == {cheap.id:50.0} and frame.sacrifices.has(cheap.id) and viper.energy == 220,"out of survivors, a full-health zergling wins the price tie and gives only its remaining life")
+	var hydra: Dictionary = sim.spawn_unit(0,"hydralisk",field(-2,0))
+	roach.pos = field(4,0)
+	sim._build_buckets()
+	viper.energy = 150
+	consume.refill(frame)
+	check(frame.self_costs.get(hydra.id) == 50.0,"cost per individual ranks a 540/3 hydralisk ahead of a 380/2 roach")
+
+	var sacrifice = bare()
+	var low: Dictionary = sacrifice.spawn_unit(0,"viper",field(0,0))
+	var ling: Dictionary = sacrifice.spawn_unit(0,"zergling",field(-2,0))
+	sacrifice.spawn_unit(1,"banshee",field(8,0))
+	low.energy = 0
+	sacrifice.step()
+	check(not sacrifice.units.has(ling) and sacrifice.losses == [1,0] and sacrifice.kills == [0,0],"a consumed zergling counts as a friendly loss without granting an enemy kill")
 
 ## 原位进化与退款走购买、重放和出兵入口；腐化增伤在每次实际扣血时结算。
 func _swarm_evolution() -> void:

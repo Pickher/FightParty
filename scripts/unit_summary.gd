@@ -42,8 +42,13 @@ static func weapons(stats: Dictionary) -> Array:
 
 static func skill_names(stats: Dictionary, modes: Array) -> Array:
 	var names: Array = []
+	var hidden_weapons: Dictionary = {}
 	for key in stats.get("skills",{}):
 		var config: Dictionary = stats.skills[key]
+		if bool(config.get("hidden_in_summary",false)):
+			if config.has("mode_id"):
+				hidden_weapons[config.mode_id] = true
+			continue
 		var name: String = str(config.get("display_name",SKILL_NAMES.get(key,"特殊技能")))
 		if key=="deployment" and config.get("mode","")=="burrow":name="埋地"
 		elif key in ["line_attack","delayed_area"]:name=str(EFFECT_NAMES.get(str(config.get("effect","")),name))
@@ -51,8 +56,9 @@ static func skill_names(stats: Dictionary, modes: Array) -> Array:
 		elif key=="summon":name=str({"locust":"孵化蝗虫","broodling":"孵化巢虫","interceptor":"拦截机"}.get(str(config.get("kind","")),name))
 		elif key=="on_death":name="死亡分裂" if config.has("summon") else "死亡爆发"
 		if not names.has(name):names.append(name)
-	var count: int = AttackTypes.for_weapon(stats).hit_count(stats)
+	var count: int = 1 if stats.has("attack_modes") else AttackTypes.for_weapon(stats).hit_count(stats)
 	for mode in modes:
+		if hidden_weapons.has(mode.data.get("id","")):continue
 		var behavior := AttackTypes.for_weapon(mode.data)
 		var attack_skill: String = behavior.skill_name(mode.data)
 		if not attack_skill.is_empty():
@@ -70,11 +76,14 @@ static func text(stats: Dictionary) -> String:
 	var modes := weapons(stats)
 	var ranges: Array = []
 	var bonuses: Array = []
+	var layer_ranges: Dictionary = {}
 	for mode in modes:
 		var weapon: Dictionary = mode.data
 		var reach := number(weapon.get("range",stats.range))
 		if bool(weapon.get("range_from_edge",false)) and float(weapon.get("range",stats.range)) == 0.0:reach="贴身"
 		if not ranges.has(reach):ranges.append(reach)
+		var layers: Array = weapon.get("target_layers",[])
+		if layers.size()==1:layer_ranges[layers[0]]=reach
 		var extra: Array = []
 		for armor in weapon.get("bonus",{}):
 			if float(weapon.bonus[armor])!=0:extra.append(signed_bonus(ARMOR_NAMES.get(armor,armor),weapon.bonus[armor]))
@@ -83,5 +92,8 @@ static func text(stats: Dictionary) -> String:
 		if float(weapon.get("shield_bonus",0))>0:extra.append("护盾+"+number(weapon.shield_bonus))
 		if not extra.is_empty():
 			bonuses.append((str(mode.label)+" " if str(mode.label)!="" else "")+"、".join(extra))
+	var range_text := "/".join(ranges)
+	if modes.size()==2 and ranges.size()==2 and layer_ranges.has("ground") and layer_ranges.has("air"):
+		range_text="地%s/空%s" % [layer_ranges.ground,layer_ranges.air]
 	var names := skill_names(stats,modes)
-	return "射程 %s  移速 %s  护甲 %s\n加成：%s\n技能：%s" % ["/".join(ranges),number(stats.speed),ARMOR_NAMES.get(str(stats.get("armor_type","none")),"无分类"),"；".join(bonuses) if not bonuses.is_empty() else "无","、".join(names) if not names.is_empty() else "无"]
+	return "射程 %s  移速 %s  护甲 %s\n加成：%s\n技能：%s" % [range_text,number(stats.speed),ARMOR_NAMES.get(str(stats.get("armor_type","none")),"无分类"),"；".join(bonuses) if not bonuses.is_empty() else "无","、".join(names) if not names.is_empty() else "无"]

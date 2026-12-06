@@ -65,11 +65,16 @@ func prepare(sim, unit: Dictionary, target: Dictionary) -> bool:
 	return sim.tick >= int(state.get("switch_until_tick", 0))
 
 var weapon_cache: Dictionary = {}
+var retaliation_by_kind: Dictionary = {}
 func _init() -> void:
 	priority=40
 	view_fields=["weapon_index","air_weapon_index","switch_until_tick"]
 func on_target(ctx: Dictionary) -> void:
-	if owner.get("attack_phase","")=="firing":return
+	if owner.get("attack_phase","")=="firing":
+		# 上一轮可能在本步结束，不能用它的武器对新选中的另一层目标出手。
+		if int(ctx.target.get("id", -1 - (1 - int(owner.team)))) != int(owner.attack_target_id):
+			ctx.armed = false
+		return
 	ctx.armed=prepare(ctx.sim,owner,ctx.target)
 func modify_weapon(_sim, weapon: Dictionary) -> Dictionary:
 	var index: int = int(state.get("weapon_index",0))
@@ -89,4 +94,22 @@ func modify_search(sim, _weapon: Dictionary) -> Dictionary:
 	return result
 func has_target_priority() -> bool: return config.has("preferred_layer")
 func target_priority(sim, victim: Dictionary) -> int:
-	return 1 if config.has("preferred_layer") and sim.catalog[victim.kind].get("layer","ground")==config.preferred_layer else 0
+	var preferred: bool = config.has("preferred_layer") and sim.definitions[victim.kind].layer == config.preferred_layer
+	if not bool(config.get("prefer_retaliators",false)):
+		return int(preferred)
+	# 所有目标都有正权重，不让通用仇恨桶覆盖低威胁目标之间的空地排序。
+	return 1 + int(preferred) + (2 if _can_retaliate(sim, victim) else 0)
+
+func _can_retaliate(sim, victim: Dictionary) -> bool:
+	var definition = sim.definitions[victim.kind]
+	var layer: String = sim.definitions[owner.kind].layer
+	if definition.skills.has("defender_zone") and victim.get("siege_state","mobile") != "mobile":
+		var deployed: Dictionary = definition.skills.defender_zone.weapon
+		return float(deployed.damage) > 0.0 and deployed.target_layers.has(layer)
+	if not retaliation_by_kind.has(victim.kind):
+		var threat: bool = definition.can_damage_layer(layer)
+		var summon: Dictionary = definition.skills.get("summon",{})
+		if not threat and summon.get("on") == "timer" and sim.definitions.has(summon.kind):
+			threat = sim.definitions[summon.kind].can_damage_layer(layer)
+		retaliation_by_kind[victim.kind] = threat
+	return retaliation_by_kind[victim.kind]

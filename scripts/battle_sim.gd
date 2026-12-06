@@ -21,9 +21,7 @@ const SlowService = preload("res://scripts/skills/services/slow_service.gd")
 const AreaService = preload("res://scripts/skills/services/area_service.gd")
 const SummonService = preload("res://scripts/skills/services/summon_service.gd")
 const ZergSupportEffects = preload("res://scripts/skills/services/zerg_support_effects.gd")
-const NexusRecall = preload("res://scripts/skills/services/nexus_recall.gd")
 var support_fields: Array = []
-var nexus_recalls := [0,0]
 var skill_system = SkillSystem.new()
 var wave_march := WaveMarch.new()
 var skill_areas: Array = []
@@ -48,9 +46,7 @@ var revealed_tick: int = -1
 var formations: Array = [[], []]
 # 每方分别选择下一波使徒战术，原图开局用后撤传送。
 const DEFAULT_ADEPT_TACTIC := "retreat"
-var unit_tactics: Array[Dictionary] = [{},{}]
-var adept_tactics: Array:
-	get: return [unit_tactic(0,"adept"),unit_tactic(1,"adept")]
+var adept_tactics: Array[String] = [DEFAULT_ADEPT_TACTIC, DEFAULT_ADEPT_TACTIC]
 # 上一波已出兵阵容（kind/cell及可选member_positions），按原公开时机供双方查看。
 var last_formations: Array = [[], []]
 # 双方当前矿物；收入和瓦斯分流由独立经济组件结算。
@@ -84,6 +80,7 @@ var winner: int = -2
 var events: Array = []
 var journal: Dictionary = {}
 var kills: Array = [0, 0]
+var losses: Array = [0, 0]
 # 累计理论单位伤害（含超过剩余生命的部分），不等于实际扣除血量；不含基地伤害。
 var damage_done: Array = [0.0, 0.0]
 var buckets: Dictionary = {}
@@ -275,27 +272,13 @@ func _log(team: int, action: Dictionary) -> void:
 	journal.actions.append(action)
 
 func set_adept_tactic(team: int, tactic: String) -> String:
-	return set_unit_tactic(team,"adept",tactic)
-
-func unit_tactic(team: int, kind: String) -> String:
-	var options: Dictionary = catalog[kind].get("tactics",{})
-	if options.is_empty():return ""
-	return str(unit_tactics[team].get(kind,options.keys()[0]))
-
-func tactic_spawn_kind(team: int, kind: String) -> String:
-	var tactic := unit_tactic(team,kind)
-	if tactic.is_empty():return kind
-	return str(catalog[kind].tactics[tactic].get("spawn_kind",kind))
-
-func set_unit_tactic(team: int, kind: String, tactic: String) -> String:
 	var error := _editable(team)
 	if not error.is_empty():return error
-	error = kind_error(team,kind)
-	if not error.is_empty():return error
-	if not catalog[kind].get("tactics",{}).has(tactic):return "未知的兵种战术"
-	if unit_tactic(team,kind) != tactic:
-		unit_tactics[team][kind] = tactic
-		_log(team, {"type":"unit_tactic", "kind":kind, "tactic":tactic})
+	if races[team] != "protoss":return "使徒战术只能由神族选择"
+	if tactic not in ["retreat", "support"]:return "未知的使徒战术"
+	if adept_tactics[team] != tactic:
+		adept_tactics[team] = tactic
+		_log(team, {"type":"adept_tactic", "tactic":tactic})
 	return ""
 
 ## 所有购买入口共用矿/气/灵核钱包；价格按当前组配置，校验完成后一次性扣费。
@@ -606,8 +589,6 @@ func apply_action(action: Dictionary) -> String:
 	match str(action.get("type", "")):
 		"adept_tactic":
 			return set_adept_tactic(int(action.get("team",-1)), str(action.get("tactic","")))
-		"unit_tactic":
-			return set_unit_tactic(int(action.get("team",-1)),str(action.get("kind","")),str(action.get("tactic","")))
 		"buy":
 			return buy(int(action.team), Catalog.saved_unit_kind(action.kind), int(action.cell))
 		"evolve_recruit":
@@ -656,8 +637,6 @@ func combat_units(team: int) -> int:
 ## 创建一个在战场上活动的单位：id 是唯一编号，pos 是位置，prev 用于画面插值。
 ## hp 是当前生命，cooldown 是距离下次攻击还要等几秒，born 是出生时的 tick。
 func spawn_unit(team: int, kind: String, pos: Vector2) -> Dictionary:
-	var tactic := unit_tactic(team,kind)
-	kind = tactic_spawn_kind(team,kind)
 	# 也支持调试工具在开局后注入新兵种。
 	if not definitions.has(kind):
 		definitions[kind] = Catalog.UnitDefinition.new(kind, catalog[kind], rules)
@@ -665,9 +644,8 @@ func spawn_unit(team: int, kind: String, pos: Vector2) -> Dictionary:
 	var instance = Unit.new(definitions[kind], next_id, team, pos, tick)
 	var unit: Dictionary = instance.state
 	unit.wave_id = wave
-	if not tactic.is_empty():unit.tactic = tactic
 	if kind == "adept":
-		unit.adept_tactic = tactic
+		unit.adept_tactic = adept_tactics[team]
 	unit_instances[next_id] = instance
 	skill_system.attach(self,unit)
 	next_id += 1
@@ -732,9 +710,7 @@ func _spawn_wave() -> void:
 			slot.deployed = true
 			slot.erase("pending_evolution_price")
 			var deployed_slot := {"kind":slot.kind,"cell":slot.cell}
-			var tactic := unit_tactic(team,slot.kind)
-			if not tactic.is_empty():deployed_slot.tactic = tactic
-			if slot.kind == "adept":deployed_slot.adept_tactic = tactic
+			if slot.kind == "adept":deployed_slot.adept_tactic = adept_tactics[team]
 			if slot.has("member_positions"):deployed_slot.member_positions=slot.member_positions.duplicate(true)
 			last_formations[team].append(deployed_slot)
 	journal.waves.append({"tick":tick,"wave":wave,"minerals":minerals.duplicate(),"formations":last_formations.duplicate(true),"economy":economy.ledger()})
@@ -752,9 +728,6 @@ func _spawn_wave() -> void:
 		var row_spacing: float = float(layout.spawn_height)/maxi(1,int(rules.rows)-1)
 		for slot in last_formations[team]:
 			# 18×8 仍是兵营组槽位；世界出生区不再由旧版格距向前铺开几十格。
-			if slot.kind == "mothership" and slot.get("tactic","") == "recall":
-				NexusRecall.arm(self,team)
-				continue
 			var col: int = int(slot.cell) % int(rules.columns)
 			var row: int = int(slot.cell) / int(rules.columns)
 			var x: float = float(layout.spawn_x) + (float(col)-center_col)*column_spacing
@@ -978,19 +951,23 @@ func discovery_range(unit: Dictionary, weapon: Dictionary) -> float:
 	return skill_system.discovery_radius(self,unit,reach * 1.5)
 
 ## 发现范围是自身射程的 150%；尚未开火时，每步重新选择追击目标。
-## 开火后优先保持目标，直到其死亡、撤离或离开攻击范围；0 表示尚未锁定。同距时以稳定 ID 决定。
+## 开火后保持射程内的锁定；显式允许重新评估优先级的单位可被更高优先级抢占。
 func _target(unit: Dictionary) -> Dictionary:
 	var weapon := _search_stats(unit)
 	var radius := discovery_range(unit,weapon)
 	var locked = by_id.get(unit.locked_target_id)
-	if locked != null and locked.team != unit.team and locked.hp > 0 and _can_hit_unit(unit,locked,weapon):
-		if unit.pos.distance_to(locked.pos) <= attack_reach(unit,locked,_weapon_stats(unit)):
-			return locked
-	unit.locked_target_id=0
-	if skill_system.has_priority(unit):
-		var priority: Dictionary = {}
-		var priority_distance := INF
-		var priority_weight := -1
+	var keep_lock: bool = (locked != null and locked.team != unit.team and locked.hp > 0
+			and _can_hit_unit(unit, locked, weapon)
+			and unit.pos.distance_to(locked.pos) <= attack_reach(unit, locked, _weapon_stats(unit)))
+	if keep_lock and not skill_system.has_priority(unit, true):
+		return locked
+	if not keep_lock:
+		unit.locked_target_id=0
+	if keep_lock or skill_system.has_priority(unit):
+		# 已开火且仍在射程内的目标赢得同级比较；只有更高优先级才能抢占锁定。
+		var priority: Dictionary = locked if keep_lock else {}
+		var priority_distance := -INF if keep_lock else INF
+		var priority_weight := skill_system.target_priority(self,unit,locked) if keep_lock else -1
 		for other in nearby_team(unit.pos,radius,1-int(unit.team)):
 			if other.hp <= 0 or not _can_hit_unit(unit,other,weapon):
 				continue
@@ -1002,7 +979,7 @@ func _target(unit: Dictionary) -> Dictionary:
 				priority_distance=candidate_distance
 				priority_weight=weight
 		if not priority.is_empty():
-			unit.locked_target_id=0
+			if int(priority.id) != int(unit.locked_target_id):unit.locked_target_id=0
 			return priority
 	var enemy := 1 - int(unit.team)
 	var area := _search_area(unit.pos, radius)
@@ -1234,8 +1211,6 @@ func _movement_speed(unit: Dictionary) -> float:
 	if tick<int(unit.get("root_until_tick",0)):return 0.0
 	if unit_model(unit).blocks_movement() and not skill_system.moves_while_attacking(unit): return 0.0
 	var speed: float = definitions[unit.kind].speed * skill_system.movement_multiplier(self,unit) * SlowService.speed_multiplier(unit,tick)
-	if tick < int(unit.get("temporal_field_until_tick",0)):
-		speed *= float(unit.temporal_move_factor)
 	return speed * ZergSupportEffects.movement_multiplier(self,unit)
 
 ## 武器或进攻技能处于交战时保留一次短暂记录，依附子机的作战也归属母舰。
@@ -1280,7 +1255,6 @@ func step() -> Array:
 	_prune_unit_instances()
 	if wave < int(rules.wave_limit) and tick >= next_wave_tick:
 		_spawn_wave()
-	if nexus_recalls[0] > 0 or nexus_recalls[1] > 0:NexusRecall.step(self)
 	_build_buckets()
 	# 先把命中伤害和移动结果存下来，不立即改目标生命或位置，避免先处理的一方占便宜。
 	var hits: Dictionary = {}
@@ -1291,10 +1265,11 @@ func step() -> Array:
 	var combat_detour_goals: Dictionary = {}
 	var spacing_only: Dictionary = {}
 	var self_costs: Dictionary = {}
+	var sacrifices: Dictionary = {}
 	var pending_slows: Dictionary = {}
 	var base_hits: Array = [0.0, 0.0]
 	skill_system.incoming_slows=pending_slows
-	var frame := {"sim":self,"dt":dt,"hits":hits,"heals":heals,"shield_gains":shield_gains,"moves":moves,"self_costs":self_costs,"base_hits":base_hits,"pending_slows":pending_slows,"motion":motion}
+	var frame := {"sim":self,"dt":dt,"hits":hits,"heals":heals,"shield_gains":shield_gains,"moves":moves,"self_costs":self_costs,"sacrifices":sacrifices,"base_hits":base_hits,"pending_slows":pending_slows,"motion":motion}
 	var form_changes: Dictionary = {}
 	frame.form_changes = form_changes
 	ZergSupportEffects.advance(self,frame)
@@ -1309,7 +1284,7 @@ func step() -> Array:
 		ctx.armed=true
 		ctx.handled=false
 		ctx.target={}
-		if tick < int(unit.get("recall_hold_until_tick",0)) or skill_system.before_target(ctx):
+		if skill_system.before_target(ctx):
 			unit_model(unit).cancel_attack()
 			continue
 		ctx.target=skill_system.select_target(self,unit,_target(unit))
@@ -1450,7 +1425,7 @@ func step() -> Array:
 				unit.last_hit_tick = tick
 				events.append({"type":"damage","id":unit.id,"amount":hp_loss + shield_before - float(unit.shield)})
 		unit.hp -= lost
-		if self_destruct.has(unit.id):unit.hp=0.0
+		if self_destruct.has(unit.id) or sacrifices.has(unit.id):unit.hp=0.0
 		if unit.hp<=0:deaths.append(unit)
 		if unit.hp > 0:
 			unit_model(unit).restore(dt, tick, float(rules.tick_rate))
@@ -1469,7 +1444,9 @@ func step() -> Array:
 				_tower_rebuild_at[unit.team] = tick + ceili(float(rules.tower_rebuild_seconds) * float(rules.tick_rate))
 			events.append({"type":"structure_destroyed","id":unit.id,"kind":unit.kind,"pos":unit.pos,"team":unit.team})
 		else:
-			kills[1 - int(unit.team)] += 1
+			losses[unit.team] += 1
+			if not sacrifices.has(unit.id):
+				kills[1 - int(unit.team)] += 1
 			events.append({"type":"death","id":unit.id,"pos":unit.pos,"team":unit.team})
 	for dead in deaths:
 		AttackSequences.target_died(self,dead)
@@ -1509,7 +1486,7 @@ func wave_ticks() -> int:
 func _end(result: int) -> void:
 	finished = true
 	winner = result
-	journal["result"] = {"winner":winner,"tick":tick,"bases":bases.duplicate(),"base_max_hp":[base_max_hp(0),base_max_hp(1)],"base_defenses":base_defenses.duplicate(true),"kills":kills.duplicate(),"minerals":minerals.duplicate(),"economy":economy.ledger()}
+	journal["result"] = {"winner":winner,"tick":tick,"bases":bases.duplicate(),"base_max_hp":[base_max_hp(0),base_max_hp(1)],"base_defenses":base_defenses.duplicate(true),"kills":kills.duplicate(),"losses":losses.duplicate(),"minerals":minerals.duplicate(),"economy":economy.ledger()}
 	events.append({"type":"ended","winner":winner})
 
 ## viewer 能看到的对方上一波阵容：首次交战前为空数组。电脑与敌情栏都只能用它。

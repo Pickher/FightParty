@@ -49,24 +49,17 @@ static var _bodies := {
 		Vector2(0.83,0.17), Vector2(0.29,0.34), Vector2(0.41,0.77), Vector2(0.08,1.12),
 		Vector2(-0.45,1.02), Vector2(-0.03,0.75), Vector2(-0.19,0.33), Vector2(-0.79,0.2),
 		Vector2(-1.03,-0.57), Vector2(-0.24,-0.3), Vector2(-0.33,-0.67)]),
-	"mothership_observer": PackedVector2Array([
-		Vector2(0,-0.91), Vector2(0.38,-0.3), Vector2(1.06,-0.02), Vector2(0.75,0.35),
-		Vector2(0.24,0.38), Vector2(0,0.77), Vector2(-0.24,0.38), Vector2(-0.75,0.35),
-		Vector2(-1.06,-0.02), Vector2(-0.38,-0.3)]),
 }
 
-const SAME_HULL := {"cyclone_rapid":"cyclone", "tempest_ground":"tempest"}
-
 static func draw(canvas: CanvasItem, p: Vector2, kind: String, tint: Color, radius: float) -> bool:
-	var hull: String = SAME_HULL.get(kind,kind)
-	if not _bodies.has(hull):
+	if not _bodies.has(kind):
 		return false
 	var transform := Transform2D(Vector2.RIGHT*radius, Vector2.DOWN*radius, p)
 	var dark := Color(Color("162334"),tint.a)
 	var light := Color(Color("e4edf8"),tint.a)
 	var stroke := maxf(1.0, radius*0.17)
-	canvas.draw_colored_polygon(transform * _bodies[hull], tint)
-	match hull:
+	canvas.draw_colored_polygon(transform * _bodies[kind], tint)
+	match kind:
 		"cyclone":
 			canvas.draw_rect(Rect2(p+Vector2(-0.31,-0.46)*radius, Vector2(0.64,0.85)*radius),dark)
 			for x in [-0.16,0.16]:
@@ -106,7 +99,4 @@ static func draw(canvas: CanvasItem, p: Vector2, kind: String, tint: Color, radi
 			canvas.draw_circle(p+Vector2.DOWN*0.29*radius,0.23*radius,dark)
 		"viper":
 			canvas.draw_polyline(transform * PackedVector2Array([Vector2(0,-0.76),Vector2(-0.08,-0.13),Vector2(0.18,0.55)]),dark,stroke)
-		"mothership_observer":
-			canvas.draw_circle(p,0.31*radius,dark)
-			canvas.draw_circle(p,0.15*radius,light)
 	return true

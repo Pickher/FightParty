@@ -34,14 +34,17 @@ func after_action(ctx: Dictionary) -> void:
 		ctx.moves.erase(owner.id)
 		return
 	if count==0 or ctx.target.is_empty():return
+	var preferred: float = clampf(float(config.get("preferred_distance",5.5)),0.0,float(ctx.weapon.range))
+	maintain_distance(ctx, ctx.target.pos, preferred)
+
+func maintain_distance(ctx: Dictionary, point: Vector2, preferred: float) -> void:
 	var sim = ctx.sim
 	var speed: float = sim._movement_speed(owner)
 	if speed<=0:return
-	var offset: Vector2 = owner.pos-ctx.target.pos
+	var offset: Vector2 = owner.pos-point
 	var away: Vector2 = offset.normalized()
 	if away==Vector2.ZERO:away=Vector2.LEFT if owner.team==0 else Vector2.RIGHT
-	var preferred: float = clampf(float(config.get("preferred_distance",5.5)),0.0,float(ctx.weapon.range))
-	var desired: Vector2 = ctx.target.pos+away*preferred
+	var desired: Vector2 = point+away*preferred
 	var dt: float = float(ctx.dt)
 	var radial: Vector2 = (desired-owner.pos).limit_length(speed*dt)/dt
 	# 只在切向分离队形，避免避让把单位推过射程边界；总移动速度仍受上限约束。

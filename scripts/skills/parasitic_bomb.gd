@@ -1,9 +1,6 @@
-extends "res://scripts/skills/skill.gd"
+extends "res://scripts/skills/targeted_spell.gd"
 
-func on_frame(ctx: Dictionary) -> void:
-	var sim = ctx.sim
-	if owner.get("tactic","assault") != "assault" or not can_pay_energy(sim):
-		return
+func find_target(sim) -> Dictionary:
 	var best: Dictionary = {}
 	var nearest := INF
 	for enemy in sim.visible_enemies_near(owner.pos, config.range, owner.team):
@@ -15,8 +12,9 @@ func on_frame(ctx: Dictionary) -> void:
 		if distance < nearest or (distance == nearest and int(enemy.id) < int(best.id)):
 			best = enemy
 			nearest = distance
-	if best.is_empty() or not pay_energy(sim):
-		return
+	return best
+
+func cast(sim, best: Dictionary) -> void:
 	best.bomb_until = sim.tick + ceili(float(config.duration) * sim.rules.tick_rate)
 	best.bomb_range_loss = config.range_loss
 	sim.support_fields.append({"type":"bomb", "target_id":best.id, "pos":best.pos, "team":owner.team,

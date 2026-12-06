@@ -5,6 +5,7 @@ const TYPES := {
 	"air_followup":preload("res://scripts/skills/air_followup.gd"),
 	"blinding_cloud":preload("res://scripts/skills/blinding_cloud.gd"),
 	"cloaking_field":preload("res://scripts/skills/cloaking_field.gd"),
+	"consume":preload("res://scripts/skills/consume.gd"),
 	"contact_self_destruct":preload("res://scripts/skills/contact_self_destruct.gd"),
 	"corruption":preload("res://scripts/skills/corruption.gd"),
 	"creep_source":preload("res://scripts/skills/creep_source.gd"),
@@ -18,7 +19,7 @@ const TYPES := {
 	"reactive_cloak":preload("res://scripts/skills/reactive_cloak.gd"),
 	"revelation":preload("res://scripts/skills/revelation.gd"),
 	"spore_volley":preload("res://scripts/skills/spore_volley.gd"),
-	"temporal_field":preload("res://scripts/skills/temporal_field.gd"),
+	"fleet_standoff":preload("res://scripts/skills/fleet_standoff.gd"),
 	"transfusion":preload("res://scripts/skills/transfusion.gd"),
 	"proximity_morph":preload("res://scripts/skills/proximity_morph.gd"),
 	"formation_pace":preload("res://scripts/skills/formation_pace.gd"),
@@ -201,9 +202,9 @@ func can_target(sim, unit: Dictionary, victim: Dictionary) -> bool:
 func discovery_radius(sim, unit: Dictionary, value: float) -> float:
 	for component in components(unit):value=component.discovery_radius(sim,value)
 	return value
-func has_priority(unit: Dictionary) -> bool:
+func has_priority(unit: Dictionary, while_locked: bool = false) -> bool:
 	for component in components(unit):
-		if component.has_target_priority():return true
+		if component.has_target_priority() and (not while_locked or bool(component.config.get("retarget_on_higher_priority",false))):return true
 	return false
 func target_priority(sim, unit: Dictionary, victim: Dictionary) -> int:
 	var value := 0
@@ -219,8 +220,6 @@ func march_multiplier(sim, unit: Dictionary) -> float:
 	return clampf(value,0.0,1.0)
 func attack_rate(sim, unit: Dictionary) -> float:
 	var value: float = float(sim.aura_modifiers.get(unit.id,{}).get("attack_rate",1))
-	if sim.tick < int(unit.get("temporal_field_until_tick",0)):
-		value *= float(unit.temporal_attack_factor)
 	for component in components(unit):value*=component.attack_rate(sim)
 	return value
 ## 武器按模式配置段数；旧 multi_attack 组件仍可额外乘算。

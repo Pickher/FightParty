@@ -186,10 +186,10 @@ func _message(text: String, bad: bool = false) -> void:
 	game._note(text)
 	game.queue_redraw()
 
-func _tactic_kind() -> String:
-	var kind := recruit_kind if tab=="recruit" else selected_kind
-	if tab=="recruit" and not _visible_recruits(_recruit_kinds()).has(kind):return ""
-	return kind if not game.sim.catalog.get(kind,{}).get("tactics",{}).is_empty() else ""
+func _adept_tactic_visible() -> bool:
+	if tab=="recruit":
+		return recruit_kind=="adept" and _visible_recruits(_recruit_kinds()).has("adept")
+	return selected_kind=="adept"
 
 func draw() -> void:
 	if not opened:return
@@ -202,20 +202,11 @@ func draw() -> void:
 	# 此面板独占输入，不留下被遮住的布阵格和战场工具栏按钮。
 	game.buttons.clear()
 	game._text(Vector2(56,137),"部队配置",27,game.MINT)
-	var tactic_kind := _tactic_kind()
-	if not tactic_kind.is_empty():
-		var tactics: Dictionary = game.sim.catalog[tactic_kind].tactics
-		var current: String = game.sim.unit_tactic(0,tactic_kind)
-		game._text(Vector2(222,135),"下一波战术",18,game.MUTED)
-		if tactics.size()>2:
-			var options: Array = tactics.keys()
-			var next: String = options[(options.find(current)+1)%options.size()]
-			game._button(Rect2(348,109,284,42),str(tactics[current].name)+"  ›","formation:tactic:%s:%s" % [tactic_kind,next])
-		else:
-			var x := 348.0
-			for tactic in tactics:
-				game._button(Rect2(x,109,138,42),tactics[tactic].name,"formation:tactic:%s:%s" % [tactic_kind,tactic],tactic==current)
-				x += 146.0
+	if _adept_tactic_visible():
+		var tactic: String = game.sim.adept_tactics[0]
+		game._text(Vector2(222,135),"灵能传送",18,game.MUTED)
+		game._button(Rect2(348,109,138,42),"后撤传送","formation:adept_tactic:retreat",tactic=="retreat")
+		game._button(Rect2(494,109,138,42),"支援传送","formation:adept_tactic:support",tactic=="support")
 	else:
 		game._text(Vector2(222,135),"调整下一波 · 不指挥场上部队",18,game.MUTED)
 	if game._can_load_formation_preset():
@@ -342,9 +333,9 @@ func _draw_recruit_summary() -> void:
 	var side := minf(224.0, width)
 	var image := Rect2(roundf(card.get_center().x - side * 0.5), card.position.y + 16.0, side, side)
 	Portrait.draw(game, image, recruit_kind)
-	var stats: Dictionary = game.sim.catalog[game.sim.tactic_spawn_kind(0,recruit_kind)]
+	var stats: Dictionary = game.sim.catalog[recruit_kind]
 	var title_y := image.end.y + 36.0
-	game._text(Vector2(left, title_y), str(game.sim.catalog[recruit_kind].name), 25, game.INK)
+	game._text(Vector2(left, title_y), str(stats.name), 25, game.INK)
 	var role := str(stats.get("role", ""))
 	var target := _target_label(stats)
 	if target != role:
@@ -529,13 +520,13 @@ func handle_action(action: String) -> void:
 			game._save_journal()
 			_message("进化完成，下波起按新兵种出战。")
 		else:_message(error,true)
-	elif verb=="tactic" and parts.size()==4 and parts[2]==_tactic_kind():
-		var error: String = game.sim.set_unit_tactic(0,parts[2],parts[3])
+	elif verb=="adept_tactic" and parts.size()==3 and _adept_tactic_visible():
+		var error: String = game.sim.set_adept_tactic(0,parts[2])
 		if not error.is_empty():_message(error,true)
 		else:
 			game._save_settings()
 			game._save_journal()
-			_message("下一波%s将使用%s。" % [game.sim.catalog[parts[2]].name,game.sim.catalog[parts[2]].tactics[parts[3]].name])
+			_message("下波使徒将向前投射阴影，遇地面敌人后传送。" if parts[2]=="support" else "下波使徒将在低盾受击时向后传送。")
 	elif verb=="page" and parts.size()==3:
 		if tab=="recruit":
 			var kinds: Array=_recruit_kinds()

@@ -1,5 +1,5 @@
 {
- "version": "0.14.0",
+ "version": "0.14.1",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -1561,149 +1561,7 @@
    "speed": 2.9531,
    "color": "b8c68a",
    "role": "地空兼顾 · 远程战车",
-   "counter": "台风弹舱对空射程更远，可在布阵时改用专攻地面的高速爆弹。",
-   "size": [
-    1.5,
-    1.5
-   ],
-   "spawn_count": 1,
-   "shield": 0,
-   "shield_armor": 0,
-   "energy": 0,
-   "initial_energy": 0,
-   "health_regen": 0,
-   "health_regen_delay": 0,
-   "shield_regen": 0,
-   "shield_regen_delay": 0,
-   "energy_regen": 0,
-   "energy_regen_delay": 0,
-   "unit_type": "unit",
-   "tags": [
-    "mechanical"
-   ],
-   "collision_radius": 0.75,
-   "primary_mode": "typhoon_ground",
-   "attack_modes": [
-    {
-     "damage": 24,
-     "hit_count": 1,
-     "bonus": {},
-     "bonus_tags": {},
-     "damage_type": "physical",
-     "shield_bonus": 0,
-     "range_from_edge": false,
-     "range": 6,
-     "interval": 0.595,
-     "windup": 0,
-     "backswing": 0,
-     "splash": 0,
-     "splash_multiplier": 1,
-     "splash_inner_ratio": 0,
-     "splash_inner_multiplier": 1,
-     "target_layers": [
-      "ground"
-     ],
-     "attacks_base": true,
-     "attacks_structures": true,
-     "id": "typhoon_ground",
-     "label": "台风导弹·对地",
-     "attack_duration": 0.11928571,
-     "continue_on_target_death": false,
-     "delivery": {
-      "type": "projectile",
-      "tracking": true,
-      "flight": "distance",
-      "speed": 28.0,
-      "acceleration": 9.8,
-      "max_speed": 49.0
-     }
-    },
-    {
-     "damage": 24,
-     "hit_count": 1,
-     "bonus": {},
-     "bonus_tags": {},
-     "damage_type": "physical",
-     "shield_bonus": 0,
-     "range_from_edge": false,
-     "range": 8,
-     "interval": 0.595,
-     "windup": 0,
-     "backswing": 0,
-     "splash": 0,
-     "splash_multiplier": 1,
-     "splash_inner_ratio": 0,
-     "splash_inner_multiplier": 1,
-     "target_layers": [
-      "air"
-     ],
-     "attacks_base": false,
-     "attacks_structures": false,
-     "id": "typhoon_air",
-     "label": "台风导弹·对空",
-     "attack_duration": 0.11928571,
-     "continue_on_target_death": false,
-     "delivery": {
-      "type": "projectile",
-      "tracking": true,
-      "flight": "distance",
-      "speed": 28.0,
-      "acceleration": 9.8,
-      "max_speed": 49.0
-     }
-    }
-   ],
-   "gas_cost": 0,
-   "skills": {
-    "combat_mobility": {
-     "modifiers": [
-      {
-       "speed_maximum": 2.25,
-       "speed_multiplier": 2.0
-      }
-     ],
-     "display_name": "交战机动"
-    },
-    "weapon_switch": {
-     "switch_seconds": 0,
-     "mode_ids": [
-      "typhoon_ground",
-      "typhoon_air"
-     ]
-    }
-   },
-   "source_profile": {
-    "map_unit": "CycloneNormal",
-    "source": "desert-storm",
-    "status": "explicit_overrides"
-   },
-   "core_cost": 0,
-   "food": 3,
-   "tactics": {
-    "typhoon": {
-     "name": "台风弹舱"
-    },
-    "rapid": {
-     "name": "高速爆弹",
-     "spawn_kind": "cyclone_rapid"
-    }
-   }
-  },
-  "cyclone_rapid": {
-   "name": "飓风（高速爆弹）",
-   "symbol": "C",
-   "race": "terran",
-   "status": "ready",
-   "sc2": "飓风（高速爆弹） CycloneNormal2",
-   "cost": 250,
-   "hp": 200,
-   "armor_type": "heavy",
-   "armor": 4,
-   "layer": "ground",
-   "speed": 2.9531,
-   "color": "b8c68a",
-   "role": "高速爆弹 · 对地",
-   "counter": "快速攻击地面敌人，对重甲每发额外造成4点伤害。",
+   "counter": "对地使用高速爆弹，对重甲每发额外造成4点伤害；对空使用射程8格的台风弹舱。",
    "size": [
     1.5,
     1.5
@@ -1761,6 +1619,40 @@
       "acceleration": 9.8,
       "max_speed": 49.0
      }
+    },
+    {
+     "damage": 24,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 8,
+     "interval": 0.595,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": false,
+     "id": "typhoon_air",
+     "label": "台风弹舱",
+     "attack_duration": 0.11928571,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "tracking": true,
+      "flight": "distance",
+      "speed": 28.0,
+      "acceleration": 9.8,
+      "max_speed": 49.0
+     }
     }
    ],
    "gas_cost": 0,
@@ -1773,16 +1665,22 @@
       }
      ],
      "display_name": "交战机动"
+    },
+    "weapon_switch": {
+     "switch_seconds": 0,
+     "mode_ids": [
+      "rapid_pod",
+      "typhoon_air"
+     ]
     }
    },
    "source_profile": {
-    "map_unit": "CycloneNormal2",
+    "map_unit": "CycloneNormal",
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
    "core_cost": 0,
-   "food": 3,
-   "available": false
+   "food": 3
   },
   "banshee": {
    "name": "女妖",
@@ -3393,12 +3291,14 @@
    "speed": 2.9531,
    "color": "b784bf",
    "role": "远程对空 · 战术支援",
-   "counter": "攻坚孢子齐射空军，支援模组绑架强敌并压制地面射程",
+   "counter": "优先绑架强敌，再以寄生弹打击空军或用毒云压制地面，交战缺能时吞噬虫族友军",
    "skills": {
     "spore_volley": {
      "display_name": "孢子齐射",
+     "hidden_in_summary": true,
+     "mode_id": "acid_spore_volley",
      "scatter_radius": 0.5,
-     "support_mode": "support_hold"
+     "ground_standoff": 8
     },
     "parasitic_bomb": {
      "display_name": "寄生弹",
@@ -3410,7 +3310,8 @@
      "period": 0.1785714,
      "pulses": 40,
      "pulse_damage": 2.25,
-     "max_stacks": 3
+     "max_stacks": 3,
+     "cast_priority": 20
     },
     "blinding_cloud": {
      "display_name": "蔽目毒云",
@@ -3448,7 +3349,8 @@
       "Thor",
       "VikingAssault",
       "WidowMine"
-     ]
+     ],
+     "cast_priority": 30
     },
     "abduct": {
      "display_name": "绑架",
@@ -3472,7 +3374,13 @@
       "Ultralisk",
       "Zealot",
       "Zergling"
-     ]
+     ],
+     "cast_priority": 10
+    },
+    "consume": {
+     "display_name": "吞噬",
+     "range": 5,
+     "energy_per_health": 2
     }
    },
    "layer": "air",
@@ -3483,7 +3391,7 @@
    "spawn_count": 1,
    "shield": 0,
    "shield_armor": 0,
-   "energy": 200,
+   "energy": 250,
    "initial_energy": 200,
    "health_regen": 0.38276,
    "health_regen_delay": 0,
@@ -3538,42 +3446,6 @@
       0.1192857,
       0.1192857
      ]
-    },
-    {
-     "damage": 0,
-     "hit_count": 1,
-     "bonus": {},
-     "bonus_tags": {},
-     "damage_type": "physical",
-     "shield_bonus": 0,
-     "range_from_edge": false,
-     "range": 8,
-     "interval": 2.0235714,
-     "windup": 0,
-     "backswing": 0,
-     "splash": 0.0,
-     "splash_multiplier": 1,
-     "splash_inner_ratio": 0,
-     "splash_inner_multiplier": 1,
-     "target_layers": [
-      "ground",
-      "air"
-     ],
-     "attacks_base": false,
-     "attacks_structures": false,
-     "id": "support_hold",
-     "label": "战术支援",
-     "attack_duration": 0.1192857,
-     "continue_on_target_death": false,
-     "delivery": {
-      "type": "projectile",
-      "flight": "distance",
-      "tracking": true,
-      "speed": 20
-     },
-     "strike_offsets": [
-      0.1192857
-     ]
     }
    ],
    "gas_cost": 0,
@@ -3583,15 +3455,7 @@
     "status": "explicit_overrides"
    },
    "core_cost": 0,
-   "food": 3,
-   "tactics": {
-    "assault": {
-     "name": "攻坚孢子"
-    },
-    "support": {
-     "name": "战术支援"
-    }
-   }
+   "food": 3
   },
   "vanguard": {
    "name": "先锋",
@@ -3793,14 +3657,6 @@
     "map_unit": "Adept",
     "source": "desert-storm",
     "status": "explicit_overrides"
-   },
-   "tactics": {
-    "retreat": {
-     "name": "后撤传送"
-    },
-    "support": {
-     "name": "支援传送"
-    }
    },
    "food": 2
   },
@@ -4867,8 +4723,8 @@
    "armor": 5,
    "speed": 2.25,
    "color": "72ceff",
-   "role": "超远程炮舰 · 对空转火",
-   "counter": "对地发射后可立即转火空军，对重型和建筑有加成",
+   "role": "远程炮舰 · 优先压制对空火力",
+   "counter": "优先锁定能反击的敌人，同等威胁优先空军。对空射程14格，对地射程12格。",
    "layer": "air",
    "size": [
     2.5,
@@ -4899,12 +4755,14 @@
       "tectonic_disruptor",
       "kinetic_overload"
      ],
-     "switch_seconds": 0
+     "switch_seconds": 0,
+     "prefer_retaliators": true,
+     "retarget_on_higher_priority": true
     },
     "air_followup": {
      "display_name": "对空转火",
      "trigger_weapon": "tectonic_disruptor",
-     "range": 15
+     "range": 14
     }
    },
    "attack_modes": [
@@ -4921,7 +4779,7 @@
      },
      "shield_bonus": 0,
      "range_from_edge": false,
-     "range": 14,
+     "range": 12,
      "interval": 1.7847143,
      "windup": 0,
      "backswing": 0,
@@ -4986,143 +4844,7 @@
     "source": "desert-storm",
     "status": "explicit_overrides"
    },
-   "primary_mode": "tectonic_disruptor",
-   "tactics": {
-    "anti_air": {
-     "name": "对空优先"
-    },
-    "ground": {
-     "name": "对地优先",
-     "spawn_kind": "tempest_ground"
-    }
-   }
-  },
-  "tempest_ground": {
-   "name": "风暴战舰（对地）",
-   "symbol": "T",
-   "race": "protoss",
-   "status": "ready",
-   "sc2": "风暴战舰（对地） TempestRapid",
-   "cost": 950,
-   "gas_cost": 0,
-   "core_cost": 0,
-   "spawn_count": 1,
-   "food": 5,
-   "hp": 200,
-   "shield": 100,
-   "shield_armor": 3,
-   "armor_type": "heavy",
-   "armor": 5,
-   "speed": 2.25,
-   "color": "72ceff",
-   "role": "对地炮舰 · 建筑打击",
-   "counter": "对地距离14格，对建筑额外造成40点伤害",
-   "layer": "air",
-   "size": [
-    2.5,
-    2.5
-   ],
-   "collision_radius": 1.25,
-   "energy": 0,
-   "initial_energy": 0,
-   "health_regen": 0,
-   "health_regen_delay": 0,
-   "shield_regen": 2.8,
-   "shield_regen_delay": 7.1428571,
-   "energy_regen": 0,
-   "energy_regen_delay": 0,
-   "unit_type": "unit",
-   "tags": [
-    "mechanical",
-    "massive"
-   ],
-   "requires": [
-    "void_ray"
-   ],
-   "skills": {
-    "weapon_switch": {
-     "display_name": "地空炮组",
-     "preferred_layer": "ground",
-     "mode_ids": [
-      "ground_lightning",
-      "rapid_overload"
-     ],
-     "switch_seconds": 0
-    }
-   },
-   "attack_modes": [
-    {
-     "id": "ground_lightning",
-     "label": "动能冲击",
-     "damage": 45,
-     "hit_count": 1,
-     "damage_type": "physical",
-     "bonus": {},
-     "bonus_tags": {
-      "structure": 40
-     },
-     "shield_bonus": 0,
-     "range_from_edge": false,
-     "range": 14,
-     "interval": 1.6664286,
-     "windup": 0,
-     "backswing": 0,
-     "attack_duration": 0.1192857,
-     "splash": 0,
-     "splash_multiplier": 1,
-     "target_layers": [
-      "ground"
-     ],
-     "attacks_base": true,
-     "attacks_structures": true,
-     "continue_on_target_death": false,
-     "delivery": {
-      "type": "projectile",
-      "flight": "fixed",
-      "seconds": 0,
-      "tracking": true
-     }
-    },
-    {
-     "id": "rapid_overload",
-     "label": "动能过载",
-     "damage": 42,
-     "hit_count": 1,
-     "damage_type": "physical",
-     "bonus": {},
-     "bonus_tags": {
-      "structure": 40
-     },
-     "shield_bonus": 0,
-     "range_from_edge": false,
-     "range": 10,
-     "interval": 2.2378572,
-     "windup": 0,
-     "backswing": 0,
-     "attack_duration": 0.1192857,
-     "splash": 0,
-     "splash_multiplier": 1,
-     "target_layers": [
-      "air"
-     ],
-     "attacks_base": false,
-     "attacks_structures": true,
-     "continue_on_target_death": false,
-     "delivery": {
-      "type": "projectile",
-      "flight": "distance",
-      "speed": 26.25,
-      "tracking": true
-     }
-    }
-   ],
-   "source_profile": {
-    "map_unit": "TempestRapid",
-    "source": "desert-storm",
-    "status": "explicit_overrides"
-   },
-   "available": false,
-   "primary_mode": "ground_lightning"
+   "primary_mode": "tectonic_disruptor"
   },
   "oracle": {
    "name": "先知",
@@ -5244,56 +4966,27 @@
    "layer": "air",
    "speed": 1.875,
    "color": "f0e0b0",
-   "role": "旗舰 · 隐形力场 · 时空扭曲",
-   "counter": "隐蔽友军，减慢密集地面部队，可选择枢纽召回重型单位",
+   "role": "支援旗舰 · 隐形力场",
+   "counter": "隐蔽周围友军，在最远射程掩护部队；失去所有友军时退回基地",
    "skills": {
     "multi_target_beam": {
      "display_name": "多目标净化光束",
      "max_targets": 4,
-     "mode_id": "purifier_beams"
+     "mode_id": "purifier_beams",
+     "hidden_in_summary": true
     },
     "independent_salvo": {
      "display_name": "净化光幕",
-     "mode_id": "purifier_salvo"
+     "mode_id": "purifier_salvo",
+     "hidden_in_summary": true
     },
     "cloaking_field": {
      "display_name": "隐形力场",
      "radius": 6.5
     },
-    "temporal_field": {
-     "display_name": "时空扭曲",
-     "effect": "temporal_field",
-     "range": 9,
-     "search_range": 11,
-     "min_food": 3,
-     "min_targets": 6,
-     "radius": 3.5,
-     "duration": 7.14285714,
-     "cooldown": 21.42857143,
-     "move_factor": 0.5,
-     "attack_factor": 0.5,
-     "target_layers": [
-      "ground"
-     ]
-    },
-    "summon": {
-     "display_name": "制造侦测器",
-     "on": "timer",
-     "kind": "mothership_observer",
-     "interval": 10.71428571,
-     "count": 1,
-     "requires_combat": false,
-     "spawn_at_owner": true,
-     "spawn_radius": 1
-    },
-    "combat_mobility": {
-     "display_name": "交战机动",
-     "modifiers": [
-      {
-       "speed_maximum": 2.75,
-       "speed_multiplier": 2.0
-      }
-     ]
+    "fleet_standoff": {
+     "mode_id": "purifier_salvo",
+     "hidden_in_summary": true
     }
    },
    "size": [
@@ -5404,110 +5097,7 @@
    "roster_limit": 1,
    "requires": [
     "void_ray"
-   ],
-   "tactics": {
-    "assault": {
-     "name": "母舰支援"
-    },
-    "recall": {
-     "name": "战场召回",
-     "charges": 5,
-     "hp_ratio": 0.5,
-     "hold_seconds": 14.28571429,
-     "immunity_seconds": 42.85714286
-    }
-   }
-  },
-  "mothership_observer": {
-   "name": "侦测器",
-   "symbol": "o",
-   "race": "protoss",
-   "status": "summoned",
-   "sc2": "侦测器 Observer2",
-   "cost": 0,
-   "hp": 40,
-   "shield": 20,
-   "armor_type": "light",
-   "armor": 3,
-   "layer": "air",
-   "speed": 1.875,
-   "color": "f0e0b0",
-   "role": "召唤物 · 隐形侦测",
-   "counter": "母舰制造的侦测器，移动中维持探测",
-   "skills": {
-    "permanent_cloak": {
-     "display_name": "永久隐形"
-    },
-    "detector": {
-     "display_name": "侦测",
-     "radius": 20
-    }
-   },
-   "size": [
-    1.0,
-    1.0
-   ],
-   "spawn_count": 1,
-   "shield_armor": 3,
-   "energy": 0,
-   "initial_energy": 0,
-   "health_regen": 0,
-   "health_regen_delay": 0,
-   "shield_regen": 2.8,
-   "shield_regen_delay": 7.14285714,
-   "energy_regen": 0,
-   "energy_regen_delay": 0,
-   "unit_type": "summon",
-   "tags": [
-    "mechanical",
-    "summoned"
-   ],
-   "collision_radius": 0.5,
-   "pending": [],
-   "primary_mode": "reconnaissance",
-   "attack_modes": [
-    {
-     "damage": 0,
-     "hit_count": 1,
-     "bonus": {},
-     "bonus_tags": {},
-     "damage_type": "physical",
-     "shield_bonus": 0,
-     "range_from_edge": false,
-     "range": 0,
-     "interval": 0.9,
-     "windup": 0,
-     "backswing": 0,
-     "splash": 0.0,
-     "splash_multiplier": 1,
-     "splash_inner_ratio": 0,
-     "splash_inner_multiplier": 1,
-     "target_layers": [
-      "ground",
-      "air"
-     ],
-     "attacks_base": false,
-     "attacks_structures": false,
-     "id": "reconnaissance",
-     "label": "侦察",
-     "attack_duration": 0.1,
-     "continue_on_target_death": false,
-     "delivery": {
-      "type": "projectile",
-      "flight": "fixed",
-      "seconds": 0,
-      "tracking": true
-     }
-    }
-   ],
-   "gas_cost": 0,
-   "source_profile": {
-    "map_unit": "Observer2",
-    "source": "desert-storm",
-    "status": "explicit_overrides"
-   },
-   "core_cost": 0,
-   "food": 1
+   ]
   },
   "swarm": {
    "name": "蜂群兵",

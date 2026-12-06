@@ -19,12 +19,15 @@ LABELS['available']='可进入游戏（false暂时停用）'
 LABELS['hit_count']='每轮命中次数'
 LABELS['damage']='每段基础伤害'
 LABELS['primary_mode']='默认攻击模式ID'
-LABELS.update(food='补给占用（每名）',roster_limit='每方限购组数',tactics='下一波战术（首项默认）',evolution='可进化为（兵种ID）')
+LABELS.update(food='补给占用（每名）',roster_limit='每方限购组数',evolution='可进化为（兵种ID）')
 LABELS['collision_radius']='碰撞半径（最终值）'
 LABELS.update(portrait='复用招募肖像',gas_cost='每组瓦斯价格',core_cost='每组灵核价格',source_profile='参考配置来源')
 LABELS.update(splash_inner_ratio='溅射内圈半径比例',splash_inner_multiplier='溅射内圈伤害倍率')
 LABELS.update(bonus_tags='按单位标签额外伤害',shield_bonus='仅对护盾额外伤害',range_from_edge='按双方碰撞边缘量射程',pending='未研究或待实现项目')
 PARAM_LABELS = {
+    'prefer_retaliators':'优先选择能反击自身的敌人','retarget_on_higher_priority':'发现更高优先目标时转火',
+    'cast_priority':'施法优先级（数字越小越优先）','energy_per_health':'每消耗1点生命恢复的能量',
+    'ground_standoff':'对地施法停驻距离（格）','hidden_in_summary':'在招募技能简介中隐藏',
     'minimum_food':'目标最低补给','min_food':'目标最低补给','min_targets':'至少命中目标数',
     'trigger_weapon':'触发本技能的武器ID','mode_id':'使用的武器ID','mode_ids':'武器ID列表',
     'minimum_energy':'启动所需能量','energy_per_second':'每秒能耗','healing_per_second':'每秒自愈',
@@ -141,16 +144,6 @@ def validate(units):
         where = uid + '：'
         if 'roster_limit' in unit and (type(unit['roster_limit']) is not int or unit['roster_limit'] < 1):
             raise ValueError(where+'每方限购组数须为正整数。')
-        if 'tactics' in unit:
-            options=unit['tactics']
-            if not isinstance(options,dict) or not options:
-                raise ValueError(where+'战术配置须包含可选项。')
-            for key, option in options.items():
-                if not isinstance(key,str) or not key or ':' in key or not isinstance(option,dict) or not option.get('name'):
-                    raise ValueError(where+'每项战术须有有效 ID 和名称。')
-                variant=option.get('spawn_kind',uid)
-                if variant not in units or units[variant]['race'] != unit['race']:
-                    raise ValueError(where+'战术引用了无效的出兵模板。')
         for key in ('hp',):
             if not isinstance(unit.get(key), (int, float)) or unit[key] <= 0: raise ValueError(where + key + ' 必须大于 0。')
         for key in ('cost', 'spawn_count', 'gas_cost', 'core_cost'):

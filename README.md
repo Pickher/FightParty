@@ -8,7 +8,7 @@
 
 桌面的“FightParty指导.txt”是这份 README 的相同内容副本。以后修改 README 后，桌面副本不会自动更新，需要重新复制。
 
-FightParty 是公平配兵、按波次出兵、残兵推进的原创自动战斗游戏。当前源码为 Windows + Android 离线人机原型，规则版本 **0.14.0**，使用 Godot 和 GDScript。Windows 原环境为 4.7.2，云端验证环境为 4.6.3。最近一次打包的测试 APK 仍是 0.7.4，之后的改动需要重新打包才会进入手机。
+FightParty 是公平配兵、按波次出兵、残兵推进的原创自动战斗游戏。当前源码为 Windows + Android 离线人机原型，规则版本 **0.14.1**，使用 Godot 和 GDScript。Windows 原环境为 4.7.2，云端验证环境为 4.6.3。最近一次打包的测试 APK 仍是 0.7.4，之后的改动需要重新打包才会进入手机。
 
 当前玩法规则见 [游戏设计](docs/DESIGN.md)，兵种数值见 [兵种数值总表](docs/UNIT_TABLE.md)，已有测试结果见 [测试报告](docs/TEST_REPORT.md)，不代表当前特性分支已验收。需要用户安排验证时，可用一条命令执行检查（见第十一节）；日常代码修改不自动运行：
 
@@ -16,7 +16,9 @@ FightParty 是公平配兵、按波次出兵、残兵推进的原创自动战斗
 powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Godot 'C:\Users\ASUS\Documents\Codex\2026-11-01\2\work\tools\godot\Godot_v4.7.2-stable_win64_console.exe'
 ```
 
-0.14.0 加入人族飓风、女妖、赫克，神族黑暗圣堂武士、风暴战舰、圣母舰、先知，虫族爆蚊、腐化者、虫后、飞蛇。部队配置可切换飓风、风暴战舰、飞蛇和圣母舰的下波战术。[普通兵种与战术](docs/DESERT_STORM_BASE_ROSTER.md#本轮已接入)
+0.14.1 起，飓风按空地目标切换武器，风暴战舰优先清除能反击的敌人，圣母舰在射程边缘掩护友军，飞蛇按敌情施法并可吞噬友军回能。[自动作战规则](docs/DESIGN.md#种族与兵种)
+
+0.14.0 加入人族飓风、女妖、赫克，神族黑暗圣堂武士、风暴战舰、圣母舰、先知，虫族爆蚊、腐化者、虫后、飞蛇。[普通兵种清单](docs/DESERT_STORM_BASE_ROSTER.md#本轮已接入)
 
 0.13.23 坦克的攻城炮击和解放者的防卫炮击按沙漠风暴开局的 Faster 游戏速度计算连续开火周期。
 
@@ -188,7 +190,7 @@ GDScript 中 var 定义变量，const 定义常量，func 定义函数，if 判�
 - name：界面显示的中文名称。
 - symbol：字母标识；还没有专属外形的兵种画成圆形加这个字母。
 - race：所属种族 terran / zerg / protoss / blight；结构体为 neutral。每局只能买本方种族的兵种。
-- `status` 的 `ready` 表示已实装，商店另按 `available` 过滤战术变体和停用单位。`summoned` 表示由技能召唤，`stub` 表示待实装。当前所有商店兵种均已实装。
+- `status` 的 `ready` 表示已实装，商店另按 `available` 过滤停用单位。`summoned` 表示由技能召唤，`stub` 表示待实装。当前所有商店兵种均已实装。
 - pending：stub（或部分 ready 兵种）还缺的技能模块名单，方便以后实现。
 - requires：以后要做的“解锁前置”（兵营里有前置兵种才能买），目前只记录、不生效。
 - sc2：参考的《星际争霸 II》单位，只借定位与数值比例，不使用素材。

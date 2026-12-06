@@ -1,10 +1,7 @@
-extends "res://scripts/skills/skill.gd"
+extends "res://scripts/skills/targeted_spell.gd"
 const Effects = preload("res://scripts/skills/services/zerg_support_effects.gd")
 
-func on_frame(ctx: Dictionary) -> void:
-	var sim = ctx.sim
-	if owner.get("tactic","assault") != "support" or sim.tick < int(state.get("ready_tick",0)) or not can_pay_energy(sim):
-		return
+func find_target(sim) -> Dictionary:
 	var target: Dictionary = {}
 	var largest := int(config.min_targets) - 1
 	var nearest := INF
@@ -20,12 +17,12 @@ func on_frame(ctx: Dictionary) -> void:
 			target = enemy
 			largest = count
 			nearest = distance
-	if target.is_empty() or not pay_energy(sim):
-		return
+	return target
+
+func cast(sim, target: Dictionary) -> void:
 	var field := {"type":"cloud", "pos":target.pos, "radius":config.radius, "team":owner.team,
 		"until":sim.tick + ceili(float(config.duration) * sim.rules.tick_rate), "range_loss":config.range_loss,
 		"hold_units":config.hold_units}
 	sim.support_fields.append(field)
 	Effects.mark_cloud(sim, field)
-	state.ready_tick = sim.tick + ceili(float(config.cooldown) * sim.rules.tick_rate)
 	sim.events.append({"type":"area_cast", "from":owner.pos, "to":target.pos, "team":owner.team, "kind":owner.kind, "radius":config.radius})

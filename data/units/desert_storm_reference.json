@@ -1,5 +1,5 @@
 {
-  "version": "0.14.0",
+  "version": "0.14.1",
   "source": "reference/desert-storm",
   "policy": "仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。",
   "units": {
@@ -953,52 +953,24 @@
         "skills/combat_mobility": "UnitData/Cyclone → BehaviorData/speed225",
         "collision_radius": "Void UnitData/Cyclone/Radius",
         "health_regen": "UnitData/CycloneNormal（两种弹舱均无自愈）",
-        "attack_modes/0/interval": "Void WeaponData/TyphoonMissilePod/Period=1；默认 Faster，扣除出手时长",
-        "attack_modes/0/damage": "EffectData/CycloneAttackWeaponDamage/Amount",
-        "attack_modes/0/range": "WeaponData/TyphoonMissilePod/Range",
+        "attack_modes/0/interval": "WeaponData/TyphoonMissilePodRapid/Period=0.2；默认 Faster，扣除出手时长",
+        "attack_modes/0/damage": "EffectData/CycloneAttackWeaponDamage2/Amount",
+        "attack_modes/0/range": "WeaponData/TyphoonMissilePodRapid/Range",
         "attack_modes/1/interval": "WeaponData/TyphoonMissilePodAir/Period=1；默认 Faster，扣除出手时长",
         "attack_modes/1/damage": "EffectData/CycloneAttackWeaponDamage/Amount",
         "attack_modes/1/range": "WeaponData/TyphoonMissilePodAir/Range",
-        "tactics": "MapScript 建筑出兵映射普通/高速两套武器；GameStrings/Button/Tooltip/ZSZL_01_0 与 ZSZL_01_1",
         "attack_modes/0/delivery/speed": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/Speed，按开局 Faster ×1.4",
         "attack_modes/0/delivery/acceleration": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/Acceleration，按开局 Faster ×1.4²",
         "attack_modes/0/delivery/max_speed": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/MaxSpeed，按开局 Faster ×1.4",
         "attack_modes/1/delivery/speed": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/Speed，按开局 Faster ×1.4",
         "attack_modes/1/delivery/acceleration": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/Acceleration，按开局 Faster ×1.4²",
-        "attack_modes/1/delivery/max_speed": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/MaxSpeed，按开局 Faster ×1.4"
+        "attack_modes/1/delivery/max_speed": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/MaxSpeed，按开局 Faster ×1.4",
+        "attack_modes/0/bonus/heavy": "EffectData/CycloneAttackWeaponDamage2/AttributeBonus[Armored]",
+        "attack_modes/0/target_layers": "FightParty 自定义。每辆飓风对地使用 CycloneNormal2 的 TyphoonMissilePodRapid。原图通过 ZSZL_01_0/1 在两套弹舱间选择。",
+        "attack_modes/1/target_layers": "FightParty 自定义。每辆飓风对空使用 CycloneNormal 的 TyphoonMissilePodAir。"
       },
       "abilities": [
         "wanttoattackCGA2"
-      ],
-      "behaviors": [
-        "speed225"
-      ]
-    },
-    "cyclone_rapid": {
-      "source_unit": "CycloneNormal2",
-      "fields": {
-        "cost": "UnitData/Factory/CostResource[Minerals]",
-        "spawn_count": "UnitData/Factory/EnergyMax；部署说明",
-        "armor": "UnitData/Cyclone/LifeArmor",
-        "hp": "UnitData/CycloneNormal2/LifeMax",
-        "speed": "UnitData/CycloneNormal2/Speed",
-        "tags": "单位属性及生产建筑普通部署说明",
-        "armor_type": "普通部署说明；UnitData/CycloneNormal2/Attributes",
-        "food": "UnitData/CycloneNormal2/Food（补给占用）",
-        "skills/combat_mobility": "UnitData/Cyclone → BehaviorData/speed225",
-        "collision_radius": "Void UnitData/Cyclone/Radius",
-        "health_regen": "UnitData/CycloneNormal（两种弹舱均无自愈）",
-        "attack_modes/0/interval": "WeaponData/TyphoonMissilePodRapid/Period=0.2；默认 Faster，扣除出手时长",
-        "attack_modes/0/damage": "EffectData/CycloneAttackWeaponDamage2/Amount",
-        "attack_modes/0/range": "WeaponData/TyphoonMissilePodRapid/Range",
-        "attack_modes/0/bonus/heavy": "EffectData/CycloneAttackWeaponDamage2/AttributeBonus[Armored]",
-        "attack_modes/0/delivery/speed": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/Speed，按开局 Faster ×1.4",
-        "attack_modes/0/delivery/acceleration": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/Acceleration，按开局 Faster ×1.4²",
-        "attack_modes/0/delivery/max_speed": "Void/MoverData/CycloneMissileLeft、CycloneMissileRight/MotionPhases/MaxSpeed，按开局 Faster ×1.4"
-      },
-      "abilities": [
-        "wanttoattackG",
-        "wanttoattackCG"
       ],
       "behaviors": [
         "speed225"
@@ -1188,7 +1160,7 @@
         "tags": "Button/Tooltip/DSTaintedRoost",
         "hp": "Void/UnitData/Viper",
         "speed": "Void/UnitData/Viper",
-        "energy": "Swarm/UnitData/Viper（每秒恢复按 Faster ×1.4）",
+        "energy": "FightParty 自定义，能量上限 250。",
         "collision_radius": "Swarm/UnitData/Viper（每秒恢复按 Faster ×1.4）",
         "energy_regen": "Swarm/UnitData/Viper（每秒恢复按 Faster ×1.4）",
         "health_regen": "Swarm/UnitData/Viper（每秒恢复按 Faster ×1.4）",
@@ -1199,14 +1171,17 @@
         "attack_modes/0/interval": "WeaponData/ViperAir；EffectData/ViperAirDamage=13、ViperAttackCP（同时4发）、ViperAttackSearch（半径0.5）；Swarm Campaign/ViperAir 周期1.5、ViperAirDamage 重甲+5",
         "attack_modes/0/strike_offsets": "WeaponData/ViperAir；EffectData/ViperAirDamage=13、ViperAttackCP（同时4发）、ViperAttackSearch（半径0.5）；Swarm Campaign/ViperAir 周期1.5、ViperAirDamage 重甲+5",
         "skills/spore_volley": "WeaponData/ViperAir；EffectData/ViperAirDamage=13、ViperAttackCP（同时4发）、ViperAttackSearch（半径0.5）；Swarm Campaign/ViperAir 周期1.5、ViperAirDamage 重甲+5",
-        "attack_modes/1/range": "WeaponData/FalseWeapon8BACK3Ser；UnitData/ViperSupport；MapScript.galaxy:35612–35620；战术指令 ZSZL_09",
-        "attack_modes/1/damage": "WeaponData/FalseWeapon8BACK3Ser；UnitData/ViperSupport；MapScript.galaxy:35612–35620；战术指令 ZSZL_09",
-        "tactics": "WeaponData/FalseWeapon8BACK3Ser；UnitData/ViperSupport；MapScript.galaxy:35612–35620；战术指令 ZSZL_09",
         "skills/parasitic_bomb": "AbilData/ParasiticBomb，BehaviorData/ParasiticBomb，ValidatorData/notinviperbomb；Void/EffectData/ParasiticBombDotDamage、ParasiticBombSearchEffect；专属技能说明 Button/Tooltip/ParasiticBomb2 明确对敌方空军",
         "skills/abduct": "AbilData/Yoink；ValidatorData/TargetLifeOrShieldGE150FoodGE3、RangeCheckGE10、Validator_TechAliasArray_4_0；BehaviorData/YoinkMarker2；Swarm/MoverData/YoinkMissile（18.75格/游戏秒）、YoinkMover（FlightTime=1游戏秒）",
         "skills/blinding_cloud/hold_units": "EffectData/BlindingCloudAB → ValidatorData/Validator_TechAliasArray_4_0；BehaviorData/BlindingCloud/Modification/SuppressMoving；普通哨兵按 SentryAiur，巨像及免疫狂暴雷兽排除",
         "skills/blinding_cloud": "AbilData/BlindingCloud；ValidatorData/Validator_JN_BlindingCloud、Validator_BMDY；EffectData/BlindingCloudCP（21次）；Swarm/BlindingCloudSearch、BlindingCloud；Button/Tooltip/DisablingCloud",
-        "attack_modes/0/delivery/speed": "Swarm Campaign/MoverData/ViperAirWeapon → Core/MoverData/MissileDefault，MaxSpeed=18.75格/游戏秒 × 1.4"
+        "attack_modes/0/delivery/speed": "Swarm Campaign/MoverData/ViperAirWeapon → Core/MoverData/MissileDefault，MaxSpeed=18.75格/游戏秒 × 1.4",
+        "skills/spore_volley/ground_standoff": "FightParty 保留原图 ViperSupport 的 8 格对地停留距离（WeaponData/FalseWeapon8BACK3Ser）。原图用 ZSZL_09 在 Viper 与 ViperSupport 间选择。",
+        "skills/abduct/cast_priority": "FightParty 自定义施法顺序。绑架优先于寄生弹，寄生弹优先于蔽目毒云。",
+        "skills/parasitic_bomb/cast_priority": "FightParty 自定义施法顺序。绑架优先于寄生弹，寄生弹优先于蔽目毒云。",
+        "skills/blinding_cloud/cast_priority": "FightParty 自定义施法顺序。绑架优先于寄生弹，寄生弹优先于蔽目毒云。",
+        "skills/consume/range": "FightParty 自定义吞噬。技能就绪、有合适敌人但能量不足时，从半径 5 格内的其他己方虫族单位选择供体。",
+        "skills/consume/energy_per_health": "FightParty 自定义。每消耗 1 点生命回复 2 点能量，上限为缺失能量。先选能存活的最便宜个体，否则按单只造价选最低，同价取当前生命最高者。"
       }
     },
     "dark_templar": {
@@ -1259,52 +1234,19 @@
         "shield_regen_delay": "Swarm/UnitData/Tempest（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
         "attack_modes/0/damage": "EffectData/TempestDamageGround（属性为 Massive、Structure）",
         "attack_modes/0/bonus_tags": "EffectData/TempestDamageGround（属性为 Massive、Structure）",
-        "attack_modes/0/range": "WeaponData/TempestGround；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/0/range": "FightParty 自定义。普通风暴战舰的 TempestGround 对地射程改为 12 格。",
         "attack_modes/0/interval": "WeaponData/TempestGround；Period 和 DamagePoint 以开局 Faster 换算",
         "attack_modes/0/attack_duration": "WeaponData/TempestGround；Period 和 DamagePoint 以开局 Faster 换算",
         "attack_modes/0/delivery": "UnitData/TempestWeapon、TempestWeaponGround → MoverData/DSDefaultMissile，使用最高速度40×1.4格/秒",
         "attack_modes/1/damage": "EffectData/TempestDamage（属性为 Massive、Structure）",
         "attack_modes/1/bonus_tags": "EffectData/TempestDamage（属性为 Massive、Structure）",
-        "attack_modes/1/range": "WeaponData/Tempest；Period 和 DamagePoint 以开局 Faster 换算",
+        "attack_modes/1/range": "WeaponData/Tempest。FightParty 对空射程为 14 格。",
         "attack_modes/1/interval": "WeaponData/Tempest；Period 和 DamagePoint 以开局 Faster 换算",
         "attack_modes/1/attack_duration": "WeaponData/Tempest；Period 和 DamagePoint 以开局 Faster 换算",
         "attack_modes/1/delivery": "UnitData/TempestWeapon、TempestWeaponGround → MoverData/DSDefaultMissile，使用最高速度40×1.4格/秒",
-        "skills/air_followup": "EffectData/TempestLaunchMissileGround/LaunchEffect → SearchforAttackTempest（半径15）→ destroyAirunit_CX3；GameStrings/Button_Weapon_TectonicDisruptors",
-        "tactics": "MapScript 普通波次映射 Tempest、TempestRapid；GameStrings/lib_1_17AC7AA9 和 lib_1_E94F6BA3"
-      },
-      "abilities": [],
-      "behaviors": []
-    },
-    "tempest_ground": {
-      "source_unit": "TempestRapid",
-      "fields": {
-        "shield": "UnitData/TempestRapid",
-        "hp": "UnitData/TempestRapid",
-        "speed": "UnitData/TempestRapid",
-        "armor": "UnitData/TempestRapid",
-        "shield_armor": "UnitData/TempestRapid",
-        "food": "UnitData/TempestRapid/Food（补给占用）",
-        "cost": "UnitData/Obelisk、UnitData/TempestRapid；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
-        "spawn_count": "UnitData/Obelisk、UnitData/TempestRapid；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
-        "gas_cost": "UnitData/Obelisk、UnitData/TempestRapid；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
-        "requires": "UnitData/Obelisk、UnitData/TempestRapid；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
-        "collision_radius": "UnitData/TempestRapid（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
-        "tags": "UnitData/TempestRapid（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
-        "armor_type": "UnitData/TempestRapid（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
-        "shield_regen": "UnitData/TempestRapid（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
-        "shield_regen_delay": "UnitData/TempestRapid（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
-        "attack_modes/0/damage": "EffectData/TempestGroundLightning（属性为 Massive、Structure）",
-        "attack_modes/0/bonus_tags": "EffectData/TempestGroundLightning（属性为 Massive、Structure）",
-        "attack_modes/0/range": "WeaponData/TempestGroundLightning；Period 和 DamagePoint 以开局 Faster 换算",
-        "attack_modes/0/interval": "WeaponData/TempestGroundLightning；Period 和 DamagePoint 以开局 Faster 换算",
-        "attack_modes/0/attack_duration": "WeaponData/TempestGroundLightning；Period 和 DamagePoint 以开局 Faster 换算",
-        "attack_modes/1/damage": "EffectData/TempestDamageHuge（属性为 Massive、Structure）",
-        "attack_modes/1/bonus_tags": "EffectData/TempestDamageHuge（属性为 Massive、Structure）",
-        "attack_modes/1/range": "WeaponData/TempestRapid；Period 和 DamagePoint 以开局 Faster 换算",
-        "attack_modes/1/interval": "WeaponData/TempestRapid；Period 和 DamagePoint 以开局 Faster 换算",
-        "attack_modes/1/attack_duration": "WeaponData/TempestRapid；Period 和 DamagePoint 以开局 Faster 换算",
-        "attack_modes/0/delivery": "UnitData/TempestRapid 挂 TempestGroundLightning；Core/WeaponData/CWeaponLegacy 默认引用同名效果，直接伤害",
-        "attack_modes/1/delivery": "EffectData/TempestLaunchMissileHuge → UnitData/TempestWeaponHuge/MissileDefault；Core/MoverData/MissileDefault 最大18.75游戏格/秒"
+        "skills/air_followup": "EffectData/TempestLaunchMissileGround/LaunchEffect → SearchforAttackTempest → destroyAirunit_CX3。FightParty 的对空追加开火也遵循本舰射程和目标优先顺序。",
+        "skills/weapon_switch/prefer_retaliators": "FightParty 自定义。优先选择有能力反击本舰的敌人，同等反击能力下优先空军。原图用 Tempest、TempestRapid 两种出兵配置，见 GameStrings/lib_1_17AC7AA9 和 lib_1_E94F6BA3。",
+        "skills/weapon_switch/retarget_on_higher_priority": "FightParty 自定义。更高优先级敌人出现时，下一轮射击可重新锁定。"
       },
       "abilities": [],
       "behaviors": []
@@ -1361,12 +1303,10 @@
         "skills/multi_target_beam": "WeaponData/MothershipBeam；Liberty Period=2.21，地图 MothershipSearch 搜索4目标，MothershipBeamPersistent 和 Secondary 各两段，MothershipBeamDamage=9。Faster ÷1.4",
         "attack_modes/1": "WeaponData/Mothership_Weapon 周期2.5；Mothership_Weapon_ZQXG 12×0.125；每次 Mothership_Weapon_SSQY 半径11随机1敌人；FSW_SH 技能伤害23；按 Faster 折算",
         "skills/independent_salvo": "WeaponData/Mothership_Weapon 周期2.5；Mothership_Weapon_ZQXG 12×0.125；每次 Mothership_Weapon_SSQY 半径11随机1敌人；FSW_SH 技能伤害23；按 Faster 折算",
-        "skills/temporal_field": "TemporalField、Validator_Search_TemporalField、TemporalRiftUnit；Void/TemporalFieldCreatePersistent 160×0.0625，搜索3.5；开局 Faster",
-        "skills/cloaking_field": "CloakingFieldSearch 半径6.5；INWORLD_P_ZZZCQ 15游戏秒制造 Observer2",
-        "skills/summon": "CloakingFieldSearch 半径6.5；INWORLD_P_ZZZCQ 15游戏秒制造 Observer2",
-        "tactics": "ZSZL_17_0/1，MapScript #33223 ZH_BIRTH；NexusRecalled 能量0.2、目标生命≤50%；NexusRecalled_SET/SET2 20和60游戏秒",
+        "skills/cloaking_field": "CloakingFieldSearch 半径 6.5。FightParty 仅保留隐形力场。原图另有 TemporalField、INWORLD_P_ZZZCQ 制造 Observer2，以及 ZSZL_17_0/1 的 NexusRecalled 枢纽召回。",
         "core_cost": "枢纽训练能力只列 HaveStargate；MapScript/NexusTrainMothershipCore 在执行后扣 Probe 的建造能量。未使用玩家 Custom 灵核资源",
-        "attack_modes/1/delivery": "EffectData/Mothership_Weapon_FSW → UnitData/Mothership_Weapon；Core/UnitData/MISSILE 的 Mover=##id## → MoverData/Mothership_Weapon 三段抛射、制导、制导"
+        "attack_modes/1/delivery": "EffectData/Mothership_Weapon_FSW → UnitData/Mothership_Weapon；Core/UnitData/MISSILE 的 Mover=##id## → MoverData/Mothership_Weapon 三段抛射、制导、制导",
+        "skills/fleet_standoff/mode_id": "FightParty 自定义。按最远武器射程迎敌，失去全部友方部队后向己方撤离。"
       },
       "abilities": [
         "TemporalField",
@@ -1374,24 +1314,6 @@
       ],
       "behaviors": [
         "slowprotoss275"
-      ]
-    },
-    "mothership_observer": {
-      "source_unit": "Observer2",
-      "fields": {
-        "hp": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
-        "shield": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
-        "armor": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
-        "shield_armor": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
-        "skills/detector": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
-        "skills/permanent_cloak": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
-        "speed": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成",
-        "food": "UnitData/Observer2：40生命、20盾、双甲3，Cloaked、Detector20，INWORLD_P_ZZZCQ 生成"
-      },
-      "abilities": [],
-      "behaviors": [
-        "Detector20",
-        "RandomMoveBehavior"
       ]
     }
   },

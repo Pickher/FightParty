@@ -126,6 +126,16 @@ func _init(unit_kind: String, parameters: Dictionary, rules: Dictionary = {}) ->
 func has_tag(tag: String) -> bool:
 	return tags.has(tag)
 
+## 判断这一兵种能否对该层造成伤害，不受两单位当前距离或武器冷却影响。
+func can_damage_layer(target_layer: String) -> bool:
+	for weapon in weapons.values():
+		if weapon.damage > 0.0 and weapon.target_layers.has(target_layer):
+			return true
+	var area: Dictionary = skills.get("delayed_area", {})
+	if float(area.get("damage", 0)) > 0.0 and area.get("target_layers", primary_weapon.target_layers).has(target_layer):
+		return true
+	return float(skills.get("aura", {}).get("enemy_dot_per_second", 0)) > 0.0
+
 ## 与商店、AI、已有技能兼容的规范化配置视图；不是运行中的单位状态。
 func to_data() -> Dictionary:
 	var result := _data.duplicate(true)

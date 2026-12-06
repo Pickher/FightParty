@@ -1,9 +1,6 @@
-extends "res://scripts/skills/skill.gd"
+extends "res://scripts/skills/targeted_spell.gd"
 
-func on_frame(ctx: Dictionary) -> void:
-	var sim = ctx.sim
-	if owner.get("tactic","assault") != "support" or sim.tick < int(state.get("ready_tick",0)) or not can_pay_energy(sim):
-		return
+func find_target(sim) -> Dictionary:
 	var best: Dictionary = {}
 	var nearest := INF
 	for enemy in sim.visible_enemies_near(owner.pos, config.range, owner.team):
@@ -18,10 +15,10 @@ func on_frame(ctx: Dictionary) -> void:
 		if distance >= float(config.min_distance) and (distance < nearest or (distance == nearest and enemy.id < best.id)):
 			best = enemy
 			nearest = distance
-	if best.is_empty() or not pay_energy(sim):
-		return
+	return best
+
+func cast(sim, best: Dictionary) -> void:
 	best.abduct_until = sim.tick + ceili(float(config.immunity_seconds) * sim.rules.tick_rate)
 	sim.support_fields.append({"type":"pull", "target_id":best.id, "pos":owner.pos,
-		"delay":nearest / float(config.tongue_speed), "remaining":config.pull_duration})
-	state.ready_tick = sim.tick + ceili(float(config.cooldown) * sim.rules.tick_rate)
+		"delay":owner.pos.distance_to(best.pos) / float(config.tongue_speed), "remaining":config.pull_duration})
 	sim.events.append({"type":"mobility", "from":best.pos, "to":owner.pos, "kind":owner.kind, "team":owner.team})
