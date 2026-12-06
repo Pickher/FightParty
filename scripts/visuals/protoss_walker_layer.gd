@@ -7,9 +7,10 @@ const Particle = preload("res://scripts/visuals/stalker_particle.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
 const Sprites = preload("res://scripts/visuals/protoss_walker_sprites.gd")
 const RigBounds = preload("res://scripts/visuals/rig_bounds.gd")
+const BLADE_BAR_SETTLE := 1.10
 
 class Blades:
-	const IMPACT_DURATION := 0.38
+	const IMPACT_DURATION := Vanguard.SLASH_DURATION
 
 var _melee: bool
 var _strikes: Dictionary = {}
@@ -121,6 +122,21 @@ func _note_strike(data: Dictionary, side: int) -> bool:
 	events.append({"time":float(data.time), "strike":int(data.strike), "side":side, "heading":Vector2(data.from).direction_to(data.to).angle()})
 	return true
 
+# Keep the bars clear of a raised blade through consecutive cuts. The same
+# contact clock drives the 3D actor, the atlas and this offset while paused.
+func blade_bar_clearance(id: int, now: float) -> float:
+	var lift := 0.0
+	for strike: Dictionary in _strikes.get(id, []):
+		var age := now - float(strike.time)
+		if age < 0.0:
+			continue
+		# The first native contact has zero windup. The blade is already
+		# shoulder-high on that frame, then sweeps up through its arc.
+		var raised := lerpf(0.65, 1.0, smoothstep(0.0, 0.08, age))
+		var lowered := smoothstep(0.92, BLADE_BAR_SETTLE, age)
+		lift = maxf(lift, raised * (1.0 - lowered))
+	return lerpf(0.90, 1.35, lift)
+
 # Sample each of the eight baked attack headings once, in the same camera as
 # the walkers. The projectile starts on the firing port even beyond the 3D cap.
 func _flat_socket(direction: int, side: int) -> Transform2D:
@@ -148,6 +164,18 @@ func _register(key: Array, data: Dictionary, source: Dictionary, side: int, orig
 		shots[key].origin = origin + socket.origin * _diameter(sim)
 		shots[key].direction = socket.x
 		shots[key].socket_bound = true
+
+func _create(id: int, source: Dictionary, pos: Vector2) -> bool:
+	var created := super(id, source, pos)
+	if created and _melee:
+		# A contact has no flying projectile. Let the new actor sample each
+		# recorded swing at its original release time on the next render pass.
+		# The shared clock drops expired contacts before applying their poses.
+		for strike: Dictionary in _strikes.get(id, []):
+			var key := [id, strike.strike, strike.time]
+			if shots.has(key):
+				shots[key].released = false
+	return created
 
 func _sample_form(entry: Dictionary, unit: Dictionary, sim, now: float) -> void:
 	if _melee:
@@ -197,8 +225,9 @@ func sync(game, view, dt: float, clock: float, alpha: float) -> void:
 	for id in _flat_wrecks.keys():
 		if now - float(_flat_wrecks[id].time) >= float(_actor_script.WRECK_DURATION) or game._hidden_team(int(_flat_wrecks[id].team)):
 			_flat_wrecks.erase(id)
+	var remember_strikes := BLADE_BAR_SETTLE if _melee else 0.6
 	for id in _strikes.keys():
-		if now - float(_strikes[id].back().time) > 0.6:
+		if now - float(_strikes[id].back().time) > remember_strikes:
 			_strikes.erase(id)
 
 func draw_effects(canvas: CanvasItem, view, game, now: float) -> void:

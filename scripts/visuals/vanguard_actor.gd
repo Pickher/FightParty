@@ -119,43 +119,127 @@ func _pose() -> void:
 		_feet[i].basis = Basis.IDENTITY
 	_stride.pose(_joints.Pelvis, _hips, _knees, _feet, 1.0)
 	var gait := sin(_stride.phase*TAU)*_stride.weight
-	var twist := _arm_drive(0) - _arm_drive(1)
-	var attack := maxf(_arm_drive(0),_arm_drive(1))
+	var first := _follow_through(_ages[0])
+	var second := _follow_through(_ages[1])
+	var attack := maxf(first, second)
+	var twist := first - second
+	if attack > 0.0:
+		_combat_step()
 	var aim := -clampf(angle_difference(heading,_contact_angle),-0.75,0.75)*attack
 	var breath := sin(_clock*2.6)*(1.0-_stride.weight)
-	_joints.Chest.basis = Basis(Vector3.UP, aim+0.40*twist-0.15*gait) * Basis(Vector3.BACK, -0.27*_charge-0.12*attack+0.018*breath)
-	_joints.Head.basis = Basis(Vector3.UP, -0.24*twist+0.09*gait) * Basis(Vector3.BACK,0.17*_charge)
+	_joints.Chest.basis = Basis(Vector3.UP, aim+0.53*twist-0.15*gait) * Basis(Vector3.BACK, -0.27*_charge-0.18*attack+0.018*breath) * Basis(Vector3.RIGHT,-0.08*twist)
+	_joints.Head.basis = Basis(Vector3.UP,-0.30*twist+0.09*gait) * Basis(Vector3.BACK,0.17*_charge+0.10*attack)
 	for i in 2:
 		_arm_pose(i, _ages[i], gait)
 	_blade_light(gait)
 
-func _arm_drive(i: int) -> float:
-	return 1.0-smoothstep(0.07,SLASH_DURATION,_ages[i])
+# The first contact grazes the near side; the chest carries the edge through
+# the centre and rolls to a stop. The second cut unwinds in the other direction.
+func _follow_through(age: float) -> float:
+	return (0.28+0.72*smoothstep(0.0,0.085,age)) * (1.0-smoothstep(0.16,SLASH_DURATION,age))
 
+func _combat_step() -> void:
+	var reach := PackedFloat32Array()
+	var lift := PackedFloat32Array()
+	for i in 2:
+		var age := _ages[i]
+		var step_out := smoothstep(0.0,0.105,age)
+		var step_back := smoothstep(0.17,0.28,age) if i == 0 else smoothstep(0.225,SLASH_DURATION,age)
+		reach.append(step_out*(1.0-step_back))
+		lift.append(sin(PI*step_out)+0.70*sin(PI*step_back))
+	# Shift weight over the leading boot. Moving the body and solving the
+	# legs separately leaves the supporting sole where it was planted.
+	var weight := maxf(reach[0],reach[1])
+	var shift := Vector3(0.105*weight,-0.048*weight,0.025*(reach[0]-reach[1]))*_diameter
+	_joints.Pelvis.position += shift
+	for i in 2:
+		var step := Vector3(0.18*reach[i],0.048*lift[i],0.0)*_diameter
+		_plant_leg(i, step-shift)
+
+func _plant_leg(i: int, delta: Vector3) -> void:
+	if delta.length_squared() < 0.0000001:
+		return
+	var thigh := _hips[i].basis
+	var shin := thigh*_knees[i].basis
+	var foot := shin*_feet[i].basis
+	var upper := thigh*_knees[i].position
+	var lower := shin*_feet[i].position
+	var ankle := upper+lower+delta
+	var axis := ankle.normalized()
+	var a := upper.length()
+	var b := lower.length()
+	var distance := clampf(ankle.length(),absf(a-b)+0.0001,a+b-0.0001)
+	var along := (a*a-b*b+distance*distance)/(2.0*distance)
+	var knee_plane := upper-axis*upper.dot(axis)
+	if knee_plane.length_squared() < 0.000001:
+		knee_plane = Vector3.RIGHT-axis*axis.x
+	var knee := axis*along+knee_plane.normalized()*sqrt(maxf(0.0,a*a-along*along))
+	var knee_to_ankle := axis*distance-knee
+	thigh = Basis(Quaternion(upper.normalized(),knee.normalized()))*thigh
+	shin = Basis(Quaternion(lower.normalized(),knee_to_ankle.normalized()))*shin
+	_hips[i].basis = thigh
+	_knees[i].basis = thigh.inverse()*shin
+	_feet[i].basis = shin.inverse()*foot
+
+# Poses describe directions of the upper arm and forearm in chest space.
+# X is forward. The signed Z axis is outboard for the arm making this cut.
+# Mirroring only the lateral axis preserves the descending first cut and the
+# ascending second cut. The blades stay rigidly attached to their bracers.
 func _arm_pose(i: int, age: float, gait: float) -> void:
 	var suffix := "P" if i == 0 else "N"
 	var side := 1.0 if i == 0 else -1.0
 	var walk := side*gait
-	var pitch := 0.14 + 0.48*walk - 0.48*_charge
-	var roll := -side*(0.10 + 0.07*_charge)
-	var yaw := side*0.06
-	var elbow := 0.15+0.14*maxf(0.0,walk)
-	var wrist := 0.08
+	var shoulder := Basis(Vector3.UP,side*0.06) * Basis(Vector3.RIGHT,-side*(0.10+0.07*_charge)) * Basis(Vector3.BACK,0.14+0.48*walk-0.48*_charge)
+	var elbow := Basis(Vector3.BACK,0.15+0.14*maxf(0.0,walk))
+	var wrist := Basis(Vector3.UP,side*0.08)
+	var load_upper := Vector3(-0.68,0.05,0.73) if i == 0 else Vector3(-0.76,-0.31,0.57)
+	var load_lower := Vector3(-0.46,0.85,0.26) if i == 0 else Vector3(-0.52,-0.33,0.79)
+	var upper := load_upper
+	var lower := load_lower
+	var stroke := 0.0
+	# While the leading hand clears the centre line the other elbow goes
+	# behind the ribs. An interrupted combo only draws this hand back to guard.
+	if i == 1:
+		stroke = smoothstep(0.025,0.19,_ages[0])*(1.0-smoothstep(0.23,SLASH_DURATION,_ages[0]))
 	if age < SLASH_DURATION:
-		# The edge is already accelerating when the contact event arrives.
-		# One hand cuts across the bow; the other follows with a rising return.
-		var sweep := smoothstep(-0.07,0.115,age)
-		var strength := 1.0-smoothstep(0.125,SLASH_DURATION,age)
-		pitch = lerpf(pitch, (0.94 if i == 0 else 0.53) + sweep*(0.05 if i == 0 else 0.49), strength)
-		yaw = lerpf(yaw,side*lerpf(-0.76,0.83,sweep),strength)
-		roll = lerpf(roll, -side*lerpf(0.56,0.02,sweep),strength)
-		elbow = lerpf(elbow,lerpf(0.67,0.09,sweep),strength)
-		wrist = lerpf(wrist,lerpf(0.21,-0.26,sweep),strength)
-	_joints["Shoulder"+suffix].basis = Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,roll)*Basis(Vector3.BACK,pitch)
+		var entry_upper := Vector3(0.12,0.34,0.93) if i == 0 else Vector3(0.21,-0.38,0.90)
+		var entry_lower := Vector3(0.81,0.41,0.46) if i == 0 else Vector3(0.81,-0.23,0.54)
+		var cut_upper := Vector3(0.91,0.14,0.39) if i == 0 else Vector3(0.87,0.23,0.44)
+		var cut_lower := Vector3(0.96,-0.15,-0.25) if i == 0 else Vector3(0.90,0.34,-0.27)
+		var finish_upper := Vector3(0.98,0.18,-0.12) if i == 0 else Vector3(0.91,0.40,-0.11)
+		var finish_lower := Vector3(0.80,-0.35,-0.49) if i == 0 else Vector3(0.65,0.57,-0.50)
+		if age < 0.0:
+			var approach := smoothstep(-0.10,0.0,age)
+			upper = upper.lerp(entry_upper,approach)
+			lower = lower.lerp(entry_lower,approach)
+		elif age < 0.056:
+			var extension := smoothstep(0.0,0.056,age)
+			upper = entry_upper.lerp(cut_upper,extension)
+			lower = entry_lower.lerp(cut_lower,extension)
+		else:
+			var carry := smoothstep(0.056,0.127,age)
+			upper = cut_upper.lerp(finish_upper,carry)
+			lower = cut_lower.lerp(finish_lower,carry)
+		# Arrest the edge in front of the opposing shoulder. Then draw the
+		# elbow back along the outside of the armour to make room for the
+		# returning blade; a direct blend to rest cuts through the waist.
+		var recoil := smoothstep(0.187,0.292,age)
+		upper = upper.normalized().slerp(Vector3(-0.68,-0.30,0.67).normalized(),recoil)
+		lower = lower.normalized().slerp(Vector3(-0.12,0.17,0.98).normalized(),recoil)
+		stroke = 1.0-smoothstep(0.27,SLASH_DURATION,age)
+	if stroke > 0.0:
+		upper.z *= side
+		lower.z *= side
+		var aimed_shoulder := Basis(Quaternion(_joints["Elbow"+suffix].position.normalized(),upper.normalized()))
+		var aimed_elbow := Basis(Quaternion(_joints["Wrist"+suffix].position.normalized(),(aimed_shoulder.inverse()*lower).normalized()))
+		shoulder = shoulder.slerp(aimed_shoulder,stroke)
+		elbow = elbow.slerp(aimed_elbow,stroke)
+		wrist = wrist.slerp(Basis.IDENTITY,stroke)
+	_joints["Shoulder"+suffix].basis = shoulder
 	if _guards[i] != null:
-		_guards[i].basis = Basis.IDENTITY.slerp(_joints["Shoulder"+suffix].basis,0.25)
-	_joints["Elbow"+suffix].basis = Basis(Vector3.BACK,elbow)
-	_joints["Wrist"+suffix].basis = Basis(Vector3.UP,side*wrist)
+		_guards[i].basis = Basis.IDENTITY.slerp(shoulder,0.25)
+	_joints["Elbow"+suffix].basis = elbow
+	_joints["Wrist"+suffix].basis = wrist
 
 func _begin_light() -> void:
 	if _light == null:
@@ -183,12 +267,12 @@ func _blade_light(gait: float) -> void:
 			var previous_inner := Vector3.ZERO
 			for j in range(6):
 				var t := float(j)/5.0
-				_arm_pose(i,age-0.080*(1.0-t),gait)
+				_arm_pose(i,age-0.056*(1.0-t),gait)
 				var edge := to_local(tip.global_position)
-				var inner := to_local(hilt.global_position).lerp(edge,0.36)
+				var inner := to_local(hilt.global_position).lerp(edge,0.50)
 				if j > 0:
 					var fade := (1.0-smoothstep(0.115,0.19,age))*t
-					_strip(previous_inner, previous, inner, edge, 0.52*fade)
+					_strip(previous_inner, previous, inner, edge, 0.46*fade)
 				previous = edge
 				previous_inner = inner
 		elif _charge > 0.10:

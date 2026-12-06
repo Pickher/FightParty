@@ -310,7 +310,9 @@ func _draw() -> void:
 				var flight: float = fleet.entries[unit.id].actor.flight_progress
 				# The upper wing is fully extended before the aircraft finishes rising.
 				clearance = maxf(dimensions.x, dimensions.y) * lerpf(0.72, 1.16, smoothstep(0.0, 0.85, flight))
-		elif unit.kind in ["stalker", "vanguard"]:
+		elif unit.kind == "vanguard":
+			clearance = maxf(dimensions.x, dimensions.y) * vanguards.blade_bar_clearance(unit.id, vanguards.render_time(sim, alpha))
+		elif unit.kind == "stalker":
 			clearance = maxf(dimensions.x, dimensions.y) * 0.90
 		elif unit.kind == "liberator":
 			var tick := liberators.render_time(sim, alpha) * float(sim.rules.tick_rate)

@@ -90,6 +90,40 @@ func check_blades(vanguard: Dictionary, target: Dictionary) -> void:
 			"A duplicate event must not create or restart a swing.")
 	check(game.sim.projectiles.is_empty(), "The paired melee hits must not create native projectiles.")
 
+func check_blade_promotion(target: Dictionary) -> void:
+	var layer = host.vanguards
+	var crowd: Array[Dictionary] = []
+	for i in layer.MAX_LIVE:
+		crowd.append(add_unit(200 + i, "vanguard", 0, Vector2(12 + i % 8, 14 + floori(i / 8.0))))
+	var source := crowd.back() as Dictionary
+	frames(1)
+	check(not host.has_model(source.id), "The Vanguard should be using the atlas when the strike starts.")
+	var start := now()
+	var resting_clearance: float = layer.blade_bar_clearance(source.id, start)
+	check(deliver(launch(source, target, 0, start), host.before_tick()), "The capped Vanguard must own its first strike.")
+	frames(5)
+	var swing_clearance: float = layer.blade_bar_clearance(source.id, now())
+	check(swing_clearance > resting_clearance, "The HUD must clear the raised blade even for atlas units.")
+	game.sim.units.reverse() # First visible IDs get the available models.
+	frames(1)
+	var actor = layer.entries[source.id].actor
+	check(is_equal_approx(actor._ages[0], now() - start) and actor._ages[1] >= actor.SLASH_DURATION,
+		"Promotion after 0.30s must resume the first swing at contact age, even when the second strike was cancelled.")
+	check(is_equal_approx(layer.blade_bar_clearance(source.id, now()), swing_clearance),
+		"Switching to the model must keep the bars at the same height.")
+	game.sim.units.reverse()
+	frames(1)
+	game.sim.units.reverse()
+	frames(1)
+	actor = layer.entries[source.id].actor
+	check(actor._ages[0] >= actor.SLASH_DURATION and actor._ages[1] >= actor.SLASH_DURATION,
+		"Promotion after 0.40s must leave both arms at rest.")
+	game.sim.units.reverse()
+	for unit in crowd:
+		game.sim.units.erase(unit)
+		game.sim.by_id.erase(unit.id)
+	frames(1)
+
 func check_particle_and_blink(stalker: Dictionary, target: Dictionary) -> void:
 	var layer = host.stalkers
 	var actor = layer.entries[stalker.id].actor
@@ -220,6 +254,7 @@ func run() -> void:
 		check(false, "Import the two game rigs before running the walker visual smoke.")
 	else:
 		check_blades(vanguard, target)
+		check_blade_promotion(target)
 		check_particle_and_blink(stalker, target)
 		await check_crowd_and_death(stalker, vanguard, target)
 	host.reset()

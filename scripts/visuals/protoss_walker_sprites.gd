@@ -4,7 +4,8 @@ const CELL := 80
 const COLUMNS := 20
 const DIRECTIONS := 8
 const LIVE_SPAN := 1.90
-const BLADE_SPAN := 2.55
+const CHARGE_SPAN := 2.55
+const SLASH_SPAN := 2.85
 const WRECK_SPAN := 3.80
 # First cell and number of samples within one heading.
 const CLIPS := {
@@ -34,8 +35,11 @@ static func span(kind: String, action: StringName) -> float:
 		return WRECK_SPAN
 	if kind == "stalker":
 		return 2.20
-	if kind == "vanguard" and action in [&"attack", &"skill"]:
-		return BLADE_SPAN
+	if kind == "vanguard":
+		if action == &"attack":
+			return SLASH_SPAN
+		if action == &"skill":
+			return CHARGE_SPAN
 	return LIVE_SPAN
 
 static func draw(canvas: CanvasItem, center: Vector2, diameter: float, alpha: float,
