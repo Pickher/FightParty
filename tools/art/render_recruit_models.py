@@ -20,14 +20,17 @@ import protoss_finishes
 
 OUTPUT = ROOT / "assets/ui/recruits"
 MODELS = ROOT / "assets/models"
-PROTOSS_DISPLAY_MODELS = {"sentry", "disruptor", "vanguard"}
-PORTRAIT_ROLL = {"carrier": 30.0, "sentry": -25.5}
+PROTOSS_DISPLAY_MODELS = {"sentry", "disruptor", "vanguard", "colossus"}
+PORTRAIT_ROLL = {"carrier": 30.0, "sentry": -25.5, "ghost": 9.0}
 # Camera positions in Blender Z-up space. The GLB models face +X.
 VIEWS = {
     "rifle": (ROOT / "assets/units/rifle/source/special_ops.blend", (-.88, -1.0, .40)),
     "hellbat": (MODELS / "hellbat/hellbat.glb", (.9, -1.05, .85)),
     "hellbat_mech": (MODELS / "hellbat_mech/hellbat_mech_rig.glb", (1.0, -.68, .46)),
     "marauder": (MODELS / "marauder/marauder_rig.glb", (1.0, -.55, .33)),
+    "banshee": (MODELS / "banshee/banshee_rig.glb", (.72, -1.06, .94)),
+    "cyclone": (MODELS / "cyclone/cyclone_rig.glb", (.9, -1.03, .77)),
+    "ghost": (MODELS / "ghost/ghost_display.glb", (-.72, -.85, .52)),
     "liberator": (MODELS / "liberator/liberator_rig.glb", (.92, -.67, .84)),
     "medivac": (MODELS / "medivac/medivac.glb", (.79, -.97, 1.02)),
     "mortar": (MODELS / "mortar/mortar_rig.glb", (.83, -1.0, .87)),
@@ -128,6 +131,8 @@ def render(unit, temp, output=OUTPUT):
     protoss = unit in protoss_finishes.MODEL_UNITS
     if protoss:
         stem = unit + "_display" if unit in PROTOSS_DISPLAY_MODELS else unit
+        if unit == "stalker":
+            stem = "stalker_rig"
         source = MODELS / unit / f"{stem}.glb"
         camera_offset = protoss_finishes.view(unit)
     else:
@@ -135,6 +140,9 @@ def render(unit, temp, output=OUTPUT):
     scene = model_scene(unit, source)
     points = geometry_points(scene)
     span = float(np.ptp(points, axis=0).max())
+    if unit == "ghost":
+        # Frame the visor, chest and rifle receiver together in the small enlistment slot.
+        points = points[(points[:, 2] >= .52) & (points[:, 2] <= 1.50)]
     front = Vector(camera_offset).normalized()
     rotation = (-front).to_track_quat("-Z", "Y")
     if unit in PORTRAIT_ROLL:
@@ -207,7 +215,8 @@ def render(unit, temp, output=OUTPUT):
     scene.render.filepath = str(temp)
     bpy.ops.render.render(write_still=True)
     with Image.open(temp) as image:
-        image.resize((256, 256), Image.Resampling.LANCZOS).save(output / f"{unit}.png",
+        portrait = "agent" if unit == "ghost" else unit
+        image.resize((256, 256), Image.Resampling.LANCZOS).save(output / f"{portrait}.png",
                                                                 optimize=True)
 
 

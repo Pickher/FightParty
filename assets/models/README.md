@@ -107,9 +107,7 @@
 
 ```sh
 python tools/art/build_liberator_rig.py
-python tools/art/build_vanguard_display.py
-python tools/art/build_vanguard_rig.py
-python tools/art/build_stalker_rig.py
+python tools/art/paint_protoss_units.py vanguard stalker
 blender -b --python-exit-code 1 -P tools/art/render_recruit_models.py -- liberator vanguard
 python tools/art/pack_recruit_thumbnails.py
 godot --headless --editor --import
@@ -136,10 +134,28 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_cyclone_
 
 ## 巨像的双束热能射线
 
-[巨像战场模型](colossus/colossus_display.glb)沿用上传模型的四足和前部两枚聚焦爪。`Attack` 片段驱动机身俯仰、聚焦爪偏转和镜口充能。左右镜口 `MuzzleL`、`MuzzleR` 随爪移动。运行 `python tools/art/build_colossus_display.py` 可从[原始模型](colossus/colossus.glb)重建。
+[巨像战场模型](colossus/colossus_display.glb)沿用上传模型的四足和前部两枚聚焦爪。`Attack` 片段驱动机身俯仰、聚焦爪偏转和镜口充能。左右镜口 `MuzzleL`、`MuzzleR` 随爪移动。运行 `python tools/art/paint_protoss_units.py colossus` 可从原始模型重建分件、动作和涂装。[巨像源模型](colossus/colossus.glb)
 
 左右镜口同时充能。本轮攻击出手时，两束热能射线同帧射出，沿目标阵线从两端相向横扫，交叉后同时熄灭。按当前武器配置，扫过 4.5 格用时 0.75 秒。两束共用首道攻击波的视觉进度，伤害继续按原有两段攻击结算。[战场原速预览](../../docs/media/colossus-thermal-lance.gif)
 
 ## 幽灵（原特工）
 
 [幽灵源模型](ghost/ghost.glb)来自 `特工3d模型.glb`，目录名对应现行单位 ID `ghost`。
+
+[幽灵展示模型](ghost/ghost_display.glb)使用石墨灰作战服、浅灰护甲和发光目镜。战场与布阵使用它的俯视静态图，招募肖像沿用单位配置中的资源名 `agent`。
+
+## 单位表面贴图
+
+飓风、女妖、幽灵、巨像、先锋与追猎者各使用三张 1024 × 1024 纹理。底色与发光图使用 sRGB，表面参数图的绿色、蓝色通道分别存储线性粗糙度和金属度。纹理内嵌在展示或战场 GLB 中，先锋的两份模型共用同一套图像。装甲分色与灯光位置按上传模型的外形绘制。[六个兵种的涂装对照](../../docs/media/unit-surface-paint.jpg) · [《星际争霸 II》兵种配色参考](https://github.com/MatthewMarinets/ap_sc2_icons/tree/main/icons/blizzard)
+
+从仓库根目录执行以下命令可重绘六套贴图。Python 烘焙脚本用到 NumPy、SciPy、Pillow，并以 xatlas 0.0.11 为原先只有色板的部件展开 UV。Godot 战场动作图集的重建命令见相应兵种章节。
+
+```sh
+python tools/art/build_cyclone_rig.py
+python tools/art/build_banshee_rig.py
+python tools/art/paint_ghost.py
+python tools/art/paint_protoss_units.py
+blender -b --python-exit-code 1 -P tools/art/paint_ghost.py -- sprite
+blender -b --python-exit-code 1 -P tools/art/render_recruit_models.py -- cyclone banshee ghost colossus vanguard stalker
+python tools/art/pack_recruit_thumbnails.py
+```

@@ -13,9 +13,11 @@ COLUMNS = 8
 
 def build():
     units = json.loads((ROOT / "data/units.json").read_text(encoding="utf-8"))["units"]
-    kinds = sorted({stats.get("portrait", kind) for kind, stats in units.items()
-                    if stats.get("status") == "ready" and stats.get("available", True)
-                    and not stats.get("structure", False)})
+    roster = {stats.get("portrait", kind) for kind, stats in units.items()
+              if stats.get("status") == "ready" and stats.get("available", True)
+              and not stats.get("structure", False)}
+    # Units with no portrait yet use the same procedural fallback in both shop views.
+    kinds = sorted(kind for kind in roster if (DIRECTORY / f"{kind}.png").is_file())
     rows = (len(kinds) + COLUMNS - 1) // COLUMNS
     sheet = Image.new("RGBA", (COLUMNS * EDGE, rows * EDGE))
     resources = [

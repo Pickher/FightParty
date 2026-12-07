@@ -11,6 +11,7 @@ from scipy.spatial.transform import Rotation
 from build_marauder_rig import divide, mark
 from hellbat_mech_joints import split_joint
 from hellbat_mech_paint import _material
+from paint_terran_units import write_textured_rig
 from rigid_glb import Rig, face_normals, load_surface, matrix
 from viking_panels import join, loft, surfaces
 
@@ -174,7 +175,7 @@ def build():
         rig.node("Muzzle"+suffix,"Launcher"+suffix,matrix(muzzle))
     body.extend((livery(mid,"hull"),livery(nose,"hull")))
     rig.mesh("Hull",*join(*body),np.eye(4))
-    rig.write(DIR/"banshee_rig.glb")
+    write_textured_rig(rig, DIR / "banshee_rig.glb", "banshee")
 
 
 if __name__ == "__main__":

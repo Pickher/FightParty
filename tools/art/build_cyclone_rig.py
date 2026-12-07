@@ -5,6 +5,7 @@ import numpy as np
 
 from build_marauder_rig import divide, mark
 from hellbat_mech_paint import _material
+from paint_terran_units import write_textured_rig
 from rigid_glb import Rig, face_normals, load_surface, matrix, orient_axis
 from viking_panels import join, loft
 
@@ -156,7 +157,7 @@ def build():
         typhoon = [.067,1.15,side*.368]
         rig.node("Rapid"+suffix, pod, matrix(rapid, orient_axis([1,.27,0])))
         rig.node("Typhoon"+suffix, pod, matrix(typhoon, orient_axis([1,.35,0])))
-    rig.write(DIR / "cyclone_rig.glb")
+    write_textured_rig(rig, DIR / "cyclone_rig.glb", "cyclone")
 
 
 if __name__ == "__main__":
