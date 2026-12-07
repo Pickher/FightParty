@@ -69,11 +69,13 @@ static var _flat_ports: Array = []
 static var _ports_loaded := false
 var _blinks: Dictionary = {}
 var _flat_wrecks: Dictionary = {}
+var _anonymous_bolts: Dictionary = {} # Native projectile ID to delivery time.
 var _steps: Dictionary = {}
 var _sync_roster: Dictionary = {}
 var _tick := -1
 
 func _init(kind: String) -> void:
+	_has_sprite_fallback = true
 	_melee = kind == "vanguard"
 	super(kind, "psi_blades" if _melee else "particle_disruptor", "ground" if _melee else "both",
 		Vanguard if _melee else Stalker, Blades if _melee else Particle, 2.5)
@@ -96,14 +98,13 @@ func reset() -> void:
 	_charge_tick = -1
 	_blinks.clear()
 	_flat_wrecks.clear()
+	_anonymous_bolts.clear()
 	_steps.clear()
 	_tick = -1
 
 # Mobility events give endpoints rather than a source ID. The movement system
 # also supplies a set of the actual teleporting IDs, including same-tick deaths.
 func _record_blink(data: Dictionary, before: Dictionary, game) -> bool:
-	if game._hidden_team(int(data.team)):
-		return false
 	var teleports: Dictionary = game.sim.teleports
 	var match_id := -1
 	var closest := INF
@@ -118,8 +119,6 @@ func _record_blink(data: Dictionary, before: Dictionary, game) -> bool:
 		var source: Dictionary = before.get(id, game.sim.by_id.get(id, {}))
 		if source.get("kind") != _kind or source.team != data.team:
 			continue
-		if source.get("cloaked", false) and not game.sim.is_visible_to(0, source):
-			continue
 		if not Vector2(source.pos).is_equal_approx(data.from) and not Vector2(source.get("prev", source.pos)).is_equal_approx(data.from):
 			continue
 		# Two units can leave the same tile in one step. Fixed collision
@@ -130,11 +129,21 @@ func _record_blink(data: Dictionary, before: Dictionary, game) -> bool:
 			match_id = int(id)
 			closest = error
 	if match_id < 0:
-		return seen
+		# Once the mover is gone or unobserved a generic line would disclose both endpoints.
+		return seen or int(data.team) != 0
+	var previous: Dictionary = before.get(match_id, {})
 	var unit: Dictionary = game.sim.by_id.get(match_id, {})
 	var arrival: Vector2 = unit.get("pos", data.to)
+	if unit.is_empty():
+		unit = previous.duplicate()
+		unit.pos = arrival
+	if not game._unit_visible(unit, false):
+		return true
+	var saw_departure: bool = not previous.is_empty() and game._unit_visible(previous, false)
+	if game._hidden_team(int(data.team)):
+		return not saw_departure # Only the anonymous effect is allowed for a visible, unknown side.
 	var start := float(game.sim.tick - 1) / float(game.sim.rules.tick_rate)
-	_blinks[match_id] = {"tick":game.sim.tick, "start":start, "from":data.from, "to":arrival, "team":data.team, "event":data}
+	_blinks[match_id] = {"tick":game.sim.tick, "start":start, "from":data.from if saw_departure else arrival, "to":arrival, "team":data.team, "event":data}
 	_steps.erase(match_id)
 	if has_model(match_id):
 		entries[match_id].pos = arrival
@@ -149,6 +158,9 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		# Build once after the batch, even if the render tick did not change.
 		_blade_tick = -1
 		_charge_tick = -1
+	if type == "point_defense_intercept" and data.get("projectile_kind") == _kind:
+		_anonymous_bolts.erase(data.projectile_id)
+		return super(data, before, game, clock) # Preserve the drone's own intercept flash.
 	if type == "mobility" and not _melee and data.get("kind") == _kind:
 		return _record_blink(data, before, game)
 	if type in ["death", "expired"]:
@@ -156,7 +168,7 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		var source: Dictionary = before.get(id, {})
 		var facing: float = _last_headings.get(id, 0.0 if int(data.get("team", 0)) == 0 else PI)
 		var owned := super(data, before, game, clock)
-		if type == "death" and source.get("kind") == _kind and not entries.has(id) and not _flat_wrecks.has(id) and not game._hidden_team(int(data.team)):
+		if type == "death" and source.get("kind") == _kind and not entries.has(id) and not _flat_wrecks.has(id) and game._unit_visible(source):
 			if game._camera_rect().grow(_wreck_margin).has_point(data.pos):
 				if _flat_wrecks.size() >= MAX_WRECKS:
 					_flat_wrecks.erase(_flat_wrecks.keys()[0])
@@ -166,24 +178,20 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		_strikes.erase(id)
 		_preparations.erase(id)
 		return owned
-	if model == null and not _melee and type == "attack_hit" and data.get("kind") == _kind and _weapons.has(data.get("mode")):
-		_record_hit(data, game.sim)
-		return false
-	if type == "attack" and data.get("kind") == _kind and model == null and _weapons.has(data.get("mode")):
-		var shooter: Dictionary = game.sim.by_id.get(data.source_id, before.get(data.source_id, {}))
-		if not shooter.is_empty() and not game._hidden_team(int(data.team)) and (not shooter.get("cloaked", false) or game.sim.is_visible_to(0, shooter)):
-			var sides: Dictionary = next_sides.get_or_add(data.source_id, {})
-			var side := int(sides.get(data.mode, 0))
-			if _melee:
-				if _note_strike(data, side, shooter):
-					sides[data.mode] = 1 - side
-				return true
-			var key := [int(data.source_id), int(data.strike), float(data.time)]
-			if not shots.has(key):
-				_register(key, data, shooter, side, data.from, Vector2(data.from).direction_to(data.to), game.sim)
-				sides[data.mode] = 1 - side
-			return true
+	if type == "attack" and data.get("kind") == _kind and _weapons.has(data.get("mode")) and data.has("time"):
+		var id := int(data.source_id)
+		var source: Dictionary = _launch_source(id, data, before, game)
+		if source.is_empty() or not game._unit_visible(source, false):
+			return true # Suppress launch effects from an undetected walker.
+		if game._hidden_team(int(data.team)) and not _melee:
+			var key := [id, int(data.get("strike", 0)), float(data.time)]
+			var native := _native_projectile(key, game.sim)
+			if not native.is_empty():
+				_anonymous_bolts[native.id] = native.impact_time
 	return super(data, before, game, clock)
+
+func show_native_projectile(projectile: Dictionary, _game) -> bool:
+	return _anonymous_bolts.has(projectile.get("id", -1))
 
 func _note_strike(data: Dictionary, side: int, source: Dictionary) -> bool:
 	var events: Array = _strikes.get_or_add(int(data.source_id), [])
@@ -237,12 +245,12 @@ func _index_preparations(game, diameter: float) -> void:
 		if seq.next_strike == 1 and seq.count > 1 and seq.weapon.get("id") == mode.id:
 			sequences[seq.source_id] = seq
 	for unit: Dictionary in sim.units:
-		if unit.kind != _kind or unit.hp <= 0 or game._hidden_team(int(unit.team)):
+		if unit.kind != _kind or unit.hp <= 0 or not game._unit_visible(unit):
 			continue
 		if not _blade_area.has_point(unit.prev) and not _blade_area.has_point(unit.pos) and not _blade_area.intersects(Rect2(unit.prev, Vector2.ZERO).expand(unit.pos), true):
 			continue
 		var speed := float(unit.get("attack_rate", 1.0))
-		if speed <= 0 or _concealed(unit, game, 0):
+		if speed <= 0:
 			continue
 		var start := tick_start
 		var first_serial := -1
@@ -359,7 +367,7 @@ func _preparation_target(game, unit: Dictionary, id: int) -> Dictionary:
 	var stats: Dictionary = game.sim.catalog[target.kind]
 	if not stats.get("targetable_layers", [stats.get("layer", "ground")]).has("ground"):
 		return {}
-	if _concealed(target, game, int(unit.team)) or _concealed(target, game, 0):
+	if not game._unit_visible(target) or (int(unit.team) != 0 and _concealed(target, game, int(unit.team))):
 		return {}
 	return {"pos":target.pos, "prev":target.prev, "radius":float(stats.collision_radius)}
 
@@ -507,16 +515,12 @@ func sync(game, view, dt: float, clock: float, alpha: float) -> void:
 	if not _melee:
 		_sync_roster = {}
 	var now := render_time(game.sim, alpha)
-	if model == null:
-		if not _melee and game.sim.catalog.has(_kind):
-			_advance_shots(game, now, dt, _diameter(game.sim))
-			now = _presented_at
-		else:
-			if game.sim.get("finished") == true:
-				now = maxf(now, _presented_at + dt)
-			_presented_at = now
+	for id in _anonymous_bolts.keys():
+		if now >= float(_anonymous_bolts[id]):
+			_anonymous_bolts.erase(id)
 	for id in _blinks.keys():
-		if now - float(_blinks[id].start) >= Particle.BLINK_DURATION or game._hidden_team(int(_blinks[id].team)):
+		var live: Dictionary = game.sim.by_id.get(id, {})
+		if now - float(_blinks[id].start) >= Particle.BLINK_DURATION or game._hidden_team(int(_blinks[id].team)) or (not live.is_empty() and not game._unit_visible(live)):
 			_blinks.erase(id)
 	for id in _flat_wrecks.keys():
 		if now - float(_flat_wrecks[id].time) >= float(_actor_script.WRECK_DURATION) or game._hidden_team(int(_flat_wrecks[id].team)):
@@ -546,6 +550,8 @@ func draw_effects(canvas: CanvasItem, view, game, now: float) -> void:
 		UnitArt.draw_protoss_walker(canvas, view.point(wreck.pos), view.pixels(_diameter(game.sim)) / 3.0, 1.0, _kind, wreck.heading, &"death", phase)
 
 func draw_fallback(canvas: CanvasItem, center: Vector2, radius: float, opacity: float, unit: Dictionary, game, alpha: float) -> void:
+	if not game._unit_visible(unit):
+		return
 	var now := render_time(game.sim, alpha)
 	var pos := display_position(unit, alpha, game.sim.tick)
 	var motion: Vector2 = unit.pos - display_position(unit, 0.0, game.sim.tick)

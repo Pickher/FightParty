@@ -24,7 +24,7 @@ class Snapshot:
 		return unit.get("cloaked", false) or tick < int(unit.get("cloak_field_until_tick", 0))
 
 	func is_visible_to(team: int, target: Dictionary) -> bool:
-		return target.team == team or not is_cloaked(target) or detected
+		return target.team == team or not is_cloaked(target) or detected or tick < int(target.get("scan_revealed_until_tick", 0))
 
 class Game:
 	extends RefCounted
@@ -40,6 +40,9 @@ class Game:
 
 	func _hidden_team(team: int) -> bool:
 		return fog and team == 1
+
+	func _unit_visible(unit: Dictionary, require_revealed: bool = true) -> bool:
+		return (not require_revealed or not _hidden_team(unit.team)) and sim.is_visible_to(0, unit)
 
 	func _camera_rect() -> Rect2:
 		return Rect2(0, 0, 40, 24)
@@ -91,7 +94,7 @@ func _shot(source: Dictionary, target: Dictionary, mode_index: int, strike: int,
 		"strike": strike, "launch_time": when, "impact_time": due, "flight_distance": distance}
 	var event := {"type": "attack", "kind": source.kind, "source_id": source.id, "team": source.team,
 		"target_id": target.id, "from": source.pos, "to": target.pos, "mode": weapon.id, "strike": strike,
-		"time": when, "splash": 0.0, "projectile": true}
+		"time": when, "splash": 0.0, "projectile": true, "projectile_id": serial}
 	return {"event": event, "native": native, "key": [source.id, strike, when]}
 
 func _send(layer, shot: Dictionary, before: Dictionary) -> bool:
@@ -173,7 +176,8 @@ func _visibility_and_interruption() -> void:
 	_send(layer, hidden, host.before_tick())
 	_expect(not host.has_model(source.id) and layer.shots.is_empty() and not layer.show_native_projectile(hidden.native, game),
 		"An undetected enemy must not disclose the Banshee, launcher or native dot")
-	game.sim.detected = true
+	# A bunker scan reveals a cloaked unit without lifting the cloak itself.
+	source.scan_revealed_until_tick = 80
 	_sample(3.1)
 	_expect(not layer.show_native_projectile(hidden.native, game), "Revealing the shooter must not expose its old hidden rocket")
 	if not host.has_model(source.id):
@@ -212,6 +216,45 @@ func _visibility_and_interruption() -> void:
 	_send(layer, anonymous, host.before_tick())
 	_expect(layer.shots.is_empty() and layer.show_native_projectile(anonymous.native, game),
 		"A concealed team should retain only its anonymous native projectile")
+	var intercepted := {"type": "point_defense_intercept", "projectile_kind": "banshee",
+		"projectile_id": anonymous.native.id, "source_id": victim.id, "team": victim.team}
+	_expect(not layer.event(intercepted, host.before_tick(), game, host.clock)
+		and not layer.show_native_projectile(anonymous.native, game),
+		"Intercepting an anonymous round should remove the dot and leave the drone beam to the battlefield")
+
+
+func _point_defense(kind: String, sprite_only: bool) -> void:
+	_clear()
+	var layer = host.banshees if kind == "banshee" else host.cyclones
+	var saved_rig = layer.model
+	if sprite_only:
+		layer.model = null
+	var source := _unit(61, kind, 0, Vector2(8, 12))
+	var target := _unit(62, "rifle", 1, Vector2(11, 12))
+	var wingman := _unit(63, kind, 0, Vector2(8, 13))
+	_roster([source, wingman, target])
+	_sample(6.0)
+	var before: Dictionary = host.before_tick()
+	var removed := _shot(source, target, 0, 0, _time())
+	var kept := _shot(wingman, target, 0, 0, _time())
+	# A shot intercepted in the launch tick has already left the native list.
+	game.sim.projectiles.append(kept.native)
+	_send(layer, removed, before)
+	_send(layer, removed, before)
+	_send(layer, kept, before)
+	_expect(layer.shots.size() == 2, kind + " should own both distinct launches and deduplicate the repeated event")
+	var intercepted := {"type": "point_defense_intercept", "source_id": 91, "team": 1,
+		"projectile_kind": kind, "projectile_id": removed.native.id, "from": target.pos, "to": source.pos}
+	for i in 2:
+		_expect(not layer.event(intercepted, before, game, host.clock),
+			"The point-defense drone's beam belongs to the battlefield")
+	_expect(not layer.shots.has(removed.key) and layer.owns_projectile(kept.native),
+		kind + " interception must remove only the matching projectile even without a rig or native entry")
+	_expect(not layer._recent_fire.has(source.id), "An intercepted launch retired before release drew a muzzle")
+	_sample(6.025)
+	_expect(layer._recent_fire.has(wingman.id) and not layer._recent_fire.has(source.id),
+		"The unaffected launcher alone should fire on its release")
+	layer.model = saved_rig
 
 func _wrong_target(kind: String, mode: int, victim_kind: String) -> void:
 	_clear()
@@ -279,6 +322,8 @@ func _run() -> void:
 	_wrong_target("banshee", 0, "mutalisk")
 	_wrong_target("cyclone", 0, "mutalisk")
 	_wrong_target("cyclone", 1, "rifle")
+	_point_defense("banshee", false)
+	_point_defense("cyclone", true)
 	_capacity("banshee")
 	_capacity("cyclone")
 	host.free()

@@ -10,7 +10,7 @@ var _sprite_poses: Dictionary = {}
 var _frame := 0
 var _pose_time := 0.0
 var _recent_fire: Dictionary = {} # The last released shot survives a 3D/atlas handoff.
-var _neutral_shots: Dictionary = {} # Anonymous shots that were visible at launch.
+var _neutral_shots: Dictionary = {} # Native projectile ID to expiry for anonymous visible launches.
 
 func _init(kind: String) -> void:
 	_has_sprite_fallback = true
@@ -41,13 +41,13 @@ func _target_layer_for(unit: Dictionary) -> String:
 func _multi_strike(_mode: String) -> bool:
 	return _kind == "banshee"
 
-static func _cloak_appearance(unit: Dictionary, tick: int) -> bool:
-	return tick >= int(unit.get("revealed_until_tick", 0)) and (unit.get("cloaked", false) or tick < int(unit.get("cloak_field_until_tick", 0)))
+static func _cloak_appearance(unit: Dictionary, sim) -> bool:
+	return sim.is_cloaked(unit) and int(sim.tick) >= int(unit.get("revealed_until_tick", 0))
 
 func _sample_form(entry: Dictionary, unit: Dictionary, sim, _time: float) -> void:
 	if _kind == "banshee":
 		entry.height = 0.0
-		entry.actor.set_cloaked(_cloak_appearance(unit, sim.tick))
+		entry.actor.set_cloaked(_cloak_appearance(unit, sim))
 
 func _create(id: int, source: Dictionary, pos: Vector2) -> bool:
 	var sprite: Dictionary = _sprite_poses.get(id, {})
@@ -141,7 +141,9 @@ func _bind_sprite_port(shot: Dictionary, pose: Dictionary, origin: Vector2, diam
 func _release_shot(id: int, shot: Dictionary, sim, now: float, diameter: float) -> void:
 	super(id, shot, sim, now, diameter)
 	var source: Dictionary = sim.by_id.get(id, {})
-	if not has_model(id) and _sprite_poses.has(id) and not source.is_empty():
+	if source.is_empty() or not sim.is_visible_to(0, source):
+		return
+	if not has_model(id) and _sprite_poses.has(id):
 		var pose: Dictionary = _sprite_poses[id]
 		_bind_sprite_port(shot, pose, pose.pos, diameter, source.pos != source.prev)
 	if now - float(shot.release_time) < 0.22:
@@ -157,7 +159,7 @@ func draw_fallback(canvas: CanvasItem, center: Vector2, diameter: float, unit: D
 	var stamp := render_time(game.sim, alpha)
 	var fire: Dictionary = _recent_fire.get(unit.id, {})
 	var shot_age: float = stamp - float(fire.get("time", -INF))
-	var opacity := 0.55 if _cloak_appearance(unit, game.sim.tick) else 1.0
+	var opacity := 0.55 if _cloak_appearance(unit, game.sim) else 1.0
 	Sprites.draw_unit(canvas, _kind, center, diameter, pose.heading, pose.aim, pose.phase,
 			shot_age if shot_age >= 0.0 else INF, fire.get("side", 0), opacity, fire.get("mode", ""), unit.pos != unit.prev)
 
@@ -177,6 +179,10 @@ func _legal_target(data: Dictionary, source: Dictionary, before: Dictionary, sim
 	return target.is_empty() or (target.team != source.team and sim.catalog.get(target.kind, {}).get("layer", "ground") == target_layer)
 
 func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
+	if data.type == "point_defense_intercept":
+		if data.get("projectile_kind") == _kind:
+			_neutral_shots.erase(data.projectile_id)
+		return super(data, before, game, clock)
 	if data.type in ["death", "expired"]:
 		if entries.has(data.id):
 			_remove(data.id)
@@ -190,17 +196,17 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 	if data.type == "attack":
 		var id := int(data.get("source_id", -1))
 		var source: Dictionary = game.sim.by_id.get(id, before.get(id, {}))
-		if source.is_empty() or is_undetected(game.sim, source) or not _legal_target(data, source, before, game.sim):
+		if source.get("kind") != _kind or not game._unit_visible(source, false) or not _legal_target(data, source, before, game.sim):
 			return true # Suppress generic dots and instantaneous tracers from invalid or undetected sources.
 		if game._hidden_team(int(data.team)):
 			var key := [id, int(data.get("strike", 0)), float(data.time)]
 			var native := _native_projectile(key, game.sim)
 			if not native.is_empty():
-				_neutral_shots[key] = native.impact_time
+				_neutral_shots[native.id] = native.impact_time
 			return false
 	return super(data, before, game, clock)
 
 func show_native_projectile(projectile: Dictionary, _game) -> bool:
 	# All identified launches already have a rendered projectile. A hidden
 	# shooter's launch can only leave the anonymous dot recorded at launch.
-	return _neutral_shots.has(_key(projectile))
+	return _neutral_shots.has(projectile.get("id", -1))

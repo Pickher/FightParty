@@ -18,7 +18,14 @@ class FallbackSample extends Node2D:
 		layer.draw_fallback(self, Vector2(32, 32), 12.0, 1.0, unit, game, alpha)
 		sampled = true
 
-var game := Fixture.FixtureGame.new()
+# Exercise the same cloak-field and scan boundaries as the live HUD, using snapshots.
+class WalkerGame extends Fixture.FixtureGame:
+	func _unit_visible(unit: Dictionary, require_revealed: bool = true) -> bool:
+		var cloaked: bool = unit.get("cloaked", false) or sim.tick < int(unit.get("cloak_field_until_tick", 0))
+		var revealed: bool = sim.tick < int(unit.get("scan_revealed_until_tick", 0)) or sim.tick < int(unit.get("revealed_until_tick", 0))
+		return (not require_revealed or not _hidden_team(unit.team)) and (unit.team == 0 or not cloaked or revealed or unit.get("detected", false))
+
+var game := WalkerGame.new()
 var view := Fixture.FixtureView.new()
 var host = SharedView.new()
 var failed := false
@@ -541,6 +548,69 @@ func check_sprite_only_stalker() -> void:
 		game.sim.by_id.erase(unit.id)
 	game.accumulator = STEP * 0.5
 
+func check_detection_and_intercept() -> void:
+	var walker = host.stalkers.get_script().new("stalker")
+	var blades = host.vanguards.get_script().new("vanguard")
+	var enemy := add_unit(71, "stalker", 1, Vector2(20, 11))
+	var target := add_unit(72, "vanguard", 0, Vector2(16, 11))
+	var weapon: Dictionary = game.sim.catalog.stalker.attack_modes[0]
+	var cover_until: int = game.sim.tick + 40
+	enemy.cloak_field_until_tick = cover_until
+	enemy.attack_target_id = target.id
+	target.locked_target_id = enemy.id
+	var native := {"id":1071, "strike":0, "source_id":enemy.id, "kind":enemy.kind, "team":enemy.team,
+		"weapon":weapon, "target_id":target.id, "goal":target.pos, "launch_time":now(), "impact_time":now() + 0.45}
+	game.sim.projectiles.append(native)
+	var fire := launch(enemy, target, 0, now())
+	fire.projectile_id = native.id
+	check(walker.event(fire, {}, game, host.clock) and walker.shots.is_empty() and not walker.show_native_projectile(native, game),
+		"An undetected shot must have neither a recognizable bolt nor a generic native dot.")
+	check(is_nan(walker._aim(target, game, target.pos, 1.0)) and blades._preparation_target(game, target, enemy.id).is_empty(),
+		"Field cloaking must hide the aim and melee preparations for an undetected target.")
+
+	var previous := enemy.duplicate()
+	var arrival: Vector2 = enemy.pos + Vector2(-3, 1)
+	var blink := {"type":"mobility", "team":enemy.team, "kind":enemy.kind, "from":enemy.pos, "to":arrival}
+	enemy.pos = arrival
+	game.sim.teleports[enemy.id] = true
+	check(walker.event(blink, {71:previous}, game, host.clock) and walker._blinks.is_empty(),
+		"An undetected blink must consume the fallback line and reveal neither endpoint.")
+	var death := {"type":"death", "id":enemy.id, "team":enemy.team, "pos":arrival}
+	walker.event(death, {71:enemy}, game, host.clock)
+	check(not walker._flat_wrecks.has(enemy.id), "An undetected death must not leave an atlas wreck.")
+
+	enemy.scan_revealed_until_tick = cover_until
+	check(walker.event(blink, {71:previous}, game, host.clock) and walker._blinks[enemy.id].from == arrival,
+		"Blinking into detection may show the landing without exposing the hidden departure.")
+	var visible_before := enemy.duplicate()
+	visible_before.pos = blink.from
+	walker.reset()
+	check(walker.event(blink, {71:visible_before}, game, host.clock) and walker._blinks[enemy.id].from == blink.from,
+		"A scan covering both snapshots should show both blink endpoints.")
+	check(not blades._preparation_target(game, target, enemy.id).is_empty(), "Scanning must restore target visibility.")
+
+	game.fog = true
+	check(not walker.event(fire, {71:visible_before}, game, host.clock) and walker.show_native_projectile(native, game) and walker.shots.is_empty(),
+		"A visible, unrevealed shooter can only launch an anonymous bolt.")
+	var intercept := {"type":"point_defense_intercept", "team":0, "projectile_kind":"stalker", "projectile_id":native.id}
+	check(not walker.event(intercept, {}, game, host.clock) and not walker.show_native_projectile(native, game),
+		"Intercepting an anonymous bolt must leave only the drone's own flash.")
+	game.fog = false
+	fire.target_id = target.id
+	var key := [enemy.id, 0, now()]
+	check(walker.event(fire, {71:visible_before}, game, host.clock) and walker.shots.has(key),
+		"A scanned attacker should still use its baked cannon when the live rig is absent.")
+	walker.event(intercept, {}, game, host.clock)
+	check(walker.shots.is_empty() and walker._contacts.is_empty() and not walker.show_native_projectile(native, game),
+		"Intercepting a recognized bolt must remove the projectile and queued contact, including without the 3D rig.")
+	walker.event(death, {71:enemy}, game, host.clock)
+	check(walker._flat_wrecks.has(enemy.id), "A death under scan should retain the fallback wreck.")
+	game.sim.projectiles.erase(native)
+	game.sim.teleports.erase(enemy.id)
+	for unit in [enemy, target]:
+		game.sim.units.erase(unit)
+		game.sim.by_id.erase(unit.id)
+
 func check_crowd_and_death(stalker: Dictionary, vanguard: Dictionary, target: Dictionary) -> void:
 	var layer = host.stalkers
 	var last: Dictionary
@@ -643,6 +713,7 @@ func run() -> void:
 		check_particle_and_blink(stalker, target)
 		check_stalker_aim_and_stride()
 		await check_sprite_only_stalker()
+		check_detection_and_intercept()
 		await check_crowd_and_death(stalker, vanguard, target)
 	host.reset()
 	host.free()

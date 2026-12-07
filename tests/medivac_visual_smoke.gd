@@ -15,7 +15,7 @@ class FakeGame:
 	var accumulator := 0.025
 	var CORAL := Color("ff7777")
 	var hidden := true
-	var sim := {"units":[],"active_beams":[],"by_id":{},"rules":{"tick_rate":20},"catalog":{"medivac":{"size":[1.6,1.6]}}}
+	var sim := {"tick":1,"units":[],"active_beams":[],"by_id":{},"rules":{"tick_rate":20},"catalog":{"medivac":{"size":[1.6,1.6]}}}
 	func _hidden_team(team: int) -> bool:return team==1 and hidden
 	func _unit_visible(unit: Dictionary, require_revealed: bool = true) -> bool:
 		return (not require_revealed or not _hidden_team(unit.team)) and (unit.team == 0 or not unit.get("cloaked",false) or unit.get("detected",false))
