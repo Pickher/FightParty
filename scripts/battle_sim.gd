@@ -63,6 +63,7 @@ var ground_detours: Dictionary = {}
 # 已发出的传播攻击独立于发射者存活，按固定步推进。
 var attack_waves: Array = []
 var attack_sequences: Array = []
+var point_defenses: Array[Dictionary] = [{}, {}]
 var projectiles: Array = []
 var next_projectile_id: int = 1
 var active_beams: Array = []
@@ -658,6 +659,15 @@ func unit_model(unit: Dictionary) -> Unit:
 func has_tag(unit: Dictionary, tag: String) -> bool:
 	return definitions[unit.kind].has_tag(tag)
 
+func is_interfered(unit: Dictionary) -> bool:
+	if tick < int(unit.get("interference_until_tick", 0)):
+		return true
+	# 拦截机是航母的武器，母舰被干扰期间不能继续发射；独立召唤物照常行动。
+	if unit.get("owner_dependent", false):
+		var carrier: Dictionary = by_id.get(unit.get("owner_id", 0), {})
+		return tick < int(carrier.get("interference_until_tick", 0))
+	return false
+
 ## 本队总能看见友军。永久隐形只阻止敌人直接选中，已经发出的攻击和范围命中独立结算。
 func is_cloaked(unit: Dictionary) -> bool:
 	return bool(unit.get("cloaked",false)) or tick < int(unit.get("cloak_field_until_tick",0))
@@ -1196,12 +1206,14 @@ func queue_direct_strike(ctx: Dictionary, weapon: Dictionary, target: Dictionary
 func queue_strike_hit(ctx: Dictionary, weapon: Dictionary, victim: Dictionary, strike: int, multiplier: float, direct: bool) -> void:
 	var unit: Dictionary = ctx.unit
 	var raw := raw_damage(weapon, victim.kind) * multiplier
-	if raw <= 0.0:
+	if raw <= 0.0 and not weapon.get("apply_impact_effects", false):
 		return
-	var amount := expected_damage({"damage":raw,"damage_type":weapon.damage_type,"shield_bonus":float(weapon.get("shield_bonus",0))*multiplier},victim)
-	queue_weapon_hit(ctx.hits,victim,weapon,raw,float(weapon.range)>1.5,multiplier,int(unit.id) if direct else 0)
-	damage_done[int(unit.team)]+=amount
-	events.append({"type":"attack_hit","id":victim.id,"source_id":unit.id,"kind":unit.kind,"team":unit.team,"strike":strike,"amount":amount,"mode":weapon.get("id","primary"),"time":float(ctx.get("impact_time",float(tick)/float(rules.tick_rate)))})
+	# 无伤害的法术弹只投送命中效果，不生成普通伤害记录。
+	if raw > 0.0:
+		var amount := expected_damage({"damage":raw,"damage_type":weapon.damage_type,"shield_bonus":float(weapon.get("shield_bonus",0))*multiplier},victim)
+		queue_weapon_hit(ctx.hits,victim,weapon,raw,float(weapon.range)>1.5,multiplier,int(unit.id) if direct else 0)
+		damage_done[int(unit.team)]+=amount
+		events.append({"type":"attack_hit","id":victim.id,"source_id":unit.id,"kind":unit.kind,"team":unit.team,"strike":strike,"amount":amount,"mode":weapon.get("id","primary"),"time":float(ctx.get("impact_time",float(tick)/float(rules.tick_rate)))})
 	if ctx.has("impact_skills"):
 		skill_system.wave_hit(self,{"source_id":unit.id,"kind":unit.kind,"team":unit.team,"source":unit.pos,"impact_skills":ctx.impact_skills,"weapon":weapon,"damage_multiplier":multiplier},victim,ctx.hits,ctx.pending_slows)
 	else:skill_system.hit(self,unit,victim,ctx.hits,ctx.pending_slows,weapon)
@@ -1284,6 +1296,22 @@ func step() -> Array:
 		ctx.armed=true
 		ctx.handled=false
 		ctx.target={}
+		if is_interfered(unit):
+			# 干扰只禁止开火和使用技能。架设、定身仍约束移动，已发射的弹体继续飞行。
+			unit_model(unit).cancel_attack()
+			_tick_attack_clock(unit, dt)
+			var destination := march_goal(unit)
+			var target := _target(unit)
+			var stop := 0.0
+			if not target.is_empty():
+				destination = target.pos
+				stop = attack_reach(unit, target, _weapon_stats(unit))
+			if unit.get("owner_dependent", false) and by_id.has(unit.owner_id):
+				destination = by_id[unit.owner_id].pos
+				stop = 0.0
+			var distance: float = maxf(0.0, unit.pos.distance_to(destination) - stop)
+			moves[unit.id] = clamp_to_field(unit.pos.move_toward(destination, minf(_march_speed(unit) * dt, distance)))
+			continue
 		if skill_system.before_target(ctx):
 			unit_model(unit).cancel_attack()
 			continue

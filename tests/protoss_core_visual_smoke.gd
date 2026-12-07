@@ -22,6 +22,9 @@ class FixtureGame:
 	func _hidden_team(team: int) -> bool:
 		return fog and team == 1
 
+	func _unit_visible(unit: Dictionary, require_revealed: bool = true) -> bool:
+		return (not require_revealed or not _hidden_team(unit.team)) and (unit.team == 0 or not unit.get("cloaked",false) or unit.get("detected",false))
+
 	func _camera_rect() -> Rect2:
 		return window
 

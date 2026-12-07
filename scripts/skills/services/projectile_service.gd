@@ -1,5 +1,6 @@
 extends RefCounted
 ## 弹体不依赖发射者存活；每段独立飞行，命中时才查询范围并结算护盾/护甲。
+const PointDefense = preload("res://scripts/skills/point_defense.gd")
 const Summons = preload("res://scripts/skills/services/summon_service.gd")
 
 ## 按发射距离排定命中时刻。匀加速段按运动学反解时间，达到上限后匀速飞行。
@@ -36,20 +37,21 @@ static func launch(sim, sequence: Dictionary, origin: Vector2, goal: Vector2, st
 		distance=origin.distance_to(goal)
 		duration=flight_seconds(delivery,distance)
 	var now: float = float(sim.tick-1)/float(sim.rules.tick_rate)+offset
+	var flight_start := now + float(delivery.get("launch_delay", 0.0))
 	var target_radius := float(sequence.get("target_radius", 0.0))
 	var projectile := {"source_id":sequence.source_id,"team":sequence.team,"kind":sequence.kind,
 		"id":sim.next_projectile_id,
 		"origin":origin,"pos":origin,"goal":goal,"target_id":sequence.target_id,"target_radius":target_radius,
 		"weapon":weapon.duplicate(true),"impact_skills":sequence.impact_skills.duplicate(true),
 		"damage_multiplier":sequence.damage_multiplier,"strike":strike,
-		"launch_time":now,"impact_time":now+duration}
+		"launch_time":flight_start,"impact_time":flight_start+duration}
 	if distance > 0.0 and float(delivery.get("acceleration", 0.0)) > 0.0:
 		projectile.flight_distance = distance
 	sim.projectiles.append(projectile)
 	sim.next_projectile_id+=1
 	sim.events.append({"type":"attack","from":origin,"to":goal,"kind":sequence.kind,"team":sequence.team,
 		"source_id":sequence.source_id,"target_id":sequence.target_id,"splash":sim.splash_radius_for_target(weapon, target_radius),
-		"mode":weapon.id,"strike":strike,"projectile":duration>0,"time":now})
+		"mode":weapon.id,"strike":strike,"projectile":duration>0,"projectile_id":projectile.id,"time":now})
 
 static func advance(sim, frame: Dictionary) -> void:
 	var active: Array = []
@@ -68,7 +70,10 @@ static func advance(sim, frame: Dictionary) -> void:
 		var progress := elapsed / maxf(0.000001, duration)
 		if projectile.has("flight_distance"):
 			progress = flight_distance(projectile.weapon.delivery, elapsed) / float(projectile.flight_distance)
+		var previous_position: Vector2 = projectile.pos
 		projectile.pos=projectile.origin.lerp(projectile.goal,clampf(progress,0.0,1.0))
+		if elapsed > 0.0 and PointDefense.intercept(sim, projectile, previous_position):
+			continue
 		if float(projectile.impact_time)>end_time+0.000001:
 			active.append(projectile)
 			continue

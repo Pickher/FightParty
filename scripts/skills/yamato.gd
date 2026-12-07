@@ -36,6 +36,11 @@ func step(sim, unit: Dictionary, hits: Dictionary) -> bool:
 	sim.events.append({"type":"yamato_charge","id":unit.id,"target":target.id,"team":unit.team})
 	return true
 
+func on_interrupted(_sim) -> void:
+	state.erase("yamato_target")
+	state.erase("yamato_fire_tick")
+	state.erase("fallback_ready_tick")
+
 func _pick_ready_target(sim, unit: Dictionary) -> Dictionary:
 	var reach: float = float(config.range)
 	var immediate_hp := float(config.min_target_hp)

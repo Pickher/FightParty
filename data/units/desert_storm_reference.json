@@ -1,5 +1,5 @@
 {
-  "version": "0.14.1",
+  "version": "0.14.2",
   "source": "reference/desert-storm",
   "policy": "仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。",
   "units": {
@@ -1272,7 +1272,8 @@
         "attack_modes": "UnitData/OracleNormal 继承 Oracle；普通先知移除武器和被动探测，出生能量200",
         "initial_energy": "UnitData/OracleNormal 继承 Oracle；普通先知移除武器和被动探测，出生能量200",
         "speed": "Void/UnitData/Oracle/Speed=4",
-        "skills/revelation": "AbilData/OracleRevelation_1，Swarm/OracleRevelationSearch 半径6；BehaviorData/OracleRevelation 持续45游戏秒。Faster ÷1.4"
+        "skills/revelation": "AbilData.xml:3807 OracleRevelation_1：搜索15、施法9、消耗50、冷却2.5游戏秒，排除幻象和无敌目标；Swarm/OracleRevelationSearch 半径6，BehaviorData.xml:2506 持续45游戏秒。普通先知仅通过天启揭隐（GameStrings.txt:3812），时长均按Faster ÷1.4。",
+        "skills/support_escort": "FightParty 支援走位。无武装单位随作战队伍在中后方移动；没有作战队伍时退回基地。"
       },
       "abilities": [
         "OracleRevelation_1"
@@ -1314,6 +1315,156 @@
       ],
       "behaviors": [
         "slowprotoss275"
+      ]
+    },
+    "observer": {
+      "source_unit": "Observer",
+      "fields": {
+        "cost": "UnitData.xml:5666 BabyStargate3 及 :25746 Observer；GameStrings.txt:3185，每组400矿部署一只。MapScript.galaxy:35886 为可监察普通版。",
+        "gas_cost": "UnitData.xml:5666 BabyStargate3 及 :25746 Observer；GameStrings.txt:3185，每组400矿部署一只。MapScript.galaxy:35886 为可监察普通版。",
+        "spawn_count": "UnitData.xml:5666 BabyStargate3 及 :25746 Observer；GameStrings.txt:3185，每组400矿部署一只。MapScript.galaxy:35886 为可监察普通版。",
+        "requires": "AbilData.xml:4579–4581，BabyStargate3 需要 HaveCyberneticsCore，项目对应追猎者。",
+        "hp": "Liberty/UnitData.xml:3410 Observer 及 GameStrings.txt:3185、3809：40生命，轻甲机械，永久隐形，无武器。",
+        "armor_type": "Liberty/UnitData.xml:3410 Observer 及 GameStrings.txt:3185、3809：40生命，轻甲机械，永久隐形，无武器。",
+        "layer": "Liberty/UnitData.xml:3410 Observer 及 GameStrings.txt:3185、3809：40生命，轻甲机械，永久隐形，无武器。",
+        "tags": "Liberty/UnitData.xml:3410 Observer 及 GameStrings.txt:3185、3809：40生命，轻甲机械，永久隐形，无武器。",
+        "skills/permanent_cloak": "Liberty/UnitData.xml:3410 Observer 及 GameStrings.txt:3185、3809：40生命，轻甲机械，永久隐形，无武器。",
+        "food": "UnitData.xml:25746–25779，普通 Observer，30盾、生命及护盾护甲各3、1补给。",
+        "shield": "UnitData.xml:25746–25779，普通 Observer，30盾、生命及护盾护甲各3、1补给。",
+        "armor": "UnitData.xml:25746–25779，普通 Observer，30盾、生命及护盾护甲各3、1补给。",
+        "shield_armor": "UnitData.xml:25746–25779，普通 Observer，30盾、生命及护盾护甲各3、1补给。",
+        "attack_modes": "无普通武器；监察状态移动速度0，见 UnitData.xml:33792。项目用伤害0、禁止攻击基地的支援模式。",
+        "speed": "Liberty/UnitData.xml:3410 Observer，基础1.875。MapScript.galaxy:21183 启用 ObserverGraviticBooster；UpgradeData.xml:1277 移速加1.3515。",
+        "skills/detector/radius": "UnitData 对应单位的 Detector20；Liberty/BehaviorData.xml:1187 的 Detect=20。",
+        "skills/detector/deployed_radius": "监察形态使用 Detector30（BehaviorData.xml:12089），侦测半径30。",
+        "skills/detector/deploy_enemy_range": "ValidatorData.xml:3937 的 detectorai 同时要求 observergetenemy_12（4889）和 FriendsNearByOB（2646）。",
+        "skills/detector/deploy_ally_range": "ValidatorData.xml:3937 的 detectorai 同时要求 observergetenemy_12（4889）和 FriendsNearByOB（2646）。",
+        "skills/detector/release_enemy_range": "ValidatorData.xml:3942 的 detectorai2 使用 observergetnoenemy_20（4216）或 NoFriendsNearByOB（3098）。",
+        "skills/detector/release_ally_range": "ValidatorData.xml:3942 的 detectorai2 使用 observergetnoenemy_20（4216）或 NoFriendsNearByOB（3098）。",
+        "skills/detector/morph_seconds": "AbilData.xml:10668 / 10703，两方向移动段均为0.75游戏秒，按开局Faster ÷1.4。",
+        "skills/support_escort": "FightParty 支援走位。无武装单位随作战队伍在中后方移动；没有作战队伍时退回基地。"
+      },
+      "abilities": [
+        "ObserverMorphtoObserverSiege",
+        "ObserverSiegeMorphtoObserver"
+      ],
+      "behaviors": [
+        "Detector20",
+        "Detector30",
+        "RandomMoveBehavior"
+      ]
+    },
+    "overseer": {
+      "source_unit": "Overseer",
+      "fields": {
+        "cost": "UnitData.xml:6786 EvolutionChamber2_1 建造所需550矿；GameStrings.txt:3323 每组一只；MapScript.galaxy:35516 为可驻留的普通 Overseer。",
+        "gas_cost": "UnitData.xml:6786 EvolutionChamber2_1 建造所需550矿；GameStrings.txt:3323 每组一只；MapScript.galaxy:35516 为可驻留的普通 Overseer。",
+        "spawn_count": "UnitData.xml:6786 EvolutionChamber2_1 建造所需550矿；GameStrings.txt:3323 每组一只；MapScript.galaxy:35516 为可驻留的普通 Overseer。",
+        "requires": "AbilData.xml:10261 的 ZergBuild23 / HaveLair，项目按普通兽穴前置映射跳虫。",
+        "hp": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
+        "collision_radius": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
+        "armor_type": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
+        "layer": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
+        "health_regen": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
+        "tags": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
+        "armor": "UnitData.xml:34155，生命护甲4，无能量、无伤害武器、补给1。",
+        "initial_energy": "UnitData.xml:34155，生命护甲4，无能量、无伤害武器、补给1。",
+        "energy": "UnitData.xml:34155，生命护甲4，无能量、无伤害武器、补给1。",
+        "food": "UnitData.xml:34155，生命护甲4，无能量、无伤害武器、补给1。",
+        "attack_modes": "UnitData.xml:34155，生命护甲4，无能量、无伤害武器、补给1。",
+        "speed": "Liberty/UnitData.xml:7477 移速1.875，Void/UpgradeData.xml:617 护囊升级加1.5；开局研究见 MapScript.galaxy:21165。",
+        "skills/detector/radius": "UnitData 对应单位的 Detector20；Liberty/BehaviorData.xml:1187 的 Detect=20。",
+        "skills/detector/deployed_radius": "监察形态使用 Detector30（BehaviorData.xml:12089），侦测半径30。",
+        "skills/detector/deploy_enemy_range": "ValidatorData.xml:3937 的 detectorai 同时要求 observergetenemy_12（4889）和 FriendsNearByOB（2646）。",
+        "skills/detector/deploy_ally_range": "ValidatorData.xml:3937 的 detectorai 同时要求 observergetenemy_12（4889）和 FriendsNearByOB（2646）。",
+        "skills/detector/release_enemy_range": "ValidatorData.xml:3942 的 detectorai2 使用 observergetnoenemy_20（4216）或 NoFriendsNearByOB（3098）。",
+        "skills/detector/release_ally_range": "ValidatorData.xml:3942 的 detectorai2 使用 observergetnoenemy_20（4216）或 NoFriendsNearByOB（3098）。",
+        "skills/detector/morph_seconds": "AbilData.xml:10779 / 10814，超距视界两方向移动段均为0.75游戏秒，按开局Faster ÷1.4。",
+        "skills/support_escort": "FightParty 支援走位。无武装单位随作战队伍在中后方移动；没有作战队伍时退回基地。"
+      },
+      "abilities": [
+        "OverseerMorphtoOverseerSiege",
+        "OverseerSiegeMorphtoOverseer"
+      ],
+      "behaviors": [
+        "Detector20",
+        "Detector30"
+      ]
+    },
+    "raven": {
+      "source_unit": "Raven",
+      "fields": {
+        "cost": "普通浮游铁鸦生产建筑 StarportTechLab，UnitData.xml:11180、GameStrings.txt:3307，1100矿一组2架。原图的 Raven/RavenNew 分别列在 MapScript.galaxy:35208/35216，项目合并为一个兵种。",
+        "gas_cost": "普通浮游铁鸦生产建筑 StarportTechLab，UnitData.xml:11180、GameStrings.txt:3307，1100矿一组2架。原图的 Raven/RavenNew 分别列在 MapScript.galaxy:35208/35216，项目合并为一个兵种。",
+        "spawn_count": "普通浮游铁鸦生产建筑 StarportTechLab，UnitData.xml:11180、GameStrings.txt:3307，1100矿一组2架。原图的 Raven/RavenNew 分别列在 MapScript.galaxy:35208/35216，项目合并为一个兵种。",
+        "hp": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，半径0.625。",
+        "collision_radius": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，半径0.625。",
+        "layer": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，半径0.625。",
+        "armor_type": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，半径0.625。",
+        "armor": "原图浮游型 Raven，UnitData.xml:26401；4甲、移速2.75、初始能量200。",
+        "speed": "原图浮游型 Raven，UnitData.xml:26401；4甲、移速2.75、初始能量200。",
+        "food": "原图浮游型 Raven，UnitData.xml:26401；4甲、移速2.75、初始能量200。",
+        "initial_energy": "原图浮游型 Raven，UnitData.xml:26401；4甲、移速2.75、初始能量200。",
+        "energy": "项目将两种铁鸦合并后采用200能量上限；能量自然恢复使用原版 Raven 的0.5625游戏值×Faster 1.4。",
+        "energy_regen": "项目将两种铁鸦合并后采用200能量上限；能量自然恢复使用原版 Raven 的0.5625游戏值×Faster 1.4。",
+        "attack_modes": "项目规则：铁鸦无普通武器。原图 Raven 的 CycloneFakeWeapon 为行动辅助武器。",
+        "tags": "项目规则：合并两种铁鸦，按原版 Raven 的11格侦测共享目标。原图浮游铁鸦与磁矩铁鸦都没有这项被动。",
+        "skills/detector": "项目规则：合并两种铁鸦，按原版 Raven 的11格侦测共享目标。原图浮游铁鸦与磁矩铁鸦都没有这项被动。",
+        "skills/anti_armor_missile/energy_cost": "项目规则：每架铁鸦的两种导弹各可施放一次，两枚各自独立，均不消耗能量。",
+        "skills/interference_matrix/energy_cost": "项目规则：每架铁鸦的两种导弹各可施放一次，两枚各自独立，均不消耗能量。",
+        "skills/anti_armor_missile/cast_priority": "FightParty 施法顺序：两个技能都有目标时先锁定，再考虑破甲炸弹。",
+        "skills/interference_matrix/cast_priority": "FightParty 施法顺序：两个技能都有目标时先锁定，再考虑破甲炸弹。",
+        "skills/anti_armor_missile/range": "AbilData.xml:7990 RavenShredderMissile 射程10；ValidatorData.xml:4913 及 EffectData.xml:15261 检查2.88格内至少6名敌人。",
+        "skills/anti_armor_missile/min_targets": "AbilData.xml:7990 RavenShredderMissile 射程10；ValidatorData.xml:4913 及 EffectData.xml:15261 检查2.88格内至少6名敌人。",
+        "skills/anti_armor_missile/radius": "AbilData.xml:7990 RavenShredderMissile 射程10；ValidatorData.xml:4913 及 EffectData.xml:15261 检查2.88格内至少6名敌人。",
+        "skills/anti_armor_missile/duration": "BehaviorData.xml:12959；30游戏秒内生命和护盾均减甲3，时长按Faster ÷1.4。",
+        "skills/anti_armor_missile/armor_reduction": "BehaviorData.xml:12959；30游戏秒内生命和护盾均减甲3，时长按Faster ÷1.4。",
+        "skills/anti_armor_missile/launch_speed": "MoverData.xml:982 导引弹道，二维投射近似，使用最大速度16×1.4、加速度4×1.4²。",
+        "skills/anti_armor_missile/acceleration": "MoverData.xml:982 导引弹道，二维投射近似，使用最大速度16×1.4、加速度4×1.4²。",
+        "skills/anti_armor_missile/max_speed": "MoverData.xml:982 导引弹道，二维投射近似，使用最大速度16×1.4、加速度4×1.4²。",
+        "skills/interference_matrix/range": "AbilData.xml:7962 RavenScramblerMissile，射程9，非英雄、非建筑、至少4补给；BehaviorData.xml:12942 锁定11游戏秒，禁止攻击、施法及隐形。",
+        "skills/interference_matrix/min_food": "AbilData.xml:7962 RavenScramblerMissile，射程9，非英雄、非建筑、至少4补给；BehaviorData.xml:12942 锁定11游戏秒，禁止攻击、施法及隐形。",
+        "skills/interference_matrix/duration": "AbilData.xml:7962 RavenScramblerMissile，射程9，非英雄、非建筑、至少4补给；BehaviorData.xml:12942 锁定11游戏秒，禁止攻击、施法及隐形。",
+        "skills/interference_matrix/launch_speed": "MoverData.xml:935 的导引阶段，二维寻的使用最高速度30×1.4、加速度16×1.4²。",
+        "skills/interference_matrix/acceleration": "MoverData.xml:935 的导引阶段，二维寻的使用最高速度30×1.4、加速度16×1.4²。",
+        "skills/interference_matrix/max_speed": "MoverData.xml:935 的导引阶段，二维寻的使用最高速度30×1.4、加速度16×1.4²。",
+        "skills/deploy_point_defense/kind": "AbilData.xml:4430 PlacePointDefenseDrone 射程7；PointDefenseDrone，BehaviorData.xml:2540 寿命30游戏秒，按Faster ÷1.4。",
+        "skills/deploy_point_defense/range": "AbilData.xml:4430 PlacePointDefenseDrone 射程7；PointDefenseDrone，BehaviorData.xml:2540 寿命30游戏秒，按Faster ÷1.4。",
+        "skills/deploy_point_defense/lifetime": "AbilData.xml:4430 PlacePointDefenseDrone 射程7；PointDefenseDrone，BehaviorData.xml:2540 寿命30游戏秒，按Faster ÷1.4。",
+        "skills/deploy_point_defense/energy_cost": "项目规则：每次75能量、3实秒冷却。优先覆盖尚未保护的友军，已有友军被覆盖时仍会尝试分散部署，孤身可保护自己。",
+        "skills/deploy_point_defense/cooldown": "项目规则：每次75能量、3实秒冷却。优先覆盖尚未保护的友军，已有友军被覆盖时仍会尝试分散部署，孤身可保护自己。",
+        "skills/support_escort": "FightParty 支援走位。无武装单位随作战队伍在中后方移动；没有作战队伍时退回基地。",
+        "skills/anti_armor_missile/launch_delay": "原图破甲炸弹标记后延时1.9游戏秒起飞；开局Faster折合1.35714实秒。"
+      },
+      "abilities": [
+        "PlacePointDefenseDrone",
+        "RavenShredderMissile",
+        "RavenScramblerMissile"
+      ],
+      "behaviors": []
+    },
+    "point_defense_drone": {
+      "source_unit": "PointDefenseDrone",
+      "fields": {
+        "hp": "Liberty/UnitData.xml:1852 PointDefenseDrone：50生命、200初始及最大能量、每游戏秒回能1、半径0.625，沿用0护甲。",
+        "energy": "Liberty/UnitData.xml:1852 PointDefenseDrone：50生命、200初始及最大能量、每游戏秒回能1、半径0.625，沿用0护甲。",
+        "initial_energy": "Liberty/UnitData.xml:1852 PointDefenseDrone：50生命、200初始及最大能量、每游戏秒回能1、半径0.625，沿用0护甲。",
+        "energy_regen": "Liberty/UnitData.xml:1852 PointDefenseDrone：50生命、200初始及最大能量、每游戏秒回能1、半径0.625，沿用0护甲。",
+        "collision_radius": "Liberty/UnitData.xml:1852 PointDefenseDrone：50生命、200初始及最大能量、每游戏秒回能1、半径0.625，沿用0护甲。",
+        "armor": "Liberty/UnitData.xml:1852 PointDefenseDrone：50生命、200初始及最大能量、每游戏秒回能1、半径0.625，沿用0护甲。",
+        "layer": "原图 UnitData.xml:9959、原版 Liberty/UnitData.xml:1852；能被攻击的轻甲、机械、空中召唤建筑。",
+        "armor_type": "原图 UnitData.xml:9959、原版 Liberty/UnitData.xml:1852；能被攻击的轻甲、机械、空中召唤建筑。",
+        "tags": "原图 UnitData.xml:9959、原版 Liberty/UnitData.xml:1852；能被攻击的轻甲、机械、空中召唤建筑。",
+        "structure": "原图 UnitData.xml:9959、原版 Liberty/UnitData.xml:1852；能被攻击的轻甲、机械、空中召唤建筑。",
+        "cost": "GameStrings.txt:3849–3851 标靶专门拦截来弹，不参加招募、移动或对部队开火。",
+        "attack_modes": "GameStrings.txt:3849–3851 标靶专门拦截来弹，不参加招募、移动或对部队开火。",
+        "skills/point_defense/radius": "GameStrings.txt:3849–3851、Liberty/WeaponData.xml:68、EffectData.xml:500；拦截8格内单发伤害小于30的敌方弹体，每次10点能量。",
+        "skills/point_defense/energy_cost": "GameStrings.txt:3849–3851、Liberty/WeaponData.xml:68、EffectData.xml:500；拦截8格内单发伤害小于30的敌方弹体，每次10点能量。",
+        "skills/point_defense/max_projectile_damage": "GameStrings.txt:3849–3851、Liberty/WeaponData.xml:68、EffectData.xml:500；拦截8格内单发伤害小于30的敌方弹体，每次10点能量。"
+      },
+      "abilities": [],
+      "behaviors": [
+        "PointDefenseDroneTimedLife"
       ]
     }
   },
@@ -4316,6 +4467,16 @@
       "id": "mothership",
       "path": "attack_modes/1/delivery",
       "reason": "原图为三维 Throw(加速度/限速10)、Guidance(5)、Guidance(20)，包含随机抛射角、对数混合和目标高度。当前二维弹体按末段20×1.4=28格/实秒估算，未复现各段转向、速度曲线及飞行耗时。"
+    },
+    {
+      "id": "observer",
+      "path": "speed",
+      "reason": "本图未覆盖默认 Observer 的基础速度。暂取原版 Liberty 的1.875加开局重力推进器1.3515；独立地图依赖是否改了基础速度，仍待核对。"
+    },
+    {
+      "id": "observer",
+      "path": "collision_radius",
+      "reason": "主包未明确普通侦测器的碰撞半径。项目使用半径0.5；私有依赖中的最终值待核对。"
     }
   ]
 }

@@ -143,7 +143,7 @@ func _aim(unit: Dictionary, game, pos: Vector2, alpha: float) -> float:
 			goal = game.sim.base_pos(1 - int(unit.team))
 		else:
 			var target = game.sim.by_id.get(id)
-			if target == null or target.team == unit.team or target.get("hp", 1.0) <= 0.0 or game._hidden_team(int(target.team)):
+			if target == null or target.team == unit.team or target.get("hp", 1.0) <= 0.0 or not game._unit_visible(target):
 				continue
 			if game.sim.catalog.get(target.kind, {}).get("layer", "ground") != "ground":
 				continue
@@ -161,7 +161,7 @@ func sync(game, view, dt: float, clock: float, alpha: float) -> void:
 	# Some UI panels clear the accumulator within the same tick.
 	_pose_tick = maxf(_pose_tick, float(game.sim.tick) + alpha)
 	for unit in game.sim.units:
-		if unit.kind != "mortar" or game._hidden_team(int(unit.team)) or retained.size() >= MAX_LIVE:
+		if unit.kind != "mortar" or not game._unit_visible(unit) or retained.size() >= MAX_LIVE:
 			continue
 		var pos: Vector2 = unit.prev.lerp(unit.pos, alpha)
 		if not area.has_point(pos):
@@ -228,7 +228,7 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		var unit: Dictionary = before.get(data.id, {})
 		if unit.get("kind") != "mortar":
 			return false
-		if model != null and data.type == "death" and not game._hidden_team(int(unit.team)) and _ensure(data.id, unit, data.pos, game):
+		if model != null and data.type == "death" and game._unit_visible(unit) and _ensure(data.id, unit, data.pos, game):
 			_destroy(entries[data.id], data.pos, clock)
 		_last_headings.erase(data.id)
 		_partial_packs.erase(data.id)
@@ -244,7 +244,7 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		return false
 	var id := int(data.get("source_id", -1))
 	var unit: Dictionary = game.sim.by_id.get(id, before.get(id, {}))
-	if unit.get("kind") != "mortar":
+	if unit.get("kind") != "mortar" or not game._unit_visible(unit):
 		return false
 	var key := [id, int(data.get("strike", 0)), float(data.time)]
 	if _tick_shots.has(key):

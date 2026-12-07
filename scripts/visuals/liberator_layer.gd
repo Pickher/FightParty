@@ -107,7 +107,7 @@ func _launch_source(id: int, data: Dictionary, before: Dictionary, game) -> Dict
 		source = before.get(id, {})
 	if not _correct_form(source, data.mode):
 		return {}
-	if source.get("cloaked", false) and not game.sim.is_visible_to(0, source):
+	if not game._unit_visible(source, false):
 		return {}
 	var target_id := int(data.get("target_id", source.get("attack_target_id", 0)))
 	if target_id == 0:
@@ -213,7 +213,7 @@ func show_native_projectile(projectile: Dictionary, game) -> bool:
 	var shooter: Dictionary = game.sim.by_id.get(int(projectile.get("source_id", -1)), {})
 	if not _weapons.has(mode) or shooter.is_empty() or not _correct_form(shooter, mode):
 		return false
-	if shooter.get("cloaked", false) and not game.sim.is_visible_to(0, shooter):
+	if not game._unit_visible(shooter, false):
 		return false
 	return _correct_target(int(projectile.get("target_id", 0)), mode, shooter, game.sim, {})
 

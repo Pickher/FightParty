@@ -476,7 +476,7 @@ func advance_tick() -> void:
 		if event.type == "cone_attack":
 			event.ttl = Medivac3D.HellbatMechLayer.FLAME_DURATION if event.kind == "hellbat_mech" else 0.16
 			effects.append(event)
-		elif event.type in ["attack", "heal", "line_attack", "yamato", "chain", "mobility", "area_impact", "snipe_impact"]:
+		elif event.type in ["attack", "heal", "line_attack", "yamato", "chain", "mobility", "area_impact", "snipe_impact", "point_defense_intercept"]:
 			event.ttl = 0.5 if event.type == "yamato" else (0.24 if event.type == "line_attack" else 0.16)
 			effects.append(event)
 		elif event.type == "wave":
@@ -494,6 +494,7 @@ func advance_tick() -> void:
 		elif event.type == "base_defense_lost":
 			_note("%s基地防御失效 · 无法恢复" % ("我方" if event.team == 0 else "敌方"))
 		elif event.type == "structure_destroyed":
+			if sim.catalog[event.kind].get("status","") == "summoned":continue
 			var names := {"treasury":"宝库","gate_tower":"基地防御模块","tower":"防御塔","terran_bunker":"地堡","protoss_photon_cannon":"光子炮台","zerg_tower_cluster":"爬虫防御群"}
 			var side: String = "我方" if event.team == 0 else "敌方"
 			if event.team == 0 and event.kind == sim.tower_kind(0):
@@ -790,6 +791,10 @@ func _draw_battle() -> void:
 ## 对方种族尚未公开时，界面不能画出对方的兵种外形。
 func _hidden_team(team: int) -> bool:
 	return team != 0 and not sim.revealed
+
+## 模型外形需要已公开阵营；匿名弹丸只检查发射者是否在观测范围内。
+func _unit_visible(unit: Dictionary, require_revealed: bool = true) -> bool:
+	return (not require_revealed or not _hidden_team(unit.team)) and sim.is_visible_to(0, unit)
 
 func _race_color(race: String) -> Color:
 	return Color(str(race_info[race].color)) if race_info.has(race) else MUTED

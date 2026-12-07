@@ -60,7 +60,7 @@ func sync(game, view, dt: float, alpha: float) -> void:
 	var retained := {}
 	for unit in game.sim.units:
 		var transforming: bool = unit.kind == "hellbat" and unit.has("morph_start_tick")
-		if (not transforming and unit.kind != "hellbat_mech") or game._hidden_team(int(unit.team)):
+		if (not transforming and unit.kind != "hellbat_mech") or not game._unit_visible(unit):
 			continue
 		var pos: Vector2 = unit.prev.lerp(unit.pos, alpha)
 		if retained.size() >= MAX_LIVE or not area.has_point(pos):
@@ -86,7 +86,7 @@ func sync(game, view, dt: float, alpha: float) -> void:
 		var aim := NAN
 		var target_id := int(unit.get("attack_target_id", 0))
 		var target = game.sim.by_id.get(target_id)
-		if target != null and not game._hidden_team(int(target.team)):
+		if target != null and game._unit_visible(target):
 			aim = pos.angle_to_point(target.prev.lerp(target.pos, alpha))
 		elif target_id < 0:
 			aim = pos.angle_to_point(game.sim.base_pos(1 - int(unit.team)))

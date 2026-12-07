@@ -109,9 +109,7 @@ func _aim(unit: Dictionary, game, pos: Vector2, alpha: float) -> float:
 			goal = game.sim.base_pos(1 - int(unit.team))
 		else:
 			var target = game.sim.by_id.get(id)
-			if target == null or target.team == unit.team or target.get("hp", 1.0) <= 0 or game._hidden_team(int(target.team)):
-				continue
-			if target.get("cloaked", false) and not game.sim.is_visible_to(0, target):
+			if target == null or target.team == unit.team or target.get("hp", 1.0) <= 0 or not game._unit_visible(target):
 				continue
 			if game.sim.catalog.get(target.kind, {}).get("layer", "ground") != layer:
 				continue
@@ -133,9 +131,7 @@ func sync(game, view, dt: float, _clock: float, alpha: float) -> void:
 	var wreck_area := camera_rect.grow(diameter * _wreck_margin)
 	var retained: Dictionary = {}
 	for unit in game.sim.units:
-		if unit.kind != _kind or game._hidden_team(int(unit.team)):
-			continue
-		if unit.get("cloaked", false) and not game.sim.is_visible_to(0, unit):
+		if unit.kind != _kind or not game._unit_visible(unit):
 			continue
 		var motion: Vector2 = unit.pos - unit.prev
 		if motion.length_squared() > 0.000001:
@@ -217,15 +213,20 @@ func _launch_source(id: int, _data: Dictionary, before: Dictionary, game) -> Dic
 func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 	if model == null or not game.sim.catalog.has(_kind):
 		return false
+	if data.type == "point_defense_intercept" and data.projectile_kind == _kind:
+		for key in shots.keys():
+			if shots[key].projectile_id == data.projectile_id:
+				_forget(key, shots[key])
+				break
+		return false
 	if data.type in ["death", "expired"]:
 		var id := int(data.id)
 		next_sides.erase(id)
 		if data.type == "death" and not game._hidden_team(int(data.team)):
 			var source: Dictionary = before.get(id, {})
-			if has_model(id) or source.get("kind") == _kind:
+			if source.get("kind") == _kind and game._unit_visible(source):
 				if _ensure_visible(id, source, data.pos, game, _wreck_margin) and has_model(id):
-					if not source.is_empty():
-						_sample_form(entries[id], source, game.sim, float(game.sim.tick) / float(game.sim.rules.tick_rate))
+					_sample_form(entries[id], source, game.sim, float(game.sim.tick) / float(game.sim.rules.tick_rate))
 					_destroy(entries[id], data.pos, clock)
 		_last_headings.erase(id)
 		return false
@@ -243,7 +244,7 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 	if shots.has(key):
 		return true
 	var source := _launch_source(id, data, before, game)
-	if source.get("kind") != _kind or (source.get("cloaked", false) and not game.sim.is_visible_to(0, source)):
+	if source.get("kind") != _kind or not game._unit_visible(source):
 		return false
 	# Each launcher alternates independently across attack sequences, even offscreen.
 	var launchers: Dictionary = next_sides.get(id, {})
@@ -303,7 +304,7 @@ func _register(key: Array, data: Dictionary, source: Dictionary, side: int, orig
 					due += Vector2(data.from).distance_to(data.to) / maxf(0.001, float(delivery.speed))
 				break
 	var token := _contact_key(data, due)
-	shots[key] = {"mode":data.mode, "team":data.team, "side":side, "origin":origin, "direction":direction, "goal":data.to,
+	shots[key] = {"projectile_id":data.get("projectile_id", native.get("id", -1)), "mode":data.mode, "team":data.team, "side":side, "origin":origin, "direction":direction, "goal":data.to,
 		"native":native, "target_id":target_id, "launch_time":float(data.time), "release_time":float(data.time), "impact_time":due,
 		"hit":false, "hit_pos":data.to, "released":false, "contact_key":token}
 	if not _contacts.has(token):

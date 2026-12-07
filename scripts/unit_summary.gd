@@ -95,5 +95,13 @@ static func text(stats: Dictionary) -> String:
 	var range_text := "/".join(ranges)
 	if modes.size()==2 and ranges.size()==2 and layer_ranges.has("ground") and layer_ranges.has("air"):
 		range_text="地%s/空%s" % [layer_ranges.ground,layer_ranges.air]
+	var reach_label := "射程 " + range_text
+	var skills: Dictionary = stats.get("skills", {})
+	if range_text == "0" and skills.has("detector"):
+		reach_label = "侦测 " + number(skills.detector.radius)
+		if skills.detector.has("deployed_radius"):
+			reach_label += " / 驻留 " + number(skills.detector.deployed_radius)
+	elif range_text == "0" and skills.has("revelation"):
+		reach_label = "天启射程 " + number(skills.revelation.range)
 	var names := skill_names(stats,modes)
-	return "射程 %s  移速 %s  护甲 %s\n加成：%s\n技能：%s" % [range_text,number(stats.speed),ARMOR_NAMES.get(str(stats.get("armor_type","none")),"无分类"),"；".join(bonuses) if not bonuses.is_empty() else "无","、".join(names) if not names.is_empty() else "无"]
+	return "%s  移速 %s  护甲 %s\n加成：%s\n技能：%s" % [reach_label,number(stats.speed),ARMOR_NAMES.get(str(stats.get("armor_type","none")),"无分类"),"；".join(bonuses) if not bonuses.is_empty() else "无","、".join(names) if not names.is_empty() else "无"]

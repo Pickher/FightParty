@@ -54,7 +54,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_expanded_roster","_automatic_roster","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
+const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_raven_support","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -3252,6 +3252,162 @@ func _viper_consume() -> void:
 	low.energy = 0
 	sacrifice.step()
 	check(not sacrifice.units.has(ling) and sacrifice.losses == [1,0] and sacrifice.kills == [0,0],"a consumed zergling counts as a friendly loss without granting an enemy kill")
+
+## 通过队友的常规索敌验证侦测圈；揭隐标记则独立于施法者当前位置。
+func _detector_roster() -> void:
+	var catalog: Dictionary = Catalog.units()
+	check(catalog.raven.cost == 1100 and catalog.raven.spawn_count == 2 and catalog.raven.energy == 200 and catalog.raven.damage == 0,"one Raven purchase fields two unarmed 200-energy aircraft")
+	for entry in [["protoss","observer"],["protoss","oracle"],["zerg","overseer"],["terran","raven"]]:
+		check(Catalog.race_units(catalog,entry[0]).has(entry[1]),"%s is recruitable" % entry[1])
+	for kind in ["observer","overseer","raven"]:
+		var sim = bare()
+		var rifle: Dictionary = sim.spawn_unit(0,"rifle",field(0,0))
+		var ghost: Dictionary = sim.spawn_unit(1,"ghost",field(4,0))
+		var detector: Dictionary = sim.spawn_unit(0,kind,field(-44,0))
+		sim._build_buckets()
+		check(sim._target(rifle).is_empty(),"%s has no global detection" % kind)
+		var reach: float = sim.detectors[0][detector.id].radius
+		detector.pos = ghost.pos + Vector2.UP * reach
+		sim._build_buckets()
+		check(sim._target(rifle).get("id") == ghost.id,"%s shares vision with an allied shooter" % kind)
+		rifle.locked_target_id = ghost.id
+		detector.pos = ghost.pos + Vector2.UP * (reach + sim.body_radius(ghost) + 1.0)
+		sim._build_buckets()
+		check(sim._target(rifle).is_empty() and rifle.locked_target_id == 0,"%s leaving the area breaks the allied lock" % kind)
+	for kind in ["observer","overseer"]:
+		var watch = bare()
+		var scout: Dictionary = watch.spawn_unit(0,kind,field(0,0))
+		watch.spawn_unit(0,"rifle",field(1,0))
+		var enemy: Dictionary = watch.spawn_unit(1,"roach",field(9,0))
+		check(watch.detectors[0][scout.id].radius == 20,kind+" has 20 mobile detection")
+		check(wait_until(watch,func(): return watch.detectors[0][scout.id].radius == 30,40) > 0,kind+" can enter 30-range surveillance with the army")
+		enemy.pos = field(45,0)
+		check(wait_until(watch,func(): return watch.detectors[0][scout.id].radius == 20,40) > 0,kind+" reverts to mobile detection after contacts leave")
+
+	var vision = bare()
+	var oracle: Dictionary = vision.spawn_unit(0,"oracle",field(0,0))
+	var hidden: Dictionary = vision.spawn_unit(1,"dark_templar",field(6,0))
+	var shooter: Dictionary = vision.spawn_unit(0,"rifle",field(3,0))
+	vision._build_buckets()
+	check(vision._target(shooter).is_empty(),"an oracle needs to cast revelation to share contact")
+	oracle.energy = 50
+	vision.step()
+	check(vision._target(shooter).get("id") == hidden.id and oracle.energy < 1,"revelation spends energy and makes its target attackable")
+	oracle.pos = field(-42,0)
+	vision.tick = int(hidden.get("revealed_until_tick",vision.tick)) - 1
+	check(vision.is_visible_to(0,hidden),"revelation persists after the oracle leaves")
+	vision.tick += 1
+	check(not vision.is_visible_to(0,hidden),"revelation expires at its recorded end")
+
+func _raven_support() -> void:
+	for team in [0,1]:
+		var other = bare()
+		var raven: Dictionary = other.spawn_unit(team,"raven",field(0,0))
+		other.spawn_unit(team,other.tower_kind(team),field(3,6))
+		raven.energy = 0
+		var home: Vector2 = other.base_pos(team)
+		var start_distance: float = raven.pos.distance_to(home)
+		other.step()
+		check(raven.pos.distance_to(home) < start_distance,"a lone raven retreats even if its tower survives")
+		var reinforcement: Dictionary = other.spawn_unit(team,"rifle",field(15 if team == 0 else -15,0))
+		var rally: Vector2 = reinforcement.pos
+		var rally_distance: float = raven.pos.distance_to(rally)
+		other.step()
+		check(raven.pos.distance_to(rally) < rally_distance,"a raven resumes escorting reinforcements on either team")
+	_raven_charges()
+	_raven_drones()
+	_point_defense_interception()
+
+func _raven_charges() -> void:
+	var sim = bare()
+	tune(sim,"raven",{"speed":0,"energy_regen":0})
+	tune(sim,"thor",{"speed":0,"damage":0})
+	tune(sim,"roach",{"speed":0,"damage":0})
+	var raven: Dictionary = sim.spawn_unit(0,"raven",field(0,0))
+	raven.energy = 0
+	var target: Dictionary = sim.spawn_unit(1,"thor",field(7,0))
+	for i in range(6):
+		sim.spawn_unit(1,"roach",field(6,i*0.25))
+	var uses := {"anti_armor_missile":0,"interference_matrix":0}
+	for i in range(ceili(5.0 * sim.rules.tick_rate)):
+		for event in sim.step():
+			if event.type == "skill_used" and event.get("id") == raven.id and uses.has(event.get("skill")):
+				uses[event.skill] += 1
+	check(uses == {"anti_armor_missile":1,"interference_matrix":1} and is_zero_approx(raven.energy),"one raven casts each offensive spell once with an empty energy pool")
+	check(int(target.get("interference_until_tick",0)) > sim.tick,"the matrix actually disables its target")
+	var struck: Array = sim.units.filter(func(u): return u.kind == "roach" and int(u.get("armor_reduction_until_tick",0)) > sim.tick)
+	check(not struck.is_empty(),"the bomb reaches the ground cluster")
+	if not struck.is_empty():
+		var raw := 10.0
+		check(Shield.absorb(sim,struck[0],raw) == raw - float(sim.catalog.roach.armor) + 3.0,"anti-armor raises actual unshielded hit damage by three")
+	var fresh: Dictionary = sim.spawn_unit(0,"raven",field(-1,0))
+	for key in uses:
+		check(sim.skill_system.get_component(raven,key).state.get("spent",false) and not sim.skill_system.get_component(fresh,key).state.get("spent",false),key+" charges belong to individual airframes")
+
+func _raven_drones() -> void:
+	var sim = bare()
+	tune(sim,"raven",{"speed":0,"energy_regen":0})
+	tune(sim,"rifle",{"speed":0})
+	var first: Dictionary = sim.spawn_unit(0,"raven",field(0,0))
+	var second: Dictionary = sim.spawn_unit(0,"raven",field(0,1))
+	var left: Dictionary = sim.spawn_unit(0,"rifle",field(-10,0))
+	var right: Dictionary = sim.spawn_unit(0,"rifle",field(10,0))
+	sim.spawn_unit(0,"rifle",field(-10,1))
+	sim.spawn_unit(0,"rifle",field(10,1))
+	first.energy = 74
+	second.energy = 74
+	sim.step()
+	check(sim.point_defenses[0].is_empty(),"a raven needs the full 75 energy to deploy a drone")
+	first.energy = 75
+	second.energy = 75
+	sim.step()
+	var drones: Array = sim.point_defenses[0].values()
+	check(drones.size() == 2 and first.energy == 0 and second.energy == 0,"two ravens can deploy without enemies at exactly 75 energy each")
+	for flank: Dictionary in [left,right]:
+		check(drones.any(func(d): return d.owner.pos.distance_to(flank.pos) <= d.config.radius),"same-tick deployments cover both separated flanks")
+	first.energy = 75
+	second.energy = 75
+	var exposed: Dictionary = sim.spawn_unit(0,"rifle",field(0,13))
+	ticks(sim,ceili(3.0 * sim.rules.tick_rate) - 1)
+	check(sim.point_defenses[0].size() == 2 and first.energy == 75 and second.energy == 75,"an uncovered ally cannot bypass the three-second cooldown")
+	sim.step()
+	drones = sim.point_defenses[0].values()
+	check(drones.size() == 4 and first.energy + second.energy == 0,"each energized raven deploys again when the three seconds elapse")
+	check(drones.any(func(d): return d.owner.pos.distance_to(exposed.pos) <= d.config.radius),"drone placement prioritizes a newly exposed group")
+
+## 使用实际弹体队列。始发点与终点均在保护圈外，穿过圆边时仍未到预计命中时刻。
+func _point_defense_interception() -> void:
+	var missiles = preload("res://scripts/skills/services/projectile_service.gd")
+	var sim = bare()
+	var drone: Dictionary = sim.spawn_unit(0,"point_defense_drone",field(0,0))
+	var dt: float = 1.0 / sim.rules.tick_rate
+	# team、单段伤害、飞行时间、弹道横向偏移、是否应被拦截。
+	for example in [[1,29,2*dt,7.9,true],[1,30,2*dt,0,false],[1,31,2*dt,0,false],
+			[1,9,0.0,0,false],[0,12,2*dt,0,false],[1,12,2*dt,8.1,false]]:
+		var team: int = example[0]
+		var damage: float = example[1]
+		var flight: float = example[2]
+		var intercepted: bool = example[4]
+		var energy_before: float = drone.energy
+		var foe := 1-team
+		var weapon: Dictionary = sim.definitions.rifle.primary_weapon_data.duplicate(true)
+		weapon.damage = damage
+		weapon.delivery = {"type":"projectile","flight":"fixed","seconds":flight}
+		var sequence := {"kind":"rifle","source_id":0,"team":team,"target_id":-1-foe,
+				"weapon":weapon,"impact_skills":{},"damage_multiplier":1.0}
+		var x := 14.0 if team == 1 else -14.0
+		sim.tick += 1
+		missiles.launch(sim,sequence,field(x,example[3]),field(-x,example[3]),0,0.0)
+		var frame := {"dt":dt,"moves":{},"base_hits":[0.0,0.0]}
+		missiles.advance(sim,frame)
+		if flight > 0:
+			check(sim.projectiles.is_empty() == intercepted and frame.base_hits[foe] == 0,"intercept decision occurs in flight: %s" % str(example))
+		sim.tick += 1
+		missiles.advance(sim,frame)
+		var expected_damage := 0.0 if intercepted else damage
+		var expected_cost := 10.0 if intercepted else 0.0
+		check(frame.base_hits[foe] == expected_damage and drone.energy == energy_before - expected_cost,
+				"only an intercepted enemy missile loses its damage and costs the drone energy: %s" % str(example))
 
 ## 原位进化与退款走购买、重放和出兵入口；腐化增伤在每次实际扣血时结算。
 func _swarm_evolution() -> void:

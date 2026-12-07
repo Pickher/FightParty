@@ -1,6 +1,21 @@
 extends RefCounted
 ## 归一化俯视轮廓，战场、布阵和招募卡共用。外轮廓朝上，阵营色由调用方提供。
 static var _bodies := {
+	"raven": PackedVector2Array([
+		Vector2(0,-1.15), Vector2(0.34,-0.57), Vector2(0.94,0.06), Vector2(1,0.52),
+		Vector2(0.46,0.34), Vector2(0.39,0.92), Vector2(-0.39,0.92), Vector2(-0.46,0.34),
+		Vector2(-1,0.52), Vector2(-0.94,0.06), Vector2(-0.34,-0.57)]),
+	"observer": PackedVector2Array([
+		Vector2(0,-0.95), Vector2(0.34,-0.39), Vector2(1.05,-0.1), Vector2(0.86,0.35),
+		Vector2(0.33,0.41), Vector2(0,0.83), Vector2(-0.33,0.41), Vector2(-0.86,0.35),
+		Vector2(-1.05,-0.1), Vector2(-0.34,-0.39)]),
+	"overseer": PackedVector2Array([
+		Vector2(0,-1.04), Vector2(0.53,-0.79), Vector2(0.84,-0.36), Vector2(0.76,0.16),
+		Vector2(0.51,0.63), Vector2(0.22,0.86), Vector2(-0.22,0.86), Vector2(-0.51,0.63),
+		Vector2(-0.76,0.16), Vector2(-0.84,-0.36), Vector2(-0.53,-0.79)]),
+	"point_defense_drone": PackedVector2Array([
+		Vector2(0,-0.92), Vector2(0.8,-0.4), Vector2(0.8,0.4),
+		Vector2(0,0.92), Vector2(-0.8,0.4), Vector2(-0.8,-0.4)]),
 	"cyclone": PackedVector2Array([
 		Vector2(-0.88,-0.85), Vector2(-0.43,-0.85), Vector2(-0.43,-0.62), Vector2(0.43,-0.62),
 		Vector2(0.43,-0.85), Vector2(0.88,-0.85), Vector2(0.88,0.88), Vector2(0.43,0.88),
@@ -60,6 +75,18 @@ static func draw(canvas: CanvasItem, p: Vector2, kind: String, tint: Color, radi
 	var stroke := maxf(1.0, radius*0.17)
 	canvas.draw_colored_polygon(transform * _bodies[kind], tint)
 	match kind:
+		"raven":
+			canvas.draw_circle(p+Vector2.UP*radius*0.35, radius*0.22, dark)
+			canvas.draw_line(p+Vector2(-0.49,0.37)*radius,p+Vector2(0.49,0.37)*radius,light,stroke)
+		"observer", "point_defense_drone":
+			canvas.draw_circle(p,radius*0.42,dark)
+			canvas.draw_arc(p,radius*0.3,0.0,TAU,16,light,stroke)
+			canvas.draw_circle(p,radius*0.12,light)
+		"overseer":
+			for side in [-1,1]:
+				canvas.draw_polyline(transform * PackedVector2Array([Vector2(side*0.52,0.25),Vector2(side*0.76,0.81),Vector2(side*0.56,1.08)]),tint,stroke)
+				canvas.draw_circle(p+Vector2(side*0.37,-0.3)*radius,radius*0.18,light)
+			canvas.draw_arc(p,radius*0.43,0.1,PI-0.1,12,dark,stroke)
 		"cyclone":
 			canvas.draw_rect(Rect2(p+Vector2(-0.31,-0.46)*radius, Vector2(0.64,0.85)*radius),dark)
 			for x in [-0.16,0.16]:

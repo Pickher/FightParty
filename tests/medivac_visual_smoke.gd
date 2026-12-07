@@ -17,6 +17,9 @@ class FakeGame:
 	var hidden := true
 	var sim := {"units":[],"active_beams":[],"by_id":{},"rules":{"tick_rate":20},"catalog":{"medivac":{"size":[1.6,1.6]}}}
 	func _hidden_team(team: int) -> bool:return team==1 and hidden
+	func _unit_visible(unit: Dictionary, require_revealed: bool = true) -> bool:
+		return (not require_revealed or not _hidden_team(unit.team)) and (unit.team == 0 or not unit.get("cloaked",false) or unit.get("detected",false))
+
 	func _camera_rect() -> Rect2:return Rect2(0,0,100,50)
 class FakeView:
 	extends RefCounted
@@ -41,8 +44,18 @@ func run() -> void:
 	var craft: Dictionary={"id":1,"kind":"medivac","team":0,"prev":Vector2(20,20),"pos":Vector2(21,20)}
 	var secret: Dictionary={"id":2,"kind":"medivac","team":1,"prev":Vector2(30,20),"pos":Vector2(30,20)}
 	game.sim.units=[craft,secret]
+	game.sim.by_id={1:craft,2:secret}
 	visual.sync(view,0.016)
 	check(visual.has_model(1) and not visual.has_model(2),"hidden enemy never instanced")
+	game.hidden = false
+	secret.cloaked = true
+	secret.detected = true
+	visual.sync(view,0.016)
+	check(visual.has_model(2),"a detected cloaked aircraft has a model")
+	secret.detected = false
+	visual.sync(view,0.016)
+	check(not visual.entries.has(2) and visual.bursts.is_empty(),"leaving detection immediately hides a live aircraft without a wreck")
+	game.hidden = true
 	check(is_equal_approx(visual.entries[1].root.position.x,164),"model uses same interpolation and viewport coordinates")
 	check(visual.viewport.size==Vector2i(800,400),"one shared target tracks battle dimensions")
 	var old_clock: float=visual.clock

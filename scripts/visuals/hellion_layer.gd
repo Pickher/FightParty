@@ -89,7 +89,7 @@ func _target_point(game, unit: Dictionary, alpha: float) -> Variant:
 		if int(id) < 0 and firing:
 			return game.sim.base_pos(1 - int(unit.team))
 		var target = game.sim.by_id.get(id)
-		if target != null and target.team != unit.team and target.get("hp", 1.0) > 0.0 and not game._hidden_team(int(target.team)):
+		if target != null and target.team != unit.team and target.get("hp", 1.0) > 0.0 and game._unit_visible(target):
 			return target.prev.lerp(target.pos, alpha)
 	return null
 
@@ -101,7 +101,7 @@ func sync(game, view, dt: float, alpha: float) -> void:
 	var area: Rect2 = game._camera_rect().grow(diameter * 2.0)
 	var retained: Dictionary = {}
 	for unit in game.sim.units:
-		if unit.kind != "hellbat" or game._hidden_team(int(unit.team)):
+		if unit.kind != "hellbat" or not game._unit_visible(unit):
 			continue
 		if unit.has("morph_start_tick") and game.medivac_visual.hellbat_mechs.has_model(unit.id):
 			continue
@@ -169,7 +169,9 @@ func observe_step(game, previous: Array, events: Array) -> Dictionary:
 	for i in events.size():
 		var event: Dictionary = events[i]
 		if event.type == "death" and has_model(event.id):
-			_destroy(event.id, event.pos)
+			var fallen = game.sim.by_id.get(event.id)
+			if fallen == null or game._unit_visible(fallen):
+				_destroy(event.id, event.pos)
 		elif event.type == "line_attack" and event.kind == "hellbat" and event.effect == "flame":
 			var matches: Array = by_tip.get(event.to, [])
 			for j in matches.size():

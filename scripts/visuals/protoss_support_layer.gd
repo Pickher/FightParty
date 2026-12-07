@@ -85,9 +85,7 @@ func _target_direction(game, unit: Dictionary, pos: Vector2, alpha: float, activ
 	if target_id < 0 and not game._hidden_team(1 - int(unit.team)):
 		return pos.direction_to(game.sim.base_pos(1 - int(unit.team)))
 	var target = game.sim.by_id.get(target_id)
-	if target == null or game._hidden_team(int(target.team)) or float(target.get("hp", 1.0)) <= 0.0:
-		return Vector2.ZERO
-	if target.get("cloaked", false) and not game.sim.is_visible_to(0, target):
+	if target == null or not game._unit_visible(target) or float(target.get("hp", 1.0)) <= 0.0:
 		return Vector2.ZERO
 	return pos.direction_to(Vector2(target.get("prev", target.pos)).lerp(target.pos, alpha))
 
@@ -100,9 +98,7 @@ func sync(scene: Node3D, game, view, dt: float, clock: float, alpha: float) -> v
 	var activities: Dictionary
 	var indexed := false
 	for unit in game.sim.units:
-		if not models.has(unit.kind) or float(unit.get("hp", 1.0)) <= 0.0 or game._hidden_team(int(unit.team)):
-			continue
-		if unit.get("cloaked", false) and not game.sim.is_visible_to(0, unit):
+		if not models.has(unit.kind) or float(unit.get("hp", 1.0)) <= 0.0 or not game._unit_visible(unit):
 			continue
 		var motion: Vector2 = unit.pos - unit.prev
 		var desired: float = motion.angle() if not motion.is_zero_approx() else _headings.get(unit.id, 0.0 if unit.team == 0 else PI)

@@ -26,6 +26,11 @@ LABELS.update(splash_inner_ratio='溅射内圈半径比例',splash_inner_multipl
 LABELS.update(bonus_tags='按单位标签额外伤害',shield_bonus='仅对护盾额外伤害',range_from_edge='按双方碰撞边缘量射程',pending='未研究或待实现项目')
 PARAM_LABELS = {
     'prefer_retaliators':'优先选择能反击自身的敌人','retarget_on_higher_priority':'发现更高优先目标时转火',
+    'deployed_radius':'驻留侦测半径（格）','morph_seconds':'进出监察形态用时（秒）',
+    'deploy_enemy_range':'展开时的敌军距离（格）','deploy_ally_range':'展开时的友军距离（格）',
+    'release_enemy_range':'保持监察所需敌军距离（格）','release_ally_range':'保持监察所需友军距离（格）',
+    'launch_speed':'弹体初速（格/秒）','armor_reduction':'削减的生命与护盾护甲',
+    'max_projectile_damage':'拦截伤害上限（严格小于）','lifetime':'召唤物存续时间（秒）',
     'cast_priority':'施法优先级（数字越小越优先）','energy_per_health':'每消耗1点生命恢复的能量',
     'ground_standoff':'对地施法停驻距离（格）','hidden_in_summary':'在招募技能简介中隐藏',
     'minimum_food':'目标最低补给','min_food':'目标最低补给','min_targets':'至少命中目标数',
@@ -48,7 +53,7 @@ PARAM_LABELS = {
     'max_health_ratio':'可恢复至最大生命的比例', 'weapon_modes':'可触发的武器模式', 'exclude_tags':'免疫此效果的目标标签',
     'strike_offsets':'各段出手时刻（秒）','armor_multiplier':'护甲减免倍率','splash_rings':'溅射分圈',
     'splash_target_radius_limit':'仅受直击的主目标碰撞半径下限（格，0 表示不限）',
-    'launch_delay':'出场后投影延迟（秒）','shade_speed':'支援投影速度（格/秒）','contact_range':'投影遇敌半径（格）',
+    'launch_delay':'投射前延迟（秒）','shade_speed':'支援投影速度（格/秒）','contact_range':'投影遇敌半径（格）',
     'retreat_shield_threshold':'触发后撤的护盾下限（低于时触发）','retreat_cooldown':'后撤冷却（秒）','retreat_distance':'后撤距离（格）',
     'retreat_speed':'后撤投影速度（格/秒）','attacker_range':'触发后撤的地面攻击者范围（格）',
     'speed_maximum':'交战速度上限','health_cost':'固定扣血量','shield_threshold':'触发护盾阈值','armor_override':'部署后生命护甲',

@@ -178,10 +178,9 @@ func before_tick() -> Dictionary:
 		# The tank and Liberator sprite fallbacks also need interrupted deployment samples.
 		if not ready_model and unit.kind not in ["mortar", "liberator"]:continue
 		if unit.kind not in ["medivac", "battlecruiser", "thor", "marauder", "mortar", "viking", "viking_assault", "liberator"]:continue
-		if unit.kind == "medivac" and game._hidden_team(int(unit.team)):continue
+		if not game._unit_visible(unit, unit.kind in ["medivac", "liberator"]):continue
 		if unit.kind == "viking" and vikings.model == null:continue
 		if unit.kind == "viking_assault" and assault_vikings.model == null:continue
-		if unit.kind == "liberator" and (game._hidden_team(int(unit.team)) or (unit.get("cloaked", false) and not game.sim.is_visible_to(0, unit))):continue
 		var snapshot := {"kind": unit.kind, "pos": unit.pos, "team": unit.team}
 		if unit.kind in ["marauder", "mortar", "viking", "viking_assault", "liberator"]:
 			snapshot.prev = unit.prev
@@ -213,8 +212,13 @@ func events(tick_events: Array, before: Dictionary) -> void:
 	if not ready_model:return
 	for event in tick_events:
 		if event.type == "cone_attack" and event.kind == "hellbat_mech":
-			hellbat_mechs.fire(event)
+			var source = game.sim.by_id.get(event.source_id)
+			if source != null and game._unit_visible(source):
+				hellbat_mechs.fire(event)
 		elif event.type == "death":
+			var fallen = game.sim.by_id.get(event.id)
+			if fallen != null and not game._unit_visible(fallen):
+				continue
 			hellbat_mechs.destroy(event, clock)
 		if str(event.type)!="death" or not before.has(event.id):continue
 		var old: Dictionary = before[event.id]
@@ -244,7 +248,7 @@ func sync(view, delta: float) -> void:
 	var retained: Dictionary = {}
 	var count := 0
 	for unit in game.sim.units:
-		if packed == null or unit.kind!="medivac" or game._hidden_team(int(unit.team)):continue
+		if packed == null or unit.kind!="medivac" or not game._unit_visible(unit):continue
 		var position: Vector2 = unit.prev.lerp(unit.pos,alpha)
 		if not game._camera_rect().grow(2).has_point(position) or count>=MAX_LIVE:continue
 		count+=1

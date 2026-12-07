@@ -148,6 +148,14 @@ func _draw() -> void:
 		var color: Color = game.MINT if effect.team==0 else game.CORAL
 		var a := point(effect.from)
 		var b := point(effect.to)
+		if effect.type == "point_defense_intercept":
+			if game._hidden_team(int(effect.team)):continue
+			var drone: Dictionary = sim.by_id.get(effect.source_id, {})
+			if not drone.is_empty() and not sim.is_visible_to(0,drone):continue
+			var spark := Color(color, clampf(float(effect.ttl) / 0.16, 0, 1))
+			draw_line(a,b,spark,1)
+			draw_arc(b,maxf(2,pixels(0.22)),0,TAU,12,spark,1.5)
+			continue
 		if effect.type=="area_impact":
 			ring(effect.to,float(effect.radius),Color(color,clampf(float(effect.ttl)/0.16,0,1)))
 			continue
@@ -277,6 +285,14 @@ func _draw() -> void:
 		if hidden:
 			label(p+Vector2(-3,4),"?",color)
 			continue
+		if unit.get("watch_state","") == "deployed":
+			draw_arc(p,maxf(4,dimensions.x*0.65),0,TAU,24,Color(color,0.7),1)
+		if sim.tick < int(unit.get("interference_until_tick",0)):
+			var half := maxf(4,dimensions.x*0.46)
+			draw_rect(Rect2(p-Vector2(half,half),Vector2(half,half)*2),Color("a7c9ff"),false,1.5)
+		if sim.tick < int(unit.get("armor_reduction_until_tick",0)):
+			var marker := maxf(3,dimensions.x*0.3)
+			draw_polyline(PackedVector2Array([p+Vector2(-marker,0),p+Vector2(0,marker),p+Vector2(marker,0)]),Color("ffb963"),2)
 		if unit.get("channeling_skill", "") == "snipe":
 			var aim_radius := maxf(4.0, dimensions.x * 0.62)
 			draw_arc(p, aim_radius, -PI * 0.3, PI * 0.3, 10, Color("ffcd70"), 1.5)

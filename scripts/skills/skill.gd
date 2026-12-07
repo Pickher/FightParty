@@ -17,6 +17,7 @@ func configure(skill_id: String, unit: Dictionary, parameters: Dictionary) -> vo
 
 func on_spawn(_sim) -> void: pass
 func on_removed(_sim) -> void: pass
+func on_interrupted(_sim) -> void: pass
 func on_frame(_ctx: Dictionary) -> void: pass
 func before_target(_ctx: Dictionary) -> bool: return false
 func select_target(_sim, target: Dictionary) -> Dictionary: return target

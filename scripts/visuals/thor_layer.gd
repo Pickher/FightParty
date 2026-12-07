@@ -101,7 +101,7 @@ func _aim(entry: Dictionary, unit: Dictionary, game, alpha: float) -> void:
 			target_pos = game.sim.base_pos(1 - int(unit.team))
 		else:
 			var target = game.sim.by_id.get(id)
-			if target == null or target.team == unit.team or target.get("hp", 1.0) <= 0.0 or game._hidden_team(int(target.team)):
+			if target == null or target.team == unit.team or target.get("hp", 1.0) <= 0.0 or not game._unit_visible(target):
 				continue
 			target_pos = target.prev.lerp(target.pos, alpha)
 		var direction: Vector2 = target_pos - entry.pos
@@ -120,7 +120,7 @@ func sync(game, view, dt: float, clock: float, alpha: float) -> void:
 	var area: Rect2 = game._camera_rect().grow(diameter * 2.0)
 	var retained: Dictionary = {}
 	for unit in game.sim.units:
-		if unit.kind != "thor" or game._hidden_team(int(unit.team)):
+		if unit.kind != "thor" or not game._unit_visible(unit):
 			continue
 		var pos: Vector2 = unit.prev.lerp(unit.pos, alpha)
 		if retained.size() >= MAX_LIVE or not area.has_point(pos):
@@ -192,6 +192,13 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> void:
 	if model == null or not game.sim.catalog.has("thor"):
 		return
 	var kind := str(data.type)
+	if kind == "point_defense_intercept" and data.projectile_kind == "thor":
+		for key in javelins.keys():
+			if javelins[key].projectile_id == data.projectile_id:
+				javelins.erase(key)
+				launch_offsets.erase(key)
+				break
+		return
 	if kind not in ["attack", "weapon_switch", "death"]:
 		return
 	if kind == "attack" and (data.get("kind") != "thor" or data.get("mode") not in MODES):
@@ -200,7 +207,7 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> void:
 		return
 	var id := int(data.get("source_id", -1) if kind == "attack" else data.get("id", -1))
 	var unit: Dictionary = game.sim.by_id.get(id, before.get(id, {}))
-	if unit.get("kind") != "thor" or game._hidden_team(int(unit.team)):
+	if unit.get("kind") != "thor" or not game._unit_visible(unit):
 		return
 	var config: Dictionary = game.sim.catalog.thor.skills.weapon_switch
 	if kind == "weapon_switch":
@@ -307,7 +314,7 @@ func _register_javelin(key: Array, data: Dictionary, origin: Vector2, axis: Vect
 				break
 	var launch_time := float(data.time)
 	var visible_duration := maxf(0.0, due - launch_time) / JAVELIN_VISUAL_SPEED
-	javelins[key] = {"team":int(data.team), "strike":int(data.strike), "origin":origin,
+	javelins[key] = {"projectile_id":data.get("projectile_id", native.get("id", -1)), "team":int(data.team), "strike":int(data.strike), "origin":origin,
 		"launch_direction":axis, "goal":data.to, "native":native, "launch_time":launch_time,
 		"release_time":due - visible_duration, "released":false, "impact_time":due, "hit":{}}
 

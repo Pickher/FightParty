@@ -73,6 +73,11 @@ func _continue_channel(ctx: Dictionary) -> void:
 	# 留到本步的伤害队列结算，避免另一幽灵锁定同一步阵亡的单位。
 	_end_channel()
 
+func on_interrupted(sim) -> void:
+	if state.has("channeling_skill"):
+		sim.unit_model(owner).energy += float(config.energy_cost)
+		_end_channel()
+
 func _end_channel() -> void:
 	state.erase("channeling_skill")
 	state.erase("target_id")

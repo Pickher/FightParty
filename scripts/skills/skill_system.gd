@@ -1,6 +1,10 @@
 extends RefCounted
 ## 配置键 → 独立组件类。新增技能只注册一次，兵种只需挂参数。
 const TYPES := {
+	"anti_armor_missile":preload("res://scripts/skills/anti_armor_missile.gd"),
+	"interference_matrix":preload("res://scripts/skills/interference_matrix.gd"),
+	"deploy_point_defense":preload("res://scripts/skills/deploy_point_defense.gd"),
+	"point_defense":preload("res://scripts/skills/point_defense.gd"),
 	"abduct":preload("res://scripts/skills/abduct.gd"),
 	"air_followup":preload("res://scripts/skills/air_followup.gd"),
 	"blinding_cloud":preload("res://scripts/skills/blinding_cloud.gd"),
@@ -20,6 +24,7 @@ const TYPES := {
 	"revelation":preload("res://scripts/skills/revelation.gd"),
 	"spore_volley":preload("res://scripts/skills/spore_volley.gd"),
 	"fleet_standoff":preload("res://scripts/skills/fleet_standoff.gd"),
+	"support_escort":preload("res://scripts/skills/support_escort.gd"),
 	"transfusion":preload("res://scripts/skills/transfusion.gd"),
 	"proximity_morph":preload("res://scripts/skills/proximity_morph.gd"),
 	"formation_pace":preload("res://scripts/skills/formation_pace.gd"),
@@ -109,6 +114,7 @@ func frame(ctx: Dictionary) -> void:
 	ctx.sim.aura_modifiers.clear()
 	ctx.aura_damage={}
 	for unit in ctx.sim.units:
+		if ctx.sim.is_interfered(unit):continue
 		for component in components(unit):component.on_frame(ctx)
 		_publish_view(unit)
 	for value in ctx.aura_damage.values():
@@ -178,7 +184,12 @@ func death(ctx: Dictionary) -> void:
 	for unit in ctx.sim.units:
 		for component in components(unit):component.on_unit_death(ctx)
 	publish(ctx.dead)
+func interrupt(sim, unit: Dictionary) -> void:
+	for component in components(unit):component.on_interrupted(sim)
+	_publish_view(unit)
+
 func survived(ctx: Dictionary) -> void:
+	if ctx.sim.is_interfered(ctx.unit):return
 	for component in components(ctx.unit):component.on_survived(ctx)
 	_publish_view(ctx.unit)
 func absorb(sim, unit: Dictionary, value: float) -> float:
@@ -247,12 +258,15 @@ func get_component(unit: Dictionary, key: String):
 		if component.id==key:return component
 	return null
 
+func _armor_penalty(sim, unit: Dictionary) -> float:
+	return float(unit.armor_reduction) if sim.tick < int(unit.get("armor_reduction_until_tick", 0)) else 0.0
+
 func armor_bonus(sim, unit: Dictionary) -> float:
-	var value := 0.0
+	var value := -_armor_penalty(sim, unit)
 	for component in components(unit): value+=component.armor_bonus(sim)
 	return value
 
 func shield_armor_bonus(sim, unit: Dictionary) -> float:
-	var value := 0.0
+	var value := -_armor_penalty(sim, unit)
 	for component in components(unit): value+=component.shield_armor_bonus(sim)
 	return value

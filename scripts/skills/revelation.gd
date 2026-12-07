@@ -7,7 +7,9 @@ func before_target(ctx: Dictionary) -> bool:
 	var nearest := {}
 	var distance := INF
 	for enemy in sim.nearby_team(owner.pos, float(config.search_range), 1 - int(owner.team)):
-		if enemy.hp <= 0 or not sim.is_cloaked(enemy) or int(enemy.get("revealed_until_tick", 0)) > sim.tick:
+		if enemy.hp <= 0 or sim.has_tag(enemy, "hallucination") or sim.tick < int(enemy.get("invulnerable_until_tick", 0)):
+			continue
+		if not sim.is_cloaked(enemy) or int(enemy.get("revealed_until_tick", 0)) > sim.tick:
 			continue
 		var d: float = owner.pos.distance_squared_to(enemy.pos)
 		if d < distance or (is_equal_approx(d, distance) and enemy.id < nearest.id):
@@ -21,7 +23,7 @@ func before_target(ctx: Dictionary) -> bool:
 	if not pay_energy(sim):
 		return false
 	for enemy in sim.nearby_team(nearest.pos, float(config.radius), 1 - int(owner.team)):
-		if enemy.hp > 0:
+		if enemy.hp > 0 and sim.tick >= int(enemy.get("invulnerable_until_tick", 0)):
 			sim.reveal_unit(enemy, float(config.duration))
 	state.ready_tick = sim.tick + ceili(float(config.cooldown) * float(sim.rules.tick_rate))
 	sim.events.append({"type":"area_cast","from":owner.pos,"to":nearest.pos,"team":owner.team,"kind":owner.kind,"radius":config.radius})

@@ -1,5 +1,5 @@
 {
- "version": "0.14.1",
+ "version": "0.14.2",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -1681,6 +1681,130 @@
    },
    "core_cost": 0,
    "food": 3
+  },
+  "raven": {
+   "name": "铁鸦",
+   "symbol": "R",
+   "race": "terran",
+   "status": "ready",
+   "sc2": "铁鸦 Raven / RavenNew",
+   "cost": 1100,
+   "hp": 140,
+   "shield": 0,
+   "armor_type": "light",
+   "armor": 4,
+   "layer": "air",
+   "speed": 2.75,
+   "color": "b5bbc8",
+   "role": "空中侦测 · 战场支援",
+   "counter": "跟随友军侦测隐形目标，以破甲炸弹和锁定削弱敌人，以悬浮标靶拦截弹道。",
+   "skills": {
+    "detector": {
+     "display_name": "侦测",
+     "radius": 11
+    },
+    "anti_armor_missile": {
+     "display_name": "破甲炸弹",
+     "energy_cost": 0,
+     "cast_priority": 20,
+     "range": 10,
+     "min_targets": 6,
+     "radius": 2.88,
+     "duration": 21.42857143,
+     "armor_reduction": 3,
+     "launch_speed": 0,
+     "launch_delay": 1.35714286,
+     "acceleration": 7.84,
+     "max_speed": 22.4
+    },
+    "interference_matrix": {
+     "display_name": "锁定",
+     "energy_cost": 0,
+     "cast_priority": 10,
+     "range": 9,
+     "min_food": 4,
+     "duration": 7.85714286,
+     "launch_speed": 0,
+     "acceleration": 31.36,
+     "max_speed": 42
+    },
+    "deploy_point_defense": {
+     "display_name": "悬浮标靶",
+     "kind": "point_defense_drone",
+     "energy_cost": 75,
+     "cooldown": 3,
+     "range": 7,
+     "lifetime": 21.42857143
+    },
+    "support_escort": {
+     "follow_distance": 3.0,
+     "hidden_in_summary": true
+    }
+   },
+   "size": [
+    1.25,
+    1.25
+   ],
+   "spawn_count": 2,
+   "shield_armor": 0,
+   "energy": 200,
+   "initial_energy": 200,
+   "health_regen": 0,
+   "health_regen_delay": 0,
+   "shield_regen": 0,
+   "shield_regen_delay": 0,
+   "energy_regen": 0.7875,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "mechanical",
+    "detector"
+   ],
+   "collision_radius": 0.625,
+   "primary_mode": "raven_support",
+   "attack_modes": [
+    {
+     "damage": 0,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 0,
+     "interval": 0.9,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground",
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": false,
+     "id": "raven_support",
+     "label": "侦测支援",
+     "attack_duration": 0.1,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "fixed",
+      "seconds": 0,
+      "tracking": true
+     }
+    }
+   ],
+   "gas_cost": 0,
+   "source_profile": {
+    "map_unit": "Raven",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 2
   },
   "banshee": {
    "name": "女妖",
@@ -3457,6 +3581,106 @@
    "core_cost": 0,
    "food": 3
   },
+  "overseer": {
+   "name": "眼虫",
+   "symbol": "眼",
+   "race": "zerg",
+   "status": "ready",
+   "requires": [
+    "zergling"
+   ],
+   "sc2": "眼虫 Overseer",
+   "cost": 550,
+   "gas_cost": 0,
+   "core_cost": 0,
+   "spawn_count": 1,
+   "food": 1,
+   "hp": 200,
+   "shield": 0,
+   "shield_armor": 0,
+   "armor_type": "heavy",
+   "armor": 4,
+   "speed": 3.375,
+   "color": "d0ae72",
+   "role": "空中侦测 · 超距视界",
+   "counter": "随队侦测隐形敌人。有友军掩护并接敌时驻留，将侦测半径从20格扩大到30格。",
+   "layer": "air",
+   "size": [
+    2,
+    2
+   ],
+   "collision_radius": 1,
+   "energy": 0,
+   "initial_energy": 0,
+   "health_regen": 0.38276,
+   "health_regen_delay": 0,
+   "shield_regen": 0,
+   "shield_regen_delay": 0,
+   "energy_regen": 0,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "biological",
+    "detector"
+   ],
+   "primary_mode": "reconnaissance",
+   "attack_modes": [
+    {
+     "damage": 0,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 0,
+     "interval": 0.9,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground",
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": false,
+     "id": "reconnaissance",
+     "label": "侦察",
+     "attack_duration": 0.1,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "fixed",
+      "seconds": 0,
+      "tracking": true
+     }
+    }
+   ],
+   "skills": {
+    "detector": {
+     "display_name": "侦测与超距视界",
+     "radius": 20,
+     "deployed_radius": 30,
+     "deploy_enemy_range": 12,
+     "deploy_ally_range": 10,
+     "release_enemy_range": 20,
+     "release_ally_range": 12,
+     "morph_seconds": 0.53571429
+    },
+    "support_escort": {
+     "follow_distance": 3.0,
+     "hidden_in_summary": true
+    }
+   },
+   "source_profile": {
+    "map_unit": "Overseer",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   }
+  },
   "vanguard": {
    "name": "先锋",
    "symbol": "G",
@@ -4846,6 +5070,110 @@
    },
    "primary_mode": "tectonic_disruptor"
   },
+  "observer": {
+   "name": "侦测器",
+   "symbol": "◎",
+   "race": "protoss",
+   "status": "ready",
+   "sc2": "侦测器 Observer",
+   "cost": 400,
+   "hp": 40,
+   "shield": 30,
+   "armor_type": "light",
+   "armor": 3,
+   "layer": "air",
+   "speed": 3.2265,
+   "color": "9adfd3",
+   "role": "隐形侦察 · 监察模式",
+   "counter": "移动时侦测20格；友军接敌后停驻，并将侦测扩大至30格",
+   "skills": {
+    "permanent_cloak": {
+     "display_name": "永久隐形"
+    },
+    "detector": {
+     "display_name": "侦测与监察模式",
+     "radius": 20,
+     "deployed_radius": 30,
+     "deploy_enemy_range": 12,
+     "deploy_ally_range": 10,
+     "release_enemy_range": 20,
+     "release_ally_range": 12,
+     "morph_seconds": 0.53571429
+    },
+    "support_escort": {
+     "follow_distance": 3.0,
+     "hidden_in_summary": true
+    }
+   },
+   "size": [
+    1,
+    1
+   ],
+   "spawn_count": 1,
+   "shield_armor": 3,
+   "energy": 0,
+   "initial_energy": 0,
+   "health_regen": 0,
+   "health_regen_delay": 0,
+   "shield_regen": 2.8,
+   "shield_regen_delay": 7.14285714,
+   "energy_regen": 0,
+   "energy_regen_delay": 0,
+   "unit_type": "unit",
+   "tags": [
+    "mechanical",
+    "detector"
+   ],
+   "collision_radius": 0.5,
+   "pending": [],
+   "primary_mode": "reconnaissance",
+   "attack_modes": [
+    {
+     "damage": 0,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 0,
+     "interval": 0.9,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground",
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": false,
+     "id": "reconnaissance",
+     "label": "侦察",
+     "attack_duration": 0.1,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "fixed",
+      "seconds": 0,
+      "tracking": true
+     }
+    }
+   ],
+   "gas_cost": 0,
+   "source_profile": {
+    "map_unit": "Observer",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 1,
+   "requires": [
+    "stalker"
+   ]
+  },
   "oracle": {
    "name": "先知",
    "symbol": "O",
@@ -4861,7 +5189,7 @@
    "speed": 4.0,
    "color": "f0e0b0",
    "role": "天启揭隐 · 受击回撤",
-   "counter": "自动寻找隐形敌人，以天启揭露目标周围的敌军",
+   "counter": "天启搜索15格内的隐形敌人，揭露目标周围6格敌军；受击时向基地后撤",
    "skills": {
     "permanent_cloak": {
      "display_name": "隐形"
@@ -4881,6 +5209,10 @@
      "energy_cost": 50,
      "cooldown": 1.78571429,
      "duration": 32.14285714
+    },
+    "support_escort": {
+     "follow_distance": 3.0,
+     "hidden_in_summary": true
     }
    },
    "size": [
@@ -6202,6 +6534,98 @@
    ],
    "gas_cost": 0,
    "core_cost": 0
+  },
+  "point_defense_drone": {
+   "name": "悬浮标靶",
+   "symbol": "P",
+   "race": "terran",
+   "status": "summoned",
+   "sc2": "定点防御靶机 PointDefenseDrone",
+   "cost": 0,
+   "hp": 50,
+   "shield": 0,
+   "armor_type": "light",
+   "armor": 0,
+   "layer": "air",
+   "speed": 0,
+   "color": "a6d8e3",
+   "role": "定点弹道防御",
+   "counter": "拦截经过附近的低威力弹体，能被对空火力摧毁",
+   "skills": {
+    "point_defense": {
+     "display_name": "定点防御激光",
+     "radius": 8,
+     "energy_cost": 10,
+     "max_projectile_damage": 30
+    }
+   },
+   "size": [
+    1.25,
+    1.25
+   ],
+   "spawn_count": 1,
+   "shield_armor": 0,
+   "energy": 200,
+   "initial_energy": 200,
+   "health_regen": 0,
+   "health_regen_delay": 0,
+   "shield_regen": 0,
+   "shield_regen_delay": 0,
+   "energy_regen": 1.4,
+   "energy_regen_delay": 0,
+   "unit_type": "structure",
+   "tags": [
+    "mechanical",
+    "structure",
+    "summoned"
+   ],
+   "collision_radius": 0.625,
+   "pending": [],
+   "primary_mode": "interception",
+   "attack_modes": [
+    {
+     "damage": 0,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 0,
+     "interval": 0.9,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground",
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": false,
+     "id": "interception",
+     "label": "拦截弹体",
+     "attack_duration": 0.1,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "flight": "fixed",
+      "seconds": 0,
+      "tracking": true
+     }
+    }
+   ],
+   "gas_cost": 0,
+   "source_profile": {
+    "map_unit": "PointDefenseDrone",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "core_cost": 0,
+   "food": 0,
+   "structure": true
   },
   "broodling": {
    "cost": 0,

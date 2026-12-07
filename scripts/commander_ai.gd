@@ -86,7 +86,9 @@ func buy_list(last_enemy: Array, roster: Array, minerals: int, gas: int = 0, cor
 			kind=str(affordable[0])
 			for candidate in affordable:
 				if int(catalog[candidate].cost)<int(catalog[kind].cost):kind=str(candidate)
-		var cell := _free_cell(taken, float(catalog[kind].range) < FRONT_RANGE and kind != support)
+		var stats: Dictionary = catalog[kind]
+		var front_line: bool = float(stats.range) < FRONT_RANGE and kind != support and not stats.get("skills",{}).has("support_escort")
+		var cell := _free_cell(taken, front_line)
 		if cell < 0:
 			break
 		taken[cell] = true

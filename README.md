@@ -8,13 +8,15 @@
 
 桌面的“FightParty指导.txt”是这份 README 的相同内容副本。以后修改 README 后，桌面副本不会自动更新，需要重新复制。
 
-FightParty 是公平配兵、按波次出兵、残兵推进的原创自动战斗游戏。当前源码为 Windows + Android 离线人机原型，规则版本 **0.14.1**，使用 Godot 和 GDScript。Windows 原环境为 4.7.2，云端验证环境为 4.6.3。最近一次打包的测试 APK 仍是 0.7.4，之后的改动需要重新打包才会进入手机。
+FightParty 是公平配兵、按波次出兵、残兵推进的原创自动战斗游戏。当前源码为 Windows + Android 离线人机原型，规则版本 **0.14.2**，使用 Godot 和 GDScript。Windows 原环境为 4.7.2，云端验证环境为 4.6.3。最近一次打包的测试 APK 仍是 0.7.4，之后的改动需要重新打包才会进入手机。
 
 当前玩法规则见 [游戏设计](docs/DESIGN.md)，兵种数值见 [兵种数值总表](docs/UNIT_TABLE.md)，已有测试结果见 [测试报告](docs/TEST_REPORT.md)，不代表当前特性分支已验收。需要用户安排验证时，可用一条命令执行检查（见第十一节）；日常代码修改不自动运行：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Godot 'C:\Users\ASUS\Documents\Codex\2026-11-01\2\work\tools\godot\Godot_v4.7.2-stable_win64_console.exe'
 ```
+
+0.14.2 加入可招募的铁鸦、侦测器和眼虫。先知以天启主动揭隐，另外三种单位提供持续的区域侦测。[三族侦测与铁鸦技能](docs/DESIGN.md#随队侦测)
 
 0.14.1 起，飓风按空地目标切换武器，风暴战舰优先清除能反击的敌人，圣母舰在射程边缘掩护友军，飞蛇按敌情施法并可吞噬友军回能。[自动作战规则](docs/DESIGN.md#种族与兵种)
 
@@ -185,7 +187,7 @@ GDScript 中 var 定义变量，const 定义常量，func 定义函数，if 判�
 
 0.9.0起，下面的武器字段（damage、bonus、interval、range、target_layers等）均填写在单位的`attack_modes`对应模式中，不再放在单位顶层。`primary_mode`引用默认模式ID；`attack_duration`是本轮出手持续时间，`interval`是本轮结束后的等待时间。完整结构与每种兵种的初始模式见[攻击模式与弹道](docs/ATTACK_MODES.md)。
 
-打开 data/units.json，找到 units 下的对象。三族共 46 个可购买兵种，计入腐族后为 57 个。另有 4 种召唤物和 6 种结构体；完整数值见 [docs/UNIT_TABLE.md](docs/UNIT_TABLE.md)（运行 `python tools/unit_table.py` 从 JSON 重新生成）。
+打开 data/units.json，找到 units 下的对象。三族共 49 个可购买兵种，计入腐族后为 60 个。另有 4 种技能召唤物、6 种地图或防御建筑，以及停用的医疗兵。完整数值见 [docs/UNIT_TABLE.md](docs/UNIT_TABLE.md)（运行 `python tools/unit_table.py` 从 JSON 重新生成）。
 
 - name：界面显示的中文名称。
 - symbol：字母标识；还没有专属外形的兵种画成圆形加这个字母。
@@ -321,7 +323,7 @@ git -C 'D:\MyCode\FightParty' diff
 
 ## 十三、用 Excel 批量修改兵种
 
-当前表格在 [data/units/兵种配置.xlsx](data/units/兵种配置.xlsx)，与 `data/units.json` 同属兵种数据目录。已按当前代码导出全部52个单位、召唤物和建筑。0.9.0起所有武器数值（包括伤害类型、加成、段数、持续时间和弹道）独立列在“武器模式”页，单位属性不重复存武器。当前只保留这一份编辑表；旧版表格需刷新后编辑。保留[原版数值核对记录](docs/SC2_BALANCE_REFERENCE.md)、待确认清单及技能核对页，待确认字段路径已随模式迁移。黄色/灰色标记格可留空，导入保留兼容值；其他数值格不能清空。
+当前表格在 [data/units/兵种配置.xlsx](data/units/兵种配置.xlsx)，与 `data/units.json` 同属兵种数据目录。当前表格包含全部 71 个单位、召唤物和建筑条目。0.9.0起所有武器数值（包括伤害类型、加成、段数、持续时间和弹道）独立列在“武器模式”页，单位属性不重复存武器。当前只保留这一份编辑表；旧版表格需刷新后编辑。保留[原版数值核对记录](docs/SC2_BALANCE_REFERENCE.md)、待确认清单及技能核对页，待确认字段路径已随模式迁移。黄色/灰色标记格可留空，导入保留兼容值；其他数值格不能清空。
 
 1. 用Excel/WPS打开新表。“兵种属性”一行一个单位，可改生命、护盾、能量、移速、碰撞半径、每组数量和自然恢复等。
 2. 在“武器模式”筛选兵种ID，修改F列数值。每种模式独立保存伤害、加成、射程、段数、持续时间、轮后间隔及弹道参数，包括只有一种模式的兵种。保留模式ID。

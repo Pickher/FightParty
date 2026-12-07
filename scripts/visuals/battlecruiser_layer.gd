@@ -64,7 +64,7 @@ func sync(game, view, dt: float, clock: float, alpha: float) -> void:
 	var visible_area: Rect2 = game._camera_rect().grow(diameter * 2.0)
 	var retained: Dictionary = {}
 	for unit in game.sim.units:
-		if unit.kind != "battlecruiser" or game._hidden_team(int(unit.team)):
+		if unit.kind != "battlecruiser" or not game._unit_visible(unit):
 			continue
 		var pos: Vector2 = unit.prev.lerp(unit.pos, alpha)
 		if not visible_area.has_point(pos) or retained.size() >= MAX_LIVE:
@@ -80,7 +80,7 @@ func sync(game, view, dt: float, clock: float, alpha: float) -> void:
 		entry.pos = pos
 		var charge := Yamato.charge(game.sim, unit)
 		var target = game.sim.by_id.get(unit.get("yamato_target", -1))
-		if charge >= 0.0 and target != null:
+		if charge >= 0.0 and target != null and game._unit_visible(target, false):
 			var aim: Vector2 = target.pos - pos
 			if aim.length_squared() > 0.000001:
 				entry.heading = aim.angle()
@@ -131,6 +131,12 @@ func event(event_data: Dictionary, before: Dictionary, game, clock: float) -> bo
 	if model == null:
 		return false
 	var kind := str(event_data.type)
+	if kind == "point_defense_intercept" and event_data.projectile_kind == "battlecruiser":
+		for i in range(traces.size()):
+			if traces[i].projectile_id == event_data.projectile_id:
+				traces.remove_at(i)
+				break
+		return false
 	var id := -1
 	if kind == "death":
 		id = int(event_data.id)
@@ -144,7 +150,8 @@ func event(event_data: Dictionary, before: Dictionary, game, clock: float) -> bo
 	var pos: Vector2 = event_data.pos if kind == "death" else event_data.from
 	var team := int(event_data.team)
 	var diameter := _ship_size(game)
-	if id < 0 or game._hidden_team(team) or not game._camera_rect().grow(diameter * 2.0).has_point(pos):
+	var source: Dictionary = game.sim.by_id.get(id, before.get(id, {}))
+	if source.is_empty() or not game._unit_visible(source) or not game._camera_rect().grow(diameter * 2.0).has_point(pos):
 		return false
 	if not entries.has(id):
 		if _live_count() >= MAX_LIVE:
@@ -186,7 +193,7 @@ func event(event_data: Dictionary, before: Dictionary, game, clock: float) -> bo
 	var offset: Vector2 = entry.actor.muzzle_screen_offset(heavy) * diameter
 	traces.append({"kind": kind, "id": id, "team": team, "from": pos, "offset": offset,
 		"to": event_data.to, "at": clock, "duration": 0.48 if heavy else 0.105,
-		"launch_time": event_data.get("time", -1.0)})
+		"launch_time": event_data.get("time", -1.0), "projectile_id": event_data.get("projectile_id", -1)})
 	return true
 
 func owns_projectile(projectile: Dictionary) -> bool:
