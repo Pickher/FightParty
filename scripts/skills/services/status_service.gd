@@ -5,13 +5,13 @@ static func tick(sim, dt: float, hits: Dictionary) -> void:
 		for dot in unit.get("dots",[]):
 			if sim.tick>=int(dot.until_tick):continue
 			active.append(dot)
-			sim.queue_hit(hits,unit,float(dot.rate)*dt,false,true)
+			sim.queue_hit(hits,unit,float(dot.rate)*dt,false,true,0.0,1.0,0,dot)
 			sim.damage_done[int(dot.team)]+=float(dot.rate)*dt
 		unit.dots=active
 
 static func queue_dot(sim, victim: Dictionary, config: Dictionary, source: Dictionary) -> void:
 	if config.is_empty():return
-	sim.pending_effects.append({"id":victim.id,"type":"dot","rate":config.per_second,"until_tick":sim.tick+ceili(float(config.duration)*float(sim.rules.tick_rate))+1,"team":source.team,"kind":source.kind,"max_stacks":int(config.get("max_stacks",1))})
+	sim.pending_effects.append({"id":victim.id,"type":"dot","rate":config.per_second,"until_tick":sim.tick+ceili(float(config.duration)*float(sim.rules.tick_rate))+1,"team":source.team,"kind":source.kind,"cloaked":sim.is_cloaked(source),"max_stacks":int(config.get("max_stacks",1))})
 static func queue_root(sim, victim: Dictionary, seconds: float) -> void:
 	if seconds>0 and not sim.is_structure(victim):
 		sim.pending_effects.append({"id":victim.id,"type":"root","until_tick":sim.tick+ceili(seconds*float(sim.rules.tick_rate))+1})

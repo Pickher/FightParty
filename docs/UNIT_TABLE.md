@@ -1,6 +1,6 @@
 # 兵种数值总表
 
-> 由 `python tools/unit_table.py` 从 `data/units.json`（规则 0.14.2）生成，请勿手改；改数值后重新生成。
+> 由 `python tools/unit_table.py` 从 `data/units.json`（规则 0.14.3）生成，请勿手改；改数值后重新生成。
 > 价格按组（每组 `spawn_count` 名），生命、护盾、伤害按个体。间隔单位秒，射程与速度单位格、格/秒。
 > 攻击模式列：伤害（类型/标签加成）×每轮段数 / 轮后间隔 / 射程（可打的层，投送类型）。
 
@@ -27,7 +27,7 @@
 | `banshee` | 女妖 | 可用 | 150/0/0 | 1 | 140 | 轻 3 | 空 | 3.75 | 反冲火箭 15×2 / 0.666429 / 6（地，projectile） | `reactive_cloak`、`combat_mobility` |
 | `herc` | 赫克 | 可用 | 400/0/0 | 1 | 125 | 无 4 | 地 | 2.25 | 近战重击 26 / 1.14286 / 1（地，projectile） | `grapple`、`fatal_guard` |
 | `point_defense_drone` | 悬浮标靶 | 召唤物 | 0/0/0 | 1 | 50 | 轻 0 | 空 | 0 | 拦截弹体 0 / 0.9 / 0（地、空，projectile） | `point_defense` |
-| `terran_bunker` | 地堡 | 结构体 | 600/0/0 | 1 | 1800 | 重 3 | 地 | 0 | 驻军特战队员 9 / 0.2526 / 7（地、空，projectile）<br>驻军劫掠者 13（+13重） / 0.499 / 8（地，projectile）<br>尖牙炮塔 6 / 0.186933 / 5（地、空，projectile） | `independent_weapons`、`regen`、`on_hit_slow` |
+| `terran_bunker` | 地堡 | 结构体 | 600/0/0 | 1 | 1800 | 重 3 | 地 | 0 | 驻军特战队员 9 / 0.2526 / 7（地、空，projectile）<br>驻军劫掠者 13（+13重） / 0.499 / 8（地，projectile）<br>尖牙炮塔 6 / 0.186933 / 5（地、空，projectile） | `independent_weapons`、`regen`、`on_hit_slow`、`radar_scan` |
 
 ## 虫族 `zerg`
 
@@ -51,7 +51,7 @@
 | `overseer` | 眼虫 | 可用 | 550/0/0 | 1 | 200 | 重 4 | 空 | 3.375 | 侦察 0 / 0.9 / 0（地、空，projectile） | `detector`、`support_escort` |
 | `broodling` | 巢虫 | 召唤物 | 0/0/0 | 1 | 20 | 轻 3 | 地 | 4.13 | 巢虫撕咬 7 / 0.57 / 0（地，projectile） | — |
 | `locust` | 蝗虫 | 召唤物 | 0/0/0 | 1 | 130 | 轻 3 | 地 | 2.62 | 蝗虫喷吐 13 / 0.5 / 3（地，projectile） | — |
-| `zerg_tower_cluster` | 爬虫防御群 | 结构体 | 500/0/0 | 1 | 2400 | 重 1 | 地 | 0 | 脊针爬虫 25（+5重） / 0.399 / 7（地，projectile）<br>孢子爬虫 15（+5 biological） / 0.249 / 7（空，projectile） | `independent_weapons`、`detector` |
+| `zerg_tower_cluster` | 爬虫防御群 | 结构体 | 200/0/0 | 1 | 2400 | 重 1 | 地 | 0 | 脊针爬虫 25（+5重） / 0.399 / 7（地，projectile）<br>孢子爬虫 15（+5 biological） / 0.249 / 7（空，projectile） | `independent_weapons`、`detector`、`tower_upgrades` |
 
 ## 神族 `protoss`
 

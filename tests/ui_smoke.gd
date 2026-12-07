@@ -253,6 +253,7 @@ func run() -> void:
 					var b := Vector2(float(points[j][0]),float(points[j][1]))
 					verify(a.distance_to(b)>=1.0998,"generated zerglings clear same-layer occupants")
 	verify(game.saved_formation_preset==preserved,"loading does not rewrite the legacy preset")
+	await _zerg_tower_upgrade_ui()
 	game.handle_action("restart")
 	game.handle_action("setup_race:0:protoss")
 	game.handle_action("setup_confirm")
@@ -347,6 +348,27 @@ func _tower_placement_flow() -> void:
 		game.advance_tick()
 		game.handle_action("build_tower")
 		verify(not game.placing_tower and game.messages[0]=="60秒后才能再次建造","cooldown click reports the remaining seconds")
+
+## 触屏和桌面共用同一个底部按钮；升级原塔不重新进入选址流程。
+func _zerg_tower_upgrade_ui() -> void:
+	game.sim.minerals[0] = 650
+	game.handle_action("build_tower")
+	var site: Vector2 = game.sim.suggested_tower_position(0)
+	game.tower_preview = site
+	game.tower_preview_visible = true
+	game.handle_action("tower_confirm")
+	verify(game.sim.tower_level(0)==1 and game.sim.minerals[0]==450, "confirming the site buys a level-one crawler tower for 200")
+	for level in range(2,5):
+		game.queue_redraw()
+		await process_frame
+		await process_frame
+		verify(game.buttons.any(func(b):return b.action=="upgrade_tower"), "live crawler tower offers the next level in the existing toolbar")
+		game.handle_action("upgrade_tower")
+		verify(game.sim.tower_level(0)==level and game.sim.minerals[0]==(4-level)*150 and not game.placing_tower, "upgrade button buys level %d in place" % level)
+	game.queue_redraw()
+	await process_frame
+	await process_frame
+	verify(not game.buttons.any(func(b):return b.action=="upgrade_tower"), "max-level crawler no longer offers a purchase")
 
 ## 仅准备待运行回归：不写设置文件，检查迁移先于提交/恢复排布。
 func _saved_medic_migration() -> void:

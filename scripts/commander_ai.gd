@@ -101,11 +101,14 @@ func buy_list(last_enemy: Array, roster: Array, minerals: int, gas: int = 0, cor
 		cores_left-=int(catalog[kind].get("core_cost",0))
 	return result
 
-## 防御塔策略：对方上一波总价高于自己兵营（落后）且还能建塔时，买得起就建（"build"），
-## 买不起就本轮不买兵、攒矿（"save"）；其他情况返回空字符串。
-func tower_plan(last_enemy: Array, roster: Array, minerals: int, active_towers: int, cooldown_left: float = 0.0) -> String:
-	if active_towers > 0 or cooldown_left > 0.0 or _roster_value(last_enemy) <= _roster_value(roster):
+## 落后时每次决策至多建造或升级一次；资源不足时继续攒矿。
+func tower_plan(last_enemy: Array, roster: Array, minerals: int, tower_level: int, cooldown_left: float = 0.0, next_upgrade_cost: int = 0) -> String:
+	if cooldown_left > 0.0 or (tower_level > 0 and next_upgrade_cost <= 0):
 		return ""
+	if _roster_value(last_enemy) <= _roster_value(roster):
+		return ""
+	if tower_level > 0:
+		return "upgrade" if minerals >= next_upgrade_cost else "save"
 	var tower: String = Catalog.tower_kind(race)
 	return "build" if minerals >= int(catalog[tower].cost) else "save"
 

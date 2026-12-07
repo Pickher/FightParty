@@ -54,7 +54,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_raven_support","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
+const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_raven_support","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_tower_levels","_tower_scan","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -1646,6 +1646,123 @@ func _structures() -> void:
 	check(not ai.wants_tower(Catalog.starter(),[],bunker,0,0.05),"AI waits through the final fraction of the cooldown")
 	check(not ai.wants_tower(Catalog.starter(),Catalog.starter(),2000,0),"AI skips tower when roster is not behind")
 	_terran_bunker()
+
+## 同一塔在逐级解锁炮位后继续作战，并可通过同一份建造/升级记录重放。
+func _tower_levels() -> void:
+	var settings := {"races":["zerg","protoss"], "start_minerals":650}
+	var sim = bare(42,settings)
+	var site := field(-12,0)
+	check(sim.upgrade_tower(0)!="" and sim.tower_upgrade_cost(0)==0, "cannot upgrade before building")
+	check(sim.build_tower(0,site)=="" and sim.minerals[0]==450 and sim.tower_level(0)==1, "first crawler tower costs 200 and starts at level one")
+	var tower: Dictionary = sim.units.filter(func(u):return u.kind=="zerg_tower_cluster")[0]
+	tune(sim,"dummy",{"damage":0,"speed":0,"hp":10000})
+	tune(sim,"medivac",{"speed":0,"hp":10000,"skills":{}})
+	tune(sim,"ghost",{"damage":0,"speed":0,"skills":{"permanent_cloak":{}}})
+	for i in range(3):
+		sim.spawn_unit(1,"dummy",site+Vector2(4,i-1))
+	for i in range(2):
+		sim.spawn_unit(1,"medivac",site+Vector2(5,i))
+	var hidden: Dictionary = sim.spawn_unit(1,"ghost",site+Vector2(10,0))
+	tower.hp -= 100
+	var rate := int(sim.rules.tick_rate)
+	var mount_counts := [[1,0],[1,1],[3,1],[3,2]]
+	for level in range(1,5):
+		if level>1:
+			var funds: int = sim.minerals[0]
+			var records: int = sim.journal.actions.size()
+			sim.minerals[0] = 149
+			check(sim.upgrade_tower(0)!="" and sim.minerals[0]==149 and sim.journal.actions.size()==records and sim.tower_level(0)==level-1, "insufficient funds keep the tower and journal unchanged")
+			sim.minerals[0] = funds
+			check(sim.tower_upgrade_cost(0)==150 and sim.upgrade_tower(0)=="" and sim.minerals[0]==funds-150 and sim.tower_level(0)==level, "upgrade pays exactly 150 for level %d" % level)
+		var hp: float = tower.hp
+		ticks(sim,rate)
+		check(is_equal_approx(tower.hp-hp,10.0 if level==4 else 3.0), "level %d heals at the specified rate" % level)
+		check(sim.is_visible_to(0,hidden)==(level>=2), "crawler detection unlocks at level two")
+		var locked := {"ground":{}, "air":{}}
+		var mounts: Array = sim.skill_system.get_component(tower,"independent_weapons").state.mounts
+		for mount in mounts:
+			var target = sim.by_id.get(mount.locked_target_id)
+			if target!=null:
+				locked[sim.catalog[target.kind].layer][target.id] = true
+		var expected: Array = mount_counts[level-1]
+		check(mounts.size()==expected[0]+expected[1] and [locked.ground.size(),locked.air.size()]==expected, "level %d locks its prescribed number of distinct ground and air targets" % level)
+	var held: int = sim.minerals[0]
+	check(sim.upgrade_tower(0)!="" and sim.tower_upgrade_cost(0)==0 and sim.minerals[0]==held, "max-level crawler cannot buy a fifth level")
+	var replay = bare(42,settings)
+	for action in sim.journal.actions:
+		check(replay.apply_action(action)=="", "crawler tower purchase/upgrade is replayable")
+	check(replay.tower_level(0)==4 and replay.minerals[0]==0 and replay.tower_builds[0]==1, "replay spends 650 for one fully upgraded tower")
+	var cannon_site := field(12,0)
+	sim.minerals[1] = int(sim.catalog.protoss_photon_cannon.cost)
+	check(sim.build_tower(1,cannon_site)=="" and sim.upgrade_tower(1)!="", "photon cannon has no upgrade purchases")
+	var cannon_vision = bare()
+	var cannon: Dictionary = cannon_vision.spawn_unit(1,"protoss_photon_cannon",cannon_site)
+	var reach: float = cannon_vision.definitions.protoss_photon_cannon.primary_weapon_data.range
+	var ghost: Dictionary = cannon_vision.spawn_unit(0,"ghost",cannon.pos+Vector2(0,reach+2))
+	check(cannon_vision.is_visible_to(1,ghost), "photon cannon detects up to two tiles beyond weapon reach")
+	ghost.pos.y += 0.1
+	check(not cannon_vision.is_visible_to(1,ghost), "the extra two tiles set the photon cannon detection boundary")
+	tower.hp = 0
+	sim.step()
+	check(sim.tower_level(0)==0 and sim.tower_upgrade_cost(0)==0 and sim.upgrade_tower(0)!="" and sim.build_tower(0,site)!="", "destruction removes all upgrades and starts the rebuilding cooldown")
+	sim.tick += ceili(sim.tower_cooldown_left(0)*rate)
+	sim.minerals[0] = 200
+	check(sim.build_tower(0,site)=="" and sim.tower_level(0)==1 and sim.minerals[0]==0 and sim.tower_builds[0]==2 and not sim.is_visible_to(0,hidden), "replacement costs 200 and has neither purchased upgrades nor detection")
+	var commander = AI.new(42,"zerg")
+	check(commander.tower_plan(Catalog.starter(),[],149,1,0,150)=="save" and commander.tower_plan(Catalog.starter(),[],150,1,0,150)=="upgrade", "Zerg commander saves for its next tower level when behind")
+	check(commander.tower_plan(Catalog.starter(),[],150,4,0,0)!="upgrade", "Zerg commander does not try to upgrade at level four")
+
+## 不可见敌人命中护盾同样触发扫描。检验实际伤害入口、圆心、边界和短暂留显。
+func _tower_scan() -> void:
+	var sim = bare()
+	tune(sim,"dummy",{"hp":10000,"damage":20,"speed":0,"range":2,"skills":{"permanent_cloak":{}}})
+	tune(sim,"sentry",{"speed":0,"damage":0,"shield":1000,"skills":{}})
+	tune(sim,"ghost",{"speed":0,"damage":0,"skills":{"permanent_cloak":{}}})
+	var bunker: Dictionary = sim.spawn_unit(0,"terran_bunker",field(0,0))
+	var friend: Dictionary = sim.spawn_unit(0,"sentry",field(7.8,0))
+	var attacker: Dictionary = sim.spawn_unit(1,"dummy",friend.pos+Vector2(1.5,0))
+	var edge: Dictionary = sim.spawn_unit(1,"ghost",friend.pos+Vector2(0,10))
+	var outside: Dictionary = sim.spawn_unit(1,"ghost",friend.pos-Vector2(10.1,0))
+	check(not sim.is_visible_to(0,attacker) and not sim.is_visible_to(0,outside), "an idle bunker is not a permanent detector")
+	var shield: float = friend.shield
+	var arrival := wait_until(sim,func():return not sim.radar_scans.is_empty(),60)
+	check(arrival>=0 and friend.shield<shield and friend.hp==sim.catalog.sentry.hp, "a cloaked hit on an ally's shield triggers the bunker scan")
+	if arrival<0:return
+	var area: Dictionary = sim.radar_scans[0]
+	var rate := int(sim.rules.tick_rate)
+	var starts: int = area.start_tick
+	var ends: int = area.until_tick
+	check(area.team==bunker.team and area.pos.distance_to(friend.pos)<0.001 and area.radius==10, "scan is centered on the attacked ally with radius ten")
+	check(absf(float(ends-starts)/rate-6.43) <= 1.0/rate, "radar duration follows the converted map scan lifetime")
+	check(sim.is_visible_to(0,edge) and not sim.is_visible_to(0,outside), "scan includes its edge and excludes targets just outside")
+	var shield_after_first_hit: float = friend.shield
+	ticks(sim,2*rate)
+	check(friend.shield<shield_after_first_hit and sim.radar_scans.size()==1 and sim.radar_scans[0].until_tick==ends, "successive hits inside an active scan do not stack or perpetually renew it")
+	# 已开始的攻击可以继续，但这里将攻击者移走，便于精确区分区域寿命与留显寿命。
+	attacker.pos = field(30,0)
+	edge.pos = friend.pos+Vector2(0,12)
+	sim.step()
+	check(sim.is_visible_to(0,edge), "a target remains briefly visible after leaving the scan")
+	ticks(sim,ceili(0.5*rate)+1)
+	check(not sim.is_visible_to(0,edge), "a departed target cloaks again even while the scan still runs")
+	edge.pos = friend.pos+Vector2(0,9)
+	sim.step()
+	check(sim.is_visible_to(0,edge), "an enemy entering a scan later is revealed")
+	ticks(sim,ends-sim.tick-1)
+	check(sim.is_visible_to(0,edge), "scan still covers enemies on its last active tick")
+	ticks(sim,ceili(0.5*rate)+2)
+	check(sim.radar_scans.is_empty() and not sim.is_visible_to(0,edge), "the field and its residual reveal expire")
+	for scenario in ["bunker","out_of_reach","visible"]:
+		var battle = bare()
+		var cloaking: Dictionary = {} if scenario=="visible" else {"permanent_cloak":{}}
+		tune(battle,"dummy",{"hp":10000,"damage":20,"speed":0,"range":2,"skills":cloaking})
+		tune(battle,"sentry",{"speed":0,"damage":0,"skills":{}})
+		var hull: Dictionary = battle.spawn_unit(0,"terran_bunker",field(0,0))
+		var target: Dictionary = hull if scenario=="bunker" else battle.spawn_unit(0,"sentry",field(12 if scenario=="out_of_reach" else 6,0))
+		battle.spawn_unit(1,"dummy",target.pos+Vector2(1.5,0))
+		var before: float = target.hp+target.shield
+		check(wait_until(battle,func():return target.hp+target.shield<before,60)>=0, "actual damage lands for radar case "+scenario)
+		check(battle.radar_scans.is_empty()==(scenario!="bunker"), "only an in-range cloaked attack triggers the bunker scan: "+scenario)
 
 func _terran_bunker() -> void:
 	var sim = bare()

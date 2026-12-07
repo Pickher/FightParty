@@ -55,7 +55,22 @@ static func draw_liberator(canvas: CanvasItem, center: Vector2, radius: float, a
 	var source := Rect2i(tile * FOLD_CELL_SIZE, Vector2i.ONE * FOLD_CELL_SIZE)
 	canvas.draw_texture_rect_region(FOLD_SPRITE, _model_rect(center, radius), source, Color(Color.WHITE, alpha))
 
-static func structure(canvas: CanvasItem, p: Vector2, kind: String, race: String, radius: float, tint: Color) -> void:
+## 脊针与孢子的数量和实际攻击组件使用同一组解锁等级。
+static func tower_batteries(stats: Dictionary, level: int) -> Vector2i:
+	var counts := Vector2i.ZERO
+	for battery in stats.skills.independent_weapons.weapons:
+		var count := 0
+		var unlock_levels: Array = battery.get("unlock_levels", [])
+		for i in range(int(battery.count)):
+			if i >= unlock_levels.size() or level >= int(unlock_levels[i]):
+				count += 1
+		if battery.mode_id == "spine_battery":
+			counts.x = count
+		elif battery.mode_id == "spore_battery":
+			counts.y = count
+	return counts
+
+static func structure(canvas: CanvasItem, p: Vector2, kind: String, race: String, radius: float, tint: Color, batteries := Vector2i(1, 0)) -> void:
 	var dark := Color(Color("162334"), tint.a)
 	var detail := Color(INK, tint.a)
 	match race:
@@ -71,12 +86,12 @@ static func structure(canvas: CanvasItem, p: Vector2, kind: String, race: String
 				canvas.draw_colored_polygon(PackedVector2Array([p+dir*radius*0.7+side*radius*0.25,p+dir*radius*(1.0 if kind=="zerg_tower_cluster" else 1.45),p+dir*radius*0.7-side*radius*0.25]),tint)
 			canvas.draw_circle(p,radius*0.4,dark)
 			if kind == "zerg_tower_cluster":
-				# 四个炮位共用建筑；下方脊针、上方孢子以不同外形区分。
-				for side in [-1,1]:
-					var spore: Vector2 = p+Vector2(side*radius*0.55,-radius*0.45)
+				for i in range(batteries.y):
+					var spore := p+Vector2(i-0.5*(batteries.y-1), -0.45)*radius
 					canvas.draw_circle(spore,radius*0.28,Color(Color("a5ce85"),tint.a))
-					var spine: Vector2 = p+Vector2(side*radius*0.55,radius*0.4)
-					canvas.draw_colored_polygon(PackedVector2Array([spine+Vector2(-radius*.25,radius*.2),spine+Vector2(0,-radius*.4),spine+Vector2(radius*.25,radius*.2)]),detail)
+				for i in range(batteries.x):
+					var spine := p+Vector2((i-0.5*(batteries.x-1))*0.58, 0.4)*radius
+					canvas.draw_colored_polygon(PackedVector2Array([spine+Vector2(-radius*.22,radius*.2),spine+Vector2(0,-radius*.4),spine+Vector2(radius*.22,radius*.2)]),detail)
 			elif kind == "tower":
 				canvas.draw_circle(p,radius*0.2,tint)
 		"protoss":

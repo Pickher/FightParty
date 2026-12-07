@@ -35,11 +35,11 @@ func on_attack(ctx: Dictionary) -> bool:
 		var victim_reach: float = radius+(float(sim.body_radius(victim)) if overlap else 0.0)
 		if position.distance_squared_to(origin)>victim_reach*victim_reach:continue
 		var raw: float = float(config.structure_damage) if sim.is_structure(victim) and config.has("structure_damage") else sim.raw_damage(stats,victim.kind)
-		if sim.is_structure(victim) and bool(config.get("structure_ignore_armor",false)):sim.queue_hit(ctx.hits,victim,raw,false,true)
-		else:sim.queue_weapon_hit(ctx.hits,victim,stats,raw)
+		if sim.is_structure(victim) and bool(config.get("structure_ignore_armor",false)):sim.queue_hit(ctx.hits,victim,raw,false,true,0.0,1.0,0,unit)
+		else:sim.queue_weapon_hit(ctx.hits,victim,stats,raw,false,1.0,0,unit)
 		sim.damage_done[int(unit.team)]+=sim.expected_damage(stats,victim)
 	if origin.distance_to(sim.base_pos(enemy))<=radius+float(sim.rules.layout.base_radius):
-		ctx.base_hits[enemy]+=float(config.get("structure_damage",stats.damage))
+		sim.queue_base_hit(ctx.base_hits,enemy,float(config.get("structure_damage",stats.damage)),unit)
 	sim.self_destruct[unit.id]=true
 	sim.events.append({"type":"area_impact","from":origin,"to":origin,"team":unit.team,"kind":unit.kind,"radius":radius})
 	return true

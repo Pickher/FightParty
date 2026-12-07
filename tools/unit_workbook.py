@@ -25,6 +25,8 @@ LABELS.update(portrait='复用招募肖像',gas_cost='每组瓦斯价格',core_c
 LABELS.update(splash_inner_ratio='溅射内圈半径比例',splash_inner_multiplier='溅射内圈伤害倍率')
 LABELS.update(bonus_tags='按单位标签额外伤害',shield_bonus='仅对护盾额外伤害',range_from_edge='按双方碰撞边缘量射程',pending='未研究或待实现项目')
 PARAM_LABELS = {
+    'upgrade_cost':'每级升级费用（矿）','max_level':'最高等级','max_level_health_regen':'满级每秒回血',
+    'min_level':'解锁所需等级','range_bonus':'侦测半径超过主武器射程的距离（格）','linger':'离开扫描区域后继续显形（秒）',
     'prefer_retaliators':'优先选择能反击自身的敌人','retarget_on_higher_priority':'发现更高优先目标时转火',
     'deployed_radius':'驻留侦测半径（格）','morph_seconds':'进出监察形态用时（秒）',
     'deploy_enemy_range':'展开时的敌军距离（格）','deploy_ally_range':'展开时的友军距离（格）',
@@ -204,6 +206,23 @@ def validate(units):
         if not unit.get('name') or not re.fullmatch('[0-9a-fA-F]{6}', str(unit.get('color',''))): raise ValueError(where + '名称或颜色无效。')
         if len(str(unit.get('symbol',''))) != 1: raise ValueError(where + 'symbol 必须为单字符。')
         if not isinstance(unit.get('skills',{}), dict): raise ValueError(where + 'skills 须为对象。')
+        upgrades = unit.get('skills',{}).get('tower_upgrades')
+        if upgrades is not None:
+            max_level = upgrades.get('max_level')
+            if type(max_level) is not int or max_level < 1:
+                raise ValueError(where+'防御塔最高等级须为正整数。')
+            if type(upgrades.get('upgrade_cost')) is not int or upgrades['upgrade_cost'] < 0:
+                raise ValueError(where+'防御塔升级费用须为非负整数。')
+            min_level = unit['skills'].get('detector',{}).get('min_level',1)
+            if type(min_level) is not int or not 1 <= min_level <= max_level:
+                raise ValueError(where+'侦测解锁等级须在1至最高等级之间。')
+            for group in unit['skills'].get('independent_weapons',{}).get('weapons',[]):
+                if 'unlock_levels' not in group: continue
+                levels = group['unlock_levels']
+                if not isinstance(levels,list) or len(levels) != group.get('count'):
+                    raise ValueError(where+'每个独立炮位都须有一个解锁等级。')
+                if any(type(level) is not int or not 1 <= level <= max_level for level in levels):
+                    raise ValueError(where+'炮位解锁等级须在1至最高等级之间。')
         morph = unit.get('skills', {}).get('proximity_morph')
         if morph is not None:
             target = morph.get('target_kind')
@@ -355,7 +374,8 @@ def export_workbook(source=ROOT/'data/units.json', destination=DEFAULT_WORKBOOK)
         ['恶火','开火距离4.5格，火焰固定传播5格，总宽0.6格（half_width为0.3）。'],
         ['幽灵','C-10步枪对空地瞬时命中。永久隐形、电磁脉冲与狙杀的参数见技能参数页。'],
         ['明确覆盖与回退','原图明确值已导入单位和武器；旧的额外加成、缺失的原版间隔等以待确认页为准。不得把Weapon.Level当伤害、MinScanRange当射程。'],
-        ['人族防御塔','地堡驻军和堡顶机炮独立索敌。武器模式页的 count 决定炮位数量，attack_speed_multiplier 决定该组常驻攻速倍率，hit_count 决定每轮命中段数。生命与护甲见兵种属性，自动维修和减速弹见技能参数。'],
+        ['人族防御塔','地堡驻军和堡顶机炮独立索敌。武器模式页的 count 决定炮位数量，attack_speed_multiplier 决定该组常驻攻速倍率，hit_count 决定每轮命中段数。雷达扫描的半径、时长和离场显形延迟均在技能参数页。'],
+        ['虫族防御塔','建造费用与基础回血在兵种属性页。武器模式页列出每个脊针、孢子炮位的解锁等级。升级费用、最高等级、满级回血和侦测解锁等级在技能参数页。'],
         ['基地防御模块','gate_tower不再生成独立单位；hp为基地额外生命5000，射程8，每0.5秒300真实伤害，0.5秒结算一次；health_regen为防御层存在时整座基地的回血5/秒。'],
         ['基地核心规则','data/rules.json中base_hp=10000、base_regen_per_second=5（核心阶段回血）。初始15000，降至10000及以下永久失去额外上限与反击；两阶段均只回血5/秒，不能复活。'],
         ['宝库','5000生命/1000护盾；持续回血2/秒，15秒未受伤后回盾10/秒，回血和回盾同时进行。地图点位见data/rules.json。'],
@@ -398,6 +418,8 @@ def export_workbook(source=ROOT/'data/units.json', destination=DEFAULT_WORKBOOK)
                 label=context+' · '+PARAM_LABELS.get(field,LABELS.get(field,field))
                 if len(p) >= 2 and p[-2] == 'strike_offsets':
                     label = f'{context} · 第{int(p[-1])+1}段出手时刻（秒）'
+                if len(p) >= 2 and p[-2] == 'unlock_levels':
+                    label = f'{context} · 第{int(p[-1])+1}个炮位解锁等级'
                 if len(p) >= 3 and p[-3] == 'splash_rings':
                     ring_field = {'radius':'半径（格）', 'multiplier':'伤害倍率'}.get(field, field)
                     label = f'{context} · 溅射第{int(p[-2])+1}圈{ring_field}'

@@ -103,6 +103,10 @@ func target_priority(sim, victim: Dictionary) -> int:
 func _can_retaliate(sim, victim: Dictionary) -> bool:
 	var definition = sim.definitions[victim.kind]
 	var layer: String = sim.definitions[owner.kind].layer
+	if victim.has("tower_level"):
+		var battery = sim.skill_system.get_component(victim, "independent_weapons")
+		if battery != null:
+			return battery.can_damage_layer(layer)
 	if definition.skills.has("defender_zone") and victim.get("siege_state","mobile") != "mobile":
 		var deployed: Dictionary = definition.skills.defender_zone.weapon
 		return float(deployed.damage) > 0.0 and deployed.target_layers.has(layer)

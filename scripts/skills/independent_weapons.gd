@@ -10,12 +10,29 @@ func _init() -> void:
 
 func on_spawn(_sim) -> void:
 	state.mounts=[]
+	_add_mounts(1)
+
+func on_tower_upgrade(_sim, level: int) -> void:
+	_add_mounts(level)
+
+## 只追加本级新解锁的炮位；发射中的武器仍按原索引取回自己的攻击周期。
+func _add_mounts(level: int) -> void:
 	for group_index in range(config.weapons.size()):
 		var group: Dictionary = config.weapons[group_index]
+		var unlock_levels: Array = group.get("unlock_levels", [])
 		for i in range(int(group.count)):
+			var required := int(unlock_levels[i]) if i < unlock_levels.size() else 1
+			if required != level:continue
 			var mount := AttackCycle.create()
 			mount.group_index=group_index
 			state.mounts.append(mount)
+
+func can_damage_layer(layer: String) -> bool:
+	for mount in state.mounts:
+		var weapon: Dictionary = config.weapons[mount.group_index].weapon
+		if float(weapon.damage) > 0 and weapon.target_layers.has(layer):
+			return true
+	return false
 
 func valid_target(sim, target, weapon: Dictionary) -> bool:
 	return target!=null and target.hp>0 and target.team!=owner.team and owner.pos.distance_to(target.pos)<=float(weapon.range) and sim._can_hit_unit(owner,target,weapon)

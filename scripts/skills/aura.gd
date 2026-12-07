@@ -10,7 +10,7 @@ func on_frame(ctx: Dictionary) -> void:
 	for enemy in ctx.sim.nearby_team(owner.pos,float(config.radius),1-int(owner.team)):
 		if ctx.sim.is_structure(enemy):continue
 		var key := "%s:%d:%d" % [str(owner.kind),int(owner.team),int(enemy.id)]
-		ctx.aura_damage[key]={"victim":enemy,"team":owner.team,"rate":config.enemy_dot_per_second}
+		ctx.aura_damage[key]={"victim":enemy,"team":owner.team,"source":owner,"rate":config.enemy_dot_per_second}
 func prepare(sim, unit: Dictionary) -> void:
 	if bool(config.get("requires_combat",false)):
 		if sim.tick>=int(state.get("aura_until_tick",0)):

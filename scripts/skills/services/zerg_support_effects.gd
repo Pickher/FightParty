@@ -86,7 +86,7 @@ static func pulse_bomb(sim, hits: Dictionary, field: Dictionary, stacks: Diction
 		var count := int(stacks.get(victim.id, 0))
 		if count < int(field.max_stacks):
 			stacks[victim.id] = count + 1
-			sim.queue_hit(hits, victim, field.damage, false, true)
+			sim.queue_hit(hits, victim, field.damage, false, true, 0.0, 1.0, 0, field)
 			sim.damage_done[field.team] += field.damage
 
 static func resolve_pulls(sim, moves: Dictionary) -> void:

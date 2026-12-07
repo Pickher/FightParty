@@ -524,12 +524,14 @@ func advance_tick() -> void:
 	rifle_visual.observe(sim.units)
 
 ## 电脑在出兵和每次收入后用当前矿物增量购买；首次交战后才看到玩家刚出场的阵容，之前当作一无所知。
-## 落后时先建防御塔，买不起就本轮攒矿不买兵。
+## 落后时优先建造或升级防御塔，矿物不足则等下一次收入。
 func _ai_shop() -> void:
 	var seen: Array = sim.visible_enemy_formation(1)
-	var plan: String = ai.tower_plan(seen, sim.formations[1], int(sim.minerals[1]), int(sim.tower_alive(1)), sim.tower_cooldown_left(1))
+	var plan: String = ai.tower_plan(seen, sim.formations[1], int(sim.minerals[1]), sim.tower_level(1), sim.tower_cooldown_left(1), sim.tower_upgrade_cost(1))
 	if plan == "build":
 		sim.build_tower(1,sim.suggested_tower_position(1))
+	elif plan == "upgrade":
+		sim.upgrade_tower(1)
 	elif plan == "save":
 		return
 	_ai_configure_gas()
@@ -970,8 +972,15 @@ func _draw_help() -> void:
 		"8. 打开配置不会暂停战斗和倒计时；手机切后台仍会暂停。",
 		"   双方种族在开局选择、整局固定；首次交战后才看到敌方种族与阵容。",
 		"提示：战场下方「经济」管理气厂分流与瓦斯兑换。"]
+	match sim.races[0]:
+		"zerg":
+			lines.insert(8, "   点塔按钮升级。2级解锁侦测与对空，3级加强对地，4级加强对空与回血。")
+		"terran":
+			lines.insert(8, "   地堡射程内的友军受到隐身敌人攻击时，地堡会扫描受击位置。")
+		"protoss":
+			lines.insert(8, "   光子炮台持续侦测周围的隐身敌人，侦测半径比射程多2格。")
 	for i in range(lines.size()):
-		_text(Vector2(335,236+i*35),lines[i],20,INK if i<lines.size()-1 else MINT)
+		_text(Vector2(335,236+i*33),lines[i],20,INK if i<lines.size()-1 else MINT)
 	_button(Rect2(335,675,170,52),"明白了，返回","help",true)
 	_text(Vector2(540,708),"查看手册时，对局计时暂停。",18,MUTED)
 
@@ -1073,17 +1082,27 @@ func _draw_confirm() -> void:
 
 func _draw_tower_button(rect: Rect2) -> void:
 	var kind: String = sim.tower_kind(0)
-	var cost: int = int(sim.catalog[kind].cost)
-	var alive: bool = sim.tower_alive(0)
+	var level: int = sim.tower_level(0)
+	var max_level: int = sim.tower_max_level(0)
+	var upgrade := level > 0 and level < max_level
+	var cost: int = sim.tower_upgrade_cost(0) if upgrade else int(sim.catalog[kind].cost)
 	var seconds: float = sim.tower_cooldown_left(0)
 	var label := "建造防御塔 %d" % cost
-	if alive:label="已建造防御塔"
-	elif seconds>0:label="防御塔已被摧毁"
-	elif placing_tower:label="取消建造防御塔"
-	var tint := MUTED if alive or seconds>0 or (not placing_tower and sim.minerals[0]<cost) else MINT
+	var action := "build_tower"
+	if upgrade:
+		label = "%d级 → %d级  %d矿" % [level, level + 1, cost]
+		action = "upgrade_tower"
+	elif level > 0:
+		label = "%d级防御塔 · 满级" % level if max_level > 1 else "已建造防御塔"
+		action = ""
+	elif seconds > 0:
+		label = "防御塔已被摧毁"
+	elif placing_tower:
+		label = "取消建造防御塔"
+	var tint := MUTED if action.is_empty() or seconds>0 or (not placing_tower and sim.minerals[0]<cost) else MINT
 	var fill := Color("192b40")
 	var border := Color("34465c")
-	if alive:
+	if action.is_empty():
 		fill=Color("2b3037")
 		border=Color("414750")
 	elif placing_tower:
@@ -1091,9 +1110,10 @@ func _draw_tower_button(rect: Rect2) -> void:
 		border=MINT
 	_panel(rect,fill,border)
 	var icon_tint := _race_color(sim.races[0]) if seconds>0 else tint
-	TowerButtonIcon.draw(self,rect.position+Vector2(20,rect.size.y*0.5),minf(15,rect.size.y*0.5-3),kind,sim.races[0],icon_tint,seconds/maxf(1,float(sim.rules.tower_rebuild_seconds)))
+	var batteries := UnitArt.tower_batteries(sim.catalog[kind], maxi(level, 1)) if kind == "zerg_tower_cluster" else Vector2i.ZERO
+	TowerButtonIcon.draw(self,rect.position+Vector2(20,rect.size.y*0.5),minf(15,rect.size.y*0.5-3),kind,sim.races[0],icon_tint,seconds/maxf(1,float(sim.rules.tower_rebuild_seconds)),batteries)
 	_text(rect.position+Vector2(41,rect.size.y*0.5+6),label,16,tint)
-	if not alive:buttons.append({"rect":rect,"action":"build_tower"})
+	if not action.is_empty():buttons.append({"rect":rect,"action":action})
 
 func _show_tower_notice(message: String) -> void:
 	tower_notice=message
@@ -1380,6 +1400,14 @@ func handle_action(action: String) -> void:
 		return
 	if action=="build_tower":
 		_toggle_tower_placement()
+		return
+	if action=="upgrade_tower":
+		var error: String = sim.upgrade_tower(0)
+		if error.is_empty():
+			_show_tower_notice("防御塔已升至 %d 级" % sim.tower_level(0))
+			_save_journal()
+		else:
+			_show_tower_notice(error)
 		return
 	if action.begins_with("formation:"):
 		if formation_panel.opened:formation_panel.handle_action(action)

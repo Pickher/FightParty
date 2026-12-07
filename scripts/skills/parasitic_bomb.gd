@@ -17,7 +17,7 @@ func find_target(sim) -> Dictionary:
 func cast(sim, best: Dictionary) -> void:
 	best.bomb_until = sim.tick + ceili(float(config.duration) * sim.rules.tick_rate)
 	best.bomb_range_loss = config.range_loss
-	sim.support_fields.append({"type":"bomb", "target_id":best.id, "pos":best.pos, "team":owner.team,
+	sim.support_fields.append({"type":"bomb", "target_id":best.id, "pos":best.pos, "team":owner.team, "cloaked":sim.is_cloaked(owner),
 		"elapsed":0.0, "period":config.period, "pulses":config.pulses, "damage":config.pulse_damage,
 		"radius":config.radius, "max_stacks":config.max_stacks})
 	sim.events.append({"type":"area_cast", "from":owner.pos, "to":best.pos, "team":owner.team, "kind":owner.kind, "radius":config.radius})

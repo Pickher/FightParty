@@ -40,7 +40,7 @@ static func launch(sim, sequence: Dictionary, origin: Vector2, goal: Vector2, st
 	var flight_start := now + float(delivery.get("launch_delay", 0.0))
 	var target_radius := float(sequence.get("target_radius", 0.0))
 	var projectile := {"source_id":sequence.source_id,"team":sequence.team,"kind":sequence.kind,
-		"id":sim.next_projectile_id,
+		"id":sim.next_projectile_id,"cloaked":sim.is_cloaked(sim.by_id.get(sequence.source_id, {})),
 		"origin":origin,"pos":origin,"goal":goal,"target_id":sequence.target_id,"target_radius":target_radius,
 		"weapon":weapon.duplicate(true),"impact_skills":sequence.impact_skills.duplicate(true),
 		"damage_multiplier":sequence.damage_multiplier,"strike":strike,
@@ -77,12 +77,12 @@ static func advance(sim, frame: Dictionary) -> void:
 		if float(projectile.impact_time)>end_time+0.000001:
 			active.append(projectile)
 			continue
-		var source := {"id":projectile.source_id,"team":projectile.team,"kind":projectile.kind,"pos":projectile.origin,"projectile":true}
+		var source := {"id":projectile.source_id,"team":projectile.team,"kind":projectile.kind,"pos":projectile.origin,"projectile":true,"cloaked":projectile.get("cloaked",false)}
 		if int(projectile.target_id)<0:
 			var enemy: int = -int(projectile.target_id)-1
 			if bool(projectile.weapon.attacks_base):
 				var structure_bonus := float(projectile.weapon.get("bonus_tags",{}).get("structure",0))
-				frame.base_hits[enemy]+=(float(projectile.weapon.damage)+structure_bonus)*float(projectile.damage_multiplier)
+				sim.queue_base_hit(frame.base_hits,enemy,(float(projectile.weapon.damage)+structure_bonus)*float(projectile.damage_multiplier),source)
 				var summon: Dictionary = projectile.impact_skills.get("summon",{})
 				if summon.get("on","")=="hit":Summons.queue(sim,source,str(summon.kind),int(summon.count),projectile.goal,summon)
 			continue

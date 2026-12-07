@@ -16,6 +16,7 @@ func configure(skill_id: String, unit: Dictionary, parameters: Dictionary) -> vo
 	state={}
 
 func on_spawn(_sim) -> void: pass
+func on_tower_upgrade(_sim, _level: int) -> void: pass
 func on_removed(_sim) -> void: pass
 func on_interrupted(_sim) -> void: pass
 func on_frame(_ctx: Dictionary) -> void: pass

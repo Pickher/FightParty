@@ -1,5 +1,5 @@
 {
- "version": "0.14.2",
+ "version": "0.14.3",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -6871,6 +6871,12 @@
       "structure",
       "frenzied"
      ]
+    },
+    "radar_scan": {
+     "display_name": "雷达扫描",
+     "radius": 10,
+     "duration": 6.4286,
+     "linger": 0.5
     }
    },
    "collision_radius": 1.25,
@@ -7162,7 +7168,7 @@
    "skills": {
     "detector": {
      "display_name": "侦测",
-     "radius": 11
+     "range_bonus": 2
     }
    }
   },
@@ -7170,15 +7176,15 @@
    "name": "爬虫防御群",
    "symbol": "D",
    "race": "zerg",
-   "cost": 500,
+   "cost": 200,
    "structure": true,
    "hp": 2400,
    "armor_type": "heavy",
    "armor": 1,
    "speed": 0.0,
    "color": "c3a079",
-   "role": "分层火力 · 均衡防御",
-   "counter": "2门对地、2门对空；射程7，耐久高于地堡，单层输出较低",
+   "role": "分级进化 · 分层火力",
+   "counter": "1级对地，2级增加对空与侦测，3级加强对地，4级加强对空与回血",
    "size": [
     2.5,
     2.5
@@ -7188,7 +7194,7 @@
    "shield_armor": 0,
    "energy": 0,
    "initial_energy": 0,
-   "health_regen": 2,
+   "health_regen": 3,
    "health_regen_delay": 0,
    "shield_regen": 0,
    "shield_regen_delay": 0,
@@ -7286,21 +7292,37 @@
       {
        "id": "spine_battery",
        "label": "脊针爬虫",
-       "count": 2,
-       "mode_id": "spine_battery"
+       "count": 3,
+       "mode_id": "spine_battery",
+       "unlock_levels": [
+        1,
+        3,
+        3
+       ]
       },
       {
        "id": "spore_battery",
        "label": "孢子爬虫",
        "count": 2,
-       "mode_id": "spore_battery"
+       "mode_id": "spore_battery",
+       "unlock_levels": [
+        2,
+        4
+       ]
       }
      ],
      "display_name": "独立火力"
     },
     "detector": {
      "display_name": "侦测",
-     "radius": 11
+     "radius": 11,
+     "min_level": 2
+    },
+    "tower_upgrades": {
+     "display_name": "塔体进化",
+     "upgrade_cost": 150,
+     "max_level": 4,
+     "max_level_health_regen": 10
     }
    },
    "source_profile": {
@@ -7309,7 +7331,7 @@
      "SporeCrawler"
     ],
     "source": "desert-storm",
-    "status": "balanced_two_ground_two_air_composite"
+    "status": "upgradeable_composite"
    }
   }
  }

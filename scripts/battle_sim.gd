@@ -89,6 +89,9 @@ var buckets: Dictionary = {}
 var team_buckets: Array = [{}, {}]
 var high_threat_buckets: Array = [{}, {}]
 var by_id: Dictionary = {}
+const RadarScan = preload("res://scripts/skills/radar_scan.gd")
+var radar_emitters: Array[Dictionary] = [{}, {}]
+var radar_scans: Array[Dictionary] = []
 var detectors: Array = [{}, {}]
 # 分离按模型体积检查邻居；粗桶 4 格，细桶 2 格。
 var fine_buckets: Dictionary = {}
@@ -130,6 +133,40 @@ func tower_kind(team: int) -> String:
 
 func tower_alive(team: int) -> bool:
 	return unit_instances.has(_built_tower_ids[team])
+
+func tower_level(team: int) -> int:
+	var tower = unit_instances.get(_built_tower_ids[team])
+	return int(tower.state.get("tower_level", 1)) if tower != null else 0
+
+func tower_max_level(team: int) -> int:
+	var upgrades: Dictionary = catalog[tower_kind(team)].skills.get("tower_upgrades", {})
+	return int(upgrades.get("max_level", 1))
+
+## 只有现在存在下一级时才返回价格，矿物余额另行校验。
+func tower_upgrade_cost(team: int) -> int:
+	var level := tower_level(team)
+	if level == 0 or level >= tower_max_level(team):
+		return 0
+	return int(catalog[tower_kind(team)].skills.tower_upgrades.upgrade_cost)
+
+func tower_upgrade_error(team: int) -> String:
+	var error := _editable(team)
+	if not error.is_empty():return error
+	if not tower_alive(team):return "请先建造防御塔"
+	if tower_max_level(team) == 1:return "该防御塔无法升级"
+	if tower_level(team) >= tower_max_level(team):return "防御塔已满级"
+	if minerals[team] < tower_upgrade_cost(team):return "矿物不足"
+	return ""
+
+func upgrade_tower(team: int) -> String:
+	var error := tower_upgrade_error(team)
+	if not error.is_empty():return error
+	var tower: Dictionary = unit_instances[_built_tower_ids[team]].state
+	minerals[team] -= tower_upgrade_cost(team)
+	skill_system.get_component(tower, "tower_upgrades").advance(self)
+	events.append({"type":"tower_upgraded","team":team,"id":tower.id,"level":tower.tower_level})
+	_log(team, {"type":"upgrade_tower"})
+	return ""
 
 func tower_cooldown_left(team: int) -> float:
 	return float(maxi(0, _tower_rebuild_at[team] - tick)) / float(rules.tick_rate)
@@ -604,6 +641,8 @@ func apply_action(action: Dictionary) -> String:
 		"restore_deployment":
 			if not action.get("placements") is Array:return "排布数据无效"
 			return restore_deployment(int(action.get("team",-1)),action.placements)
+		"upgrade_tower":
+			return upgrade_tower(int(action.get("team", -1)))
 		"build_tower":
 			if not action.has("position"):return build_tower(int(action.team))
 			var position = action.position
@@ -675,7 +714,9 @@ func is_cloaked(unit: Dictionary) -> bool:
 func is_visible_to(team: int, target: Dictionary) -> bool:
 	if int(target.team) == team or not is_cloaked(target):
 		return true
-	if tick < int(target.get("revealed_until_tick", 0)):
+	if tick < int(target.get("revealed_until_tick", 0)) or tick < int(target.get("scan_revealed_until_tick", 0)):
+		return true
+	if RadarScan.covers(self, team, target.pos):
 		return true
 	# 原图要塞本体与防御建筑各自提供侦测，此处随合并防御层永久损毁而缩小。
 	var base_radius: float = rules.base_defense_detection_range if base_has_defense(team) else rules.base_detection_range
@@ -1145,30 +1186,41 @@ func visible_enemies_near(pos: Vector2, radius: float, team: int) -> Array:
 	return nearby_team(pos, radius, 1 - team, team)
 
 ## 把一次命中的原始伤害（含穿甲加成）排入本步待结算列表；hits 是 id → 原始伤害数组。
-func queue_hit(hits: Dictionary, victim: Dictionary, raw: float, ranged: bool = false, ignore_armor: bool = false, shield_bonus: float = 0.0, armor_multiplier: float = 1.0, direct_source_id: int = 0) -> void:
+## 已发出的弹体／范围技能携带发射时的隐形状态，施法者离场不会丢失归属。
+func _triggers_radar(team: int, source: Dictionary) -> bool:
+	return not radar_emitters[team].is_empty() and source.get("team", team) != team and is_cloaked(source)
+
+func queue_base_hit(base_hits: Array, team: int, amount: float, source: Dictionary) -> void:
+	base_hits[team] += amount
+	if amount > 0 and _triggers_radar(team, source):
+		RadarScan.on_damage(self, team, -team - 1, base_pos(team))
+
+func queue_hit(hits: Dictionary, victim: Dictionary, raw: float, ranged: bool = false, ignore_armor: bool = false, shield_bonus: float = 0.0, armor_multiplier: float = 1.0, direct_source_id: int = 0, source: Dictionary = {}) -> void:
 	if raw<=0:return
 	if ranged:
 		raw=maxf(float(rules.min_damage),raw-float(aura_modifiers.get(victim.id,{}).get("reduction",0)))
 	if not hits.has(victim.id):
 		hits[victim.id] = []
 	var track_source: bool = direct_source_id!=0 and victim.has("direct_hit_sources")
-	if track_source or ignore_armor or shield_bonus>0 or armor_multiplier!=1.0:
+	var scan := _triggers_radar(victim.team, source)
+	if scan or track_source or ignore_armor or shield_bonus>0 or armor_multiplier!=1.0:
 		var hit := {"raw":raw,"ignore_armor":ignore_armor,"shield_bonus":shield_bonus,"armor_multiplier":armor_multiplier}
 		if track_source:hit.direct_source_id=direct_source_id
+		if scan:hit.cloaked_attack=true
 		hits[victim.id].append(hit)
 	else:hits[victim.id].append(raw)
 
 ## EMP 只烧毁护盾。与普通命中共用队列，按本步命中顺序扣除当时剩余的护盾。
-func queue_shield_damage(hits: Dictionary, victim: Dictionary, amount: float, source_team: int) -> void:
+func queue_shield_damage(hits: Dictionary, victim: Dictionary, amount: float, source_team: int, source: Dictionary = {}) -> void:
 	if amount <= 0.0:
 		return
 	if not hits.has(victim.id):
 		hits[victim.id] = []
-	hits[victim.id].append({"shield_damage": amount, "source_team": source_team})
+	hits[victim.id].append({"shield_damage": amount, "source_team": source_team, "cloaked_attack":_triggers_radar(victim.team, source)})
 
 ## 普通、传播、弹射武器共用伤害属性。true 额外跳过远程光环减伤。
-func queue_weapon_hit(hits: Dictionary, victim: Dictionary, weapon: Dictionary, raw: float, ranged: bool = false, bonus_multiplier: float = 1.0, direct_source_id: int = 0) -> void:
-	queue_hit(hits, victim, raw, ranged and str(weapon.get("damage_type", "physical")) != "true", WeaponDefinition.ignores_armor(weapon),float(weapon.get("shield_bonus",0))*bonus_multiplier,float(weapon.get("armor_multiplier",1)),direct_source_id)
+func queue_weapon_hit(hits: Dictionary, victim: Dictionary, weapon: Dictionary, raw: float, ranged: bool = false, bonus_multiplier: float = 1.0, direct_source_id: int = 0, source: Dictionary = {}) -> void:
+	queue_hit(hits, victim, raw, ranged and str(weapon.get("damage_type", "physical")) != "true", WeaponDefinition.ignores_armor(weapon),float(weapon.get("shield_bonus",0))*bonus_multiplier,float(weapon.get("armor_multiplier",1)),direct_source_id,source)
 
 static func splash_radius_for_target(weapon: Dictionary, target_radius: float) -> float:
 	var limit := float(weapon.get("splash_target_radius_limit", 0.0))
@@ -1211,11 +1263,11 @@ func queue_strike_hit(ctx: Dictionary, weapon: Dictionary, victim: Dictionary, s
 	# 无伤害的法术弹只投送命中效果，不生成普通伤害记录。
 	if raw > 0.0:
 		var amount := expected_damage({"damage":raw,"damage_type":weapon.damage_type,"shield_bonus":float(weapon.get("shield_bonus",0))*multiplier},victim)
-		queue_weapon_hit(ctx.hits,victim,weapon,raw,float(weapon.range)>1.5,multiplier,int(unit.id) if direct else 0)
+		queue_weapon_hit(ctx.hits,victim,weapon,raw,float(weapon.range)>1.5,multiplier,int(unit.id) if direct else 0,unit)
 		damage_done[int(unit.team)]+=amount
 		events.append({"type":"attack_hit","id":victim.id,"source_id":unit.id,"kind":unit.kind,"team":unit.team,"strike":strike,"amount":amount,"mode":weapon.get("id","primary"),"time":float(ctx.get("impact_time",float(tick)/float(rules.tick_rate)))})
 	if ctx.has("impact_skills"):
-		skill_system.wave_hit(self,{"source_id":unit.id,"kind":unit.kind,"team":unit.team,"source":unit.pos,"impact_skills":ctx.impact_skills,"weapon":weapon,"damage_multiplier":multiplier},victim,ctx.hits,ctx.pending_slows)
+		skill_system.wave_hit(self,{"source_id":unit.id,"kind":unit.kind,"team":unit.team,"source":unit.pos,"cloaked":is_cloaked(unit),"impact_skills":ctx.impact_skills,"weapon":weapon,"damage_multiplier":multiplier},victim,ctx.hits,ctx.pending_slows)
 	else:skill_system.hit(self,unit,victim,ctx.hits,ctx.pending_slows,weapon)
 
 ## 所有移动行为共用增益/减速倍率；不修改兵种基础数值。
@@ -1421,22 +1473,25 @@ func step() -> Array:
 			var shield_before: float = float(unit.shield)
 			var hp_loss := 0.0
 			var took_hit := false
+			var hit_by_cloaked_enemy := false
 			var guard = skill_system.get_component(unit,"fatal_guard")
 			for hit in hits[unit.id]:
 				if hit is Dictionary and hit.has("shield_damage"):
 					var shield_at_impact := minf(float(unit.shield), float(hit.shield_damage))
 					if shield_at_impact > 0.0:
-						var drained := skill_system.absorb(self, unit, shield_at_impact)
+						var drained := skill_system.absorb(self, unit, shield_at_impact, hit)
 						unit.shield -= drained
 						damage_done[int(hit.source_team)] += drained
 						took_hit = took_hit or drained > 0.0
+						if hit.get("cloaked_attack", false) and (drained > 0 or hit.get("barrier_absorbed", false)):
+							hit_by_cloaked_enemy = true
 					continue
 				took_hit = true
 				var raw: float = float(hit.raw) if hit is Dictionary else float(hit)
 				var ignore_armor: bool = bool(hit.ignore_armor) if hit is Dictionary else false
 				var damage_taken := float(unit.corruption_damage_multiplier) if tick<int(unit.get("corruption_until_tick",0)) else 1.0
 				raw*=damage_taken
-				raw=skill_system.absorb(self,unit,raw)
+				raw=skill_system.absorb(self,unit,raw,hit)
 				var shield_bonus: float = float(hit.get("shield_bonus",0))*damage_taken if hit is Dictionary and raw>0 else 0.0
 				var armor_multiplier: float = float(hit.get("armor_multiplier",1)) if hit is Dictionary else 1.0
 				var prior_shield := float(unit.shield)
@@ -1444,10 +1499,14 @@ func step() -> Array:
 				if guard != null:
 					lost_hp = guard.prevent_fatal(self,float(unit.hp)-lost-hp_loss,lost_hp)
 				hp_loss += lost_hp
+				if hit is Dictionary and hit.get("cloaked_attack", false) and (lost_hp > 0 or unit.shield < prior_shield or hit.get("barrier_absorbed", false)):
+					hit_by_cloaked_enemy = true
 				if hit is Dictionary and hit.has("direct_source_id") and (lost_hp>0 or unit.shield<prior_shield):
 					if int(unit.get("direct_hit_tick",-1))!=tick:unit.direct_hit_sources.clear()
 					unit.direct_hit_tick=tick
 					unit.direct_hit_sources[hit.direct_source_id]=true
+			if hit_by_cloaked_enemy:
+				RadarScan.on_damage(self, unit.team, unit.id, unit.pos)
 			lost += hp_loss
 			if took_hit:
 				unit.last_hit_tick = tick
@@ -1485,6 +1544,7 @@ func step() -> Array:
 	skill_system.prune(self,units)
 	_prune_unit_instances()
 	skill_system.end_frame(units)
+	RadarScan.advance(self)
 	for team in range(2):
 		BaseDefense.settle(self, team, float(base_hits[team]), dt)
 	if not revealed and (not hits.is_empty() or float(base_hits[0]) + float(base_hits[1]) > 0.0):
@@ -1532,8 +1592,8 @@ func get_snapshot(viewer: int = 0) -> Dictionary:
 	public_formations[viewer] = last_formations[viewer].duplicate(true)
 	public_formations[1 - viewer] = visible_enemy_formation(viewer)
 	return {"tick":tick,"wave":wave,"minerals":minerals[viewer],"economy":economy.snapshot(viewer,wave),"next_wave_tick":next_wave_tick,"bases":bases.duplicate(),
-		"own_tower":{"alive":tower_alive(viewer),"cooldown_left":tower_cooldown_left(viewer),"builds":tower_builds[viewer]},
-		"active_beams":active_beams.duplicate(true),
+		"own_tower":{"alive":tower_alive(viewer),"level":tower_level(viewer),"max_level":tower_max_level(viewer),"upgrade_cost":tower_upgrade_cost(viewer),"cooldown_left":tower_cooldown_left(viewer),"builds":tower_builds[viewer]},
+		"active_beams":active_beams.duplicate(true),"radar_scans":radar_scans.filter(func(area): return area.team == viewer).duplicate(true),
 		"attack_sequences":attack_sequences.duplicate(true),"projectiles":projectiles.duplicate(true),"next_projectile_id":next_projectile_id,
 		"base_max_hp":[base_max_hp(0),base_max_hp(1)],"base_defenses":base_defenses.duplicate(true),
 		"units":units.filter(func(unit): return is_visible_to(viewer, unit)).map(func(unit): return unit_model(unit).snapshot()),"attack_waves":attack_waves.duplicate(true),"skill_areas":skill_areas.duplicate(true),"last_formations":public_formations,

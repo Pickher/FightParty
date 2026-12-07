@@ -38,12 +38,13 @@ func bar(pos: Vector2, width: float, value: float, color: Color) -> void:
 func ring(center: Vector2, reach: float, color: Color) -> void:
 	draw_arc(point(center),pixels(reach),0,TAU,48,color,1)
 
-func _draw_structure(center: Vector2, dimensions: Vector2, kind: String, race: String, team_color: Color, opacity: float = 1.0) -> void:
+func _draw_structure(center: Vector2, dimensions: Vector2, kind: String, race: String, team_color: Color, opacity: float = 1.0, level: int = 1) -> void:
 	var footprint := Rect2(center - dimensions * 0.5, dimensions)
 	draw_rect(footprint, Color(team_color, 0.3 * opacity))
 	draw_rect(footprint, Color(team_color, opacity), false, 1)
 	var art_radius := minf(dimensions.x, dimensions.y) / 3.0
-	UnitArt.structure(self, center, kind, race, art_radius, Color(game._race_color(race), opacity))
+	var batteries := UnitArt.tower_batteries(game.sim.catalog[kind], level) if kind == "zerg_tower_cluster" and race == "zerg" else Vector2i.ZERO
+	UnitArt.structure(self, center, kind, race, art_radius, Color(game._race_color(race), opacity), batteries)
 
 func _draw() -> void:
 	if game==null:return
@@ -61,6 +62,17 @@ func _draw() -> void:
 	var crystal := PackedVector2Array([cp+Vector2(0,-6),cp+Vector2(5,0),cp+Vector2(0,6),cp+Vector2(-5,0)])
 	draw_colored_polygon(crystal,center_color)
 	label(cp+Vector2(-35,-12),"中央资源井" if sim.economy.center_active(sim.wave) else "第10波开放",center_color,12)
+	for scan in sim.radar_scans:
+		if game._hidden_team(scan.team) or not view.grow(scan.radius).has_point(scan.pos):
+			continue
+		var center_screen := point(scan.pos)
+		var radius := pixels(scan.radius)
+		var tint: Color = game.MINT if scan.team == 0 else game.CORAL
+		var progress := float(sim.tick - int(scan.start_tick)) / maxf(1.0, float(scan.until_tick - scan.start_tick))
+		draw_circle(center_screen, radius, Color(tint, 0.055))
+		draw_arc(center_screen, radius, 0, TAU, 64, Color(tint, 0.55), 1.5, true)
+		var sweep := Vector2.from_angle(-PI * 0.5 + TAU * 2.0 * progress)
+		draw_line(center_screen, center_screen + sweep * radius, Color(tint, 0.42), 1.5, true)
 	for team in range(2):
 		var base: Vector2 = sim.base_pos(team)
 		var p := point(base)
@@ -212,8 +224,13 @@ func _draw() -> void:
 			tint.a = 0.55
 		# 模型的边界与配置的宽高一致；全图不额外放大，近景下才显示细节。
 		if sim.is_structure(unit):
-			_draw_structure(p, dimensions, unit.kind, sim.visible_race(0, int(unit.team)), color)
-			if pixels(1.0)>=8.0:label(p+Vector2(-16,-dimensions.y*0.5-5),"?" if hidden else str(stats.name),color)
+			var level := int(unit.get("tower_level", 1))
+			_draw_structure(p, dimensions, unit.kind, sim.visible_race(0, int(unit.team)), color, 1.0, level)
+			if pixels(1.0) >= 8.0:
+				var name_label := str(stats.name)
+				if unit.kind == "zerg_tower_cluster":
+					name_label += " %d级" % level
+				label(p+Vector2(-16,-dimensions.y*0.5-5),"?" if hidden else name_label,color)
 		else:
 			draw_rect(Rect2(p-dimensions*.5,dimensions),Color(tint,0.14))
 			if hidden:draw_rect(Rect2(p-dimensions*.5,dimensions),tint)

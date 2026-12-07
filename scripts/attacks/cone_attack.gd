@@ -51,4 +51,4 @@ func emit(ctx: Dictionary, sequence: Dictionary) -> void:
 		if intersects_disk(origin, direction, length, half_angle, position, sim.body_radius(victim)):
 			sim.queue_strike_hit(ctx, weapon, victim, strike, secondary, false)
 	if weapon.attacks_base and intersects_disk(origin, direction, length, half_angle, sim.base_pos(enemy), float(sim.rules.layout.base_radius)):
-		ctx.base_hits[enemy] += float(weapon.damage) * (multiplier if target_id < 0 else secondary)
+		sim.queue_base_hit(ctx.base_hits,enemy,float(weapon.damage) * (multiplier if target_id < 0 else secondary),unit)

@@ -47,7 +47,7 @@ static func apply(ctx: Dictionary, clock_owner: Dictionary, weapon: Dictionary, 
 		else:
 			var multiplier: float = float(ctx.get("damage_multiplier",1))
 			if target_id<0:
-				ctx.base_hits[-target_id-1]+=float(weapon.damage)*multiplier
+				sim.queue_base_hit(ctx.base_hits,-target_id-1,float(weapon.damage)*multiplier,source)
 			else:
 				var pulse: Dictionary = ctx.duplicate()
 				pulse.damage_multiplier=multiplier

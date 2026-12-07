@@ -13,7 +13,11 @@ func barrier_absorb(sim, unit: Dictionary, raw: float) -> float:
 	state.barrier_hp=float(state.get("barrier_hp",0))-absorbed
 	return raw-absorbed
 
-func absorb(ctx: Dictionary, raw: float) -> float: return barrier_absorb(ctx.sim,owner,raw)
+func absorb(ctx: Dictionary, raw: float) -> float:
+	var remaining := barrier_absorb(ctx.sim, owner, raw)
+	if remaining < raw and ctx.get("hit") is Dictionary:
+		ctx.hit.barrier_absorbed = true
+	return remaining
 
 func _init() -> void:
 	view_fields=["barrier_until_tick","barrier_ready_tick","barrier_hp"]

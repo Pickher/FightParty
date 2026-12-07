@@ -1,6 +1,7 @@
 extends RefCounted
 ## 配置键 → 独立组件类。新增技能只注册一次，兵种只需挂参数。
 const TYPES := {
+	"radar_scan":preload("res://scripts/skills/radar_scan.gd"),
 	"anti_armor_missile":preload("res://scripts/skills/anti_armor_missile.gd"),
 	"interference_matrix":preload("res://scripts/skills/interference_matrix.gd"),
 	"deploy_point_defense":preload("res://scripts/skills/deploy_point_defense.gd"),
@@ -35,6 +36,7 @@ const TYPES := {
 	"mobile_attack":preload("res://scripts/skills/mobile_attack.gd"),
 	"strafe_attack":preload("res://scripts/skills/strafe_attack.gd"),
 	"independent_weapons":preload("res://scripts/skills/independent_weapons.gd"),
+	"tower_upgrades":preload("res://scripts/skills/tower_upgrades.gd"),
 	"deployment":preload("res://scripts/skills/deployment.gd"),
 	"defender_zone":preload("res://scripts/skills/defender_zone.gd"),
 	"healing":preload("res://scripts/skills/healing.gd"),
@@ -118,7 +120,7 @@ func frame(ctx: Dictionary) -> void:
 		for component in components(unit):component.on_frame(ctx)
 		_publish_view(unit)
 	for value in ctx.aura_damage.values():
-		ctx.sim.queue_hit(ctx.hits,value.victim,float(value.rate)*float(ctx.dt),false,true)
+		ctx.sim.queue_hit(ctx.hits,value.victim,float(value.rate)*float(ctx.dt),false,true,0.0,1.0,0,value.source)
 		ctx.sim.damage_done[int(value.team)]+=float(value.rate)*float(ctx.dt)
 
 func before_target(ctx: Dictionary) -> bool:
@@ -172,7 +174,7 @@ func impact_configs(unit: Dictionary) -> Dictionary:
 		if component.hit_effect:result[component.id]=component.config.duplicate(true)
 	return result
 func wave_hit(sim, wave: Dictionary, victim: Dictionary, hits: Dictionary, slows: Dictionary) -> void:
-	var source := {"id":int(wave.source_id),"kind":wave.kind,"team":wave.team,"pos":wave.source}
+	var source := {"id":int(wave.source_id),"kind":wave.kind,"team":wave.team,"pos":wave.source,"cloaked":wave.get("cloaked",false)}
 	var ctx := {"sim":sim,"unit":source,"victim":victim,"hits":hits,"pending_slows":slows,"weapon":wave.get("weapon",wave),"impact_skills":wave.impact_skills,"damage_multiplier":float(wave.get("damage_multiplier",1))}
 	for key in wave.impact_skills:
 		var component=TYPES[key].new()
@@ -192,8 +194,8 @@ func survived(ctx: Dictionary) -> void:
 	if ctx.sim.is_interfered(ctx.unit):return
 	for component in components(ctx.unit):component.on_survived(ctx)
 	_publish_view(ctx.unit)
-func absorb(sim, unit: Dictionary, value: float) -> float:
-	var ctx := {"sim":sim,"unit":unit}
+func absorb(sim, unit: Dictionary, value: float, hit = null) -> float:
+	var ctx := {"sim":sim,"unit":unit,"hit":hit}
 	for component in components(unit):value=component.absorb(ctx,value)
 	_publish_view(unit)
 	return value

@@ -66,7 +66,7 @@ func _continue_channel(ctx: Dictionary) -> void:
 	if sim.tick < int(state.finish_tick):
 		return
 	var damage := float(config.damage)
-	sim.queue_hit(ctx.hits, target, damage, false, true, 0.0, 1.0, int(owner.id))
+	sim.queue_hit(ctx.hits, target, damage, false, true, 0.0, 1.0, int(owner.id), owner)
 	sim.damage_done[int(owner.team)] += minf(damage, float(target.hp) + float(target.shield))
 	sim.events.append({"type":"attack_hit", "id":target.id, "kind":owner.kind, "team":owner.team, "strike":0, "amount":damage})
 	sim.events.append({"type":"snipe_impact", "id":target.id, "kind":owner.kind, "team":owner.team, "from":target.pos, "to":target.pos})

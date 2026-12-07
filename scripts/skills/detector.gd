@@ -6,9 +6,22 @@ func _init() -> void:
 	view_fields = ["watch_state"]
 
 func on_spawn(sim) -> void:
-	sim.detectors[owner.team][owner.id] = {"unit": owner, "radius": float(config.radius)}
+	if int(config.get("min_level", 1)) <= 1:
+		_register(sim)
 	if config.has("deployed_radius"):
 		state.watch_state = "mobile"
+
+func on_tower_upgrade(sim, level: int) -> void:
+	if level == int(config.get("min_level", 1)):
+		_register(sim)
+
+func _mobile_radius(sim) -> float:
+	if config.has("range_bonus"):
+		return float(sim.definitions[owner.kind].primary_weapon_data.range) + float(config.range_bonus)
+	return float(config.radius)
+
+func _register(sim) -> void:
+	sim.detectors[owner.team][owner.id] = {"unit": owner, "radius": _mobile_radius(sim)}
 
 func on_removed(sim) -> void:
 	sim.detectors[owner.team].erase(owner.id)
@@ -23,7 +36,7 @@ func on_frame(ctx: Dictionary) -> void:
 				return
 			var deployed: bool = state.watch_state == "deploying"
 			state.watch_state = "deployed" if deployed else "mobile"
-			sim.detectors[owner.team][owner.id].radius = config.deployed_radius if deployed else config.radius
+			sim.detectors[owner.team][owner.id].radius = config.deployed_radius if deployed else _mobile_radius(sim)
 		"mobile":
 			if _has_nearby(sim, false, config.deploy_enemy_range, true) and _has_nearby(sim, true, config.deploy_ally_range, true):
 				_start_morph(sim, "deploying")

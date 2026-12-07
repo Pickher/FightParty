@@ -4,9 +4,9 @@ const UnitArt = preload("res://scripts/unit_art.gd")
 const MASK := Color(0.18, 0.21, 0.25, 0.86)
 
 ## 灰色遮罩从十二点钟方向顺时针揭开，剩余比例直接取自模拟时钟。
-static func draw(canvas: CanvasItem, center: Vector2, radius: float, kind: String, race: String, tint: Color, remaining_fraction: float = 0.0) -> void:
+static func draw(canvas: CanvasItem, center: Vector2, radius: float, kind: String, race: String, tint: Color, remaining_fraction: float = 0.0, batteries := Vector2i(1, 0)) -> void:
 	canvas.draw_circle(center, radius, Color("112030"))
-	UnitArt.structure(canvas, center, kind, race, radius * 0.68, tint)
+	UnitArt.structure(canvas, center, kind, race, radius * 0.68, tint, batteries)
 	var remaining := clampf(remaining_fraction, 0.0, 1.0)
 	if remaining >= 1.0:
 		canvas.draw_circle(center, radius, MASK)
