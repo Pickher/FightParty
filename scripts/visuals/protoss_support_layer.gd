@@ -1,7 +1,9 @@
 extends RefCounted
 ## Visible Protoss ground units in the battlefield's shared orthographic viewport.
 const RigBounds = preload("res://scripts/visuals/rig_bounds.gd")
+const ColossusLances = preload("res://scripts/visuals/colossus_lances.gd")
 const PATHS := {
+	"colossus": "res://assets/models/colossus/colossus_display.glb",
 	"sentry": "res://assets/models/sentry/sentry_display.glb",
 	"disruptor": "res://assets/models/disruptor/disruptor_display.glb",
 }
@@ -10,6 +12,7 @@ const SOLAR_IDLE := &"SolarIdle"
 # Project a little of the unit's height towards screen north, as on the other ground models.
 const PROJECTION := Basis(Vector3.RIGHT, Vector3(0, 1, -0.45), Vector3.BACK)
 
+var lances := ColossusLances.new()
 var models: Dictionary = {}
 var entries: Dictionary = {}
 var _headings: Dictionary = {}
@@ -27,14 +30,16 @@ func load_models() -> void:
 			models[kind] = {"packed":packed, "center":box.get_center(), "extent":extent, "radius":radius / extent}
 
 func reset() -> void:
+	lances.reset()
 	for id in entries.keys():
 		_remove(id)
 	_headings.clear()
 
 func bar_clearance(id: int, dimensions: Vector2) -> float:
-	# At any heading the models project at most 0.56 footprints north.
 	if entries.has(id):
-		return maxf(dimensions.x, dimensions.y) * 0.58
+		# The Colossus' tall carapace and dorsal spines extend above its ground footprint.
+		var clearance := 0.90 if entries[id].has("muzzles") else 0.58
+		return maxf(dimensions.x, dimensions.y) * clearance
 	return dimensions.y * 0.5
 
 func _remove(id: int) -> void:
@@ -47,9 +52,14 @@ func _create(scene: Node3D, kind: String, heading: float) -> Dictionary:
 	var asset: Dictionary = models[kind]
 	var model := (asset.packed as PackedScene).instantiate() as Node3D
 	var player: AnimationPlayer
-	if kind == "disruptor":
+	var muzzles: Array = []
+	if kind == "disruptor" or kind == "colossus":
+		var clip := SOLAR_IDLE if kind == "disruptor" else ColossusLances.CLIP
 		player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		if player == null or not player.has_animation(SOLAR_IDLE):
+		if kind == "colossus":
+			# The paired sweep starts on opposite sides, +Z from the right-hand lens.
+			muzzles = [model.find_child("MuzzleR", true, false), model.find_child("MuzzleL", true, false)]
+		if player == null or not player.has_animation(clip) or muzzles.has(null):
 			model.free()
 			models.erase(kind)
 			return {}
@@ -60,9 +70,12 @@ func _create(scene: Node3D, kind: String, heading: float) -> Dictionary:
 	root.add_child(facing)
 	facing.add_child(model)
 	model.position -= Vector3(asset.center)
-	if player != null:
+	if kind == "disruptor":
 		player.play(SOLAR_IDLE)
-	return {"root":root, "facing":facing, "model":model, "heading":heading, "player":player}
+	var entry := {"root":root, "facing":facing, "model":model, "heading":heading, "player":player}
+	if kind == "colossus":
+		entry.muzzles = muzzles
+	return entry
 
 # Use the first active shield link, the offensive beam, or the ongoing nova's native goal.
 func _activities(sim) -> Dictionary:
@@ -91,6 +104,7 @@ func _target_direction(game, unit: Dictionary, pos: Vector2, alpha: float, activ
 func sync(scene: Node3D, game, view, dt: float, clock: float, alpha: float) -> void:
 	if models.is_empty():
 		return
+	lances.advance(game.sim, alpha, dt)
 	var camera_rect: Rect2 = game._camera_rect()
 	var retained := {}
 	var headings := {}
@@ -110,7 +124,11 @@ func sync(scene: Node3D, game, view, dt: float, clock: float, alpha: float) -> v
 		var diameter := maxf(float(size[0]), float(size[1]))
 		if not camera_rect.grow(diameter * float(asset.radius)).has_point(pos):
 			continue
-		if motion.is_zero_approx():
+		var firing_aim := lances.aim(unit.id, pos, game) if unit.kind == "colossus" and not game._hidden_team(1 - int(unit.team)) else Vector2.ZERO
+		if not firing_aim.is_zero_approx():
+			desired = firing_aim.angle()
+			headings[unit.id] = desired
+		elif motion.is_zero_approx():
 			if not indexed:
 				activities = _activities(game.sim)
 				indexed = true
@@ -132,7 +150,9 @@ func sync(scene: Node3D, game, view, dt: float, clock: float, alpha: float) -> v
 		var scale: float = view.pixels(diameter) / float(asset.extent)
 		entry.root.transform = Transform3D(PROJECTION.scaled(Vector3.ONE * scale), Vector3(p.x, -100.0, p.y))
 		var player: AnimationPlayer = entry.player
-		if player != null and (added or dt > 0.0):
+		if unit.kind == "colossus":
+			lances.pose(entry, unit.id)
+		elif player != null and (added or dt > 0.0):
 			var phase := fposmod(clock + float(unit.id) * 0.37, player.current_animation_length)
 			player.seek(phase, true)
 	_headings = headings

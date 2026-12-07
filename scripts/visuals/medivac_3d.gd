@@ -204,14 +204,15 @@ func before_tick() -> Dictionary:
 			snapshot.prev = unit.prev
 			snapshot.attack_target_id = unit.get("attack_target_id", 0)
 			snapshot.locked_target_id = unit.get("locked_target_id", 0)
-			if unit.kind in ["stalker", "vanguard"]:
-				snapshot.id = unit.id
-				snapshot.charge_until_tick = unit.get("charge_until_tick", 0)
-			if unit.kind in ["cyclone", "banshee"]:
+			if unit.kind in ["stalker", "vanguard", "cyclone", "banshee"]:
 				snapshot.id = unit.id
 				snapshot.cloaked = unit.get("cloaked", false)
 				snapshot.cloak_field_until_tick = unit.get("cloak_field_until_tick", 0)
 				snapshot.revealed_until_tick = unit.get("revealed_until_tick", 0)
+				snapshot.scan_revealed_until_tick = unit.get("scan_revealed_until_tick", 0)
+			if unit.kind in ["stalker", "vanguard"]:
+				snapshot.charge_until_tick = unit.get("charge_until_tick", 0)
+			if unit.kind in ["cyclone", "banshee"]:
 				snapshot.weapon_index = unit.get("weapon_index", 0)
 			if unit.kind == "viking" and unit.has("born"):
 				snapshot.born = unit.born
@@ -233,10 +234,10 @@ func before_tick() -> Dictionary:
 		result[unit.id] = snapshot
 	return result
 
-func events(tick_events: Array, before: Dictionary) -> void:
+func events(tick_events: Array, before: Dictionary) -> Dictionary:
 	tanks.observe_step(game, before)
 	liberators.observe_step(game, before)
-	if not ready_model:return
+	if not ready_model:return {}
 	for event in tick_events:
 		if event.type == "cone_attack" and event.kind == "hellbat_mech":
 			var source = game.sim.by_id.get(event.source_id)
@@ -256,6 +257,7 @@ func events(tick_events: Array, before: Dictionary) -> void:
 			entries[event.id].dead=true
 			entries[event.id].at=clock
 			entries[event.id].pos=event.pos
+	return protoss.lances.observe(game.sim, tick_events) if protoss.models.has("colossus") else {}
 
 func sync(view, delta: float) -> void:
 	if game.sim==null:return

@@ -145,7 +145,7 @@ func _draw() -> void:
 	for projectile in sim.projectiles:
 		if not view.grow(1.0).has_point(projectile.pos):continue
 		if game.medivac_visual != null and game.medivac_visual.battlecruisers.owns_projectile(projectile):continue
-		if projectile.kind == "stalker" and not game._hidden_team(int(projectile.team)) and stalkers.owns_projectile(projectile):continue
+		if projectile.kind == "stalker" and not stalkers.show_native_projectile(projectile, game):continue
 		if game.medivac_visual != null and projectile.kind in ["cyclone", "banshee"]:
 			var fleet = game.medivac_visual.cyclones if projectile.kind == "cyclone" else game.medivac_visual.banshees
 			if not fleet.show_native_projectile(projectile, game):continue
@@ -193,6 +193,8 @@ func _draw() -> void:
 			draw_circle(b,maxf(2,pixels(0.5))*fade,Color(Color("ffb347"),fade*0.4))
 			continue
 		if effect.type=="line_attack":
+			if effect.has("colossus_source") and game.medivac_visual != null and game.medivac_visual.protoss.entries.has(effect.colossus_source) and not game._hidden_team(int(effect.team)):
+				continue
 			if effect.has("hellion_source") and game.hellion_visual.has_model(int(effect.hellion_source)):
 				continue
 			color=Color(game.sim.catalog[effect.kind].color) if not game._hidden_team(int(effect.team)) else game.CORAL
@@ -297,6 +299,7 @@ func _draw() -> void:
 		game.medivac_visual.banshees.draw_ordnance(self, self, game, game.medivac_visual.banshees.render_time(sim, alpha))
 		liberators.draw_ordnance(self, self, game, liberators.render_time(sim, alpha))
 		game.medivac_visual.vikings.draw_ordnance(self, self, game, game.medivac_visual.vikings.render_time(sim, alpha))
+		game.medivac_visual.protoss.lances.draw(self, self, game, game.medivac_visual.protoss.entries)
 		game.medivac_visual.draw_healing(self,self)
 		for effect in game.effects:
 			if effect.type == "cone_attack" and effect.kind == "hellbat_mech" and not game._hidden_team(int(effect.team)) and view.grow(float(effect.length)).has_point(effect.from):
@@ -370,7 +373,7 @@ func _draw() -> void:
 		elif unit.kind == "cyclone":
 			# An oblique track corner extends beyond half the square footprint.
 			clearance = maxf(dimensions.x, dimensions.y) * 0.59
-		elif game.medivac_visual != null and unit.kind in ["sentry", "disruptor"]:
+		elif game.medivac_visual != null and unit.kind in ["sentry", "disruptor", "colossus"]:
 			clearance = game.medivac_visual.protoss.bar_clearance(unit.id, dimensions)
 		var bar_origin := p + Vector2(-dimensions.x * 0.5, -clearance)
 		bar(bar_origin + Vector2.UP * 5, dimensions.x, float(unit.hp) / float(stats.hp), color)
