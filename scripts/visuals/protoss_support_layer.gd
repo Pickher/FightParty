@@ -2,7 +2,6 @@ extends RefCounted
 ## Visible Protoss ground units in the battlefield's shared orthographic viewport.
 const RigBounds = preload("res://scripts/visuals/rig_bounds.gd")
 const PATHS := {
-	"vanguard": "res://assets/models/vanguard/vanguard_display.glb",
 	"sentry": "res://assets/models/sentry/sentry_display.glb",
 	"disruptor": "res://assets/models/disruptor/disruptor_display.glb",
 }

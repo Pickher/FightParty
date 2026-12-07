@@ -93,17 +93,28 @@
 
 ## 先锋
 
-战场使用替换后的 5,278 三角面网格。展示模型沿用上传文件的 UV，补上金色甲片、蓝色肩甲和两把灵能刃的材质，并将行进方向统一为 +X。招募头像、布阵棋子和战场单位都从这份模型生成。[先锋展示模型](vanguard/vanguard_display.glb)
+先锋用上传模型的金色装甲、蓝色肩甲和双灵能刃。招募和布阵使用同一套涂装。战场模型把肩、肘、腕、刀刃和双腿分开。移动时双腿交替着地，冲锋时压低身体并加大步幅。左右刀分别响应游戏的两次攻击事件。阵亡时收腿、熄刃，机体逐渐消散。[展示模型](vanguard/vanguard_display.glb) · [战场模型](vanguard/vanguard_rig.glb)
 
-在仓库根目录可按以下顺序重建这两个兵种的资源。最后一条命令需在有图形渲染器的环境中执行，用同一战场姿态生成布阵和模型数量达到上限时使用的小图。
+双刃连斩参考《星际争霸 II》狂热者的普通 `Attack` 动作。第一刀横切时，另一侧的肩肘向后带刀；重心留在前脚，第二刀借转身反向扫过目标，再收回双臂。[参考模型与原始动作](https://github.com/contacoonta/sgap-direct3d/blob/d9433ab893cfde9943abc5fe2949469980045adc/x00%20resources/Zealot/Zealot.m3)
+
+## 追猎者
+
+追猎者保留招募肖像的蓝紫装甲、中央透镜和四条折腿。行进和转身时，对角的两条腿交替迈步。驻足射击时四脚撑地，由炮座追踪目标，两侧的粒子炮轮流后坐、发射。闪烁时在原地留下收拢的光圈，并在实际落点显形。阵亡时核心迸出灵能，装甲和腿部从当时的姿态散开。[战场模型](stalker/stalker_rig.glb)
+
+这两个单位超过同时显示的三维模型数量上限后，战场按同一朝向和动作改用由战场模型烘焙的八方向图集。每个方向包含待命、移动、攻击、技能和死亡。追猎者的腿部与炮座分层绘制，转移火力时可保留脚下的姿势。重新烘焙追猎者时，图集、炮口位置及炮座在各步态下的偏移会一并更新。
+
+在仓库根目录可按以下顺序重建解放者、先锋和追猎者的资源。最后两条命令需在有图形渲染器的环境中执行，用同一战场姿态生成布阵和模型数量达到上限时使用的小图。
 
 ```sh
 python tools/art/build_liberator_rig.py
 python tools/art/build_vanguard_display.py
+python tools/art/build_vanguard_rig.py
+python tools/art/build_stalker_rig.py
 blender -b --python-exit-code 1 -P tools/art/render_recruit_models.py -- liberator vanguard
 python tools/art/pack_recruit_thumbnails.py
 godot --headless --editor --import
 godot --rendering-method gl_compatibility --script res://tools/art/bake_liberator_vanguard.gd
+godot --rendering-method gl_compatibility --script res://tools/art/bake_protoss_walkers.gd
 ```
 
 ## 飓风与女妖

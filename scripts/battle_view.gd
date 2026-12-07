@@ -3,6 +3,7 @@ const Yamato = preload("res://scripts/skills/yamato.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
 const DryBasinGround = preload("res://scripts/visuals/dry_basin_ground.gd")
 const LiberatorLayer = preload("res://scripts/visuals/liberator_layer.gd")
+const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
 const NO_ATTACK_TRACER_KINDS := ["rifle","mortar","ghost","marauder","terran_bunker","viking_assault"]
@@ -10,6 +11,9 @@ const NO_ATTACK_TRACER_KINDS := ["rifle","mortar","ghost","marauder","terran_bun
 var game
 @onready var liberators: LiberatorLayer = game.medivac_visual.liberators if game != null and game.medivac_visual != null else LiberatorLayer.new()
 @onready var tanks: TankLayer = game.medivac_visual.tanks if game != null and game.medivac_visual != null else TankLayer.new()
+
+@onready var stalkers: WalkerLayer = game.medivac_visual.stalkers if game != null and game.medivac_visual != null else WalkerLayer.new("stalker")
+@onready var vanguards: WalkerLayer = game.medivac_visual.vanguards if game != null and game.medivac_visual != null else WalkerLayer.new("vanguard")
 
 func viewport_size() -> Vector2:
 	return game._battle_rect().size
@@ -140,6 +144,7 @@ func _draw() -> void:
 	for projectile in sim.projectiles:
 		if not view.grow(1.0).has_point(projectile.pos):continue
 		if game.medivac_visual != null and game.medivac_visual.battlecruisers.owns_projectile(projectile):continue
+		if projectile.kind == "stalker" and not game._hidden_team(int(projectile.team)) and stalkers.owns_projectile(projectile):continue
 		if projectile.kind == "liberator" and not liberators.show_native_projectile(projectile, game):continue
 		if projectile.kind == "viking" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.vikings.owns_projectile(projectile):continue
 		if projectile.kind == "marauder" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.marauders.owns_projectile(projectile):continue
@@ -205,7 +210,7 @@ func _draw() -> void:
 		if view.grow(rifle_frame_world*2.0).has_point(corpse.pos):
 			game.rifle_visual.draw_corpse(self,point(corpse.pos),corpse,pixels(rifle_frame_world))
 	for unit in sim.units:
-		var position: Vector2 = unit.prev.lerp(unit.pos,alpha)
+		var position: Vector2 = stalkers.display_position(unit, alpha, sim.tick) if unit.kind == "stalker" else unit.prev.lerp(unit.pos,alpha)
 		if not sim.is_visible_to(0, unit):continue
 		var stats: Dictionary = sim.catalog[unit.kind]
 		var body: Array = stats.get("size",[1.0,1.0])
@@ -249,6 +254,9 @@ func _draw() -> void:
 				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,20,Color(color,0.8),1)
 			elif unit.kind == "interceptor":
 				UnitArt.draw_interceptor(self,p,tint,dimensions,unit.get("strafe_heading",Vector2.RIGHT if int(unit.team)==0 else Vector2.LEFT))
+			elif unit.kind in ["stalker", "vanguard"]:
+				var walkers := stalkers if unit.kind == "stalker" else vanguards
+				walkers.draw_fallback(self, p, minf(dimensions.x,dimensions.y)/3.0, tint.a, unit, game, alpha)
 			elif unit.kind == "liberator":
 				var heading: Vector2 = unit.get("defender_direction", unit.pos - unit.prev)
 				if heading.is_zero_approx():
@@ -269,6 +277,8 @@ func _draw() -> void:
 		game.medivac_visual.marauders.draw_ordnance(self, self, game, game.medivac_visual.marauders.render_time(sim, alpha))
 		game.medivac_visual.tanks.draw_ordnance(self, self, game, game.medivac_visual.clock)
 		game.medivac_visual.assault_vikings.draw_ordnance(self, self, game, game.medivac_visual.assault_vikings.render_time(sim, alpha))
+		vanguards.draw_effects(self, self, game, vanguards.render_time(sim, alpha))
+		stalkers.draw_effects(self, self, game, stalkers.render_time(sim, alpha))
 		liberators.draw_ordnance(self, self, game, liberators.render_time(sim, alpha))
 		game.medivac_visual.vikings.draw_ordnance(self, self, game, game.medivac_visual.vikings.render_time(sim, alpha))
 		game.medivac_visual.draw_healing(self,self)
@@ -289,7 +299,7 @@ func _draw() -> void:
 	# Overlay pass after the transparent aircraft layer; no bars/status information hidden by models.
 	for unit in sim.units:
 		if not sim.is_visible_to(0, unit):continue
-		var position: Vector2 = unit.prev.lerp(unit.pos,alpha)
+		var position: Vector2 = stalkers.display_position(unit, alpha, sim.tick) if unit.kind == "stalker" else unit.prev.lerp(unit.pos,alpha)
 		var stats: Dictionary = sim.catalog[unit.kind]
 		var body: Array = stats.get("size",[1.0,1.0])
 		if not view.grow(maxf(float(body[0]),float(body[1]))*(3.0 if unit.kind=="rifle" else 1.0)).has_point(position):continue
@@ -333,6 +343,10 @@ func _draw() -> void:
 				var flight: float = fleet.entries[unit.id].actor.flight_progress
 				# The upper wing is fully extended before the aircraft finishes rising.
 				clearance = maxf(dimensions.x, dimensions.y) * lerpf(0.72, 1.16, smoothstep(0.0, 0.85, flight))
+		elif unit.kind == "vanguard":
+			clearance = maxf(dimensions.x, dimensions.y) * vanguards.blade_bar_clearance(unit.id, vanguards.render_time(sim, alpha))
+		elif unit.kind == "stalker":
+			clearance = maxf(dimensions.x, dimensions.y) * 0.90
 		elif unit.kind == "liberator":
 			var tick := liberators.render_time(sim, alpha) * float(sim.rules.tick_rate)
 			var fold := liberators.deployment_progress(unit, sim, tick)
