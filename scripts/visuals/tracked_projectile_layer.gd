@@ -1,11 +1,13 @@
 extends RefCounted
-## Presentation for a real single-strike tracking projectile and the actor that fired it.
+## Presentation for native tracking projectiles and the actor that fired each strike.
+const Flight = preload("res://scripts/skills/services/projectile_service.gd")
 const MAX_LIVE := 24
 const MAX_WRECKS := 8
 var _kind: String
 var _target_layer: String
 var _wreck_margin: float
 var _turn_to_target_at_rest := false
+var _has_sprite_fallback := false
 var _actor_script: GDScript
 var _weapons: Dictionary = {}
 var model: PackedScene
@@ -27,8 +29,14 @@ func _init(kind: String, mode: String, target_layer: String, actor_script: GDScr
 	_actor_script = actor_script
 	_weapons[mode] = ordnance
 
+static func is_undetected(sim, unit: Dictionary) -> bool:
+	return (unit.get("cloaked", false) or int(sim.tick) < int(unit.get("cloak_field_until_tick", 0))) and not sim.is_visible_to(0, unit)
+
 # Units with a timed entry animation can sample it at simulation time, even on reentry.
 func _sample_form(_entry: Dictionary, _unit: Dictionary, _sim, _time: float) -> void:
+	pass
+
+func _update_sprite(_unit: Dictionary, _game, _pos: Vector2, _diameter_value: float, _dt: float, _alpha: float) -> void:
 	pass
 
 func _socket(actor: Node3D, mode: String, side: int) -> Transform2D:
@@ -125,7 +133,7 @@ func render_time(sim, alpha: float) -> float:
 	return maxf(_presented_at, (float(sim.tick) - 1.0 + clampf(alpha, 0.0, 1.0)) / float(sim.rules.tick_rate))
 
 func sync(game, view, dt: float, _clock: float, alpha: float) -> void:
-	if model == null or not game.sim.catalog.has(_kind):
+	if (model == null and not _has_sprite_fallback) or not game.sim.catalog.has(_kind):
 		return
 	var now := render_time(game.sim, alpha)
 	var diameter := _diameter(game.sim)
@@ -140,13 +148,18 @@ func sync(game, view, dt: float, _clock: float, alpha: float) -> void:
 		var motion: Vector2 = unit.pos - previous
 		if motion.length_squared() > 0.000001:
 			_last_headings[unit.id] = motion.angle()
-		if retained.size() >= MAX_LIVE:
-			continue
 		var pos := previous.lerp(unit.pos, alpha)
 		if not area.has_point(pos):
 			continue
+		if retained.size() >= MAX_LIVE or model == null:
+			if _has_sprite_fallback:
+				_update_sprite(unit, game, pos, diameter, dt, alpha)
+			continue
 		if not entries.has(unit.id) and not _create(unit.id, unit, pos):
-			return
+			if not _has_sprite_fallback:
+				return
+			_update_sprite(unit, game, pos, diameter, dt, alpha)
+			continue
 		retained[unit.id] = true
 		var entry: Dictionary = entries[unit.id]
 		var aim := _aim(unit, game, pos, alpha)
@@ -192,13 +205,16 @@ func _advance_shots(game, now: float, dt: float, diameter: float) -> void:
 			shot.hit_pos = shot.native.get("goal", shot.goal)
 		if not shot.released and now >= shot.release_time:
 			shot.released = true
-			if has_model(key[0]):
-				var entry: Dictionary = entries[key[0]]
-				var goal := _goal(shot, game.sim, now)
-				_fire_actor(entry.actor, shot.mode, (goal - Vector2(entry.pos)) / diameter, now - float(shot.release_time), shot.side)
-				_bind_sockets(shot, entry.actor, entry.pos, diameter)
+			_release_shot(key[0], shot, game.sim, now, diameter)
 	if _indexed_tick != game.sim.tick:
 		_native.clear()
+
+func _release_shot(id: int, shot: Dictionary, sim, now: float, diameter: float) -> void:
+	if has_model(id):
+		var entry: Dictionary = entries[id]
+		var goal := _goal(shot, sim, now)
+		_fire_actor(entry.actor, shot.mode, (goal - Vector2(entry.pos)) / diameter, now - float(shot.release_time), shot.side)
+		_bind_sockets(shot, entry.actor, entry.pos, diameter)
 
 func _forget(key: Array, shot: Dictionary) -> void:
 	var token: Array = shot.contact_key
@@ -214,17 +230,23 @@ func _key(projectile: Dictionary) -> Array:
 func owns_projectile(projectile: Dictionary) -> bool:
 	return projectile.get("kind") == _kind and _weapons.has(projectile.get("weapon", {}).get("id")) and shots.has(_key(projectile))
 
+func _multi_strike(_mode: String) -> bool:
+	return false
+
 func _launch_source(id: int, _data: Dictionary, before: Dictionary, game) -> Dictionary:
 	return game.sim.by_id.get(id, before.get(id, {}))
 
 func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
-	if model == null or not game.sim.catalog.has(_kind):
+	if not game.sim.catalog.has(_kind):
 		return false
-	if data.type == "point_defense_intercept" and data.projectile_kind == _kind:
-		for key in shots.keys():
-			if shots[key].projectile_id == data.projectile_id:
-				_forget(key, shots[key])
-				break
+	if data.type == "point_defense_intercept":
+		if data.projectile_kind == _kind:
+			for key in shots.keys():
+				if shots[key].projectile_id == data.projectile_id:
+					_forget(key, shots[key])
+					break
+		return false
+	if model == null and not _has_sprite_fallback:
 		return false
 	if data.type in ["death", "expired"]:
 		var id := int(data.id)
@@ -255,13 +277,13 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		return false
 	# Each launcher alternates independently across attack sequences, even offscreen.
 	var launchers: Dictionary = next_sides.get(id, {})
-	var side := int(launchers.get(data.mode, 0))
+	var side := int(data.get("strike", 0)) % 2 if _multi_strike(data.mode) else int(launchers.get(data.mode, 0))
 	launchers[data.mode] = 1 - side
 	next_sides[id] = launchers
 	var pos: Vector2 = data.from
 	var goal: Vector2 = data.to
 	var visible := _ensure_visible(id, source, pos, game)
-	if model == null:
+	if model == null and not _has_sprite_fallback:
 		return false
 	_register(key, data, source, side, pos, pos.direction_to(goal), game.sim)
 	if visible:
@@ -273,7 +295,7 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 func _ensure_visible(id: int, source: Dictionary, pos: Vector2, game, margin: float = 2.0) -> bool:
 	if entries.has(id):
 		return has_model(id)
-	if source.is_empty() or not game._camera_rect().grow(_diameter(game.sim) * margin).has_point(pos):
+	if model == null or source.is_empty() or not game._camera_rect().grow(_diameter(game.sim) * margin).has_point(pos):
 		return false
 	var count := 0
 	for entry in entries.values():
@@ -284,36 +306,45 @@ func _ensure_visible(id: int, source: Dictionary, pos: Vector2, game, margin: fl
 func _contact_key(event: Dictionary, time: float) -> Array:
 	return [event.team, event.mode, int(event.get("strike", 0)), roundi(time * 1000000.0)]
 
-func _register(key: Array, data: Dictionary, source: Dictionary, side: int, origin: Vector2, direction: Vector2, sim) -> void:
-	var traveling := bool(data.get("projectile", true))
-	if traveling and _indexed_tick != sim.tick:
+func _native_projectile(key: Array, sim) -> Dictionary:
+	if _indexed_tick != sim.tick:
 		_indexed_tick = sim.tick
 		_native.clear()
 		for p in sim.projectiles:
 			if p.kind == _kind and _weapons.has(p.weapon.id):
 				_native[_key(p)] = p
-	var native: Dictionary = _native.get(key, {}) if traveling else {}
+	return _native.get(key, {})
+
+func _register(key: Array, data: Dictionary, source: Dictionary, side: int, origin: Vector2, direction: Vector2, sim) -> void:
+	var traveling := bool(data.get("projectile", true))
+	var native := _native_projectile(key, sim) if traveling else {}
 	var target_id := int(data.get("target_id", source.get("attack_target_id", 0)))
 	if target_id == 0:
 		target_id = int(source.get("locked_target_id", 0))
 	var due := float(data.time)
+	var distance := Vector2(data.from).distance_to(data.to)
+	var delivery: Dictionary = {}
 	if not native.is_empty():
 		due = float(native.impact_time)
 		target_id = int(native.target_id)
+		delivery = native.weapon.delivery
 	elif traveling:
 		# The projectile can leave the native list in its launch tick.
 		for weapon in sim.catalog[_kind].attack_modes:
 			if weapon.id == data.mode:
-				var delivery: Dictionary = weapon.delivery
+				delivery = weapon.delivery
 				if delivery.flight == "fixed":
 					due += float(delivery.seconds)
 				else:
-					due += Vector2(data.from).distance_to(data.to) / maxf(0.001, float(delivery.speed))
+					due += Flight.flight_seconds(delivery, distance)
 				break
 	var token := _contact_key(data, due)
 	shots[key] = {"projectile_id":data.get("projectile_id", native.get("id", -1)), "mode":data.mode, "team":data.team, "side":side, "origin":origin, "direction":direction, "goal":data.to,
 		"native":native, "target_id":target_id, "launch_time":float(data.time), "release_time":float(data.time), "impact_time":due,
 		"hit":false, "hit_pos":data.to, "released":false, "contact_key":token}
+	if delivery.get("flight") == "distance" and float(delivery.get("acceleration", 0.0)) > 0.0:
+		shots[key].accelerated = delivery
+		shots[key].distance = native.get("flight_distance", distance)
 	if not _contacts.has(token):
 		_contacts[token] = []
 	_contacts[token].append(key)
@@ -371,6 +402,8 @@ func draw_ordnance(canvas: CanvasItem, view, game, now: float) -> void:
 				_draw_contact(canvas, view, shot.hit_pos, age, shot.side, weapon)
 		elif shot.released:
 			var progress := (now - float(shot.release_time)) / (float(shot.impact_time) - float(shot.release_time))
+			if shot.has("accelerated"):
+				progress = clampf(Flight.flight_distance(shot.accelerated, now - float(shot.launch_time)) / maxf(0.000001, shot.distance), 0.0, 1.0)
 			_draw_in_flight(canvas, view, area, shot, _goal(shot, game.sim, now), progress)
 
 func _draw_in_flight(canvas: CanvasItem, view, area: Rect2, shot: Dictionary, goal: Vector2, progress: float) -> void:

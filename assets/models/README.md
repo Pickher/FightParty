@@ -120,3 +120,16 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_protoss_
 ## 飓风与女妖
 
 [飓风源模型](cyclone/cyclone.glb)对应单位 `cyclone`，[女妖源模型](banshee/banshee.glb)对应单位 `banshee`。
+
+飓风用四组短履带行驶，顶部发射架能独立追踪移动目标。对地速射使用细短弹迹，对空台风弹从另一排弹孔发射。两种动作都由对应武器的实际发射事件驱动。[战场分件](cyclone/cyclone_rig.glb) · [暴雪的飓风演示](https://news.blizzard.com/en-us/article/16654945/legacy-of-the-void-multiplayer-preview)
+
+女妖的两个涵道各自带有可动叶轮。前飞时涵道前倾，减速时回正，转弯时机身压坡。左右火箭挂架按同一轮攻击的两次出手分别点火和后坐。[战场分件](banshee/banshee_rig.glb) · [暴雪的女妖工程图](https://news.blizzard.com/en-us/article/16280610/new-terran-tech-schematics)
+
+从项目根目录运行以下命令可重建分件、战场图集及对应炮口坐标。烘焙时使用带图形渲染器的 Godot。
+
+```sh
+python tools/art/build_cyclone_rig.py
+python tools/art/build_banshee_rig.py
+godot --headless --editor --import
+godot --rendering-method gl_compatibility --script res://tools/art/bake_cyclone_banshee.gd
+```
