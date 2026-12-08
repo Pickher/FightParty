@@ -142,7 +142,7 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_cyclone_
 
 [幽灵源模型](ghost/ghost.glb)来自 `特工3d模型.glb`，目录名对应现行单位 ID `ghost`。
 
-幽灵沿用石墨灰作战服、浅灰护甲和发光目镜。战场模型把原本竖持的长枪改为双手持枪，行进时交替迈步，瞄准时压低身体、抬枪贴肩。部署界面保留静态俯视图，招募肖像沿用资源名 `agent`。[展示模型](ghost/ghost_display.glb) · [战场模型](ghost/ghost_rig.glb)
+幽灵沿用石墨灰作战服、浅灰护甲和发光目镜。战场模型把原本竖持的长枪改为双手持枪，行进时双脚在髋部下方交替落地，承重腿随重心前移自然伸展。狙击瞄准时压低身体、抬枪贴肩。部署界面保留静态俯视图，招募肖像沿用资源名 `agent`。[展示模型](ghost/ghost_display.glb) · [战场模型](ghost/ghost_rig.glb)
 
 狙杀按游戏的两秒引导分为举枪、持枪瞄准和开枪。目标失效或施法中断时收枪。普通射击用短枪口焰，狙杀命中时从枪口划出一道短暂的蓝白弹迹。EMP 复用开枪姿势，青紫脉冲弹飞向施放时锁定的地点，并在原有范围内扩散成电环。动作分段参考《星际争霸 II》幽灵的施法配置，狙击的压低重心与持枪姿态参考其黑色行动皮肤。[狙杀与 EMP 的共用出手动作](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/liberty.sc2mod/base.sc2data/GameData/ActorData.xml#L14396-L14405) · [幽灵动作模型参考](https://github.com/nam-usth/defense-of-the-dominion/blob/a60bb53d2f54b85f84ccbaf0635a238c504739c8/assets/source/m3/Ghost_BlackOps.m3)
 

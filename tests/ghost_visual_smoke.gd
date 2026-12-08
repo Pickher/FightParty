@@ -78,6 +78,41 @@ func _find_shot(mode: String, shooter: Dictionary) -> Dictionary:
 		if shot.mode == mode and int(shot.source_id) == int(shooter.id): return shot
 	return {}
 
+func _check_upright_stride(actor, facing: float) -> void:
+	var model: Node3D = actor.model_root
+	var pelvis := model.find_child("Pelvis", true, false) as Node3D
+	var knees := [model.find_child("KneeL", true, false), model.find_child("KneeR", true, false)]
+	var ankles := [model.find_child("AnkleL", true, false), model.find_child("AnkleR", true, false)]
+	var soles := [model.find_child("SoleL", true, false), model.find_child("SoleR", true, false)]
+	var height: float = host.ghosts.bounds.size.y
+
+	actor.set_sprite_pose(facing, 0.0, false, 1.0)
+	var braced_height := model.to_local(pelvis.global_position).y - minf(
+		model.to_local(soles[0].global_position).y, model.to_local(soles[1].global_position).y)
+	actor.set_sprite_pose(facing, 0.0, true)
+	var lowest_hips := INF
+	var support_samples := PackedInt32Array([0, 0])
+	var support_angles := PackedFloat32Array([0.0, 0.0])
+	for frame in 32:
+		actor.advance(1.0 / 32.0, facing, actor.WALK_CYCLE / 32.0)
+		var left_y := model.to_local(soles[0].global_position).y
+		var right_y := model.to_local(soles[1].global_position).y
+		lowest_hips = minf(lowest_hips, model.to_local(pelvis.global_position).y - minf(left_y, right_y))
+		if absf(left_y - right_y) < height * 0.02:
+			continue # Both soles are near the ground during weight transfer.
+		var side := 0 if left_y < right_y else 1
+		var knee: Node3D = knees[side]
+		var to_hip := knee.to_local(knee.get_parent_node_3d().global_position)
+		var to_ankle := knee.to_local(ankles[side].global_position)
+		support_angles[side] += to_hip.angle_to(to_ankle)
+		support_samples[side] += 1
+	for side in 2:
+		_expect(support_samples[side] >= 4, "Each foot must take its turn carrying the moving Ghost")
+		if support_samples[side] > 0:
+			var mean_angle := rad_to_deg(support_angles[side] / support_samples[side])
+			_expect(mean_angle > 145.0, "The loaded knee should approach extension through single support")
+	_expect(lowest_hips > braced_height + height * 0.15, "Walking should stay clearly taller than the held snipe pose")
+
 func _movement_and_cloak() -> void:
 	var layer = host.ghosts
 	if not host.has_model(ghost.id):
@@ -257,6 +292,10 @@ func _run() -> void:
 	_units([ghost,target])
 	_frame()
 	if host.has_model(ghost.id):
+		var actor = host.ghosts.entries[ghost.id].actor
+		for facing in [0.0, PI]:
+			_check_upright_stride(actor, facing)
+		actor.set_sprite_pose(0.0, 0.0, false)
 		_movement_and_cloak()
 		_channels()
 		_emp_and_visibility()

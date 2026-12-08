@@ -3,6 +3,7 @@ extends Node3D
 const RIG_PATH := "res://assets/models/ghost/ghost_rig.glb"
 const Cloak = preload("res://scripts/visuals/ghost_cloak.gdshader")
 const WALK_CYCLE := 0.94
+const MAX_WALK_RATE := 1.32 # Full strides per second at a brisk march.
 const FIRE_DURATION := 0.32
 const AIM_RAISE_TIME := 0.40
 const STANCE := 0.59
@@ -99,7 +100,7 @@ func advance(delta: float, desired_heading: float, distance: float, aim_heading:
 	var turn_distance := absf(yaw) * 0.21
 	var travel := absf(distance) + turn_distance
 	if travel > 0.00001:
-		_phase = fposmod(_phase + travel / WALK_CYCLE, 1.0)
+		_phase = next_walk_phase(_phase, travel, delta)
 		if absf(distance) > 0.00001:
 			_direction = signf(distance)
 	_turn = move_toward(_turn, signf(yaw) * turn_distance / maxf(travel, 0.00001), delta * 9.0)
@@ -110,6 +111,11 @@ func advance(delta: float, desired_heading: float, distance: float, aim_heading:
 	shot_age += delta
 	_time = fmod(_time + delta, 120.0)
 	_pose()
+
+# Movement uses map units and can cover several figure widths per second.
+# Use distance for a slow step, and limit cadence to what the figure can perform.
+static func next_walk_phase(phase: float, travel: float, delta: float) -> float:
+	return fposmod(phase + minf(travel / WALK_CYCLE, delta * MAX_WALK_RATE), 1.0)
 
 func travel_phase() -> float:
 	return _phase
@@ -140,14 +146,21 @@ func _pose() -> void:
 	var kick := smoothstep(0.0, 0.043, shot_age) * (1.0 - smoothstep(0.043, 0.145, shot_age))
 	var step_wave := sin(_phase * TAU) * _movement
 	var breath := sin(_time * 2.4) * (1.0 - _movement) * (1.0 - sight)
-	var crouch := 0.045 + 0.187 * sight + 0.023 * absf(step_wave)
-	var pelvis_offset := Vector3(0.018 * sight, -crouch, 0.027 * step_wave) * _height
+	var walk := _movement * (1.0 - sight)
+	var left := _foot_pose("L", walk, sight)
+	var right := _foot_pose("R", walk, sight)
+	var pelvis_offset := Vector3(0.018 * sight, -0.045 - 0.187 * sight, -0.018 * step_wave * (1.0 - sight)) * _height
+	if walk > 0.0:
+		# Rise over the supporting foot; descend as the feet separate at contact.
+		# Both leg lengths matter because this scan has an asymmetric bind pose.
+		var lift := minf(_hip_lift("L", left, pelvis_offset), _hip_lift("R", right, pelvis_offset))
+		pelvis_offset.y = lerpf(pelvis_offset.y, lift, walk)
 	_joint.Pelvis.position = _rest.Pelvis.origin + pelvis_offset
-	for side in ["L", "R"]:
-		_leg(side, pelvis_offset, sight)
+	_leg("L", pelvis_offset, left)
+	_leg("R", pelvis_offset, right)
 	var yaw := -clampf(angle_difference(heading, _aim_heading), -0.75, 0.75) * ready
 	_joint.Chest.basis = Basis(Vector3.UP, yaw + (1.0-ready)*0.11*step_wave) * Basis(Vector3.BACK,
-			-0.095 - 0.165 * sight + 0.12 * kick + 0.014 * breath)
+			-0.095 + 0.073 * walk - 0.165 * sight + 0.12 * kick + 0.014 * breath)
 	_joint.Head.position = _rest.Head.origin + Vector3(0.051 * sight, -0.037 * sight, 0.035 * sight) * _height
 	_joint.Head.basis = Basis(Vector3.UP, -0.05 * step_wave * (1.0-ready)) * Basis(Vector3.RIGHT,
 			-0.17 * sight) * Basis(Vector3.BACK, 0.09 + 0.02 * sight - 0.085 * kick)
@@ -171,28 +184,45 @@ func _pose() -> void:
 		var hand: Node3D = _joint["Wrist"+side]
 		_reach(upper, elbow, hand, target - upper.position, elbow.position, _joint.Rifle.basis)
 
-func _leg(side: String, pelvis_offset: Vector3, sight: float) -> void:
+func _foot_pose(side: String, walk: float, sight: float) -> Transform3D:
 	var right := side == "R"
 	var t := fposmod(_phase + (0.5 if right else 0.0), 1.0)
-	var stride := WALK_CYCLE * STANCE
 	var swing := clampf((t - STANCE) / (1.0 - STANCE), 0.0, 1.0)
-	var forward := stride * (0.5 - minf(t / STANCE, 1.0) + smoothstep(0.0, 1.0, swing))
-	# In a pivot the outside sole steps forwards as the inside sole steps back.
+	var travel := WALK_CYCLE * (0.5 * STANCE - t + smoothstep(0.0, 1.0, swing))
 	var drive := lerpf(_direction, _turn * (-1.0 if right else 1.0), absf(_turn))
-	var shift := Vector3(forward * drive, 0.115 * sin(swing * PI), 0.0) * _footprint * _movement
-	# Spell A lowers the hips into the staggered brace seen in Spell B.
-	# The lead foot steps out first; the trailing heel rolls up under it.
+	var ankle_rest: Vector3 = _joint["Knee" + side].position + _joint["Ankle" + side].position
+	# Draw the feet in under their hips as the wide combat stance opens into a walk.
+	var lane := 0.033 if right else -0.033
+	var shift := (Vector3(travel * drive, 0.0, lane) * _footprint - Vector3(ankle_rest.x, 0.0, ankle_rest.z)) * walk
+	# Roll from the heel to the toe during support and clear the ground on the return.
+	var roll := 0.16 * (1.0 - smoothstep(0.0, 0.13, t)) - 0.28 * smoothstep(0.35, STANCE, t)
+	roll += 0.44 * smoothstep(0.09, 0.92, swing)
+	var tip := roll * drive * walk
+	shift.y = (0.064 * sin(PI * swing) * walk + 0.09 * absf(sin(tip))) * _footprint
+	# The aimed stance still uses its own stagger and raised back heel.
 	var plant := smoothstep(0.14, 0.96, sight) if right else smoothstep(0.0, 0.74, sight)
 	shift.x += (-0.152 if right else 0.091) * plant * _height
 	shift.y += (0.026 * sin(plant * PI) + (0.024 * plant if right else 0.0)) * _height
-	var tip := -0.19*sin(swing*TAU)*drive*_movement - (0.36*plant if right else 0.0)
-	var foot_rotation := Basis(Vector3.BACK, tip)
+	tip -= 0.36 * plant if right else 0.0
+	return Transform3D(Basis(Vector3.BACK, tip), shift)
+
+func _hip_lift(side: String, step: Transform3D, pelvis_offset: Vector3) -> float:
+	var thigh: Vector3 = _joint["Knee" + side].position
+	var shin: Vector3 = _joint["Ankle" + side].position
+	var sole: Vector3 = _joint["Sole" + side].position
+	var ankle := thigh + shin + step.origin + sole - step.basis * sole
+	var horizontal := Vector2(ankle.x - pelvis_offset.x, ankle.z - pelvis_offset.z)
+	# Leave a little spring in the knee even at the top of single support.
+	var reach := (thigh.length() + shin.length()) * 0.987
+	return ankle.y + sqrt(maxf(0.0, reach * reach - horizontal.length_squared()))
+
+func _leg(side: String, pelvis_offset: Vector3, step: Transform3D) -> void:
 	var hip: Node3D = _joint["Hip"+side]
 	var knee: Node3D = _joint["Knee"+side]
 	var foot: Node3D = _joint["Ankle"+side]
 	var sole: Node3D = _joint["Sole"+side]
-	var goal: Vector3 = knee.position + foot.position + shift - pelvis_offset + sole.position - foot_rotation * sole.position
-	_reach(hip, knee, foot, goal, Vector3.RIGHT, foot_rotation)
+	var goal: Vector3 = knee.position + foot.position + step.origin - pelvis_offset + sole.position - step.basis * sole.position
+	_reach(hip, knee, foot, goal, Vector3.RIGHT, step.basis)
 
 # Solve both rigid segments in their parent's frame. Keeping the end basis
 # independent leaves a planted sole level and a glove on the rolling handle.

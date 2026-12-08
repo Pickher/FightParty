@@ -314,7 +314,7 @@ func sync(game, view, dt: float, _clock: float, alpha: float) -> void:
 			pose.heading = rotate_toward(float(pose.heading), heading, dt * 8.0) if shot.is_empty() else float(shot.heading)
 			pose.aim = move_toward(float(pose.aim), 1.0 if channel else 0.0, dt / Actor.AIM_RAISE_TIME)
 			if pose.moving:
-				pose.phase = fposmod(float(pose.phase) + distance / (diameter * Actor.WALK_CYCLE), 1.0)
+				pose.phase = Actor.next_walk_phase(float(pose.phase), distance / diameter, dt)
 			if not shot.is_empty() and not shot.bound:
 				var offset: Vector2 = Sprites.muzzle_offset(pose.heading, pose.phase, pose.moving, maxf(pose.shot_aim, pose.aim), pose.age)
 				shot.origin = Vector2(shot.body_pos) + offset * diameter
