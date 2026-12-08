@@ -110,6 +110,7 @@ func _draw() -> void:
 		ring(area.pos,float(config.radius),Color(tint,0.4 if pending else 0.9))
 		if not pending:draw_circle(point(area.pos),pixels(float(config.radius)),Color(tint,0.12))
 		if pending and bool(config.get("projectile",false)):
+			if area.kind == "ghost" and game.medivac_visual != null and game.medivac_visual.ghosts.owns_emp_area(area, game):continue
 			var caster = sim.by_id.get(int(area.source_id))
 			if caster != null and not sim.is_visible_to(0, caster):continue
 			if caster == null and int(area.team) != 0 and sim.catalog[area.kind].skills.has("permanent_cloak"):continue
@@ -258,6 +259,10 @@ func _draw() -> void:
 			elif game.medivac_visual != null and game.medivac_visual.has_model(int(unit.id)):
 				# Shared 3D layer is composited below, before all tactical overlays.
 				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,20,Color(color,0.8),1)
+			elif unit.kind == "ghost" and game.medivac_visual != null:
+				var diameter := maxf(dimensions.x, dimensions.y)
+				draw_arc(p, diameter * 0.55, 0, TAU, 20, Color(color, 0.8), 1)
+				game.medivac_visual.ghosts.draw_fallback(self, p, diameter, unit, game, alpha)
 			elif unit.kind in ["cyclone", "banshee"]:
 				var diameter := maxf(dimensions.x, dimensions.y)
 				draw_arc(p, diameter*0.55, 0, TAU, 20, Color(color,0.8), 1)
@@ -293,6 +298,7 @@ func _draw() -> void:
 		game.medivac_visual.marauders.draw_ordnance(self, self, game, game.medivac_visual.marauders.render_time(sim, alpha))
 		game.medivac_visual.tanks.draw_ordnance(self, self, game, game.medivac_visual.clock)
 		game.medivac_visual.assault_vikings.draw_ordnance(self, self, game, game.medivac_visual.assault_vikings.render_time(sim, alpha))
+		game.medivac_visual.ghosts.draw_effects(self, self, game, alpha)
 		vanguards.draw_effects(self, self, game, vanguards.render_time(sim, alpha))
 		stalkers.draw_effects(self, self, game, stalkers.render_time(sim, alpha))
 		game.medivac_visual.cyclones.draw_ordnance(self, self, game, game.medivac_visual.cyclones.render_time(sim, alpha))

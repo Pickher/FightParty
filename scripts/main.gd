@@ -456,6 +456,8 @@ func advance_tick() -> void:
 	for event in tick_events:
 		rifle_visual.event(event, rifle_before, sim.units, sim.revealed)
 		if medivac_visual != null:
+			if medivac_visual.ghosts.event(event, aircraft_before, self, medivac_visual.clock):
+				continue
 			if medivac_visual.vanguards.event(event, aircraft_before, self, medivac_visual.clock):
 				continue
 			if medivac_visual.stalkers.event(event, aircraft_before, self, medivac_visual.clock):
