@@ -3,6 +3,7 @@ extends "res://scripts/skills/skill.gd"
 
 var beam: Dictionary
 var approach_id := 0
+var ally_id := 0
 var retaliation_by_kind: Dictionary = {}
 
 func _init() -> void:
@@ -14,7 +15,12 @@ func on_spawn(sim) -> void:
 	state.void_ray_active = false
 
 func _ground_unit(sim, unit: Dictionary) -> bool:
-	return unit.hp > 0 and sim.catalog[unit.kind].layer == "ground" and not sim.is_structure(unit)
+	return (unit.hp > 0 and sim.tick >= int(unit.get("invulnerable_until_tick", 0))
+			and sim.catalog[unit.kind].layer == "ground" and not sim.is_structure(unit))
+
+func _in_combat(sim, ally: Dictionary) -> bool:
+	var last_combat := maxi(int(ally.get("last_engaged_tick", -1000000)), int(ally.last_hit_tick))
+	return sim.tick - last_combat <= sim.rules.tick_rate
 
 ## 以最近一个有战斗对象的友军为准。既接受已锁定敌人，也接受刚受袭而尚未还手的友军。
 func _contact(sim) -> Dictionary:
@@ -23,8 +29,7 @@ func _contact(sim) -> Dictionary:
 	for ally in sim.nearby_team(owner.pos, config.ally_range, owner.team):
 		if ally.id == owner.id or ally.hp <= 0 or sim.is_structure(ally):
 			continue
-		var last_combat := maxi(int(ally.get("last_engaged_tick", -1000000)), int(ally.last_hit_tick))
-		if sim.tick - last_combat > sim.rules.tick_rate:
+		if not _in_combat(sim, ally):
 			continue
 		var distance: float = owner.pos.distance_squared_to(ally.pos)
 		if distance >= best_distance:
@@ -44,7 +49,25 @@ func _contact(sim) -> Dictionary:
 		if not target.is_empty():
 			best = target
 			best_distance = distance
+			ally_id = ally.id
 	return best
+
+func _prepare_approach(sim) -> void:
+	if owner.energy > float(config.activation_energy):
+		if approach_id != 0:
+			var ally: Dictionary = sim.by_id.get(ally_id, {})
+			var target: Dictionary = sim.by_id.get(approach_id, {})
+			if (not ally.is_empty() and ally.hp > 0 and _in_combat(sim, ally)
+					and owner.pos.distance_squared_to(ally.pos) <= float(config.ally_range) ** 2
+					and not target.is_empty() and _ground_unit(sim, target) and sim.is_visible_to(owner.team, target)):
+				return
+		var contact := _contact(sim)
+		if not contact.is_empty():
+			approach_id = contact.id
+			state.void_ray_wave = contact.wave_id
+			return
+	if approach_id != 0:
+		_close()
 
 ## 所有开启射线的先知共用一次步初统计。固定建筑不属于出兵波次。
 func _wave_members(ctx: Dictionary) -> Array:
@@ -63,23 +86,14 @@ func _wave_members(ctx: Dictionary) -> Array:
 func on_frame(ctx: Dictionary) -> void:
 	var sim = ctx.sim
 	if not state.void_ray_active:
-		if owner.energy <= float(config.activation_energy):
-			return
-		var contact := _contact(sim)
-		if contact.is_empty() or not pay_energy(sim):
-			return
-		state.void_ray_active = true
-		state.void_ray_wave = contact.wave_id
-		state.energy_regen = 0.0
-		approach_id = contact.id
-		sim.events.append({"type":"skill_used", "skill":id, "id":owner.id, "team":owner.team})
+		_prepare_approach(sim)
+		return
 	var members := _wave_members(ctx)
 	if members.is_empty():
 		_close()
 		return
-	sim.spend_energy(owner, minf(float(owner.energy), float(config.energy_per_second) * float(ctx.dt)))
-	if owner.energy <= 0.0:
-		_close()
+	_drain(ctx)
+	if not state.void_ray_active:
 		return
 	# 射程外先飞向已知交战点；目标死亡后只从同一波、当前可见的地面敌军中选替代。
 	var target: Dictionary = sim.by_id.get(approach_id, {})
@@ -95,35 +109,64 @@ func on_frame(ctx: Dictionary) -> void:
 			approach_id = enemy.id
 			nearest = distance
 
+func _drain(ctx: Dictionary) -> void:
+	ctx.sim.spend_energy(owner, minf(float(owner.energy), float(config.energy_per_second) * float(ctx.dt)))
+	if owner.energy <= 0.0:
+		_close()
+
 func _close() -> void:
 	state.void_ray_active = false
 	state.erase("void_ray_wave")
 	state.erase("energy_regen")
 	approach_id = 0
+	ally_id = 0
 	owner.locked_target_id = 0
 	owner.erase("beam_state")
 
 func on_interrupted(_sim) -> void:
-	if state.void_ray_active:
+	if state.void_ray_active or approach_id != 0:
 		_close()
 
 func before_target(ctx: Dictionary) -> bool:
-	ctx.support_attacking = state.void_ray_active and approach_id != 0
+	ctx.support_attacking = approach_id != 0
 	return false
 
-func modify_weapon(_sim, weapon: Dictionary) -> Dictionary:
-	return beam if state.void_ray_active else weapon
+## 借用本步武器索敌与射程判定。接近期间可以移动，首次能够开火时才付费。
+func before_action(ctx: Dictionary) -> void:
+	if state.void_ray_active or approach_id == 0:
+		return
+	if owner.energy <= float(config.activation_energy):
+		# 天启也可能在同一步先消耗能量。
+		_close()
+		ctx.handled = true
+		return
+	if not ctx.weapon_engaged or not ctx.can_act or not ctx.armed or ctx.target.is_empty():
+		ctx.armed = false
+		return
+	if not pay_energy(ctx.sim):
+		_close()
+		ctx.handled = true
+		return
+	state.void_ray_active = true
+	state.energy_regen = 0.0
+	ctx.sim.events.append({"type":"skill_used", "skill":id, "id":owner.id, "team":owner.team})
+	_drain(ctx)
 
-func can_target(_sim, victim: Dictionary) -> bool:
-	return state.void_ray_active and victim.get("wave_id", -1) == state.void_ray_wave
+func modify_weapon(_sim, weapon: Dictionary) -> Dictionary:
+	return beam if approach_id != 0 or state.void_ray_active else weapon
+
+func can_target(sim, victim: Dictionary) -> bool:
+	return state.has("void_ray_wave") and victim.get("wave_id", -1) == state.void_ray_wave and _ground_unit(sim, victim)
 
 func select_target(sim, target: Dictionary) -> Dictionary:
-	if state.void_ray_active and target.is_empty():
-		return sim.by_id.get(approach_id, {})
+	if approach_id != 0 and target.is_empty():
+		var contact: Dictionary = sim.by_id.get(approach_id, {})
+		if not contact.is_empty() and sim._can_hit_unit(owner, contact, beam):
+			return contact
 	return target
 
 func has_target_priority() -> bool:
-	return state.void_ray_active
+	return approach_id != 0 or state.void_ray_active
 
 func target_priority(sim, victim: Dictionary) -> int:
 	var in_range: bool = owner.pos.distance_squared_to(victim.pos) <= float(beam.range) ** 2

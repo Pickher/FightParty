@@ -16,7 +16,7 @@ FightParty 是公平配兵、按波次出兵、残兵推进的原创自动战斗
 powershell -ExecutionPolicy Bypass -File tools\check.ps1 -Godot 'C:\Users\ASUS\Documents\Codex\2026-11-01\2\work\tools\godot\Godot_v4.7.2-stable_win64_console.exe'
 ```
 
-0.14.4 的先知可在友军交战时开启虚空射线对地攻击。女妖每架 450 矿，飓风每台 420 矿。[先知的技能与能量](docs/DESIGN.md#随队侦测)
+0.14.4 的先知会支援交战友军，等地面敌人进入射程再开启虚空射线。女妖每架 450 矿，飓风每台 420 矿。[先知的技能与能量](docs/DESIGN.md#随队侦测)
 
 0.14.3 的人族地堡会扫描遭到隐身敌人攻击的友军位置，虫族可分四级投资爬虫防御群，神族光子炮台自带比武器射程远 2 格的侦测。[三族防御塔](docs/DESIGN.md#基地与结构体)
 

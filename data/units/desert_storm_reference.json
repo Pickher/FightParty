@@ -1284,12 +1284,12 @@
         "initial_energy": "FightParty 先知出生携带150能量。",
         "speed": "Void/UnitData/Oracle/Speed=4",
         "skills/revelation": "AbilData.xml:3807 OracleRevelation_1：搜索15、施法9、消耗50、冷却2.5游戏秒，排除幻象和无敌目标；Swarm/OracleRevelationSearch 半径6，BehaviorData.xml:2506 持续45游戏秒。原图普通先知仅通过天启揭隐（GameStrings.txt:3812），时长均按Faster ÷1.4。",
-        "skills/support_escort": "FightParty 先知关闭虚空射线时随友军在后方活动。",
+        "skills/support_escort": "FightParty 先知平时在友军后方随队行动，支援交战友军时主动接近敌军。",
         "attack_modes/1/damage": "FightParty 先知虚空射线每0.5秒结算13点基础伤害。",
         "attack_modes/1/bonus/light": "FightParty 虚空射线对轻甲地面单位每0.5秒额外造成11点伤害。",
         "attack_modes/1/range": "参考星际争霸Ⅱ先知脉冲光束的4格射程。",
         "attack_modes/1/delivery": "FightParty 连续光束按0.5秒即时结算，换目标后等待0.3秒。",
-        "skills/void_ray": "FightParty 先知自动开启虚空射线：超过100能量，且附近友军交战时启用；开启耗25能量，持续消耗2.5能量/秒。",
+        "skills/void_ray": "FightParty 先知能量超过100且附近友军交战时，主动接近与友军交战的敌波，途中照常回能。该波可攻击的地面目标进入射程时才消耗25能量开启虚空射线，随后每秒消耗2.5能量。",
         "skills/revelation/charges": "FightParty 先知的天启每架只能施放一次。"
       },
       "abilities": [

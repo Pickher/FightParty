@@ -3428,6 +3428,7 @@ func _detector_roster() -> void:
 
 ## 能量门槛、光束脉冲与退出战斗由同一架先知陆续触发。
 func _oracle_beam() -> void:
+	_oracle_beam_approach()
 	var sim = bare()
 	tune(sim, "oracle", {"energy_regen":0})
 	tune(sim, "dummy", {"armor_type":"light", "hp":2000, "speed":0})
@@ -3478,6 +3479,42 @@ func _oracle_beam() -> void:
 	aircraft.hp = 0
 	sim.step()
 	check(not oracle.get("void_ray_active",false), "eliminating the engaged enemy wave closes the ray even with another wave nearby")
+
+func _oracle_beam_approach() -> void:
+	var sim = bare()
+	tune(sim, "dummy", {"speed":0})
+	var oracle: Dictionary = sim.spawn_unit(0, "oracle", field(0,0))
+	var ally: Dictionary = sim.spawn_unit(0, "dummy", field(2,0))
+	var contact: Dictionary = sim.spawn_unit(1, "dummy", field(8,0))
+	var start_distance: float = oracle.pos.distance_to(contact.pos)
+	var start_energy: float = oracle.energy
+	var start_hp: float = contact.hp
+	sim.mark_engaged(ally)
+	ticks(sim, 4)
+	var distance: float = oracle.pos.distance_to(contact.pos)
+	check(distance < start_distance and distance > 4, "an oracle flies toward its ally's distant opponent before the ray is available")
+	check(not oracle.void_ray_active and oracle.energy > start_energy and contact.hp == start_hp, "approach preserves regeneration and deals no damage outside ray range")
+	contact.hp = 0
+	start_energy = oracle.energy
+	sim.step()
+	check(not oracle.void_ray_active and oracle.energy > start_energy and oracle.pos.distance_to(contact.pos) > distance, "losing the contact before reaching it returns the oracle to escort without an activation charge")
+
+	contact = sim.spawn_unit(1, "dummy", field(9,0))
+	sim.mark_engaged(ally)
+	sim.step()
+	var alternate: Dictionary = sim.spawn_unit(1, "dummy", oracle.pos + Vector2.UP * 4.0)
+	ally.locked_target_id = contact.id
+	start_energy = oracle.energy
+	var activations := 0
+	var first_events: Array = sim.step()
+	var rate := int(sim.rules.tick_rate)
+	check(oracle.void_ray_active and absf(start_energy - oracle.energy - 25.0) <= 2.5 / rate + 0.001, "another enemy of the engaged wave at exactly four tiles immediately enables the ray for 25 energy")
+	for frame in range(rate + 1):
+		var events: Array = first_events if frame == 0 else sim.step()
+		for event in events:
+			if event.type == "skill_used" and event.get("skill") == "void_ray" and event.id == oracle.id:
+				activations += 1
+	check(activations == 1 and alternate.hp < start_hp and contact.hp == start_hp, "continuing fire on the in-range target only charges one activation")
 
 func _raven_support() -> void:
 	for team in [0,1]:
