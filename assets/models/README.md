@@ -175,3 +175,7 @@ python tools/art/pack_recruit_thumbnails.py
 ## 人族防御塔（地堡）
 
 [地堡 PBR 源模型](terran_bunker/terran_bunker_pbr.glb)对应人族可建造的防御塔 `terran_bunker`。原文件为 `base_basic_pbr.glb`，内嵌三张 PNG 贴图。
+
+## 风暴战舰、光子炮台与使徒
+
+[风暴战舰](tempest/tempest.glb)、[光子炮台（神族防御塔）](protoss_photon_cannon/protoss_photon_cannon.glb)和[使徒](adept/adept.glb)的源模型各内嵌一张贴图。
