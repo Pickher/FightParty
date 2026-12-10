@@ -25,6 +25,7 @@ LABELS.update(portrait='复用招募肖像',gas_cost='每组瓦斯价格',core_c
 LABELS.update(splash_inner_ratio='溅射内圈半径比例',splash_inner_multiplier='溅射内圈伤害倍率')
 LABELS.update(bonus_tags='按单位标签额外伤害',shield_bonus='仅对护盾额外伤害',range_from_edge='按双方碰撞边缘量射程',pending='未研究或待实现项目')
 PARAM_LABELS = {
+    'activation_energy':'开启所需能量（须超过此值）','ally_range':'寻找交战友军的半径（格）','charges':'每个单位可施放次数',
     'upgrade_cost':'每级升级费用（矿）','max_level':'最高等级','max_level_health_regen':'满级每秒回血',
     'min_level':'解锁所需等级','range_bonus':'侦测半径超过主武器射程的距离（格）','linger':'离开扫描区域后继续显形（秒）',
     'prefer_retaliators':'优先选择能反击自身的敌人','retarget_on_higher_priority':'发现更高优先目标时转火',
@@ -196,7 +197,7 @@ def validate(units):
                     if delivery['angle_degrees']>360:raise ValueError(where+'扇形角度不能超过360度。')
             skills=unit.get('skills',{})
             references=list(skills.get('weapon_switch',{}).get('mode_ids',[]))
-            for key in ('deployment','defender_zone'):
+            for key in ('deployment','defender_zone','void_ray'):
                 if 'mode_id' in skills.get(key,{}):references.append(skills[key]['mode_id'])
             references.extend(g['mode_id'] for g in skills.get('independent_weapons',{}).get('weapons',[]) if 'mode_id' in g)
             if any(x not in ids for x in references):raise ValueError(where+'技能引用了不存在的攻击模式。')

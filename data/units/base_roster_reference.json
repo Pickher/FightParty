@@ -3,7 +3,7 @@
     "cyclone": {
       "source_unit": "CycloneNormal",
       "fields": {
-        "cost": "UnitData/Factory/CostResource[Minerals]",
+        "cost": "FightParty 试玩定价：每组一辆，420 矿。",
         "spawn_count": "UnitData/Factory/EnergyMax；部署说明",
         "armor": "UnitData/Cyclone/LifeArmor",
         "hp": "UnitData/CycloneNormal/LifeMax",
@@ -40,7 +40,7 @@
     "banshee": {
       "source_unit": "Banshee",
       "fields": {
-        "cost": "UnitData/Starport 矿价沿用 Liberty UnitData/Starport/CostResource[Minerals]=150",
+        "cost": "FightParty 试玩定价：每组一架，450 矿。",
         "spawn_count": "UnitData/Starport/EnergyMax；部署说明",
         "armor": "UnitData/Banshee/LifeArmor",
         "hp": "Liberty UnitData/Banshee/LifeMax",
@@ -320,21 +320,27 @@
         "requires": "ProtossBuild/Build29 → ShipGeneratorSmall1，500矿；HaveCyberneticsCore；WarpSleeper1 部署一名；MapScript #35910 → OracleNormal",
         "hp": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
         "shield": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
-        "energy": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
+        "energy": "FightParty 先知能量上限250。",
         "energy_regen": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
         "collision_radius": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
         "armor_type": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
         "tags": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
         "skills/permanent_cloak": "UnitData/Oracle FlagArray[Cloaked]；OracleNormal/BehaviorArray → Behavior_SJHC_YY；MapScript gt_OracleBack",
         "skills/damage_retreat": "UnitData/Oracle FlagArray[Cloaked]；OracleNormal/BehaviorArray → Behavior_SJHC_YY；MapScript gt_OracleBack",
-        "armor": "UnitData/OracleNormal 继承 Oracle；普通先知移除武器和被动探测，出生能量200",
-        "shield_armor": "UnitData/OracleNormal 继承 Oracle；普通先知移除武器和被动探测，出生能量200",
+        "armor": "UnitData/OracleNormal 继承 Oracle。",
+        "shield_armor": "UnitData/OracleNormal 继承 Oracle。",
         "food": "UnitData/OracleNormal/Food（补给占用）",
-        "attack_modes": "UnitData/OracleNormal 继承 Oracle；普通先知移除武器和被动探测，出生能量200",
-        "initial_energy": "UnitData/OracleNormal 继承 Oracle；普通先知移除武器和被动探测，出生能量200",
+        "attack_modes": "关闭虚空射线时采用侦察模式；开启后使用可对地的虚空射线。",
+        "initial_energy": "FightParty 先知出生携带150能量。",
         "speed": "Void/UnitData/Oracle/Speed=4",
-        "skills/revelation": "AbilData.xml:3807 OracleRevelation_1：搜索15、施法9、消耗50、冷却2.5游戏秒，排除幻象和无敌目标；Swarm/OracleRevelationSearch 半径6，BehaviorData.xml:2506 持续45游戏秒。普通先知仅通过天启揭隐（GameStrings.txt:3812），时长均按Faster ÷1.4。",
-        "skills/support_escort": "FightParty 支援走位。无武装单位随作战队伍在中后方移动；没有作战队伍时退回基地。"
+        "skills/revelation": "AbilData.xml:3807 OracleRevelation_1：搜索15、施法9、消耗50、冷却2.5游戏秒，排除幻象和无敌目标；Swarm/OracleRevelationSearch 半径6，BehaviorData.xml:2506 持续45游戏秒。原图普通先知仅通过天启揭隐（GameStrings.txt:3812），时长均按Faster ÷1.4。",
+        "skills/support_escort": "FightParty 先知关闭虚空射线时随友军在后方活动。",
+        "attack_modes/1/damage": "FightParty 先知虚空射线每0.5秒结算13点基础伤害。",
+        "attack_modes/1/bonus/light": "FightParty 虚空射线对轻甲地面单位每0.5秒额外造成11点伤害。",
+        "attack_modes/1/range": "参考星际争霸Ⅱ先知脉冲光束的4格射程。",
+        "attack_modes/1/delivery": "FightParty 连续光束按0.5秒即时结算，换目标后等待0.3秒。",
+        "skills/void_ray": "FightParty 先知自动开启虚空射线：超过100能量，且附近友军交战时启用；开启耗25能量，持续消耗2.5能量/秒。",
+        "skills/revelation/charges": "FightParty 先知的天启每架只能施放一次。"
       },
       "abilities": [
         "OracleRevelation_1"

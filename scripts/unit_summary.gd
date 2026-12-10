@@ -79,6 +79,7 @@ static func text(stats: Dictionary) -> String:
 	var layer_ranges: Dictionary = {}
 	for mode in modes:
 		var weapon: Dictionary = mode.data
+		if modes.size() > 1 and weapon.get("id") == "reconnaissance":continue
 		var reach := number(weapon.get("range",stats.range))
 		if bool(weapon.get("range_from_edge",false)) and float(weapon.get("range",stats.range)) == 0.0:reach="贴身"
 		if not ranges.has(reach):ranges.append(reach)
@@ -101,7 +102,8 @@ static func text(stats: Dictionary) -> String:
 		reach_label = "侦测 " + number(skills.detector.radius)
 		if skills.detector.has("deployed_radius"):
 			reach_label += " / 驻留 " + number(skills.detector.deployed_radius)
-	elif range_text == "0" and skills.has("revelation"):
-		reach_label = "天启射程 " + number(skills.revelation.range)
+	elif skills.has("revelation"):
+		var reveal_range := "%s射程 %s" % [skills.revelation.get("display_name", "天启"), number(skills.revelation.range)]
+		reach_label = reveal_range if range_text == "0" else reach_label + " / " + reveal_range
 	var names := skill_names(stats,modes)
 	return "%s  移速 %s  护甲 %s\n加成：%s\n技能：%s" % [reach_label,number(stats.speed),ARMOR_NAMES.get(str(stats.get("armor_type","none")),"无分类"),"；".join(bonuses) if not bonuses.is_empty() else "无","、".join(names) if not names.is_empty() else "无"]

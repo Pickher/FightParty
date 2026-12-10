@@ -69,7 +69,7 @@ func restore(dt: float, tick: int, tick_rate: float) -> void:
 	if since_hit >= definition.shield_regen_delay:
 		shield += definition.shield_regen * dt
 	if float(tick - int(state.last_energy_spend_tick)) / tick_rate >= definition.energy_regen_delay:
-		energy += definition.energy_regen * dt
+		energy += float(state.get("energy_regen", definition.energy_regen)) * dt
 
 ## 攻击状态机同时供普通单位和驻军炮位使用。
 func tick_attack(dt: float, rate: float) -> void:

@@ -18,8 +18,8 @@
 
 | 兵种 | 组价（矿） | 部署与战斗机制 | 原图依据 |
 | --- | ---: | --- | --- |
-| 飓风 | 250 | 台风弹舱对空，高速爆弹对地，随目标自动切换 | [弹舱][T-cyclone] |
-| 女妖 | 150 | 双发火箭对地，受伤且能量充足时隐形 | [隐形][T-banshee] |
+| 飓风 | 420 | 台风弹舱对空，高速爆弹对地，随目标自动切换 | [弹舱][T-cyclone] |
+| 女妖 | 450 | 双发火箭对地，受伤且能量充足时隐形 | [隐形][T-banshee] |
 | 赫克 | 400 | 抓钩切入高补给地面目标，每名赫克有一次濒死自救，外部治疗对它无效 | [技能][T-herc] |
 | 黑暗圣堂武士 | 210 | 永久隐形，受伤后可闪向满足补给门槛的地面敌人 | [突袭](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3348) |
 | 风暴战舰 | 950 | 优先能反击的敌人，同档优先空军。对空 14 格，对地 12 格 | [转火](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3066) |
@@ -27,7 +27,7 @@
 | 铁鸦 | 1100（2 架） | 合并两型铁鸦，持续侦测，投放悬浮标靶，每架可各用一次破甲炸弹和锁定 | [生产入口][T-ravens-prod] · [两种铁鸦][T-ravens] |
 | 侦测器 | 400 | 永久隐形，随队侦测，自动展开监察 | [出兵映射](../reference/desert-storm/MapScript.galaxy#L35886) |
 | 眼虫 | 550 | 随队侦测，有友军掩护时自动开启超距视界 | [变形条件](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L10779) |
-| 先知 | 500 | 天启主动揭隐，受击时回撤 | [普通先知](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3812) |
+| 先知 | 500 | 每架可用一次天启揭隐；能量充足时以虚空射线支援交战友军 | [普通先知](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3812) |
 | 爆蚊 | 1080 | 一组九只，每只接触一名空中目标后自毁并造成单体伤害 | [普通爆蚊](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4032) |
 | 腐化者 | 200 | 对巨型空军有额外伤害，腐化提高目标承伤，营位可付费进化为巢虫领主 | [腐化与进化](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3158) |
 | 虫后 | 420 | 对地双击、对空酸刺，哺液先治疗再持续恢复，铺设的小范围菌毯提高地面虫族移速 | [哺液](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4198) · [菌毯](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3438) |

@@ -26,6 +26,7 @@ const TYPES := {
 	"spore_volley":preload("res://scripts/skills/spore_volley.gd"),
 	"fleet_standoff":preload("res://scripts/skills/fleet_standoff.gd"),
 	"support_escort":preload("res://scripts/skills/support_escort.gd"),
+	"void_ray":preload("res://scripts/skills/void_ray.gd"),
 	"transfusion":preload("res://scripts/skills/transfusion.gd"),
 	"proximity_morph":preload("res://scripts/skills/proximity_morph.gd"),
 	"formation_pace":preload("res://scripts/skills/formation_pace.gd"),

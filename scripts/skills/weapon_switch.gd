@@ -98,22 +98,4 @@ func target_priority(sim, victim: Dictionary) -> int:
 	if not bool(config.get("prefer_retaliators",false)):
 		return int(preferred)
 	# 所有目标都有正权重，不让通用仇恨桶覆盖低威胁目标之间的空地排序。
-	return 1 + int(preferred) + (2 if _can_retaliate(sim, victim) else 0)
-
-func _can_retaliate(sim, victim: Dictionary) -> bool:
-	var definition = sim.definitions[victim.kind]
-	var layer: String = sim.definitions[owner.kind].layer
-	if victim.has("tower_level"):
-		var battery = sim.skill_system.get_component(victim, "independent_weapons")
-		if battery != null:
-			return battery.can_damage_layer(layer)
-	if definition.skills.has("defender_zone") and victim.get("siege_state","mobile") != "mobile":
-		var deployed: Dictionary = definition.skills.defender_zone.weapon
-		return float(deployed.damage) > 0.0 and deployed.target_layers.has(layer)
-	if not retaliation_by_kind.has(victim.kind):
-		var threat: bool = definition.can_damage_layer(layer)
-		var summon: Dictionary = definition.skills.get("summon",{})
-		if not threat and summon.get("on") == "timer" and sim.definitions.has(summon.kind):
-			threat = sim.definitions[summon.kind].can_damage_layer(layer)
-		retaliation_by_kind[victim.kind] = threat
-	return retaliation_by_kind[victim.kind]
+	return 1 + int(preferred) + (2 if can_retaliate(sim, victim, sim.definitions[owner.kind].layer, retaliation_by_kind) else 0)

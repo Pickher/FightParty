@@ -73,3 +73,21 @@ func can_pay_energy(sim) -> bool:
 func pay_energy(sim) -> bool:
 	var cost := maxf(0.0, float(config.get("energy_cost", 0)))
 	return cost == 0.0 or sim.spend_energy(owner, cost)
+
+## 反击能力取当前形态。按兵种缓存常规武器，塔体升级和架设状态逐个判断。
+static func can_retaliate(sim, victim: Dictionary, layer: String, retaliation_by_kind: Dictionary) -> bool:
+	var definition = sim.definitions[victim.kind]
+	if victim.has("tower_level"):
+		var battery = sim.skill_system.get_component(victim, "independent_weapons")
+		if battery != null:
+			return battery.can_damage_layer(layer)
+	if definition.skills.has("defender_zone") and victim.get("siege_state","mobile") != "mobile":
+		var deployed: Dictionary = definition.skills.defender_zone.weapon
+		return float(deployed.damage) > 0.0 and deployed.target_layers.has(layer)
+	if not retaliation_by_kind.has(victim.kind):
+		var threat: bool = definition.can_damage_layer(layer)
+		var summon: Dictionary = definition.skills.get("summon",{})
+		if not threat and summon.get("on") == "timer" and sim.definitions.has(summon.kind):
+			threat = sim.definitions[summon.kind].can_damage_layer(layer)
+		retaliation_by_kind[victim.kind] = threat
+	return retaliation_by_kind[victim.kind]

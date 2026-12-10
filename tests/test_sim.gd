@@ -54,7 +54,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_raven_support","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_tower_levels","_tower_scan","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
+const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_oracle_beam","_raven_support","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_tower_levels","_tower_scan","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -3214,9 +3214,11 @@ func _expanded_roster() -> void:
 		var shop: Array = Catalog.race_units(waves.catalog, race)
 		for kind in roster[race]:
 			check(shop.has(kind), "%s is available in its race shop" % kind)
-	check(waves.buy(0,"cyclone",0)=="", "buy a cyclone pack")
+	check(waves.buy(0,"cyclone",0)=="" and waves.minerals[0]==580, "a cyclone costs 420 minerals")
+	check(waves.buy(0,"banshee",1)=="" and waves.minerals[0]==130, "a banshee costs 450 minerals")
 	waves._spawn_wave()
-	var cyclone: Dictionary = waves.units[0]
+	check(waves.units.size()==2, "one cyclone and one banshee purchase field two individual vehicles")
+	var cyclone: Dictionary = waves.units.filter(func(unit): return unit.kind == "cyclone")[0]
 	var ground: Dictionary = waves.spawn_unit(1,"roach",field(4,0))
 	var air: Dictionary = waves.spawn_unit(1,"banshee",field(4,1))
 	for target in [ground, air, ground]:
@@ -3406,15 +3408,76 @@ func _detector_roster() -> void:
 	var hidden: Dictionary = vision.spawn_unit(1,"dark_templar",field(6,0))
 	var shooter: Dictionary = vision.spawn_unit(0,"rifle",field(3,0))
 	vision._build_buckets()
-	check(vision._target(shooter).is_empty(),"an oracle needs to cast revelation to share contact")
-	oracle.energy = 50
+	check(vision.catalog.oracle.energy==250 and oracle.energy==150, "each new oracle starts with 150 of its 250 energy")
+	check(vision._target(shooter).is_empty(), "an oracle needs to cast revelation to share contact")
 	vision.step()
-	check(vision._target(shooter).get("id") == hidden.id and oracle.energy < 1,"revelation spends energy and makes its target attackable")
+	var after_cast := 150.0 - float(vision.catalog.oracle.skills.revelation.energy_cost)
+	check(vision._target(shooter).get("id") == hidden.id and absf(oracle.energy-after_cast)<0.1,"revelation spends energy on its first cast and makes the target attackable")
 	oracle.pos = field(-42,0)
 	vision.tick = int(hidden.get("revealed_until_tick",vision.tick)) - 1
 	check(vision.is_visible_to(0,hidden),"revelation persists after the oracle leaves")
 	vision.tick += 1
 	check(not vision.is_visible_to(0,hidden),"revelation expires at its recorded end")
+	oracle.pos = field(0,0)
+	oracle.energy = 250
+	vision.step()
+	check(not vision.is_visible_to(0,hidden) and oracle.energy==250, "a veteran cannot cast revelation again after both reveal and cooldown expire")
+	vision.spawn_unit(0,"oracle",field(0,-1))
+	vision.step()
+	check(vision.is_visible_to(0,hidden),"another oracle has its own revelation charge")
+
+## 能量门槛、光束脉冲与退出战斗由同一架先知陆续触发。
+func _oracle_beam() -> void:
+	var sim = bare()
+	tune(sim, "oracle", {"energy_regen":0})
+	tune(sim, "dummy", {"armor_type":"light", "hp":2000, "speed":0})
+	tune(sim, "rifle", {"hp":2000, "speed":0, "skills":{}})
+	var oracle: Dictionary = sim.spawn_unit(0, "oracle", field(0,0))
+	var preferred: Dictionary = sim.spawn_unit(1, "rifle", field(3,0))
+	var harmless: Dictionary = sim.spawn_unit(1, "dummy", field(1,0))
+	var aircraft: Dictionary = sim.spawn_unit(1, "medivac", field(2,0))
+	sim.step()
+	oracle.energy = 150.0
+	sim.step()
+	check(oracle.energy == 150 and not oracle.get("void_ray_active",false), "an isolated oracle stays in reserve even with excess energy and ground contacts")
+	var ally: Dictionary = sim.spawn_unit(0, "marauder", field(-1,1))
+	sim.mark_engaged(ally)
+	oracle.energy = 100.0
+	sim.step()
+	check(oracle.energy == 100 and not oracle.get("void_ray_active",false), "exactly 100 energy cannot start the ray")
+	oracle.energy = 101.0
+	var rate := int(sim.rules.tick_rate)
+	var pulse_ticks: Array[int] = []
+	for i in range(rate+1):
+		for event in sim.step():
+			if event.type == "attack_hit" and event.get("source_id") == oracle.id and event.get("mode") == "pulsar_beam":
+				pulse_ticks.append(sim.tick)
+				check(event.id == preferred.id and is_equal_approx(float(event.amount),21.0), "ray picks the anti-air light target ahead of the closer light ground attacker and deals 13+11 minus 3 armor")
+	check(pulse_ticks.size()==2 and pulse_ticks[1]-pulse_ticks[0]==rate/2, "ray delivers one armor-adjusted pulse every half second")
+	var is_oracle_beam := func(beam): return beam.source_id == oracle.id and beam.target_id == preferred.id
+	check(sim.get_snapshot(0).active_beams.any(is_oracle_beam) and not sim.get_snapshot(1).active_beams.any(is_oracle_beam), "the oracle's beam is visible to its side without exposing a cloaked shooter to its target")
+	check(oracle.get("void_ray_active",false) and absf((101.0 - oracle.energy) - 27.5) <= 2.5/rate + 0.001, "ray pays for one activation and drains 2.5 energy per second")
+	oracle.energy = 0.01
+	sim.step()
+	check(not oracle.get("void_ray_active",false) and oracle.energy < 0.011, "exhaustion turns off the ray")
+	var reserve_pos: Vector2 = oracle.pos
+	sim.step()
+	check(oracle.pos.x < reserve_pos.x, "an exhausted oracle moves back behind its ally")
+	oracle.energy = 200
+	sim.mark_engaged(ally)
+	sim.step()
+	check(oracle.get("void_ray_active",false), "a recovered oracle can reactivate for allies in combat")
+	var next_wave: Dictionary = sim.spawn_unit(1, "dummy", field(2,1))
+	next_wave.wave_id = int(preferred.wave_id) + 1
+	preferred.hp = 0
+	harmless.hp = 0
+	var before: float = oracle.energy
+	ticks(sim, rate)
+	check(oracle.get("void_ray_active",false) and is_equal_approx(before-oracle.energy,2.5), "a surviving aircraft keeps its wave active and the ray drawing power")
+	check(not sim.active_beams.any(func(beam): return beam.source_id==oracle.id), "the ray never fires at the surviving aircraft or a unit from another wave")
+	aircraft.hp = 0
+	sim.step()
+	check(not oracle.get("void_ray_active",false), "eliminating the engaged enemy wave closes the ray even with another wave nearby")
 
 func _raven_support() -> void:
 	for team in [0,1]:

@@ -131,11 +131,12 @@ func _draw() -> void:
 			draw_polyline(sector,Color(color,0.6),1.5)
 	for beam in sim.active_beams:
 		if game.medivac_visual!=null and game.medivac_visual.owns_heal(beam):continue
+		if beam.mode == "pulsar_beam":continue
+		if not sim.beam_endpoint_visible(0, beam.source_id) or not sim.beam_endpoint_visible(0, beam.target_id):continue
 		var from: Vector2 = beam.from
 		var to: Vector2 = beam.to
 		var source = sim.by_id.get(int(beam.source_id))
 		var target = sim.by_id.get(int(beam.target_id))
-		if target != null and not sim.is_visible_to(0, target):continue
 		if source!=null:from=source.pos
 		if target!=null:to=target.pos
 		var tint: Color = game.MINT if int(beam.team)==0 else game.CORAL
@@ -310,6 +311,7 @@ func _draw() -> void:
 		for effect in game.effects:
 			if effect.type == "cone_attack" and effect.kind == "hellbat_mech" and not game._hidden_team(int(effect.team)) and view.grow(float(effect.length)).has_point(effect.from):
 				game.medivac_visual.hellbat_mechs.draw_fallback_flame(self, self, effect)
+	_draw_oracle_beams(sim, alpha)
 	# 雷兽与恶蝠共用命中几何，不共用喷火画法。
 	for effect in game.effects:
 		if effect.type != "cone_attack" or effect.kind != "ultralisk" or game._hidden_team(int(effect.team)) or not view.grow(float(effect.length)).has_point(effect.from):
@@ -407,6 +409,21 @@ func _draw() -> void:
 			label(p+Vector2(-15,dimensions.y*.5+16),str(config.weapons[int(unit.weapon_index)].label),color,10)
 
 	_draw_tower_placement()
+
+## 飞机与靶点按战场插值定位。看不见发射者时只在可见受击处绘制电光。
+func _draw_oracle_beams(sim, alpha: float) -> void:
+	for beam in sim.active_beams:
+		if beam.mode != "pulsar_beam" or not sim.beam_endpoint_visible(0, beam.target_id):continue
+		var target = sim.by_id.get(beam.target_id)
+		var hit := point(target.prev.lerp(target.pos, alpha) if target != null else beam.to)
+		var tint: Color = game.MINT if beam.team == 0 else game.CORAL
+		if sim.beam_endpoint_visible(0, beam.source_id):
+			var source = sim.by_id[beam.source_id]
+			var origin := point(source.prev.lerp(source.pos, alpha))
+			draw_line(origin, hit, Color(tint, 0.35), maxf(3.0, pixels(0.18)), true)
+			draw_line(origin, hit, tint.lightened(0.42), maxf(1.2, pixels(0.065)), true)
+		draw_circle(hit, maxf(2.5, pixels(0.15)), Color(tint, 0.75))
+		draw_circle(hit, maxf(1.0, pixels(0.07)), tint.lightened(0.7))
 
 ## 与鼠标和触摸共用的选址覆盖层，判定完全由模拟器负责。
 func _draw_tower_placement() -> void:

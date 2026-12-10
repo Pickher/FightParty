@@ -29,6 +29,8 @@ func on_frame(ctx: Dictionary) -> void:
 	ctx.escort_groups = groups
 
 func before_target(ctx: Dictionary) -> bool:
+	if ctx.get("support_attacking", false):
+		return false
 	var sim = ctx.sim
 	var goal: Vector2 = sim.base_pos(owner.team)
 	var nearest := INF

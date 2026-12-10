@@ -1585,6 +1585,13 @@ func visible_enemy_formation(viewer: int) -> Array:
 func visible_race(viewer: int, team: int) -> String:
 	return str(races[team]) if revealed or team == viewer else ""
 
+## 基地以负编号作为光束端点；普通单位的端点沿用对应阵营的侦测结果。
+func beam_endpoint_visible(viewer: int, unit_id: int) -> bool:
+	if unit_id < 0:
+		return true
+	var unit = by_id.get(unit_id)
+	return unit != null and is_visible_to(viewer, unit)
+
 ## 给指定玩家一份可读取的状态副本。包含已公开阵容、自己的兵营与矿物。
 ## 不包含对方兵营的最新改动与对方矿物；首次交战前也不含对方种族与上一波阵容。
 func get_snapshot(viewer: int = 0) -> Dictionary:
@@ -1593,7 +1600,7 @@ func get_snapshot(viewer: int = 0) -> Dictionary:
 	public_formations[1 - viewer] = visible_enemy_formation(viewer)
 	return {"tick":tick,"wave":wave,"minerals":minerals[viewer],"economy":economy.snapshot(viewer,wave),"next_wave_tick":next_wave_tick,"bases":bases.duplicate(),
 		"own_tower":{"alive":tower_alive(viewer),"level":tower_level(viewer),"max_level":tower_max_level(viewer),"upgrade_cost":tower_upgrade_cost(viewer),"cooldown_left":tower_cooldown_left(viewer),"builds":tower_builds[viewer]},
-		"active_beams":active_beams.duplicate(true),"radar_scans":radar_scans.filter(func(area): return area.team == viewer).duplicate(true),
+		"active_beams":active_beams.filter(func(beam): return beam_endpoint_visible(viewer, beam.source_id) and beam_endpoint_visible(viewer, beam.target_id)).duplicate(true),"radar_scans":radar_scans.filter(func(area): return area.team == viewer).duplicate(true),
 		"attack_sequences":attack_sequences.duplicate(true),"projectiles":projectiles.duplicate(true),"next_projectile_id":next_projectile_id,
 		"base_max_hp":[base_max_hp(0),base_max_hp(1)],"base_defenses":base_defenses.duplicate(true),
 		"units":units.filter(func(unit): return is_visible_to(viewer, unit)).map(func(unit): return unit_model(unit).snapshot()),"attack_waves":attack_waves.duplicate(true),"skill_areas":skill_areas.duplicate(true),"last_formations":public_formations,

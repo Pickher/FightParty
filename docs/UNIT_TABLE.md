@@ -1,6 +1,6 @@
 # 兵种数值总表
 
-> 由 `python tools/unit_table.py` 从 `data/units.json`（规则 0.14.3）生成，请勿手改；改数值后重新生成。
+> 由 `python tools/unit_table.py` 从 `data/units.json`（规则 0.14.4）生成，请勿手改；改数值后重新生成。
 > 价格按组（每组 `spawn_count` 名），生命、护盾、伤害按个体。间隔单位秒，射程与速度单位格、格/秒。
 > 攻击模式列：伤害（类型/标签加成）×每轮段数 / 轮后间隔 / 射程（可打的层，投送类型）。
 
@@ -22,9 +22,9 @@
 | `liberator` | 解放者 | 可用 | 1200/0/0 | 1 | 180 | 重 3 | 空 | 3.38 | 对空散射 10 / 1.29 / 5（空，projectile）<br>防卫炮击 160（+30重） / 1.62857 / 17（地，projectile） | `defender_zone`、`combat_mobility` |
 | `thor` | 雷神 | 可用 | 1250/0/0 | 1 | 400 | 特殊 4 | 地 | 1.88 | 高射炮击 23（+15重）×2 / 1 / 10（空，projectile）<br>雷神之锤导弹 9（+9轻）×4 / 1.9 / 14，溅射 1.2（空，projectile）<br>重炮射击 39（+11重）×2 / 1 / 7（地，projectile） | `weapon_switch`、`combat_mobility` |
 | `battlecruiser` | 大和舰 | 可用 | 1200/0/0 | 1 | 550 | 重 6 | 空 | 1.875 | 对地激光炮组 11 / 0.16 / 6（地，projectile）<br>对空激光炮组 9 / 0.16 / 6（空，projectile） | `weapon_switch`、`yamato`、`mobile_attack`、`combat_mobility` |
-| `cyclone` | 飓风 | 可用 | 250/0/0 | 1 | 200 | 重 4 | 地 | 2.9531 | 高速爆弹 8（+4重） / 0.0235714 / 6（地，projectile）<br>台风弹舱 24 / 0.595 / 8（空，projectile） | `combat_mobility`、`weapon_switch` |
+| `cyclone` | 飓风 | 可用 | 420/0/0 | 1 | 200 | 重 4 | 地 | 2.9531 | 高速爆弹 8（+4重） / 0.0235714 / 6（地，projectile）<br>台风弹舱 24 / 0.595 / 8（空，projectile） | `combat_mobility`、`weapon_switch` |
 | `raven` | 铁鸦 | 可用 | 1100/0/0 | 2 | 140 | 轻 4 | 空 | 2.75 | 侦测支援 0 / 0.9 / 0（地、空，projectile） | `detector`、`anti_armor_missile`、`interference_matrix`、`deploy_point_defense`、`support_escort` |
-| `banshee` | 女妖 | 可用 | 150/0/0 | 1 | 140 | 轻 3 | 空 | 3.75 | 反冲火箭 15×2 / 0.666429 / 6（地，projectile） | `reactive_cloak`、`combat_mobility` |
+| `banshee` | 女妖 | 可用 | 450/0/0 | 1 | 140 | 轻 3 | 空 | 3.75 | 反冲火箭 15×2 / 0.666429 / 6（地，projectile） | `reactive_cloak`、`combat_mobility` |
 | `herc` | 赫克 | 可用 | 400/0/0 | 1 | 125 | 无 4 | 地 | 2.25 | 近战重击 26 / 1.14286 / 1（地，projectile） | `grapple`、`fatal_guard` |
 | `point_defense_drone` | 悬浮标靶 | 召唤物 | 0/0/0 | 1 | 50 | 轻 0 | 空 | 0 | 拦截弹体 0 / 0.9 / 0（地、空，projectile） | `point_defense` |
 | `terran_bunker` | 地堡 | 结构体 | 600/0/0 | 1 | 1800 | 重 3 | 地 | 0 | 驻军特战队员 9 / 0.2526 / 7（地、空，projectile）<br>驻军劫掠者 13（+13重） / 0.499 / 8（地，projectile）<br>尖牙炮塔 6 / 0.186933 / 5（地、空，projectile） | `independent_weapons`、`regen`、`on_hit_slow`、`radar_scan` |
@@ -71,7 +71,7 @@
 | `dark_templar` | 黑暗圣堂武士 | 可用 | 210/0/0 | 1 | 40/160 | 轻 4 | 地 | 2.8125 | 暗影曲光战刃 60 / 0.952143 / 0.1（地，projectile） | `permanent_cloak`、`offensive_blink` |
 | `tempest` | 风暴战舰 | 可用 | 950/0/0 | 1 | 200/100 | 重 5 | 空 | 2.25 | 谐振盘 58（+21 massive、+20 structure） / 1.78471 / 12（地，projectile）<br>动能过载 48（+42 massive、+40 structure） / 1.78471 / 14（空，projectile） | `weapon_switch`、`air_followup` |
 | `observer` | 侦测器 | 可用 | 400/0/0 | 1 | 40/30 | 轻 3 | 空 | 3.2265 | 侦察 0 / 0.9 / 0（地、空，projectile） | `permanent_cloak`、`detector`、`support_escort` |
-| `oracle` | 先知 | 可用 | 500/0/0 | 1 | 100/60 | 轻 3 | 空 | 4 | 侦察 0 / 0.9 / 0（地、空，projectile） | `permanent_cloak`、`damage_retreat`、`revelation`、`support_escort` |
+| `oracle` | 先知 | 可用 | 500/0/0 | 1 | 100/60 | 轻 3 | 空 | 4 | 侦察 0 / 0.9 / 0（地、空，projectile）<br>虚空射线 13（+11轻） / 0 / 4（地，beam） | `permanent_cloak`、`damage_retreat`、`revelation`、`support_escort`、`void_ray` |
 | `mothership` | 圣母舰 | 可用 | 3000/0/0 | 1 | 500/500 | 重 5 | 空 | 1.875 | 净化光束 9×4 / 0.864286 / 7（地、空，projectile）<br>净化光幕 23×12 / 0.714286 / 11（地、空，projectile） | `multi_target_beam`、`independent_salvo`、`cloaking_field`、`fleet_standoff` |
 | `interceptor` | 拦截机 | 召唤物 | 0/0/0 | 1 | 40/40 | 轻 3 | 空 | 10.5 | 脉冲炮击 8×2 / 2.14 / 2（地、空，projectile） | `strafe_attack` |
 | `protoss_photon_cannon` | 光子炮台 | 结构体 | 600/0/0 | 1 | 1500/1500 | 重 1 | 地 | 0 | 光子炮 40 / 0.124 / 9（地、空，projectile） | `detector` |

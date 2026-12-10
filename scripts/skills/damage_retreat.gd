@@ -6,6 +6,10 @@ func _init() -> void:
 func before_target(ctx: Dictionary) -> bool:
 	var sim = ctx.sim
 	var last_hit := int(owner.get("last_hit_tick", -1))
+	if ctx.get("support_attacking", false):
+		state.last_hit = last_hit
+		state.erase("until")
+		return false
 	if last_hit >= 0 and last_hit > int(state.get("last_hit", -1)):
 		state.last_hit = last_hit
 		if sim.tick >= int(state.get("until", 0)):

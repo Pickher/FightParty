@@ -1,5 +1,5 @@
 {
- "version": "0.14.3",
+ "version": "0.14.4",
  "units": {
   "rifle": {
    "name": "特战队员",
@@ -1553,7 +1553,7 @@
    "race": "terran",
    "status": "ready",
    "sc2": "飓风 CycloneNormal",
-   "cost": 250,
+   "cost": 420,
    "hp": 200,
    "armor_type": "heavy",
    "armor": 4,
@@ -1812,7 +1812,7 @@
    "race": "terran",
    "status": "ready",
    "sc2": "女妖 Banshee",
-   "cost": 150,
+   "cost": 450,
    "hp": 140,
    "armor_type": "light",
    "armor": 3,
@@ -5188,8 +5188,8 @@
    "layer": "air",
    "speed": 4.0,
    "color": "f0e0b0",
-   "role": "天启揭隐 · 受击回撤",
-   "counter": "天启搜索15格内的隐形敌人，揭露目标周围6格敌军；受击时向基地后撤",
+   "role": "揭隐支援 · 对轻甲地面火力",
+   "counter": "虚空射线优先打击能对空的轻甲地面单位，交战结束后回到友军后方。",
    "skills": {
     "permanent_cloak": {
      "display_name": "隐形"
@@ -5208,11 +5208,21 @@
      "radius": 6,
      "energy_cost": 50,
      "cooldown": 1.78571429,
-     "duration": 32.14285714
+     "duration": 32.14285714,
+     "charges": 1
     },
     "support_escort": {
      "follow_distance": 3.0,
      "hidden_in_summary": true
+    },
+    "void_ray": {
+     "display_name": "虚空射线",
+     "mode_id": "pulsar_beam",
+     "energy_cost": 25,
+     "activation_energy": 100,
+     "energy_per_second": 2.5,
+     "ally_range": 10,
+     "retarget_on_higher_priority": true
     }
    },
    "size": [
@@ -5221,8 +5231,8 @@
    ],
    "spawn_count": 1,
    "shield_armor": 3,
-   "energy": 200,
-   "initial_energy": 200,
+   "energy": 250,
+   "initial_energy": 150,
    "health_regen": 0,
    "health_regen_delay": 0,
    "shield_regen": 2.8,
@@ -5268,6 +5278,40 @@
       "type": "projectile",
       "flight": "fixed",
       "seconds": 0,
+      "tracking": true
+     }
+    },
+    {
+     "damage": 13,
+     "hit_count": 1,
+     "bonus": {
+      "light": 11
+     },
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 4,
+     "interval": 0,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground"
+     ],
+     "attacks_base": false,
+     "attacks_structures": false,
+     "id": "pulsar_beam",
+     "label": "虚空射线",
+     "attack_duration": 0.5,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "beam",
+      "tick_interval": 0.5,
+      "switch_delay": 0.3,
       "tracking": true
      }
     }
