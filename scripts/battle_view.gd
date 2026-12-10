@@ -2,6 +2,7 @@ extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
 const DryBasinGround = preload("res://scripts/visuals/dry_basin_ground.gd")
+const AdeptTempestLayer = preload("res://scripts/visuals/adept_tempest_layer.gd")
 const CycloneBansheeSprites = preload("res://scripts/visuals/cyclone_banshee_sprites.gd")
 const LiberatorLayer = preload("res://scripts/visuals/liberator_layer.gd")
 const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
@@ -13,8 +14,17 @@ var game
 @onready var liberators: LiberatorLayer = game.medivac_visual.liberators if game != null and game.medivac_visual != null else LiberatorLayer.new()
 @onready var tanks: TankLayer = game.medivac_visual.tanks if game != null and game.medivac_visual != null else TankLayer.new()
 
+@onready var adepts: AdeptTempestLayer = game.medivac_visual.adepts if game != null and game.medivac_visual != null else AdeptTempestLayer.new("adept")
+@onready var tempests: AdeptTempestLayer = game.medivac_visual.tempests if game != null and game.medivac_visual != null else AdeptTempestLayer.new("tempest")
 @onready var stalkers: WalkerLayer = game.medivac_visual.stalkers if game != null and game.medivac_visual != null else WalkerLayer.new("stalker")
 @onready var vanguards: WalkerLayer = game.medivac_visual.vanguards if game != null and game.medivac_visual != null else WalkerLayer.new("vanguard")
+
+func _unit_position(unit: Dictionary, alpha: float, tick: int) -> Vector2:
+	if unit.kind == "adept":
+		return adepts.display_position(unit, alpha, tick)
+	if unit.kind == "stalker":
+		return stalkers.display_position(unit, alpha, tick)
+	return unit.prev.lerp(unit.pos, alpha)
 
 func viewport_size() -> Vector2:
 	return game._battle_rect().size
@@ -147,6 +157,9 @@ func _draw() -> void:
 	for projectile in sim.projectiles:
 		if not view.grow(1.0).has_point(projectile.pos):continue
 		if game.medivac_visual != null and game.medivac_visual.battlecruisers.owns_projectile(projectile):continue
+		if game.medivac_visual != null and projectile.kind in ["adept", "tempest"]:
+			var layer := adepts if projectile.kind == "adept" else tempests
+			if not layer.show_native_projectile(projectile):continue
 		if projectile.kind == "stalker" and not stalkers.show_native_projectile(projectile, game):continue
 		if game.medivac_visual != null and projectile.kind in ["cyclone", "banshee"]:
 			var fleet = game.medivac_visual.cyclones if projectile.kind == "cyclone" else game.medivac_visual.banshees
@@ -218,15 +231,14 @@ func _draw() -> void:
 		if view.grow(rifle_frame_world*2.0).has_point(corpse.pos):
 			game.rifle_visual.draw_corpse(self,point(corpse.pos),corpse,pixels(rifle_frame_world))
 	for unit in sim.units:
-		var position: Vector2 = stalkers.display_position(unit, alpha, sim.tick) if unit.kind == "stalker" else unit.prev.lerp(unit.pos,alpha)
+		var position: Vector2 = _unit_position(unit, alpha, sim.tick)
 		if not sim.is_visible_to(0, unit):continue
 		var stats: Dictionary = sim.catalog[unit.kind]
 		var body: Array = stats.get("size",[1.0,1.0])
-		if unit.has("shade_position") and not game._hidden_team(int(unit.team)):
+		if unit.kind == "adept" and unit.has("shade_position") and not game._hidden_team(int(unit.team)):
 			var shade: Vector2 = unit.shade_previous.lerp(unit.shade_position,alpha)
 			if view.grow(float(body[0])).has_point(shade):
-				var shade_color: Color = game.MINT if int(unit.team)==0 else game.CORAL
-				UnitArt.draw(self,point(shade),unit.kind,Color(shade_color,0.5),pixels(minf(float(body[0]),float(body[1])))/3.0)
+				adepts.projection.draw_shade(self, self, unit, maxf(float(body[0]), float(body[1])), alpha, adepts.render_time(sim, alpha))
 		if not view.grow(maxf(float(body[0]),float(body[1]))*(3.0 if unit.kind=="rifle" else 1.0)).has_point(position):continue
 		var p := point(position)
 		var dimensions := Vector2(pixels(float(body[0])),pixels(float(body[1])))
@@ -260,6 +272,11 @@ func _draw() -> void:
 			elif game.medivac_visual != null and game.medivac_visual.has_model(int(unit.id)):
 				# Shared 3D layer is composited below, before all tactical overlays.
 				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,20,Color(color,0.8),1)
+			elif unit.kind in ["adept", "tempest"]:
+				var fleet := adepts if unit.kind == "adept" else tempests
+				var diameter := maxf(dimensions.x, dimensions.y)
+				draw_arc(p, diameter * 0.55, 0, TAU, 16, Color(color, 0.8), 1)
+				fleet.draw_fallback(self, p, diameter, unit, game, alpha)
 			elif unit.kind == "ghost" and game.medivac_visual != null:
 				var diameter := maxf(dimensions.x, dimensions.y)
 				draw_arc(p, diameter * 0.55, 0, TAU, 20, Color(color, 0.8), 1)
@@ -299,6 +316,8 @@ func _draw() -> void:
 		game.medivac_visual.marauders.draw_ordnance(self, self, game, game.medivac_visual.marauders.render_time(sim, alpha))
 		game.medivac_visual.tanks.draw_ordnance(self, self, game, game.medivac_visual.clock)
 		game.medivac_visual.assault_vikings.draw_ordnance(self, self, game, game.medivac_visual.assault_vikings.render_time(sim, alpha))
+		adepts.draw_effects(self, self, game, alpha)
+		tempests.draw_effects(self, self, game, alpha)
 		game.medivac_visual.ghosts.draw_effects(self, self, game, alpha)
 		vanguards.draw_effects(self, self, game, vanguards.render_time(sim, alpha))
 		stalkers.draw_effects(self, self, game, stalkers.render_time(sim, alpha))
@@ -326,7 +345,7 @@ func _draw() -> void:
 	# Overlay pass after the transparent aircraft layer; no bars/status information hidden by models.
 	for unit in sim.units:
 		if not sim.is_visible_to(0, unit):continue
-		var position: Vector2 = stalkers.display_position(unit, alpha, sim.tick) if unit.kind == "stalker" else unit.prev.lerp(unit.pos,alpha)
+		var position: Vector2 = _unit_position(unit, alpha, sim.tick)
 		var stats: Dictionary = sim.catalog[unit.kind]
 		var body: Array = stats.get("size",[1.0,1.0])
 		if not view.grow(maxf(float(body[0]),float(body[1]))*(3.0 if unit.kind=="rifle" else 1.0)).has_point(position):continue
