@@ -171,3 +171,7 @@ blender -b --python-exit-code 1 -P tools/art/paint_ghost.py -- sprite
 blender -b --python-exit-code 1 -P tools/art/render_recruit_models.py -- cyclone banshee ghost colossus vanguard stalker
 python tools/art/pack_recruit_thumbnails.py
 ```
+
+## 人族防御塔（地堡）
+
+[地堡 PBR 源模型](terran_bunker/terran_bunker_pbr.glb)对应人族可建造的防御塔 `terran_bunker`。原文件为 `base_basic_pbr.glb`，内嵌三张 PNG 贴图。
