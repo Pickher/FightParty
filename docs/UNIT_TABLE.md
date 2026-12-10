@@ -74,7 +74,7 @@
 | `oracle` | 先知 | 可用 | 500/0/0 | 1 | 100/60 | 轻 3 | 空 | 4 | 侦察 0 / 0.9 / 0（地、空，projectile） | `permanent_cloak`、`damage_retreat`、`revelation`、`support_escort` |
 | `mothership` | 圣母舰 | 可用 | 3000/0/0 | 1 | 500/500 | 重 5 | 空 | 1.875 | 净化光束 9×4 / 0.864286 / 7（地、空，projectile）<br>净化光幕 23×12 / 0.714286 / 11（地、空，projectile） | `multi_target_beam`、`independent_salvo`、`cloaking_field`、`fleet_standoff` |
 | `interceptor` | 拦截机 | 召唤物 | 0/0/0 | 1 | 40/40 | 轻 3 | 空 | 10.5 | 脉冲炮击 8×2 / 2.14 / 2（地、空，projectile） | `strafe_attack` |
-| `protoss_photon_cannon` | 光子炮台 | 结构体 | 600/0/0 | 1 | 1500/1500 | 重 1 | 地 | 0 | 光子炮 20 / 0.124 / 9（地、空，projectile） | `detector` |
+| `protoss_photon_cannon` | 光子炮台 | 结构体 | 600/0/0 | 1 | 1500/1500 | 重 1 | 地 | 0 | 光子炮 40 / 0.124 / 9（地、空，projectile） | `detector` |
 
 ## 腐族 `blight`
 

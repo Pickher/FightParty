@@ -793,7 +793,8 @@
         "attack_modes/0/range": "WeaponData/PhotonCannon/Range=9",
         "attack_modes/0/interval": "WeaponData/PhotonCannon/Period=0.125，减0.001秒出手",
         "attack_modes/0/strike_offsets": "WeaponData/PhotonCannon/DamagePoint=0；发射当步开始弹道",
-        "skills/detector/range_bonus": "FightParty 光子炮台天生侦测，半径等于主炮射程加2格；当前射程9，结果与原版 Detector11 一致。"
+        "skills/detector/range_bonus": "FightParty 光子炮台天生侦测，半径等于主炮射程加2格；当前射程9，结果与原版 Detector11 一致。",
+        "attack_modes/0/damage": "FightParty 试玩平衡：光子炮对空、对地的每发基础伤害由20提高到40。"
       }
     },
     "zerg_tower_cluster": {
@@ -4390,11 +4391,6 @@
     },
     {
       "id": "protoss_photon_cannon",
-      "path": "attack_modes/0/damage",
-      "reason": "伤害效果继承原版，地图未写完整Amount；光子采用原版20，脊针25+5重甲，孢子采用当前原版20+10生物回退，未将Weapon.Level当实际伤害。"
-    },
-    {
-      "id": "protoss_photon_cannon",
       "path": "attack_modes/0/delivery",
       "reason": "弹速未完整还原原版依赖；沿用项目20格/秒弹道，攻击周期采用地图明确值。"
     },
@@ -4411,7 +4407,7 @@
     {
       "id": "zerg_tower_cluster",
       "path": "attack_modes/0/damage",
-      "reason": "伤害效果继承原版，地图未写完整Amount；光子采用原版20，脊针25+5重甲，孢子采用当前原版20+10生物回退，未将Weapon.Level当实际伤害。"
+      "reason": "地图未显式给出脊针的完整伤害值，项目采用原版基础伤害25、对重甲额外5。"
     },
     {
       "id": "zerg_tower_cluster",

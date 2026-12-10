@@ -7122,7 +7122,7 @@
    "primary_mode": "photon_cannon",
    "attack_modes": [
     {
-     "damage": 20,
+     "damage": 40,
      "hit_count": 1,
      "bonus": {},
      "bonus_tags": {},
