@@ -54,10 +54,10 @@ static func draw_flight(canvas: CanvasItem, view, kind: String, origin: Vector2,
 	var axis := before.direction_to(after)
 	if axis.is_zero_approx():
 		axis = Vector2.RIGHT
-	var traveled := head.distance_to(view.point(origin))
 	if kind == "tempest":
-		_storm_ball(canvas, head, axis, maxf(1.25, float(view.pixels(TEMPEST_ORB_RADIUS))), traveled, progress)
+		_storm_ball(canvas, head, axis, maxf(1.25, float(view.pixels(TEMPEST_ORB_RADIUS))), progress)
 	else:
+		var traveled := head.distance_to(view.point(origin))
 		_glaive(canvas, head, axis, clampf(float(view.pixels(0.13)), 1.7, 16.0), traveled, progress)
 
 
@@ -76,20 +76,8 @@ static func _glaive(canvas: CanvasItem, head: Vector2, axis: Vector2, size: floa
 	canvas.draw_circle(head, size * 0.53, CORE, true, -1.0, true)
 
 
-static func _storm_ball(canvas: CanvasItem, head: Vector2, axis: Vector2, radius: float,
-		traveled: float, progress: float) -> void:
-	var tail := minf(traveled, radius * 4.8)
+static func _storm_ball(canvas: CanvasItem, head: Vector2, axis: Vector2, radius: float, progress: float) -> void:
 	_glow(canvas, head, radius * 2.35, Color(PLASMA, 0.83))
-	if tail > 0.5:
-		# The cool afterimage tapers behind the complete sphere that left the dish.
-		var side := axis.orthogonal()
-		for strand: float in [-1.0, 1.0]:
-			var points := PackedVector2Array()
-			for i in 8:
-				var u := float(i) / 7.0
-				var curl := sin(u * TAU * 0.9 - progress * TAU * 1.9) * u * strand
-				points.append(head - axis * tail * (1.0 - u) + side * radius * curl * 0.63)
-			canvas.draw_polyline(points, Color(ICE if strand > 0 else PLASMA, 0.73), maxf(1.0, radius * 0.19), true)
 	# The same painted sphere is visible both in the dish and in flight.
 	# The baked image includes 2.5% padding on each side.
 	var spin := axis.angle() + progress * 0.81

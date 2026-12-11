@@ -34,6 +34,8 @@ var _clock := 0.0
 var _moving := 0.0
 var _direction := 1.0
 var _turn := 0.0
+var _look_lead := 0.0
+var _face_to_forward := Basis.IDENTITY
 var _prepare := 0.0
 var _aim := 0.0
 var _height := 1.0
@@ -62,6 +64,10 @@ func setup(model: PackedScene, bounds: AABB, initial_heading: float) -> bool:
 			return false
 		_joint[joint_name] = node
 		_bind[joint_name] = node.transform
+	var eyes := model_root.find_child("EyeLine", true, false) as Node3D
+	if eyes == null:
+		return false
+	_face_to_forward = eyes.basis.inverse()
 	_crest = model_root.find_child("Crest",true,false) as Node3D
 	_height = bounds.size.y
 	_diameter = _height / 1.43
@@ -128,6 +134,9 @@ func advance(dt: float, desired_heading: float, distance: float, aim_heading: fl
 		elif is_finite(aim_heading):
 			target = aim_heading
 	heading = rotate_toward(heading,target,dt*7.8)
+	# Look into a corner as the hips follow the new travel vector.
+	var lead := clampf(angle_difference(heading, target), -0.52, 0.52)
+	_look_lead = move_toward(_look_lead, lead, dt * 6.0)
 	var turn_distance := angle_difference(old,heading)*0.22
 	var total := absf(distance)+absf(turn_distance)
 	_phase = fposmod(_phase + minf(total/STRIDE,dt*WALK_RATE),1.0)
@@ -160,6 +169,7 @@ func set_sprite_pose(facing: float, action: StringName, phase: float) -> void:
 	heading = facing
 	_aim = facing
 	_turn = 0.0
+	_look_lead = 0.0
 	_direction = 1.0
 	_phase = fposmod(t,1.0)
 	_clock = _phase*2.3
@@ -194,7 +204,14 @@ func _pose() -> void:
 	_leg("R",right,shift)
 	var aim_yaw := -clampf(angle_difference(heading,_aim),-0.82,0.82)*raise
 	_joint.Chest.basis = Basis(Vector3.UP,-wave*0.075+aim_yaw+0.12*raise-0.13*cast) * Basis(Vector3.BACK,0.013*breath-0.045*raise+0.060*recoil+0.025*cast)
-	_joint.Head.basis = Basis(Vector3.UP,0.055*wave-0.085*raise+0.10*cast) * Basis(Vector3.BACK,-0.015*breath)
+	var resting_head := Basis(Vector3.UP, -0.085*raise + 0.10*cast) * Basis(Vector3.BACK, -0.015*breath)
+	# Level the brow in the travel frame, independently of the shoulders. Keep
+	# a small lateral weight shift and a soft nod at each of the two footfalls.
+	var gait := _phase * TAU
+	var gaze := Basis(Vector3.UP, -_look_lead + 0.021*sin(gait))
+	gaze *= Basis(Vector3.BACK, 0.023*sin(2.0*gait - 0.6)) * Basis(Vector3.RIGHT, 0.017*cos(gait))
+	var walking_head: Basis = _joint.Chest.basis.inverse() * gaze * _face_to_forward
+	_joint.Head.basis = resting_head.slerp(walking_head, smoothstep(0.0, 1.0, _moving))
 	_arm("L",-1.0,wave,raise,recoil,cast,thrust)
 	_arm("R",1.0,wave,raise,recoil,cast,thrust)
 	for i in 2:

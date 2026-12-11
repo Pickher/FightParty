@@ -180,6 +180,6 @@ python tools/art/pack_recruit_thumbnails.py
 
 [风暴战舰](tempest/tempest.glb)、[光子炮台（神族防御塔）](protoss_photon_cannon/protoss_photon_cannon.glb)和[使徒](adept/adept.glb)的源模型各内嵌一张贴图。
 
-使徒在战场上使用左前臂的共鸣刃。行走时交替伸展双腿，攻击时抬平持刃的手，将青白光弹从腕部射出。释放灵能传送时，她用右手推出同形的蓝色幻影。幻影沿现有技能路径前行或后撤，本体在传送生效时与它重合。死亡使用先锋的蓝色消散材质，灰烬从脚下往上飘散。[使徒战场模型](adept/adept_rig.glb) · [《星际争霸 II》使徒的施法与死亡动作](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/void.sc2mod/base.sc2data/GameData/ActorData.xml#L4958-L4976)
+使徒在战场上使用左前臂的共鸣刃。待机时侧身站立，起步后头部转向行进方向，双腿交替迈步。攻击时抬平持刃的手，将青白光弹从腕部射出。释放灵能传送时，她用右手推出同形的蓝色幻影。幻影沿现有技能路径前行或后撤，本体在传送生效时与它重合。死亡使用先锋的蓝色消散材质，灰烬从脚下往上飘散。[使徒战场模型](adept/adept_rig.glb) · [《星际争霸 II》使徒的施法与死亡动作](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/void.sc2mod/base.sc2data/GameData/ActorData.xml#L4958-L4976)
 
-风暴战舰的舰体在转弯时侧倾，直线航行时逐渐回正。对空和对地开火都使用前方圆盘里的蓝色能量球。球体离盘后，新的球芯从同一位置生长。被击毁时，盘内尚存的能量随第一阵闪光消散，舰身随后裂开。两种单位均提供从战场模型烘焙的八方向图集，供大量单位同屏时使用。[风暴战舰战场模型](tempest/tempest_rig.glb) · [《星际争霸 II》风暴战舰的能量球与重装动作](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/swarm.sc2mod/base.sc2data/GameData/ActorData.xml#L4353-L4361)
+风暴战舰的舰体在转弯时侧倾，直线航行时逐渐回正。对空和对地开火都使用前方圆盘里的蓝色能量球。蓝球离盘时带着一圈贴近球面的辉光，新的球芯从圆盘中心生长。被击毁时，盘内尚存的能量随第一阵闪光消散，舰身随后裂开。两种单位均提供从战场模型烘焙的八方向图集，供大量单位同屏时使用。[风暴战舰战场模型](tempest/tempest_rig.glb) · [《星际争霸 II》风暴战舰的能量球与重装动作](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/swarm.sc2mod/base.sc2data/GameData/ActorData.xml#L4353-L4361)

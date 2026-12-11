@@ -176,7 +176,8 @@ func _draw() -> void:
 			launch_offset = game.medivac_visual.thors.projectile_offset(projectile, now)
 		var p := point(projectile.pos + launch_offset)
 		draw_circle(p,maxf(1.5,pixels(0.09)),tint)
-		if str(projectile.kind) not in NO_ATTACK_TRACER_KINDS:
+		var visible_storm_ball: bool = projectile.kind == "tempest" and not game._hidden_team(int(projectile.team))
+		if str(projectile.kind) not in NO_ATTACK_TRACER_KINDS and not visible_storm_ball:
 			var tail: Vector2 = (projectile.goal-projectile.origin).normalized()*0.35
 			draw_line(point(projectile.pos + launch_offset - tail),p,Color(tint,0.6),1.5)
 	for effect in game.effects:

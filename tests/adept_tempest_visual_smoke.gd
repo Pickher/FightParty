@@ -54,6 +54,7 @@ func _adept_motion() -> void:
 		_expect(false, "The Adept should acquire her articulated rig")
 		return
 	var actor = host.adepts.entries[source.id].actor
+	_adept_gaze(actor)
 	var left := actor.find_child("SoleL", true, false) as Node3D
 	var right := actor.find_child("SoleR", true, false) as Node3D
 	var wrist := actor.find_child("WristL", true, false) as Node3D
@@ -79,6 +80,47 @@ func _adept_motion() -> void:
 	actor.destroy()
 	for i in 30: actor.advance(.04,0.0,0.0)
 	_expect(actor.is_finished(), "The Adept's blue dissolve should finish after the last ashes")
+
+
+# The helmet itself is sculpted diagonally around its pivot. Measure its gold ridge
+# from the rear notch to the brow tip in HeadShell mesh coordinates (both at brow height).
+func _face_bearing(actor: Node3D, helmet: MeshInstance3D) -> float:
+	var ridge := Vector3(0.1286, 0.0014, 0.0981)
+	var ray := actor.global_basis.inverse() * helmet.global_basis * ridge
+	return Vector2(ray.x, ray.z).angle()
+
+
+func _adept_gaze(actor) -> void:
+	var helmet := actor.find_child("HeadShell", true, false) as MeshInstance3D
+	if helmet == null:
+		_expect(false, "The Adept needs the visible helmet on her neck rig")
+		return
+	for heading: float in [0.0, PI * 0.5, PI, -PI * 0.5]:
+		actor.set_sprite_pose(heading, &"idle", 0.0)
+		var resting := _face_bearing(actor, helmet)
+		_expect(angle_difference(heading, resting) > deg_to_rad(25.0), "The idle pose should retain the sculpted sidelong gaze")
+		actor.advance(1.0 / 60.0, heading, 0.02)
+		_expect(absf(angle_difference(resting, _face_bearing(actor, helmet))) < deg_to_rad(17.0), "The neck should ease out of its idle pose")
+		for i in 40:
+			actor.advance(1.0 / 60.0, heading, 0.02)
+		_expect(absf(angle_difference(heading, _face_bearing(actor, helmet))) < deg_to_rad(12.0), "The moving Adept should face her travel direction")
+		for i in 60:
+			actor.advance(1.0 / 60.0, heading, 0.0)
+		_expect(absf(angle_difference(resting, _face_bearing(actor, helmet))) < deg_to_rad(4.0), "Stopping should return the Adept to her original gaze")
+		for clip: StringName in [&"move", &"shade"]:
+			var largest_error := 0.0
+			for frame in 8:
+				actor.set_sprite_pose(heading, clip, float(frame) / 8.0)
+				largest_error = maxf(largest_error, absf(angle_difference(heading, _face_bearing(actor, helmet))))
+			_expect(largest_error < deg_to_rad(12.0), "Both the walking and shade atlas should face their actual heading")
+	for side: float in [-1.0, 1.0]:
+		actor.set_sprite_pose(0.0, &"move", 0.0)
+		var initial := _face_bearing(actor, helmet)
+		for i in 3:
+			actor.advance(1.0 / 60.0, side * PI * 0.5, 0.02)
+		var lead := angle_difference(actor.heading, _face_bearing(actor, helmet)) - initial
+		_expect(lead * side > deg_to_rad(5.0), "The moving Adept should look into turns on either side")
+	actor.set_sprite_pose(0.0, &"idle", 0.0)
 
 
 func _transfer() -> void:

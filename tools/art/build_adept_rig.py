@@ -124,12 +124,17 @@ def parts_and_pivots(soup):
         attach("Sole"+side,"Ankle"+side,sole)
         attach("Skirt"+side,"Pelvis",[-.032,belt_y,.027+sign*.124],tails[side])
 
-    # The head turns above its collar. The arch and the two sleeves are already free.
-    head, body = split(middle, [.016,.257,.022], [-.15,1,-.06])
+    # At the neck opening the upturned shoulder trim is a separate island.
+    # Keep it on the breastplate when the wearer turns her helmet.
+    neck = np.array([.022,.282,.019])
+    upper, body = split(middle, neck, [-.025,1,-.025])
+    crown, *collar = sorted(branches(upper), key=lambda g: g[0][:,:,1].max(), reverse=True)
+    body = join(body, *collar)
+    head = join(crown, joint_liner(neck, np.array([.042,.032,.040])))
     chest, pelvis = split(body, [0,.008,0], [-.09,1,0])
     attach("Pelvis","Adept",[.023,-.065,.030],pelvis)
     attach("Chest","Pelvis",[.022,.013,.029],chest)
-    attach("Head","Chest",[.022,.252,.026],head)
+    attach("Head","Chest",neck,head)
     attach("MuzzleBase","WristL",[.043,.027,-.210])
     attach("Muzzle","WristL",[.096,-.215,-.269])
     return parts, joints
@@ -148,6 +153,16 @@ def build():
         rig.node(name, parent, matrix(at - ORIGIN))
     for name in joints:
         register(name)
+
+    # In the scanned resting pose the helmet looks 42° across the breastplate.
+    # X follows the sagittal plane through the forehead jewel. Z follows the
+    # transverse brow, which slopes down 4° towards the wearer's right.
+    yaw, roll = np.radians([42., 4.])
+    forward = np.array([np.cos(yaw), 0., np.sin(yaw)])
+    side = np.array([-np.sin(yaw)*np.cos(roll), -np.sin(roll), np.cos(yaw)*np.cos(roll)])
+    gaze = matrix(np.array([.070,.339,.072]) - ORIGIN)
+    gaze[:3,:3] = np.column_stack((forward, np.cross(side, forward), side))
+    rig.node("EyeLine", "Head", gaze)
     for name, (faces, tags) in parts.items():
         tex = np.broadcast_to(seal_uv, (len(faces), 3, 2)).copy()
         outer = tags >= 0
