@@ -18,6 +18,44 @@ static func valid_position(value) -> bool:
 		if not (coordinate is int or coordinate is float) or not is_finite(float(coordinate)):return false
 	return true
 
+## 旧格阵按占用列的跨度居中，增加最外列时已有各组也会移动。
+static func occupied_columns(formation: Array, columns: int) -> Vector2i:
+	var span := Vector2i(columns - 1, 0)
+	for slot in formation:
+		var column := int(slot.cell) % columns
+		span.x = mini(span.x, column)
+		span.y = maxi(span.y, column)
+	return span
+
+## 使用我方视角的世界坐标。实际出兵、部署预览和电脑选位共用组内间距与地图边界。
+static func spawn_positions(slot: Dictionary, stats: Dictionary, rules: Dictionary, span: Vector2i) -> PackedVector2Array:
+	var layout: Dictionary = rules.layout
+	var columns := int(rules.columns)
+	var rows := int(rules.rows)
+	var column_spacing := minf(float(layout.spawn_column_spacing), float(layout.spawn_width) / maxi(1, span.y - span.x))
+	var row_spacing := float(layout.spawn_height) / maxi(1, rows - 1)
+	var x := float(layout.spawn_x) + (int(slot.cell) % columns - (span.x + span.y) * 0.5) * column_spacing
+	var y := float(layout.spawn_y) + (int(slot.cell) / columns - (rows - 1) * 0.5) * row_spacing
+	var count := maxi(1, int(stats.get("spawn_count", 1)))
+	var pack_columns := ceili(sqrt(float(count)))
+	var pack_rows := ceili(float(count) / pack_columns)
+	var body: Array = stats.get("size", [1.0, 1.0])
+	var diameter := float(stats.collision_radius) * 2.0
+	var spacing := Vector2(maxf(float(body[0]), diameter), maxf(float(body[1]), diameter))
+	var stored = slot.get("member_positions", [])
+	var bounds: Dictionary = layout.bounds
+	var positions := PackedVector2Array()
+	for member in range(count):
+		var offset := Vector2((member % pack_columns - (pack_columns - 1) * 0.5) * (spacing.x + GAP),
+				(member / pack_columns - (pack_rows - 1) * 0.5) * (spacing.y + GAP))
+		var point := Vector2(x, y) + offset
+		if stored is Array and stored.size() == count and valid_position(stored[member]):
+			point = Vector2(float(layout.spawn_x), float(layout.spawn_y)) + Vector2(float(stored[member][0]), float(stored[member][1]))
+		point.x = clampf(point.x, float(bounds.left) + spacing.x * 0.5, float(bounds.right) - spacing.x * 0.5)
+		point.y = clampf(point.y, float(bounds.top) + spacing.y * 0.5, float(bounds.bottom) - spacing.y * 0.5)
+		positions.append(point)
+	return positions
+
 static func _inside(point: Vector2, radius: float, bounds: Rect2) -> bool:
 	return point.x-radius>=bounds.position.x-EPSILON and point.y-radius>=bounds.position.y-EPSILON and point.x+radius<=bounds.end.x+EPSILON and point.y+radius<=bounds.end.y+EPSILON
 

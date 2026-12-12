@@ -507,35 +507,15 @@ func _formation_members(formation: Array) -> Array:
 	var result: Array = []
 	var layout: Dictionary = rules.layout
 	var origin := Vector2(float(layout.spawn_x),float(layout.spawn_y))
-	var first_col := int(rules.columns)-1
-	var last_col := 0
-	for slot in formation:
-		var column := int(slot.cell)%int(rules.columns)
-		first_col=mini(first_col,column)
-		last_col=maxi(last_col,column)
-	var center_col := float(first_col+last_col)*0.5
-	var column_spacing := minf(float(layout.spawn_column_spacing),float(layout.spawn_width)/maxi(1,last_col-first_col))
-	var row_spacing := float(layout.spawn_height)/maxi(1,int(rules.rows)-1)
+	var span := FormationLayout.occupied_columns(formation, int(rules.columns))
 	for slot in formation:
 		var stats: Dictionary = catalog[slot.kind]
-		var count := maxi(1,int(stats.get("spawn_count",1)))
-		var pack_columns := ceili(sqrt(float(count)))
-		var pack_rows := ceili(float(count)/pack_columns)
 		var body: Array = stats.get("size",[1.0,1.0])
-		var diameter := float(stats.collision_radius)*2.0
-		var spacing := Vector2(maxf(float(body[0]),diameter),maxf(float(body[1]),diameter))
-		var center := origin+Vector2((float(int(slot.cell)%int(rules.columns))-center_col)*column_spacing,(float(int(slot.cell)/int(rules.columns))-float(int(rules.rows)-1)*0.5)*row_spacing)
-		var stored = slot.get("member_positions",[])
-		for member in range(count):
-			var offset := Vector2((member%pack_columns-(pack_columns-1)*0.5)*(spacing.x+0.1),(member/pack_columns-(pack_rows-1)*0.5)*(spacing.y+0.1))
-			var point := center+offset
-			if stored is Array and stored.size()==count and FormationLayout.valid_position(stored[member]):
-				point=origin+Vector2(float(stored[member][0]),float(stored[member][1]))
-			var field: Dictionary = layout.bounds
-			point.x=clampf(point.x,float(field.left)+spacing.x*0.5,float(field.right)-spacing.x*0.5)
-			point.y=clampf(point.y,float(field.top)+spacing.y*0.5,float(field.bottom)-spacing.y*0.5)
-			result.append({"cell":int(slot.cell),"member":member,"kind":str(slot.kind),"position":point-origin,
-				"radius":maxf(spacing.x,spacing.y)*0.5,"layer":str(stats.get("layer","ground")),
+		var radius := maxf(float(stats.collision_radius), maxf(float(body[0]), float(body[1])) * 0.5)
+		var positions := FormationLayout.spawn_positions(slot, stats, rules, span)
+		for member in range(positions.size()):
+			result.append({"cell":int(slot.cell),"member":member,"kind":str(slot.kind),"position":positions[member]-origin,
+				"radius":radius,"layer":str(stats.get("layer","ground")),
 				"massive":definitions[slot.kind].has_tag("massive")})
 	return result
 
@@ -766,40 +746,9 @@ func _spawn_wave() -> void:
 			last_formations[team].append(deployed_slot)
 	journal.waves.append({"tick":tick,"wave":wave,"minerals":minerals.duplicate(),"formations":last_formations.duplicate(true),"economy":economy.ledger()})
 	for team in range(2):
-		var layout: Dictionary = rules.layout
-		# 出兵点是队形中心。按已占用列保留前后顺序，稀疏阵容无需挤在相邻小格里。
-		var first_col: int = int(rules.columns) - 1
-		var last_col := 0
+		var span := FormationLayout.occupied_columns(last_formations[team], int(rules.columns))
 		for slot in last_formations[team]:
-			var column: int = int(slot.cell) % int(rules.columns)
-			first_col = mini(first_col,column)
-			last_col = maxi(last_col,column)
-		var center_col: float = float(first_col+last_col)*0.5
-		var column_spacing: float = minf(float(layout.spawn_column_spacing),float(layout.spawn_width)/maxi(1,last_col-first_col))
-		var row_spacing: float = float(layout.spawn_height)/maxi(1,int(rules.rows)-1)
-		for slot in last_formations[team]:
-			# 18×8 仍是兵营组槽位；世界出生区不再由旧版格距向前铺开几十格。
-			var col: int = int(slot.cell) % int(rules.columns)
-			var row: int = int(slot.cell) / int(rules.columns)
-			var x: float = float(layout.spawn_x) + (float(col)-center_col)*column_spacing
-			var y: float = float(layout.spawn_y) + (float(row)-float(int(rules.rows)-1)*0.5)*row_spacing
-			var stats: Dictionary = catalog[slot.kind]
-			var count := maxi(1,int(stats.get("spawn_count",1)))
-			var pack_columns := ceili(sqrt(float(count)))
-			var pack_rows := ceili(float(count)/pack_columns)
-			var body: Array = stats.get("size",[1.0,1.0])
-			var diameter: float = float(stats.collision_radius)*2.0
-			var spacing := Vector2(maxf(float(body[0]),diameter),maxf(float(body[1]),diameter))
-			for member in range(count):
-				var offset := Vector2((member%pack_columns-(pack_columns-1)*0.5)*(spacing.x+0.1),(member/pack_columns-(pack_rows-1)*0.5)*(spacing.y+0.1))
-				var point := Vector2(x,y)+offset
-				var positions = slot.get("member_positions",[])
-				if positions is Array and positions.size()==count and FormationLayout.valid_position(positions[member]):
-					point=Vector2(float(layout.spawn_x),float(layout.spawn_y))+Vector2(float(positions[member][0]),float(positions[member][1]))
-				# 出生时按体积留边；大型单位和小组边缘不被裁在地图外。
-				var bounds: Dictionary = layout.bounds
-				point.x=clampf(point.x,float(bounds.left)+spacing.x*0.5,float(bounds.right)-spacing.x*0.5)
-				point.y=clampf(point.y,float(bounds.top)+spacing.y*0.5,float(bounds.bottom)-spacing.y*0.5)
+			for point in FormationLayout.spawn_positions(slot, catalog[slot.kind], rules, span):
 				spawn_unit(team,slot.kind,mirror_point(team,point))
 	events.append({"type":"wave","wave":wave})
 

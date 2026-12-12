@@ -26,6 +26,23 @@ func rates(team: int, wave: int) -> Dictionary:
 	var diverted := int(round(base_income(wave) * float(config.gasworks_fraction) * int(gasworks[team])))
 	return {"minerals":base_income(wave)-diverted+(int(config.center_bonus) if center_owner==team else 0), "gas":diverted}
 
+## 按波次统计最后一次出兵前还能收到的基础收入。同一 tick 先出兵后发薪，不能预算最后一笔。
+## 矿、气分别为全收矿和开两座气厂时的上限，不假定将来一定占领中央井。
+func recruitment_income(wave: int, next_wave_tick: int, wave_ticks: int, tick_rate: int, wave_limit: int) -> Dictionary:
+	var interval := maxi(1, int(float(config.income_seconds) * tick_rate))
+	var payday := last_income_tick + interval
+	var minerals := 0
+	var possible_gas := 0
+	for stage in range(wave, mini(wave_limit, int(config.income_stop_wave))):
+		var payments := maxi(0, ceili(float(next_wave_tick - payday) / interval))
+		var income := base_income(stage)
+		minerals += payments * income
+		var plants := mini(2, gasworks_limit(stage))
+		possible_gas += payments * roundi(income * float(config.gasworks_fraction) * plants)
+		payday += payments * interval
+		next_wave_tick += wave_ticks
+	return {"minerals": minerals, "gas": possible_gas}
+
 func set_gasworks(sim, team: int, count: int) -> String:
 	if team < 0 or team > 1: return "无效阵营"
 	if sim.finished or stopped(sim): return "经济已停止"

@@ -1,7 +1,8 @@
-# 中文导读：电脑如何决定购买哪些永久单位。它只做选择，不负责移动、攻击或扣血。
-# 电脑只从本方种族的已实装兵种里选；反制不查表，而是按兵种数据现算“每矿每秒伤害”。
-# 初学者可以先改 races.json 里各种族的 ai 参数，观察电脑的选择变化。
+# 只读取公开敌情和己方兵营、钱包与塔状态。选择和付款分开，实际交易由 BattleSim 校验。
 extends RefCounted
+const CombatProfile = preload("res://scripts/ai/combat_profile.gd")
+const PurchasePlan = preload("res://scripts/ai/purchase_plan.gd")
+const DetectorPlacement = preload("res://scripts/ai/detector_placement.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Sim = preload("res://scripts/battle_sim.gd")
 const AttackTypes = preload("res://scripts/attacks/attack_registry.gd")
@@ -16,6 +17,10 @@ var config: Dictionary = {}
 var calculator = Sim.new(0, {"structures": false})
 # 射程低于此值的单位视为前排，优先放在最靠前的空格；其余放在后方空格。
 const FRONT_RANGE := 2.2
+var intel := CombatProfile.new(catalog, calculator.definitions)
+var _pending_kind := ""
+var _pending_enemies := {}
+var _matchups := {}
 
 ## 给随机生成器设置种子。相同种子与调用顺序会产生相同选择，方便复现问题。
 func _init(seed_value: int = 42, race_id: String = "terran") -> void:
@@ -24,82 +29,224 @@ func _init(seed_value: int = 42, race_id: String = "terran") -> void:
 	pool = Catalog.race_units(catalog, race)
 	config = Catalog.races()[race].get("ai", {})
 
-## 对某个敌方兵种最划算的本族兵种：能打到它的武器里，(单发预估伤害 / 间隔) / 价格最高者。
-## 预估伤害含穿甲加成与护甲点数（见 BattleSim.expected_damage）；同分取 pool 中靠前的。
+## 只比较真实伤害效率。侦测等让部队获得目标的能力单独规划。
 func counter_for(enemy_kind: String) -> String:
-	var victim := {"kind": enemy_kind, "shield": float(catalog[enemy_kind].get("shield", 0))}
-	var layer: String = str(catalog[enemy_kind].get("layer", "ground"))
 	var best := ""
 	var best_score := 0.0
 	for kind in pool:
-		var stats: Dictionary = catalog[kind]
-		var weapons: Array = stats.get("attack_modes",stats.get("skills", {}).get("weapon_switch", {}).get("weapons", [stats]))
-		var score := 0.0
-		for weapon in weapons:
-			if not weapon.get("target_layers", stats.get("target_layers", ["ground"])).has(layer) or float(weapon.get("damage", 0)) <= 0.0:
-				continue
-			score = maxf(score,AttackTypes.for_weapon(weapon).expected_dps(calculator,weapon,victim))
-		score *= float(stats.get("spawn_count",1)) / float(stats.cost)
+		var score := _efficiency(kind, enemy_kind)
 		if score > best_score + 0.000001:
 			best = kind
 			best_score = score
 	return best
 
-## 公平约束：只接收敌方上一波的公开阵容、自己的兵营和矿物，不接收模拟器对象。
-## 返回准备购买的 [{kind, cell}]，只使用空格，总价不超过 minerals；仍由 BattleSim.buy() 校验。
-func buy_list(last_enemy: Array, roster: Array, minerals: int, gas: int = 0, cores: int = 0) -> Array:
-	if pool.is_empty():
-		return []
-	var front: String = str(config.get("front", ""))
-	var support: String = str(config.get("support", ""))
-	# 辅助兵种（当前为医疗运输机）只按下面的规则买一个，不进随机池，避免兵营里堆满不会攻击的单位。
-	var choices: Array = pool.filter(func(kind): return kind != support)
-	for slot in last_enemy:
-		if catalog.has(slot.kind):
-			var answer := counter_for(slot.kind)
-			if answer != "" and answer != support:
-				choices.append(answer)
-	var taken: Dictionary = {}
-	var counts: Dictionary = {}
-	var fronts := 0
-	var has_support := false
-	for slot in roster:
-		taken[int(slot.cell)] = true
-		counts[slot.kind] = int(counts.get(slot.kind,0)) + 1
-		fronts += 1 if slot.kind == front else 0
-		has_support = has_support or slot.kind == support
-	var result: Array = []
-	var left := minerals
-	var gas_left := gas
-	var cores_left := cores
-	while true:
-		# 兵营里先保证 front_min 个前排；配置了辅助兵种时，兵营总价加可用矿物达到 support_value 就带一个。
-		var kind: String = str(choices[rng.randi_range(0, choices.size()-1)])
-		if front != "" and fronts < int(config.get("front_min", 0)):
-			kind = front
-		elif support != "" and not has_support and _roster_value(roster) + minerals >= int(config.get("support_value", 0)) and _affordable(support, left, gas_left, cores_left, counts):
-			# 辅助兵种可能需要瓦斯等资源；买不起时照常随机选兵，否则每次都会退回最便宜的兵种。
-			kind = support
-		if not _affordable(kind, left, gas_left, cores_left, counts):
-			var affordable: Array = pool.filter(func(candidate):return _affordable(candidate, left, gas_left, cores_left, counts))
-			if affordable.is_empty():break
-			kind=str(affordable[0])
-			for candidate in affordable:
-				if int(catalog[candidate].cost)<int(catalog[kind].cost):kind=str(candidate)
+func _efficiency(kind: String, enemy_kind: String) -> float:
+	if not _matchups.has(enemy_kind):
+		_matchups[enemy_kind] = {}
+	var scores: Dictionary = _matchups[enemy_kind]
+	if scores.has(kind):
+		return scores[kind]
+	var enemy: Dictionary = catalog[enemy_kind]
+	var victim := {"kind": enemy_kind, "shield": float(enemy.shield)}
+	var stats: Dictionary = catalog[kind]
+	var best := 0.0
+	for weapon in stats.get("attack_modes", stats.get("skills", {}).get("weapon_switch", {}).get("weapons", [stats])):
+		if float(weapon.damage) > 0 and weapon.get("target_layers", stats.target_layers).has(enemy.layer):
+			best = maxf(best, AttackTypes.for_weapon(weapon).expected_dps(calculator, weapon, victim))
+	scores[kind] = best * float(stats.get("spawn_count", 1)) / maxf(1.0, float(stats.cost))
+	return scores[kind]
+
+## 先找能补齐缺失层的常规火力。自爆兵、限时开火的辅助和纯侦测不充当唯一主力。
+func _minimum_firepower(layers: Dictionary, plan: PurchasePlan) -> String:
+	var missing := layers.keys().filter(func(layer): return not plan.layers.has(layer))
+	if missing.is_empty():
+		return ""
+	var best := ""
+	var coverage := 0
+	var price := INF
+	for kind in pool:
 		var stats: Dictionary = catalog[kind]
-		var front_line: bool = float(stats.range) < FRONT_RANGE and kind != support and not stats.get("skills",{}).has("support_escort")
-		var cell := _free_cell(taken, front_line)
-		if cell < 0:
+		if not intel.profiles[kind].sustained:
+			continue
+		var hits := 0
+		for layer in missing:
+			if intel.profiles[kind].layers.has(layer):
+				hits += 1
+		var cost := float(stats.cost) + float(stats.get("gas_cost", 0))
+		if hits == 0 or hits < coverage or (hits == coverage and cost >= price) or not plan.reachable(kind):
+			continue
+		best = kind
+		coverage = hits
+		price = cost
+	return best
+
+## 只按永久编组计算。首组铁鸦已经有两架，单个护航群无需再为生存冗余买一组。
+func _detector_goal(threat: Dictionary, plan: PurchasePlan) -> String:
+	if threat.required_layers.is_empty() or plan.detector_groups >= 2 or plan.detector_units >= 2:
+		return ""
+	if not threat.required_layers.keys().any(func(layer): return plan.layers.has(layer)):
+		return ""
+	if plan.detector_groups > 0:
+		if not threat.anti_air or (not threat.field_risk and threat.cloak_value * 4 < threat.combat_value):
+			return ""
+	for kind in pool:
+		var profile: Dictionary = intel.profiles[kind]
+		if not profile.detector or not plan.reachable(kind):
+			continue
+		if plan.detector_groups > 0:
+			if profile.cloak and not threat.reveal:
+				continue
+			if plan.combat_value < 4 * (plan.detector_value + int(catalog[kind].cost)):
+				continue
+		return kind
+	return ""
+
+func _required_goal(threat: Dictionary, plan: PurchasePlan) -> String:
+	var kind := _minimum_firepower(threat.required_layers, plan)
+	if kind != "":
+		return kind
+	if plan.detector_groups == 0:
+		kind = _detector_goal(threat, plan)
+		if kind != "":
+			return kind
+	kind = _minimum_firepower(threat.layers, plan)
+	if kind != "":
+		return kind
+	# 默认首波前只有 320 矿，空兵营先准备一组可及时出场的主力。
+	if plan.combat_value == 0:
+		var opener := str(config.get("opener", ""))
+		if pool.has(opener) and plan.reachable(opener):
+			return opener
+	var front := str(config.get("front", ""))
+	if (threat.layers.is_empty() or threat.layers.has("ground")) and pool.has(front):
+		if int(plan.counts.get(front, 0)) < int(config.get("front_min", 0)) and plan.reachable(front):
+			return front
+	return _detector_goal(threat, plan)
+
+## 以敌方各作战编组的矿值加权。阵容密集时提高范围武器收益，重复采购同种兵的权重递减。
+func _reinforcement_score(kind: String, threat: Dictionary, plan: PurchasePlan) -> float:
+	var stats: Dictionary = catalog[kind]
+	var attacker: Dictionary = intel.profiles[kind]
+	var score := 0.0
+	var has_target := false
+	for enemy in threat.counts:
+		var profile: Dictionary = intel.profiles[enemy]
+		if not profile.combat or not attacker.layers.has(profile.layer):
+			continue
+		has_target = true
+		var value := int(threat.counts[enemy]) * int(profile.cost)
+		var reach := float(attacker.ranges.get(profile.layer, 0))
+		var advantage := 1.0 + minf(reach, 12.0) / 24.0
+		if attacker.area_layers.has(profile.layer) and threat.population[profile.layer] >= 6:
+			advantage *= 2.0
+		score += _efficiency(kind, enemy) * value * advantage
+	if threat.combat_value > 0 and not has_target:
+		return 0.0
+	# 召唤、法术型输出仍可参与混编；一次性自爆伤害不能按持续火力反复计算。
+	var skills: Dictionary = stats.skills
+	if skills.has("suicide") or skills.has("contact_self_destruct"):
+		score *= 0.15
+	var weight := 1.0 + sqrt(score / maxi(1, threat.combat_value)) * 12.0
+	return weight / (1.0 + int(plan.counts.get(kind, 0)))
+
+func _ordinary_goal(threat: Dictionary, plan: PurchasePlan, wait_budget: int) -> String:
+	# 在敌方兵种构成未变时先兑现已有计划，防止刚攒够钱就被同价辅助截走。
+	if _pending_kind != "" and pool.has(_pending_kind) and plan.reachable(_pending_kind):
+		if _pending_enemies.size() == threat.counts.size() and _pending_enemies.has_all(threat.counts.keys()):
+			return _pending_kind
+	var support := str(config.get("support", ""))
+	if pool.has(support) and not plan.counts.has(support) and plan.reachable(support):
+		var price := int(catalog[support].cost)
+		if plan.combat_value + plan.minerals >= int(config.get("support_value", 0)):
+			if plan.minerals >= price or plan.combat_value >= 2 * price:
+				return support
+	var candidates := []
+	var weights := PackedFloat32Array()
+	for kind in pool:
+		var profile: Dictionary = intel.profiles[kind]
+		if kind == support or profile.detector or not profile.combat or not plan.reachable(kind):
+			continue
+		if int(catalog[kind].cost) > plan.minerals + wait_budget:
+			continue
+		var weight := _reinforcement_score(kind, threat, plan)
+		if weight > 0.0:
+			candidates.append(kind)
+			weights.append(weight)
+	if candidates.is_empty():
+		return ""
+	return candidates[rng.rand_weighted(weights)]
+
+## 预留只表示停止本轮支出。下次收入仍从真实钱包和实际购买成功的组数开始。
+func _order(kind: String, plan: PurchasePlan) -> bool:
+	if not _affordable(kind, plan.minerals, plan.gas, plan.cores, plan.counts):
+		plan.saving_for = kind
+		plan.reason = "saving"
+		return false
+	var stats: Dictionary = catalog[kind]
+	var cell: int
+	if intel.profiles[kind].detector:
+		cell = DetectorPlacement.choose(plan.roster, kind, catalog, rules, intel.profiles)
+	else:
+		var front: bool = float(stats.range) < FRONT_RANGE and kind != config.get("support") and not stats.skills.has("support_escort")
+		cell = _free_cell(plan.taken, front)
+	if cell < 0:
+		plan.reason = "no_capacity"
+		return false
+	plan.append_purchase(kind, cell)
+	return true
+
+func _plan_tower(ctx: Dictionary, seen: Array, plan: PurchasePlan) -> void:
+	if not ctx.has("own_tower"):
+		return
+	var tower: Dictionary = ctx.own_tower
+	plan.tower = tower_plan(seen, plan.roster, plan.minerals, tower.level, tower.cooldown, tower.upgrade_cost)
+	if plan.tower == "":
+		return
+	var price := int(tower.upgrade_cost) if tower.level > 0 else int(catalog[Catalog.tower_kind(race)].cost)
+	if plan.tower == "save":
+		if price > plan.minerals + plan.future_minerals or ctx.waves_remaining <= 0:
+			plan.tower = ""
+		return
+	plan.tower_at = plan.purchases.size()
+	plan.minerals -= price
+
+## 输入仅包含上一波公开阵容、己方信息与公开时钟。每次成功规划都占用一个新格，满格停止。
+func plan_turn(ctx: Dictionary) -> Dictionary:
+	var seen: Array = ctx.last_enemy if ctx.enemy_public else []
+	var plan := PurchasePlan.new(ctx, catalog, intel.profiles)
+	var threat := intel.analyze(seen)
+	var capacity := int(rules.columns * rules.rows)
+	if ctx.waves_remaining > 0:
+		while plan.taken.size() < capacity:
+			var kind := _required_goal(threat, plan)
+			if kind == "":
+				break
+			_pending_kind = ""
+			if not _order(kind, plan):
+				return plan.result()
+	_plan_tower(ctx, seen, plan)
+	if ctx.waves_remaining <= 0 or plan.taken.size() >= capacity:
+		_pending_kind = ""
+		if plan.taken.size() >= capacity:
+			plan.reason = "no_capacity"
+		return plan.result()
+	if plan.tower == "save":
+		return plan.result()
+	while plan.taken.size() < capacity:
+		var kind := _ordinary_goal(threat, plan, int(ctx.get("wait_budget", 3000)))
+		_pending_kind = ""
+		if kind == "":
 			break
-		taken[cell] = true
-		counts[kind] = int(counts.get(kind,0)) + 1
-		fronts += 1 if kind == front else 0
-		has_support = has_support or kind == support
-		result.append({"kind":kind,"cell":cell})
-		left -= int(catalog[kind].cost)
-		gas_left-=int(catalog[kind].get("gas_cost",0))
-		cores_left-=int(catalog[kind].get("core_cost",0))
-	return result
+		if not _order(kind, plan):
+			_pending_kind = plan.saving_for
+			_pending_enemies = threat.counts
+			break
+	return plan.result()
+
+## 旧接口没有塔状态或剩余时钟，仍只返回当前钱包可以支付的订单。
+func buy_list(last_enemy: Array, roster: Array, minerals: int, gas: int = 0, cores: int = 0) -> Array:
+	return plan_turn({"enemy_public": true, "last_enemy": last_enemy, "own_roster": roster,
+			"wallet": {"minerals": minerals, "gas": gas, "cores": cores}, "waves_remaining": 1}).purchases
 
 ## 落后时每次决策至多建造或升级一次；资源不足时继续攒矿。
 func tower_plan(last_enemy: Array, roster: Array, minerals: int, tower_level: int, cooldown_left: float = 0.0, next_upgrade_cost: int = 0) -> String:

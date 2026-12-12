@@ -192,7 +192,6 @@ func _new_match() -> void:
 	tower_notice=""
 	camera_center=sim.layout_pos(0,"spawn")
 	ai = AI.new(42, sim.races[1])
-	_ai_configure_gas() # 保留首笔收入分流；不购买或生成任何兵力。
 	var config := ConfigFile.new()
 	saved_formation_preset=[]
 	if config.load("user://settings.cfg")==OK:
@@ -519,6 +518,7 @@ func advance_tick() -> void:
 			else:
 				_note("%s%s被摧毁" % [side,names.get(event.kind,"建筑")])
 		elif event.type == "revealed":
+			shop_due = true
 			_note("首次交战 · 敌方种族：%s" % _race_name(str(sim.races[1])))
 		elif event.type == "tower_built" and event.team == 1:
 			_note("敌方建造了防御塔")
@@ -538,33 +538,50 @@ func advance_tick() -> void:
 		_save_journal()
 	rifle_visual.observe(sim.units)
 
-## 电脑在出兵和每次收入后用当前矿物增量购买；首次交战后才看到玩家刚出场的阵容，之前当作一无所知。
-## 落后时优先建造或升级防御塔，矿物不足则等下一次收入。
+## 从本方钱包和公开波次重新规划。订单失败时排除失败项，用已经成交后的真实余额重算一次。
 func _ai_shop() -> void:
-	var seen: Array = sim.visible_enemy_formation(1)
-	var plan: String = ai.tower_plan(seen, sim.formations[1], int(sim.minerals[1]), sim.tower_level(1), sim.tower_cooldown_left(1), sim.tower_upgrade_cost(1))
-	if plan == "build":
-		sim.build_tower(1,sim.suggested_tower_position(1))
-	elif plan == "upgrade":
-		sim.upgrade_tower(1)
-	elif plan == "save":
-		return
-	_ai_configure_gas()
-	for slot in ai.buy_list(seen, sim.formations[1], int(sim.minerals[1]),int(sim.economy.gas[1]),int(sim.economy.cores[1])):
-		sim.buy(1, slot.kind, slot.cell)
+	var income: Dictionary = sim.economy.recruitment_income(sim.wave, sim.next_wave_tick,
+			sim.wave_ticks(), sim.rules.tick_rate, sim.rules.wave_limit)
+	var ctx := {
+		"enemy_public": sim.revealed, "last_enemy": sim.visible_enemy_formation(1),
+		"own_roster": sim.formations[1], "waves_remaining": int(sim.rules.wave_limit) - sim.wave,
+		"own_tower": {"level": sim.tower_level(1), "cooldown": sim.tower_cooldown_left(1),
+				"upgrade_cost": sim.tower_upgrade_cost(1)},
+		"future_minerals": income.minerals, "future_gas": income.gas,
+		"wait_budget": 30 * sim.economy.base_income(sim.wave), "blocked": []
+	}
+	for attempt in range(2):
+		ctx.wallet = sim.wallet(1)
+		var plan: Dictionary = ai.plan_turn(ctx)
+		if _execute_ai_plan(plan, ctx):
+			_ai_configure_gas(plan.saving_for)
+			return
 
-## 瓦斯兵种按同一分流规则攒气，不发额外资源；补齐后恢复矿物收入。
-func _ai_configure_gas() -> void:
-	var needs_gas := false
-	for kind in ai.pool:
-		if int(sim.catalog[kind].get("gas_cost",0))<=0:continue
-		var owned := false
-		for entry in sim.formations[1]:
-			if entry.kind==kind:owned=true;break
-		if not owned:needs_gas=true;break
-	var gasworks := 2 if needs_gas else 0
-	if int(sim.economy.gasworks[1])!=gasworks:
-		sim.economy.set_gasworks(sim,1,gasworks)
+func _execute_ai_plan(plan: Dictionary, ctx: Dictionary) -> bool:
+	for index in range(plan.purchases.size() + 1):
+		if index == plan.tower_at:
+			ctx.erase("own_tower") # 每次决策至多一次建造或升级，包括重算订单时。
+			var error: String
+			if plan.tower == "build":
+				error = sim.build_tower(1, sim.suggested_tower_position(1))
+			else:
+				error = sim.upgrade_tower(1)
+			if not error.is_empty():
+				return false
+		if index < plan.purchases.size():
+			var slot: Dictionary = plan.purchases[index]
+			if not sim.buy(1, slot.kind, slot.cell).is_empty():
+				ctx.blocked.append(slot.kind)
+				return false
+	return true
+
+func _ai_configure_gas(goal: String) -> void:
+	if sim.economy.stopped(sim):
+		return
+	var gas_cost := int(sim.catalog.get(goal, {}).get("gas_cost", 0))
+	var gasworks := mini(2, sim.economy.gasworks_limit(sim.wave)) if gas_cost > sim.economy.gas[1] else 0
+	if int(sim.economy.gasworks[1]) != gasworks:
+		sim.economy.set_gasworks(sim, 1, gasworks)
 
 ## 将最新提示放在消息列表最前面，最多保留五条；界面显示最新一条。
 func _note(message: String) -> void:

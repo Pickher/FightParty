@@ -178,7 +178,7 @@ GDScript 中 var 定义变量，const 定义常量，func 定义函数，if 判�
 1. data/units.json：兵种价格、血量、伤害、射程，最适合第一次修改。
 2. data/rules.json：出兵间隔、开局矿物、周期收入与经济、地图布局、基地血量与波数上限。
 3. data/races.json：四个种族、供测试用的历史示例阵容与电脑配兵参数。scripts/catalog.gd 负责读取这些配置。
-4. scripts/commander_ai.gd：电脑怎样根据上一波按护甲公式现算反制兵种。
+4. scripts/commander_ai.gd 和 scripts/ai/ 根据上一波公开阵容规划火力、随队侦测、储蓄与建塔。[电脑配兵规则](docs/DESIGN.md#电脑)
 5. scripts/battle_sim.gd：配兵校验、生成单位、自动寻敌、移动、扣血和胜负。
 6. scripts/main.gd：入口、界面、按钮操作、每帧调度和存档。
 7. scenes/main.tscn：绑定 main.gd 的主场景，是 F5 启动的画面。
@@ -225,7 +225,7 @@ GDScript 中 var 定义变量，const 定义常量，func 定义函数，if 判�
 
 不要随意改内部 ID：data/races.json 的默认阵容和电脑配兵参数、绘制和测试都可能引用它。新增兵种也要同时考虑这些位置。
 
-data/races.json 是种族表：每个种族的中文名、主题色、一句风格描述（只是介绍，不带任何种族克制机制）、测试用历史示例阵容 starter，以及电脑参数 ai（front 为保证数量的前排兵种、front_min 为数量；support 为辅助兵种，兵营总价加矿物达到 support_value 时买一个）。
+data/races.json 保存各族名称、主题色、风格描述、测试用示例阵容 starter 和电脑参数 ai。opener 可指定空兵营的首购编组，front 和 front_min 指定基础前排及组数，support 和 support_value 指定辅助兵种及考虑购买的矿值门槛。
 
 ## 八、rules.json：对局规则字段解释
 

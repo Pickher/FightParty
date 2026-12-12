@@ -54,7 +54,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_oracle_beam","_raven_support","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_tower_levels","_tower_scan","_setup_options","_armor_and_shields","_roster_data","_races","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
+const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_oracle_beam","_raven_support","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_tower_levels","_tower_scan","_setup_options","_armor_and_shields","_roster_data","_races","_ai_planning","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -1984,6 +1984,116 @@ func _mirror_run(sim, total: int) -> Dictionary:
 			diverged=sim.tick
 			if contact==0 or sim.tick<=contact+rate:through=false
 	return {"contact":contact,"diverged":diverged,"symmetric_through_contact":through}
+
+## 按兵营组数构造公开阵容，不依赖现场存活人数或战斗进度。
+func _ai_groups(groups: Dictionary) -> Array:
+	var slots := []
+	for kind in groups:
+		for i in range(groups[kind]):
+			slots.append({"kind":kind, "cell":slots.size()})
+	return slots
+
+func _ai_order(ai, own: Dictionary, enemy: Dictionary, minerals: int, options: Dictionary = {}) -> Dictionary:
+	var ctx := {"enemy_public":true, "last_enemy":_ai_groups(enemy), "own_roster":_ai_groups(own),
+		"wallet":{"minerals":minerals, "gas":0, "cores":0}, "waves_remaining":20}
+	ctx.merge(options, true)
+	var plan: Dictionary = ai.plan_turn(ctx)
+	var kinds: Array = plan.purchases.map(func(slot): return slot.kind)
+	check(ctx.wallet.minerals == minerals and ctx.own_roster == _ai_groups(own), "planning does not spend or edit the source roster")
+	return {"kinds":kinds, "saving_for":plan.saving_for, "tower":plan.tower, "reason":plan.reason}
+
+## 只调用采购规划。收入直接传入，验证多次决策间既能等待，也能取消失效计划。
+func _ai_planning() -> void:
+	var terran = AI.new(42, "terran")
+	var income = terran.calculator.economy
+	var budget: Dictionary = income.recruitment_income(0, 300, 900, 20, 1)
+	check(budget.minerals == 120, "only four three-second payments arrive before a 15-second final spawn")
+	check(income.recruitment_income(63, 60, 900, 20, 64).minerals == 0, "payday on the last spawn cannot pay for that wave")
+	check(_ai_order(terran, {}, {}, 230).kinds == ["rifle"], "the first rifle pack can deploy before the front line is affordable")
+	var infantry := {"hellbat_mech":2, "rifle":4}
+	var ghosts := {"ghost":2}
+	var tower := {"own_tower":{"level":0, "cooldown":0.0, "upgrade_cost":0}}
+	var order := _ai_order(terran, infantry, ghosts, 700, {"enemy_public":false})
+	check(order.saving_for != "raven" and not order.kinds.has("raven"), "unrevealed enemy information cannot trigger detection")
+	for minerals in [700, 730, 1090]:
+		order = _ai_order(terran, infantry, ghosts, minerals)
+		check(order.saving_for == "raven" and order.kinds.is_empty(), "raven savings survive another affordable rifle pack")
+	order = _ai_order(terran, infantry, {"ghost":4}, 1000, tower)
+	check(order.saving_for == "raven" and order.tower == "" and order.kinds.is_empty(), "a tower cannot consume emergency detection savings")
+	order = _ai_order(terran, infantry, ghosts, 1120)
+	check(order.kinds == ["raven"], "fourteen 30-mineral payments after 700 buy one pair of ravens")
+	order = _ai_order(terran, infantry, {"ghost":5}, 1100, tower)
+	check(order.kinds == ["raven"] and order.tower == "save", "a tower uses only funds left after paying for detection")
+	order = _ai_order(terran, {"rifle":45, "raven":1}, {"ghost":16}, 2200)
+	check(not order.kinds.has("raven") and order.saving_for != "raven", "one two-raven pack already supplies redundancy")
+
+	var zerg = AI.new(42, "zerg")
+	var swarm := {"roach":2, "hydralisk":2}
+	var banshees := {"banshee":4}
+	order = _ai_order(zerg, swarm, banshees, 430)
+	check(order.kinds.is_empty() and order.saving_for == "overseer", "reactive cloak prompts overseer savings")
+	order = _ai_order(zerg, swarm, {"viking":2}, 460)
+	check(order.saving_for != "overseer", "a different public wave releases obsolete detection savings")
+	order = _ai_order(zerg, swarm, banshees, 550)
+	check(order.kinds == ["overseer"], "existing hydralisks let detection come first")
+	for detectors in [0, 1]:
+		order = _ai_order(zerg, {"zergling":2, "overseer":detectors}, banshees, 1200)
+		check(not order.kinds.is_empty() and zerg.calculator.definitions[order.kinds[0]].can_damage_layer("air"), "a detector cannot substitute for missing anti-air firepower")
+	order = _ai_order(zerg, {"hydralisk":9, "overseer":1}, banshees, 550)
+	check(not order.kinds.has("overseer") and order.saving_for != "overseer", "banshees alone pose no anti-air risk to an overseer")
+
+	var protoss = AI.new(42, "protoss")
+	var army := {"vanguard":2, "stalker":3}
+	var blades := {"dark_templar":6}
+	order = _ai_order(protoss, army, blades, 250)
+	check(order.kinds.is_empty() and order.saving_for == "observer", "save for an observer instead of buying another vanguard")
+	order = _ai_order(protoss, army, blades, 400)
+	check(order.kinds == ["observer"], "one observer answers multiple dark templars")
+	order = _ai_order(protoss, {"stalker":1, "oracle":1}, {"oracle":1}, 400)
+	check(order.kinds == ["observer"], "a secondary weapon makes an oracle a threat and one-shot revelation does not replace detection")
+	for enemy in [{"observer":1}, {"mothership":1}, {"widow_mine":2}, {"piercer":2}]:
+		order = _ai_order(protoss, army, enemy, 400)
+		check(not order.kinds.has("observer") and order.saving_for != "observer", "support cloak, lone field provider and burrow alone do not trigger detection")
+	var covered := {"vanguard":4, "stalker":6, "immortal":1, "observer":1}
+	var field_army := {"mothership":1, "stalker":1, "observer":1}
+	order = _ai_order(protoss, {"vanguard":4, "stalker":6, "observer":1}, field_army, 400)
+	check(not order.kinds.has("observer"), "3160 combat minerals fall short of the 3200 redundancy threshold")
+	order = _ai_order(protoss, covered, field_army, 350)
+	check(order.kinds.is_empty() and order.saving_for == "observer", "a large army facing cloak, detection and anti-air saves for redundancy")
+	order = _ai_order(protoss, covered, field_army, 400)
+	check(order.kinds == ["observer"], "the redundant observer is purchased once affordable")
+	order = _ai_order(protoss, covered, {"mothership":1, "stalker":1}, 400)
+	check(not order.kinds.has("observer") and order.saving_for != "observer", "anti-air without detection does not justify a second cloaked observer")
+	order = _ai_order(protoss, {"vanguard":4, "stalker":6, "immortal":1}, field_army, 1500)
+	check(order.kinds.count("observer") == 2 and order.saving_for != "observer", "newly planned groups count toward the two-group limit")
+	protoss.catalog.observer.roster_limit = 1
+	order = _ai_order(protoss, covered, field_army, 400)
+	check(not order.kinds.has("observer") and order.saving_for != "observer", "a roster limit releases the redundant detector goal")
+
+	order = _ai_order(terran, {"rifle":int(terran.rules.columns * terran.rules.rows)}, ghosts, 700)
+	check(order.reason == "no_capacity" and order.saving_for == "" and order.kinds.is_empty(), "a full roster cannot reserve a slot")
+	order = _ai_order(terran, infantry, ghosts, 700, {"waves_remaining":1, "future_minerals":390})
+	check(order.saving_for != "raven", "unreachable detection is dropped before the final spawn")
+	order = _ai_order(terran, infantry, ghosts, 1500, {"waves_remaining":0})
+	check(order.kinds.is_empty() and order.saving_for == "", "after the final wave no permanent recruits are planned")
+	order = _ai_order(terran, infantry, {"ghost":5}, 1500, {"waves_remaining":0, "own_tower":tower.own_tower})
+	check(order.tower == "build" and order.kinds.is_empty(), "an immediately useful tower remains available after the final wave")
+	var buyer = AI.new(7, "terran")
+	buyer.pool = ["rifle", "mortar"]
+	buyer.config = {"front":"mortar", "front_min":1}
+	for minerals in [250, 550, 820, 850]:
+		order = _ai_order(buyer, {"rifle":1}, {"roach":2}, minerals)
+		if minerals < 850:
+			check(order.kinds.is_empty() and order.saving_for == "mortar", "ordinary planned recruits also survive small income payments")
+		else:
+			check(order.kinds == ["mortar"], "an expensive ordinary recruit is purchased at its full group price")
+	var reserve = AI.new(7, "terran")
+	reserve.pool = ["mortar", "medivac"]
+	reserve.config = {"support":"medivac", "support_value":700}
+	order = _ai_order(reserve, {"rifle":1}, {"roach":2}, 800)
+	check(order.saving_for == "mortar", "routine expansion chooses a future counter before it becomes affordable")
+	order = _ai_order(reserve, {"rifle":1}, {"roach":2}, 850)
+	check(order.kinds == ["mortar"], "an equally priced support cannot intercept an existing saving goal")
 
 ## 种族：整局固定、只能买本族已实装兵种；电脑只选本族兵种；每个种族镜像对局对称。
 func _races() -> void:

@@ -31,7 +31,7 @@
 - `step() -> Array`：推进一步并返回事件（wave、attack、attack_hit、damage、death、structure_destroyed、base_damage、base_defense_lost、income、income_tier、center_captured、revealed、tower_built、ended 等）。结束后不再推进。
 - `get_snapshot(viewer)`：深拷贝的可见状态。包含 tick、波次、基地生命与上限、防御层状态、单位快照、攻击序列/弹体/传播波/光束/技能区域、双方上一波公开阵容、可见种族、`revealed`、查看方自己的兵营、矿物与经济快照。不含敌方待出兵兵营和敌方钱包；首次交战前对方种族为空字符串、上一波阵容为空数组。
 - `visible_enemy_formation(viewer)`、`visible_race(viewer, team)`：电脑购买与敌情栏只用这两个接口。
-- `CommanderAI.new(seed, race)`；`buy_list(last_enemy, roster, minerals, gas, cores)` 返回 `[{kind, cell}]`，`tower_plan(...)` 返回 `build`/`save`/空。调用方不得传入未公开信息，结果仍由 `buy()`/`build_tower()` 校验。
+- `CommanderAI.plan_turn(ctx)` 以公开敌情、己方兵营和钱包、塔状态与收入预测规划本轮交易。`scripts/ai/` 负责能力分析、预算和侦测组站位。`main.gd` 在 `tower_at` 指定的购买序号前建塔或升级，逐笔调用实际交易接口，失败后按真实余额重算。`buy_list()` 保留只返回兵种与格位的调用方式。
 
 ## 每步顺序
 
