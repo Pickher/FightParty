@@ -12,6 +12,7 @@ const LiberatorLayer = preload("res://scripts/visuals/liberator_layer.gd")
 const VikingLayer = preload("res://scripts/visuals/viking_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 const MarauderLayer = preload("res://scripts/visuals/marauder_layer.gd")
+const DarkTemplarLayer = preload("res://scripts/visuals/dark_templar_layer.gd")
 const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
 const ProtossLayer = preload("res://scripts/visuals/protoss_support_layer.gd")
 const ENABLED := true # Source-level fallback/performance comparison switch.
@@ -34,6 +35,7 @@ var ghosts = GhostLayer.new()
 var tanks = TankLayer.new()
 var marauders = MarauderLayer.new()
 var protoss = ProtossLayer.new()
+var dark_templars = DarkTemplarLayer.new()
 var vanguards = WalkerLayer.new("vanguard")
 var stalkers = WalkerLayer.new("stalker")
 var viewport: SubViewport
@@ -87,10 +89,11 @@ func _ready() -> void:
 	ghosts.load_model()
 	cyclones.load_model()
 	banshees.load_model()
+	dark_templars.load_model()
 	vanguards.load_model()
 	stalkers.load_model()
 	protoss.load_models()
-	if adepts.model == null and tempests.model == null and ghosts.model == null and vanguards.model == null and stalkers.model == null and cyclones.model == null and banshees.model == null and protoss.models.is_empty() and packed == null and flagship == null and walker == null and infantry == null and mech == null and tank == null and fighter == null and gunship == null:return
+	if adepts.model == null and tempests.model == null and ghosts.model == null and dark_templars.model == null and vanguards.model == null and stalkers.model == null and cyclones.model == null and banshees.model == null and protoss.models.is_empty() and packed == null and flagship == null and walker == null and infantry == null and mech == null and tank == null and fighter == null and gunship == null:return
 	viewport=SubViewport.new()
 	viewport.transparent_bg=true
 	viewport.own_world_3d=true
@@ -132,6 +135,7 @@ func _ready() -> void:
 	adepts.scene = scene
 	tempests.scene = scene
 	ghosts.scene = scene
+	dark_templars.scene = scene
 	vanguards.scene = scene
 	stalkers.scene = scene
 	cyclones.configure(scene, cyclones.model, cyclones.bounds)
@@ -158,6 +162,7 @@ func reset() -> void:
 	adepts.reset()
 	tempests.reset()
 	ghosts.reset()
+	dark_templars.reset()
 	vanguards.reset()
 	stalkers.reset()
 	hellbat_mechs.reset()
@@ -212,17 +217,17 @@ func before_tick() -> Dictionary:
 				result[unit.id] = ghosts.snapshot(unit, game)
 			continue
 		# The tank and Liberator sprite fallbacks also need interrupted deployment samples.
-		if not ready_model and unit.kind not in ["adept", "tempest", "mortar", "liberator", "stalker", "vanguard", "cyclone", "banshee"]:continue
-		if unit.kind not in ["adept", "tempest", "medivac", "battlecruiser", "thor", "marauder", "mortar", "viking", "viking_assault", "liberator", "stalker", "vanguard", "cyclone", "banshee"]:continue
-		if not game._unit_visible(unit, unit.kind in ["medivac", "liberator", "stalker", "vanguard"]):continue
+		if not ready_model and unit.kind not in ["adept", "tempest", "mortar", "liberator", "stalker", "vanguard", "dark_templar", "cyclone", "banshee"]:continue
+		if unit.kind not in ["adept", "tempest", "medivac", "battlecruiser", "thor", "marauder", "mortar", "viking", "viking_assault", "liberator", "stalker", "vanguard", "dark_templar", "cyclone", "banshee"]:continue
+		if not game._unit_visible(unit, unit.kind in ["medivac", "liberator", "stalker", "vanguard", "dark_templar"]):continue
 		if unit.kind == "viking" and vikings.model == null:continue
 		if unit.kind == "viking_assault" and assault_vikings.model == null:continue
 		var snapshot := {"kind": unit.kind, "pos": unit.pos, "team": unit.team}
-		if unit.kind in ["adept", "tempest", "marauder", "mortar", "viking", "viking_assault", "liberator", "stalker", "vanguard", "cyclone", "banshee"]:
+		if unit.kind in ["adept", "tempest", "marauder", "mortar", "viking", "viking_assault", "liberator", "stalker", "vanguard", "dark_templar", "cyclone", "banshee"]:
 			snapshot.prev = unit.prev
 			snapshot.attack_target_id = unit.get("attack_target_id", 0)
 			snapshot.locked_target_id = unit.get("locked_target_id", 0)
-			if unit.kind in ["adept", "tempest", "stalker", "vanguard", "cyclone", "banshee"]:
+			if unit.kind in ["adept", "tempest", "stalker", "vanguard", "dark_templar", "cyclone", "banshee"]:
 				snapshot.id = unit.id
 				snapshot.cloaked = unit.get("cloaked", false)
 				snapshot.cloak_field_until_tick = unit.get("cloak_field_until_tick", 0)
@@ -294,6 +299,7 @@ func sync(view, delta: float) -> void:
 	adepts.sync(game, view, dt, clock, alpha)
 	tempests.sync(game, view, dt, clock, alpha)
 	ghosts.sync(game, view, dt, clock, alpha)
+	dark_templars.sync(game, view, dt, clock, alpha)
 	cyclones.sync(game, view, dt, clock, alpha)
 	banshees.sync(game, view, dt, clock, alpha)
 	if not ready_model:
@@ -377,10 +383,10 @@ func sync(view, delta: float) -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _has_actors() else SubViewport.UPDATE_DISABLED
 
 func _has_actors() -> bool:
-	return not entries.is_empty() or not battlecruisers.entries.is_empty() or not thors.entries.is_empty() or not marauders.entries.is_empty() or not hellbat_mechs.entries.is_empty() or not tanks.entries.is_empty() or not liberators.entries.is_empty() or not vikings.entries.is_empty() or not assault_vikings.entries.is_empty() or not protoss.entries.is_empty() or not adepts.entries.is_empty() or not adepts.projection.entries.is_empty() or not tempests.entries.is_empty() or not ghosts.entries.is_empty() or not cyclones.entries.is_empty() or not banshees.entries.is_empty() or not vanguards.entries.is_empty() or not stalkers.entries.is_empty()
+	return not entries.is_empty() or not battlecruisers.entries.is_empty() or not thors.entries.is_empty() or not marauders.entries.is_empty() or not hellbat_mechs.entries.is_empty() or not tanks.entries.is_empty() or not liberators.entries.is_empty() or not vikings.entries.is_empty() or not assault_vikings.entries.is_empty() or not protoss.entries.is_empty() or not adepts.entries.is_empty() or not adepts.projection.entries.is_empty() or not tempests.entries.is_empty() or not ghosts.entries.is_empty() or not cyclones.entries.is_empty() or not banshees.entries.is_empty() or not dark_templars.entries.is_empty() or not vanguards.entries.is_empty() or not stalkers.entries.is_empty()
 
 func has_model(id: int) -> bool:
-	return ready_model and ((entries.has(id) and not bool(entries[id].dead)) or battlecruisers.has_model(id) or thors.has_model(id) or marauders.has_model(id) or hellbat_mechs.has_model(id) or tanks.has_model(id) or liberators.has_model(id) or vikings.has_model(id) or assault_vikings.has_model(id) or protoss.entries.has(id) or adepts.has_model(id) or tempests.has_model(id) or ghosts.has_model(id) or cyclones.has_model(id) or banshees.has_model(id) or vanguards.has_model(id) or stalkers.has_model(id))
+	return ready_model and ((entries.has(id) and not bool(entries[id].dead)) or battlecruisers.has_model(id) or thors.has_model(id) or marauders.has_model(id) or hellbat_mechs.has_model(id) or tanks.has_model(id) or liberators.has_model(id) or vikings.has_model(id) or assault_vikings.has_model(id) or protoss.entries.has(id) or adepts.has_model(id) or tempests.has_model(id) or ghosts.has_model(id) or cyclones.has_model(id) or banshees.has_model(id) or dark_templars.has_model(id) or vanguards.has_model(id) or stalkers.has_model(id))
 
 func draw_layer(canvas: CanvasItem, view) -> void:
 	if not ready_model:return

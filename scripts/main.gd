@@ -461,6 +461,8 @@ func advance_tick() -> void:
 				continue
 			if medivac_visual.ghosts.event(event, aircraft_before, self, medivac_visual.clock):
 				continue
+			if medivac_visual.dark_templars.event(event, aircraft_before, self, medivac_visual.clock):
+				continue
 			if medivac_visual.vanguards.event(event, aircraft_before, self, medivac_visual.clock):
 				continue
 			if medivac_visual.stalkers.event(event, aircraft_before, self, medivac_visual.clock):

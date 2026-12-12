@@ -183,3 +183,19 @@ python tools/art/pack_recruit_thumbnails.py
 使徒在战场上使用左前臂的共鸣刃。待机时侧身站立，起步后头部转向行进方向，双腿交替迈步。攻击时抬平持刃的手，将青白光弹从腕部射出。释放灵能传送时，她用右手推出同形的蓝色幻影。幻影沿现有技能路径前行或后撤，本体在传送生效时与它重合。死亡使用先锋的蓝色消散材质，灰烬从脚下往上飘散。[使徒战场模型](adept/adept_rig.glb) · [《星际争霸 II》使徒的施法与死亡动作](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/void.sc2mod/base.sc2data/GameData/ActorData.xml#L4958-L4976)
 
 风暴战舰的舰体在转弯时侧倾，直线航行时逐渐回正。对空和对地开火都使用前方圆盘里的蓝色能量球。蓝球离盘时带着一圈贴近球面的辉光，新的球芯从圆盘中心生长。被击毁时，盘内尚存的能量随第一阵闪光消散，舰身随后裂开。两种单位均提供从战场模型烘焙的八方向图集，供大量单位同屏时使用。[风暴战舰战场模型](tempest/tempest_rig.glb) · [《星际争霸 II》风暴战舰的能量球与重装动作](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/swarm.sc2mod/base.sc2data/GameData/ActorData.xml#L4353-L4361)
+
+## 黑暗圣堂武士
+
+[修复版 PBR 源模型](dark_templar/dark_templar.glb)保留了独立面巾和肩后披带。[战场模型](dark_templar/dark_templar_rig.glb)按关节分件，动作由 Godot 在运行时驱动。行走时按位移交替落脚，挥砍时肩肘带动双刃镰刀，两个刃尖各自留下短弧光。暗影闪现只在可见的起点和落点绘制残影与裂隙。死亡沿用先锋的蓝色消散材质和使徒的灰烬效果。
+
+单屏最多保留 24 个该兵种的实时活动模型，其余使用[八方向图集](../units/dark_templar/battle_atlas.png)。每个方向 60 格，每格 92 × 92 像素，中心与战场单位位置对齐。重建时在项目根目录运行以下命令，需要 NumPy、SciPy、Pillow 和 Godot。烘焙图集需要图形环境。
+
+```sh
+python tools/art/build_dark_templar_rig.py
+godot --headless --editor --import --quit
+godot --rendering-method gl_compatibility --script res://tools/art/bake_dark_templar.gd
+godot --headless --editor --import --quit
+godot --headless --script res://tests/dark_templar_visual_smoke.gd
+```
+
+[战场角色脚本](../../scripts/visuals/dark_templar_actor.gd)预留了合体接口。未来的合体控制器可向双方传入相对方向和同步进度。黑暗圣堂武士一侧的 `set_merge_pose(partner_kind, target_offset, progress)` 接受 `dark_templar` 和 `high_templar`，进度范围为 0 到 1。`merge_anchor()` 返回胸前的 3D 世界坐标，供特效连接两人。`clear_merge_pose()` 解除姿态。配对、执政官生成及合体特效留待后续实现。

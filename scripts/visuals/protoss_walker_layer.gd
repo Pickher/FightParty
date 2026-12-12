@@ -1,6 +1,6 @@
 extends "res://scripts/visuals/tracked_projectile_layer.gd"
-## The Zealot's two contact strikes and the Stalker's single tracked round
-## follow the game's independent launch events and use the same clock when culled.
+## Melee preparations and ranged shots follow native launch events. All walkers
+## use a shared presentation clock, including those rendered from an atlas.
 const Vanguard = preload("res://scripts/visuals/vanguard_actor.gd")
 const Stalker = preload("res://scripts/visuals/stalker_actor.gd")
 const Particle = preload("res://scripts/visuals/stalker_particle.gd")
@@ -28,13 +28,14 @@ class BladeWindow:
 	var confirmed: bool
 	var approaching: bool
 	var diameter: float
+	var preparation_time: float
 	var pose := {"strike":0, "offset":Vector2.ZERO, "seconds":0.0}
 
 	func sample(now: float, alpha: float, area: Rect2, result: Dictionary) -> void:
 		if now < start or now >= end or not area.has_point(pos + alpha * travel):
 			return
 		var seconds := contact - now
-		if seconds < 0 or seconds > Vanguard.PREP_DURATION:
+		if seconds < 0 or seconds > preparation_time:
 			return
 		if relative_travel != Vector2.ZERO:
 			var direction := offset + alpha * relative_travel
@@ -43,7 +44,7 @@ class BladeWindow:
 				if not approaching:
 					return
 				var approach := gap / closing
-				if approach > Vanguard.PREP_DURATION or (confirmed and approach > seconds + 0.0001):
+				if approach > preparation_time or (confirmed and approach > seconds + 0.0001):
 					return
 				seconds = maxf(seconds, approach)
 			elif gap - closing * seconds > 0.0001:
@@ -53,6 +54,9 @@ class BladeWindow:
 		result[id] = pose
 
 var _melee: bool
+var _preparation_time := Vanguard.PREP_DURATION
+var _blink_duration := Particle.BLINK_DURATION
+var _overlay_wrecks := false
 var _strikes: Dictionary = {}
 var _preparations: Dictionary = {}
 var _blade_count := 0
@@ -74,11 +78,14 @@ var _steps: Dictionary = {}
 var _sync_roster: Dictionary = {}
 var _tick := -1
 
-func _init(kind: String) -> void:
+func _init(kind: String, melee_actor: GDScript = Vanguard, melee_mode: String = "psi_blades", melee_contact: GDScript = Blades) -> void:
 	_has_sprite_fallback = true
-	_melee = kind == "vanguard"
-	super(kind, "psi_blades" if _melee else "particle_disruptor", "ground" if _melee else "both",
-		Vanguard if _melee else Stalker, Blades if _melee else Particle, 2.5)
+	_melee = kind != "stalker"
+	if _melee:
+		super(kind, melee_mode, "ground", melee_actor, melee_contact, 2.5)
+		_preparation_time = melee_actor.PREP_DURATION
+	else:
+		super(kind, "particle_disruptor", "both", Stalker, Particle, 2.5)
 	# The Stalker's guns aim independently of its planted chassis.
 	_turn_to_target_at_rest = _melee
 
@@ -143,7 +150,8 @@ func _record_blink(data: Dictionary, before: Dictionary, game) -> bool:
 	if game._hidden_team(int(data.team)):
 		return not saw_departure # Only the anonymous effect is allowed for a visible, unknown side.
 	var start := float(game.sim.tick - 1) / float(game.sim.rules.tick_rate)
-	_blinks[match_id] = {"tick":game.sim.tick, "start":start, "from":data.from if saw_departure else arrival, "to":arrival, "team":data.team, "event":data}
+	var facing: float = entries[match_id].actor.heading if has_model(match_id) else _last_headings.get(match_id, 0.0 if unit.team == 0 else PI)
+	_blinks[match_id] = {"tick":game.sim.tick, "start":start, "from":data.from if saw_departure else arrival, "to":arrival, "team":data.team, "event":data, "heading":facing}
 	_steps.erase(match_id)
 	if has_model(match_id):
 		entries[match_id].pos = arrival
@@ -168,7 +176,7 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		var source: Dictionary = before.get(id, {})
 		var facing: float = _last_headings.get(id, 0.0 if int(data.get("team", 0)) == 0 else PI)
 		var owned := super(data, before, game, clock)
-		if type == "death" and source.get("kind") == _kind and not entries.has(id) and not _flat_wrecks.has(id) and game._unit_visible(source):
+		if type == "death" and source.get("kind") == _kind and (_overlay_wrecks or not entries.has(id)) and not _flat_wrecks.has(id) and game._unit_visible(source):
 			if game._camera_rect().grow(_wreck_margin).has_point(data.pos):
 				if _flat_wrecks.size() >= MAX_WRECKS:
 					_flat_wrecks.erase(_flat_wrecks.keys()[0])
@@ -264,13 +272,13 @@ func _index_preparations(game, diameter: float) -> void:
 		var seq: Dictionary = sequences.get(unit.id, {})
 		if not seq.is_empty() and first_serial == int(seq.serial) and first_serial == int(unit.get("attack_serial", -1)) and first_serial > int(unit.get("attack_cancelled_through", -1)):
 			var due := tick_end + (float(seq.weapon.strike_offsets[1]) + float(seq.weapon.windup) - float(seq.elapsed)) / speed
-			if due - tick_end <= Vanguard.PREP_DURATION and due >= start:
+			if due - tick_end <= _preparation_time and due >= start:
 				_add_blade_window(game, unit, seq.target_id, 1, start, INF, due, true, true, reach, rate, diameter, targets[unit.team])
 			continue
 		var cooldown := float(unit.get("cooldown", 0.0))
 		if unit.get("attack_phase", "idle") in ["firing", "backswing"]:
 			cooldown = float(unit.get("attack_phase_left", 0.0)) + float(unit.get("attack_interval", mode.interval))
-		if cooldown / speed > Vanguard.PREP_DURATION:
+		if cooldown / speed > _preparation_time:
 			continue
 		var target_id := int(unit.get("locked_target_id", 0))
 		if target_id == 0:
@@ -317,6 +325,7 @@ func _add_blade_window(game, unit: Dictionary, target_id: int, side: int, start:
 	window.approaching = closing > 0.001 and not game.sim.teleports.has(unit.id) and not game.sim.teleports.has(target_id)
 	window.confirmed = confirmed
 	window.diameter = diameter
+	window.preparation_time = _preparation_time
 	window.pose.strike = side
 	window.pose.offset = offset / diameter
 
@@ -334,7 +343,7 @@ func _charge_target_id(game, unit: Dictionary, mode: Dictionary) -> int:
 	if _charge_targets.has(unit.id):
 		return int(_charge_targets[unit.id])
 	var reach := float(mode.range) + float(sim.catalog[_kind].collision_radius)
-	var stride := motion.length() * float(sim.rules.tick_rate) * Vanguard.PREP_DURATION
+	var stride := motion.length() * float(sim.rules.tick_rate) * _preparation_time
 	var candidates: Array = sim.visible_enemies_near(unit.pos, reach + float(sim.max_body_radius) + stride, int(unit.team))
 	var found := 0
 	for candidate: Dictionary in candidates:
@@ -375,7 +384,7 @@ func _preparation_target(game, unit: Dictionary, id: int) -> Dictionary:
 # contact clock drives the 3D actor, the atlas and this offset while paused.
 func blade_bar_clearance(id: int, now: float) -> float:
 	var pose: Dictionary = _preparations.get(id, {})
-	var lift := 0.0 if pose.is_empty() else 0.65 * smoothstep(0.0, 1.0, 1.0 - float(pose.seconds) / Vanguard.PREP_DURATION)
+	var lift := 0.0 if pose.is_empty() else 0.65 * smoothstep(0.0, 1.0, 1.0 - float(pose.seconds) / _preparation_time)
 	for strike: Dictionary in _strikes.get(id, []):
 		var age := now - float(strike.time)
 		if age < 0.0:
@@ -468,16 +477,17 @@ func _create(id: int, source: Dictionary, pos: Vector2) -> bool:
 
 func _sample_form(entry: Dictionary, unit: Dictionary, sim, now: float) -> void:
 	if _melee:
-		entry.actor.set_charging(float(unit.get("charge_until_tick", 0)) > now * float(sim.rules.tick_rate))
+		if _kind == "vanguard":
+			entry.actor.set_charging(float(unit.get("charge_until_tick", 0)) > now * float(sim.rules.tick_rate))
 		var pose: Dictionary = _preparations.get(unit.id, {})
 		if pose.is_empty():
 			entry.actor.set_attack_preparation(-1, Vector2.ZERO, 0.0)
 		else:
 			entry.actor.set_attack_preparation(pose.strike, pose.offset, pose.seconds)
-	elif _blinks.has(unit.id):
+	if _blinks.has(unit.id):
 		var start: float = _blinks[unit.id].start
 		var age := now - start
-		if age >= 0 and age < Particle.BLINK_DURATION and entry.get("blink_at", -1.0) != start:
+		if age >= 0 and age < _blink_duration and entry.get("blink_at", -1.0) != start:
 			entry.actor.blink(age)
 			entry.blink_at = start
 
@@ -520,7 +530,7 @@ func sync(game, view, dt: float, clock: float, alpha: float) -> void:
 			_anonymous_bolts.erase(id)
 	for id in _blinks.keys():
 		var live: Dictionary = game.sim.by_id.get(id, {})
-		if now - float(_blinks[id].start) >= Particle.BLINK_DURATION or game._hidden_team(int(_blinks[id].team)) or (not live.is_empty() and not game._unit_visible(live)):
+		if now - float(_blinks[id].start) >= _blink_duration or game._hidden_team(int(_blinks[id].team)) or (not live.is_empty() and not game._unit_visible(live)):
 			_blinks.erase(id)
 	for id in _flat_wrecks.keys():
 		if now - float(_flat_wrecks[id].time) >= float(_actor_script.WRECK_DURATION) or game._hidden_team(int(_flat_wrecks[id].team)):
@@ -616,7 +626,7 @@ func _draw_stalker_fallback(canvas: CanvasItem, center: Vector2, radius: float, 
 	var dt := clampf(now - float(step.get("sample", now)), 0.0, 0.1)
 	_sample_stalker_gait(step, unit, pos, motion, now, _diameter(game.sim))
 	if _blinks.has(unit.id):
-		var blink_phase := clampf((now - float(_blinks[unit.id].start)) / Particle.BLINK_DURATION, 0.0, 1.0)
+		var blink_phase := clampf((now - float(_blinks[unit.id].start)) / _blink_duration, 0.0, 1.0)
 		UnitArt.draw_protoss_walker(canvas, center, radius, opacity, _kind, step.heading, &"skill", blink_phase)
 		return
 	var aim := _aim(unit, game, pos, alpha)
@@ -649,11 +659,11 @@ func _blade_frame(id: int, now: float) -> Dictionary:
 			# actual time between contacts, including modified attack rates.
 			var fraction := age / maxf(0.0001, age + float(pose.seconds))
 			return {"action":&"attack", "phase":minf(0.4999, 0.5 * fraction), "heading":shot.heading}
-		if age < Vanguard.SLASH_DURATION:
-			var phase := age / Vanguard.SLASH_DURATION
+		if age < _actor_script.SLASH_DURATION:
+			var phase: float = age / _actor_script.SLASH_DURATION
 			if shot.strike == 0:
 				return {"action":&"attack_single", "phase":phase, "heading":shot.heading}
 			return {"action":&"attack", "phase":0.5 + 0.5 * phase, "heading":shot.heading}
 	if pose.get("strike", -1) == 0:
-		return {"action":&"prepare", "phase":1.0 - float(pose.seconds) / Vanguard.PREP_DURATION, "heading":Vector2(pose.offset).angle()}
+		return {"action":&"prepare", "phase":1.0 - float(pose.seconds) / _preparation_time, "heading":Vector2(pose.offset).angle()}
 	return {}

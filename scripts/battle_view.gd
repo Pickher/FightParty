@@ -5,6 +5,7 @@ const DryBasinGround = preload("res://scripts/visuals/dry_basin_ground.gd")
 const AdeptTempestLayer = preload("res://scripts/visuals/adept_tempest_layer.gd")
 const CycloneBansheeSprites = preload("res://scripts/visuals/cyclone_banshee_sprites.gd")
 const LiberatorLayer = preload("res://scripts/visuals/liberator_layer.gd")
+const DarkTemplarLayer = preload("res://scripts/visuals/dark_templar_layer.gd")
 const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
@@ -16,12 +17,15 @@ var game
 
 @onready var adepts: AdeptTempestLayer = game.medivac_visual.adepts if game != null and game.medivac_visual != null else AdeptTempestLayer.new("adept")
 @onready var tempests: AdeptTempestLayer = game.medivac_visual.tempests if game != null and game.medivac_visual != null else AdeptTempestLayer.new("tempest")
+@onready var dark_templars: DarkTemplarLayer = game.medivac_visual.dark_templars if game != null and game.medivac_visual != null else DarkTemplarLayer.new()
 @onready var stalkers: WalkerLayer = game.medivac_visual.stalkers if game != null and game.medivac_visual != null else WalkerLayer.new("stalker")
 @onready var vanguards: WalkerLayer = game.medivac_visual.vanguards if game != null and game.medivac_visual != null else WalkerLayer.new("vanguard")
 
 func _unit_position(unit: Dictionary, alpha: float, tick: int) -> Vector2:
 	if unit.kind == "adept":
 		return adepts.display_position(unit, alpha, tick)
+	if unit.kind == "dark_templar":
+		return dark_templars.display_position(unit, alpha, tick)
 	if unit.kind == "stalker":
 		return stalkers.display_position(unit, alpha, tick)
 	return unit.prev.lerp(unit.pos, alpha)
@@ -305,6 +309,10 @@ func _draw() -> void:
 					CycloneBansheeSprites.draw_unit(self, unit.kind, p, diameter, heading, heading, 0.0, INF, 0, tint.a)
 			elif unit.kind == "interceptor":
 				UnitArt.draw_interceptor(self,p,tint,dimensions,unit.get("strafe_heading",Vector2.RIGHT if int(unit.team)==0 else Vector2.LEFT))
+			elif unit.kind == "dark_templar":
+				var diameter := maxf(dimensions.x, dimensions.y)
+				draw_arc(p, diameter * 0.55, 0, TAU, 20, Color(color, 0.8), 1)
+				dark_templars.draw_fallback(self, p, diameter, tint.a, unit, game, alpha)
 			elif unit.kind in ["stalker", "vanguard"]:
 				var walkers := stalkers if unit.kind == "stalker" else vanguards
 				walkers.draw_fallback(self, p, minf(dimensions.x,dimensions.y)/3.0, tint.a, unit, game, alpha)
@@ -331,6 +339,7 @@ func _draw() -> void:
 		adepts.draw_effects(self, self, game, alpha)
 		tempests.draw_effects(self, self, game, alpha)
 		game.medivac_visual.ghosts.draw_effects(self, self, game, alpha)
+		dark_templars.draw_effects(self, self, game, dark_templars.render_time(sim, alpha))
 		vanguards.draw_effects(self, self, game, vanguards.render_time(sim, alpha))
 		stalkers.draw_effects(self, self, game, stalkers.render_time(sim, alpha))
 		game.medivac_visual.cyclones.draw_ordnance(self, self, game, game.medivac_visual.cyclones.render_time(sim, alpha))
@@ -402,6 +411,8 @@ func _draw() -> void:
 				var flight: float = fleet.entries[unit.id].actor.flight_progress
 				# The upper wing is fully extended before the aircraft finishes rising.
 				clearance = maxf(dimensions.x, dimensions.y) * lerpf(0.72, 1.16, smoothstep(0.0, 0.85, flight))
+		elif unit.kind == "dark_templar":
+			clearance = maxf(dimensions.x, dimensions.y) * dark_templars.blade_bar_clearance(unit.id, dark_templars.render_time(sim, alpha))
 		elif unit.kind == "vanguard":
 			clearance = maxf(dimensions.x, dimensions.y) * vanguards.blade_bar_clearance(unit.id, vanguards.render_time(sim, alpha))
 		elif unit.kind == "stalker":
