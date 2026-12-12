@@ -50,6 +50,17 @@ func bar(pos: Vector2, width: float, value: float, color: Color) -> void:
 	draw_rect(Rect2(pos-Vector2.ONE,Vector2(width+2,5)),Color("263245"))
 	draw_rect(Rect2(pos,Vector2(width*clampf(value,0,1),3)),color)
 
+## 同一跟随点可以有多架医疗机。每架的生命和能量条占 9 像素，组间留 2 像素。
+static func _medivac_bar_origin(origin: Vector2, rows: Dictionary) -> Vector2:
+	origin.y = maxf(10.0, origin.y)
+	var pixel := Vector2i(origin.round())
+	var row := int(rows.get(pixel, 0))
+	rows[pixel] = row + 1
+	# 靠近画面上沿时，放不下的行向下排。
+	var room_above := floori((pixel.y - 10.0) / 11.0)
+	var offset := -row if row <= room_above else row - room_above
+	return origin + Vector2.DOWN * (offset * 11.0)
+
 func ring(center: Vector2, reach: float, color: Color) -> void:
 	draw_arc(point(center),pixels(reach),0,TAU,48,color,1)
 
@@ -344,6 +355,7 @@ func _draw() -> void:
 			sweep.append(origin + heading.rotated(lerpf(-half_angle, half_angle, float(i) / 12.0)))
 		draw_colored_polygon(sweep, Color("e7ccaf", 0.22 * clampf(float(effect.ttl) / 0.16, 0.0, 1.0)))
 	# Overlay pass after the transparent aircraft layer; no bars/status information hidden by models.
+	var medivac_rows := {}
 	for unit in sim.units:
 		if not sim.is_visible_to(0, unit):continue
 		var position: Vector2 = _unit_position(unit, alpha, sim.tick)
@@ -404,6 +416,8 @@ func _draw() -> void:
 		elif game.medivac_visual != null and unit.kind in ["sentry", "disruptor", "colossus"]:
 			clearance = game.medivac_visual.protoss.bar_clearance(unit.id, dimensions)
 		var bar_origin := p + Vector2(-dimensions.x * 0.5, -clearance)
+		if unit.kind == "medivac" and p.y >= 0.0:
+			bar_origin = _medivac_bar_origin(bar_origin, medivac_rows)
 		bar(bar_origin + Vector2.UP * 5, dimensions.x, float(unit.hp) / float(stats.hp), color)
 		if float(stats.get("shield",0))>0:
 			bar(bar_origin + Vector2.UP * 9, dimensions.x, float(unit.shield) / float(stats.shield), game.SHIELD)

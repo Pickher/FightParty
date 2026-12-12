@@ -2,6 +2,7 @@
 ## Requires Godot resource import; does not validate actual GPU output or execute a battle.
 extends SceneTree
 const Visual = preload("res://scripts/visuals/medivac_3d.gd")
+const BattleView = preload("res://scripts/battle_view.gd")
 var failures := 0
 class FakeGame:
 	extends RefCounted
@@ -31,7 +32,21 @@ func check(ok: bool, label: String) -> void:
 		failures+=1
 		printerr("FAIL: "+label)
 func _initialize() -> void:call_deferred("run")
+func _check_medivac_bars() -> void:
+	var rows := {}
+	var origin := Vector2(120, 80)
+	var first := BattleView._medivac_bar_origin(origin, rows)
+	var second := BattleView._medivac_bar_origin(origin, rows)
+	check(first == origin and second.y <= first.y - 9, "a full-health Medivac cannot cover the damaged craft's bars")
+	var other := Vector2(220, 80)
+	check(BattleView._medivac_bar_origin(other, rows) == other, "separate craft keep their own anchors")
+	var top := Vector2(120, 3)
+	var upper := BattleView._medivac_bar_origin(top, rows)
+	var lower := BattleView._medivac_bar_origin(top, rows)
+	check(upper.y >= 10 and lower.y >= upper.y + 9, "stacked bars stay visible near the top edge")
+
 func run() -> void:
+	_check_medivac_bars()
 	var game=FakeGame.new()
 	var view=FakeView.new()
 	var visual=Visual.new()
