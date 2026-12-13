@@ -17,9 +17,14 @@ func _poses(actor) -> void:
 	var left := actor.find_child("SoleL", true, false) as Node3D
 	var right := actor.find_child("SoleR", true, false) as Node3D
 	var wrist := actor.find_child("WristR", true, false) as Node3D
+	var hand := actor.find_child("WristL", true, false) as Node3D
+	var shoulder_l := actor.find_child("ShoulderL", true, false) as Node3D
+	var shoulder_r := actor.find_child("ShoulderR", true, false) as Node3D
+	var near := actor.find_child("BladeBaseA", true, false) as Node3D
+	var far := actor.find_child("BladeBaseB", true, false) as Node3D
 	var first := actor.find_child("BladeTipA", true, false) as Node3D
 	var second := actor.find_child("BladeTipB", true, false) as Node3D
-	if not (left and right and wrist and first and second):
+	if not (left and right and wrist and hand and shoulder_l and shoulder_r and near and far and first and second):
 		_expect(false, "Both feet and both blade tips must exist on the rig")
 		return
 	_expect(wrist.is_ancestor_of(first) and wrist.is_ancestor_of(second), "Both blades must follow the same hand")
@@ -36,20 +41,35 @@ func _poses(actor) -> void:
 		_expect(absf(minf(a.y, b.y) - floor_y) < .002, "One foot must stay planted at each step")
 		var dx := a.x - b.x
 		lead = Vector2(minf(lead.x, dx), maxf(lead.y, dx))
-	_expect(lead.x < -.03 and lead.y > .03, "Walking must alternate the lead foot")
+		var shoulders := model.to_local(shoulder_r.global_position) - model.to_local(shoulder_l.global_position)
+		_expect(absf(atan2(shoulders.x, shoulders.z)) < deg_to_rad(15), "Chest must face the walk direction")
+		if absf(dx) > .55:
+			var hands := model.to_local(wrist.global_position) - model.to_local(hand.global_position)
+			_expect(hands.x * signf(dx) > .24, "The opposite hand must lead the stride")
+	_expect(lead.x < -.65 and lead.y > .65, "Both legs need a full stride")
 
 	actor.set_sprite_pose(0.0, &"attack", 0.0)
 	var a := model.to_local(first.global_position)
 	var b := model.to_local(second.global_position)
 	var span := a.distance_to(b)
 	var sweep := Vector2.ZERO
+	var shaft := model.to_local(near.global_position) - model.to_local(far.global_position)
+	var last_angle := atan2(shaft.z, shaft.x)
+	var arc := 0.0
+	var back_foot := model.to_local(right.global_position)
 	for frame in 12:
 		actor.set_sprite_pose(0.0, &"attack", (frame + 1) / 24.0)
 		var tip_a := model.to_local(first.global_position)
 		var tip_b := model.to_local(second.global_position)
 		_expect(absf(tip_a.distance_to(tip_b) - span) < .002, "The double blade must remain rigid")
+		_expect(model.to_local(right.global_position).distance_to(back_foot) < .002, "The back foot must stay planted in the lunge")
+		shaft = model.to_local(near.global_position) - model.to_local(far.global_position)
+		var angle := atan2(shaft.z, shaft.x)
+		arc += angle_difference(last_angle, angle)
+		last_angle = angle
 		sweep = sweep.max(Vector2(a.distance_to(tip_a), b.distance_to(tip_b)))
-	_expect(sweep.x > span * .2 and sweep.y > span * .2, "Both ends must sweep through the cut")
+	_expect(absf(arc) > PI, "A complete sweep must travel past the opposite flank")
+	_expect(sweep.x > span * 1.25 and sweep.y > span * .65, "Both ends must sweep through the cut")
 
 	actor.set_sprite_pose(0.0, &"idle", 0.0)
 	var initial := model.global_transform

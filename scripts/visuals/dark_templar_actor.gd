@@ -1,15 +1,15 @@
 extends Node3D
-## The source is a mid-stride sculpt. Solve both ankle targets from the scanned
+## The source is a side-on guard. Solve both ankle targets from the scanned
 ## joints, and keep the two crescents in a single rigid frame at the right palm.
 const RIG_PATH := "res://assets/models/dark_templar/dark_templar_rig.glb"
 const MODE := "warp_blades"
-const PREP_DURATION := 0.16
-const SLASH_DURATION := 0.52
+const PREP_DURATION := 0.217
+const SLASH_DURATION := 0.676
 const BLINK_DURATION := 0.36
 const WRECK_DURATION := 0.95
-const STRIDE := 1.15
+const STRIDE := 1.19
 const WALK_RATE := 1.86
-const STANCE := 0.55
+const STANCE := 0.52
 const TURN_RATE := 8.9
 const BREATH_RATE := 2.75
 const Phase = preload("res://scripts/visuals/dark_templar_phase.gdshader")
@@ -149,7 +149,7 @@ func advance(dt: float, desired_heading: float, distance: float, aim_heading: fl
 		return
 	var old := heading
 	var target := desired_heading
-	if slash_age < 0.28 or _preparing:
+	if slash_age < 0.345 or _preparing:
 		target = _aim
 	elif is_finite(aim_heading) and absf(distance) < 0.00001:
 		target = aim_heading
@@ -195,52 +195,64 @@ func set_sprite_pose(facing: float, action: StringName, phase: float) -> void:
 func _pose() -> void:
 	var merging := _merge_progress >= 0.0
 	_facing.rotation.y = -lerp_angle(heading, _merge_heading, smoothstep(0.0, 0.3, _merge_progress)) if merging else -heading
-	var cut := 0.0 if merging else maxf(smoothstep(0.0, 1.0, _windup), 1.0 - smoothstep(0.401, SLASH_DURATION, slash_age))
+	var cut := 0.0 if merging else maxf(smoothstep(0.0, 1.0, _windup), 1.0 - smoothstep(0.486, SLASH_DURATION, slash_age))
 	var travel := 0.0 if merging else _moving * (1.0 - cut)
 	var arrival := 1.0 - smoothstep(0.10, BLINK_DURATION, blink_age)
 	var wave := sin(TAU * _stride) * travel
+	# Phase zero is left heel strike. Counter-rotate the shoulders and
+	# pelvis about their own squared stance, not the sculpt's guard.
+	var lead := cos(TAU * _stride) * _direction
 	var breath := sin(_clock * BREATH_RATE) * (1.0 - travel)
 	var turn := -clampf(angle_difference(heading, _aim), -0.48, 0.48) * cut
-	var sample := Sweep.reach_time(slash_age) if slash_age < SLASH_DURATION else 0.0
+	var sample := slash_age if not merging and slash_age < SLASH_DURATION else 0.0
 	var drive := Sweep.drive(sample) * cut
-	var twist := lerpf(-wave * 0.13, Sweep.twist(sample), cut)
-	var pitch := -0.08 * travel - 0.16 * arrival - 0.15 * drive + 0.018 * breath
-	var shift := Vector3(0.007 * travel + 0.065 * arrival + 0.19 * drive - 0.035 * cut,
-		-0.084 * arrival - 0.046 * drive + 0.008 * breath - travel * (0.033 + 0.029 * cos(2 * TAU * _stride)), 0.021 * wave - 0.038 * drive)
-	# Let the trailing hip come forward as the rear leg passes the body.
-	_joint.Pelvis.basis = Basis(Vector3.UP, travel * (0.51 - 0.45 * cos(TAU * _stride)))
-	_plant(shift, travel)
+	var twist := (0.397 + 0.195 * lead) * travel + Sweep.twist(sample) * cut
+	var pitch := -0.105 * travel - 0.16 * arrival + Sweep.LEAN * drive + 0.018 * breath
+	var shift := Vector3(0.018 * travel + 0.065 * arrival + Sweep.LUNGE.x * drive - 0.076 * cut,
+		-0.084 * arrival + Sweep.LUNGE.y * drive + 0.008 * breath - travel * (0.041 + 0.032 * cos(2 * TAU * _stride)), -0.027 * wave + Sweep.LUNGE.z * drive)
+	_joint.Pelvis.basis = Basis(Vector3.UP, (1.10 - 0.29 * lead) * travel + 0.77 * drive - 0.11 * cut)
+	_plant(shift, travel, drive)
 	_joint.Chest.basis = Basis(Vector3.UP, twist + turn) * Basis(Vector3.BACK, pitch)
-	_joint.Head.basis = Basis(Vector3.UP, -0.85 * twist - _look) * Basis(Vector3.BACK, -0.83 * pitch + 0.028 * travel * sin(TAU * _stride * 2.0))
+	_joint.Head.basis = Basis(Vector3.UP, -twist + 0.24 * cut * twist + 0.065 * travel - _look) * Basis(Vector3.BACK, -0.83 * pitch + 0.028 * travel * sin(TAU * _stride * 2.0))
 	# The long cloth lags the shoulders and lifts as the stride accelerates.
 	var flutter := sin(TAU * _stride - 0.78) * travel
 	_joint.Veil.basis = Basis(Vector3.BACK, 0.074 * flutter + 0.07 * arrival + 0.028 * breath)
 	_joint.Cape.basis = Basis(Vector3.UP, -0.52 * twist) * Basis(Vector3.BACK, -0.16 * travel - 0.24 * arrival + 0.047 * flutter)
 	_joint.CapeStreamer.basis = Basis(Vector3.UP, -0.59 * twist + 0.11 * flutter) * Basis(Vector3.BACK, -0.27 * travel - 0.33 * arrival + 0.046 * breath)
-	_sweep.pose(wave, sample, cut, turn, INF if merging else slash_age)
+	_sweep.pose(travel, lead, sample, cut, turn)
 	_joint.Chest.basis = _joint.Pelvis.basis.inverse() * _joint.Chest.basis
 	_materials()
 
-func _foot(side: String, phase: float, travel: float, sign_side: float) -> Transform3D:
+func _foot(side: String, phase: float, travel: float, sign_side: float, lunge: float) -> Transform3D:
 	var swing := clampf((phase - STANCE) / (1.0 - STANCE), 0.0, 1.0)
 	var drive := lerpf(_direction, -sign_side * _turn, absf(_turn))
 	var progress := 0.5 * STANCE - phase + smoothstep(0.0, 1.0, swing)
 	var stride := STRIDE * _diameter * progress * drive
-	var roll := (0.10 * (1.0 - smoothstep(0.0, 0.14, phase)) - 0.24 * smoothstep(0.32, STANCE, phase)
-		+ 0.34 * smoothstep(0.04, 0.84, swing)) * drive * travel
-	var basis := Basis(Vector3.BACK, roll)
+	var roll := (0.08 * (1.0 - smoothstep(0.0, 0.14, phase)) - 0.36 * smoothstep(0.25, STANCE, phase)
+		+ 0.44 * smoothstep(0.10, 0.84, swing)) * drive * travel
+	if side == "R":
+		roll -= 0.25 * lunge
+	var basis := Basis(Vector3.BACK, roll) * Basis(Vector3.UP, 1.03 * travel if side == "R" else 0.0)
 	var sole: Vector3 = _bind["Sole" + side].origin
 	var hip: Vector3 = _joint.Pelvis.basis * _bind["Hip" + side].origin
 	var ankle: Vector3 = _bind["Knee" + side].origin + _bind["Ankle" + side].origin
-	# The raised rear foot and reaching front toe have very different bind offsets.
-	var aim_x := lerpf(ankle.x, stride * 0.62 - 0.48 * hip.x - 0.34 * sole.x + 0.018, travel)
-	var aim_z := lerpf(ankle.z, sign_side * 0.154 - hip.z - sole.z * 0.4, travel)
-	var lift := 0.15 * sin(PI * swing) * travel
+	# During the cut the back foot pivots in place as the forward boot steps out.
+	ankle += _bind["Hip" + side].origin - hip
+	if side == "L":
+		ankle += Vector3(0.14, 0.0, -0.05) * lunge
+	# Both boots roll over a fixed contact point. The turned-out rear foot
+	# is shorter, so compensate its toe offset separately.
+	var toe := 0.136 if side == "L" else 0.067
+	var aim_x := lerpf(ankle.x, stride + toe - hip.x - sole.x, travel)
+	var aim_z := lerpf(ankle.z, sign_side * 0.164 - hip.z - sole.z, travel)
+	var lift := 0.166 * sin(PI * swing) * travel
+	if side == "L":
+		lift += 0.044 * sin(PI * lunge)
 	var y: float = _floor - _bind.Pelvis.origin.y - hip.y - sole.y + lift
 	return Transform3D(basis, Vector3(aim_x, y, aim_z) + sole - basis * sole)
 
-func _plant(shift: Vector3, travel: float) -> void:
-	var goals := [_foot("L",_stride,travel,-1.0), _foot("R",fposmod(_stride + 0.5,1.0),travel,1.0)]
+func _plant(shift: Vector3, travel: float, drive: float) -> void:
+	var goals := [_foot("L", _stride, travel, -1.0, drive), _foot("R", fposmod(_stride + 0.5, 1.0), travel, 1.0, drive)]
 	var rise := INF
 	for i in 2:
 		var side := "L" if i == 0 else "R"
@@ -259,10 +271,11 @@ func _plant(shift: Vector3, travel: float) -> void:
 		var b := lower.length()
 		var dist := clampf(aim.length(), absf(a-b) + 0.0001, a+b - 0.0001)
 		var along := (a*a - b*b + dist*dist) / (2.0 * dist)
-		var pole := Vector3(1, 0, -0.21 if i == 0 else 0.39)
+		var pole := Vector3(1, 0, -0.21 if i == 0 else 0.39 - 0.21 * travel)
 		var knee := axis * along + pole.slide(axis).normalized() * sqrt(maxf(0.0, a*a - along*along))
-		var thigh := Basis(Quaternion(upper.normalized(), knee.normalized()))
-		var calf := Basis(Quaternion(lower.normalized(), (aim - knee).normalized()))
+		var forward := Basis(Vector3.UP, 1.02 * travel if i == 1 else 0.0)
+		var thigh := Basis(Quaternion(forward * upper.normalized(), knee.normalized())) * forward
+		var calf := Basis(Quaternion(forward * lower.normalized(), (aim - knee).normalized())) * forward
 		_joint["Hip" + side].basis = _joint.Pelvis.basis.inverse() * thigh
 		_joint["Knee" + side].basis = thigh.inverse() * calf
 		_joint["Ankle" + side].basis = calf.inverse() * goals[i].basis

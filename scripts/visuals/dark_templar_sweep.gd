@@ -1,8 +1,10 @@
 extends MeshInstance3D
 ## The shaft and the curved blade define a full wrist frame, including roll.
 ## The trail is sampled analytically so pauses, seeks and the atlas all agree.
-const SAMPLES := 8
-const ARC_SECONDS := 0.085
+const LUNGE := Vector3(0.36, -0.085, -0.073)
+const LEAN := -0.24
+const SAMPLES := 12
+const ARC_SECONDS := 0.116
 var _joint: Dictionary
 var _grip_rest: Basis
 var _ribbon := ImmediateMesh.new()
@@ -29,18 +31,13 @@ static func _grip_frame(axis: Vector3, edge: Vector3) -> Basis:
 	var normal := edge.cross(axis).normalized()
 	return Basis(axis, normal, axis.cross(normal))
 
-# Let the weight settle after the cut, then retract along the outside of
-# the shoulder. A direct bind-pose blend would pass through the forward leg.
-static func reach_time(age: float) -> float:
-	if age < 0.205:
-		return age
-	return 0.205 - 0.196 * smoothstep(0.233, 0.44, age)
-
+# The hips and shoulders start the turn ahead of the weapon. The grip
+# follows through to the far side before the elbow draws it back underneath.
 static func drive(t: float) -> float:
-	return smoothstep(0.005, 0.147, t)
+	return smoothstep(0.0, 0.168, t) * (1.0 - smoothstep(0.266, 0.562, t))
 
 static func twist(t: float) -> float:
-	return -0.40 + 1.89 * smoothstep(0.0, 0.178, t)
+	return -0.73 + 2.86 * smoothstep(0.0, 0.211, t) * (1.0 - smoothstep(0.286, 0.574, t))
 
 static func _align(v: Vector3, goal: Vector3) -> Basis:
 	return Basis(Quaternion(v.normalized(), goal.normalized()))
@@ -48,47 +45,68 @@ static func _align(v: Vector3, goal: Vector3) -> Basis:
 # Absolute arm directions in the attack plane. The shoulder leads, then the
 # elbow straightens, then the outside blade overtakes the fist.
 func _arm(t: float, aim: float, chest: Basis, weight: float, recovery: float = 0.0) -> Transform3D:
-	var swing := smoothstep(0.014, 0.201, t)
-	var azimuth := 0.48 - 2.41 * smoothstep(0.009, 0.201, t)
-	var slope := 0.08 - 0.36 * smoothstep(0.023, 0.138, t)
+	var swing := smoothstep(0.015, 0.237, t) * (1.0 - smoothstep(0.303, 0.583, t))
+	var spin := smoothstep(0.022, 0.252, t) * (1.0 - smoothstep(0.324, 0.599, t))
+	var azimuth := 1.12 - 3.76 * spin
+	var slope := 0.34 - 0.72 * smoothstep(0.025, 0.187, t) * (1.0 - smoothstep(0.382, 0.602, t))
 	var shaft := Vector3(cos(azimuth), slope, sin(azimuth)).normalized()
-	var blade := Basis(shaft, 1.13 - 0.08 * swing - 0.33 * smoothstep(0.131, 0.217, t)) * Vector3(-sin(azimuth), 0, cos(azimuth))
+	var blade := Basis(shaft, 1.15 - 0.48 * spin) * Vector3(-sin(azimuth), 0, cos(azimuth))
 	var rotation := Basis(Vector3.UP, aim)
-	var upper := rotation * Vector3(cos(2.35 - 3.27 * swing), -0.31 - 0.28 * swing - 0.22 * recovery, sin(2.35 - 3.27 * swing)).normalized()
-	var lower := rotation * Vector3(cos(1.19 - 2.42 * swing), 0.42 - 0.79 * swing - 0.19 * recovery, sin(1.19 - 2.42 * swing)).normalized()
+	var elbow_turn := 2.79 - 4.24 * swing
+	var wrist_turn := 1.66 - 3.62 * swing
+	var upper := rotation * Vector3(cos(elbow_turn), -0.12 - 0.38 * swing - 0.62 * recovery, sin(elbow_turn)).normalized()
+	var lower := rotation * Vector3(cos(wrist_turn), 0.74 - 1.31 * swing - 0.57 * recovery, sin(wrist_turn)).normalized()
 	var palm := rotation * _grip_frame(shaft, blade) * _grip_rest
 	var elbow: Vector3 = _joint.ElbowR.position
 	var wrist: Vector3 = _joint.WristR.position
 	if weight > 0.0:
+		var original: Basis = chest * _joint.ShoulderR.basis * _joint.ElbowR.basis * _joint.WristR.basis
 		var shoulder_basis := _align(elbow, chest.inverse() * upper)
 		var forearm_basis := _align(wrist, chest.inverse() * lower)
 		_joint.ShoulderR.basis = _joint.ShoulderR.basis.slerp(shoulder_basis, weight)
 		_joint.ElbowR.basis = _joint.ElbowR.basis.slerp(shoulder_basis.inverse() * forearm_basis, weight)
 		var parent_frame: Basis = chest * _joint.ShoulderR.basis * _joint.ElbowR.basis
-		_joint.WristR.basis = parent_frame.inverse() * (parent_frame * _joint.WristR.basis).slerp(palm, weight)
+		_joint.WristR.basis = parent_frame.inverse() * original.slerp(palm, weight)
 	var pivot: Vector3 = _joint.Chest.position + chest * _joint.ShoulderR.position
 	return Transform3D(palm, pivot + upper * elbow.length() + lower * wrist.length() + palm * _joint.Scythe.position)
 
-func pose(wave: float, t: float, weight: float, aim: float, age: float) -> void:
+# The empty arm is extended in the scan, and the grip rests behind the hip.
+# Swing around a relaxed carry so the hand opposite the lead foot moves first.
+func _carry(chest: Basis, travel: float, lead: float) -> void:
+	var upper := Vector3(-0.21 + 0.69 * lead, -0.65, 0.77)
+	var lower := Vector3(0.34 + 0.79 * lead, -0.40 + 0.21 * lead, 0.58)
+	var inverse := chest.inverse()
+	var shoulder := _align(_joint.ElbowR.position, inverse * upper)
+	var forearm := _align(_joint.WristR.position, inverse * lower)
+	_joint.ShoulderR.basis = Basis.IDENTITY.slerp(shoulder, travel)
+	_joint.ElbowR.basis = Basis.IDENTITY.slerp(shoulder.inverse() * forearm, travel)
+	var shaft := Vector3(1.0, -0.31 + 0.10 * lead, -0.095 * lead).normalized()
+	var palm := _grip_frame(shaft, Vector3(-0.5, -1.0, 0.13)) * _grip_rest
+	var frame: Basis = chest * _joint.ShoulderR.basis * _joint.ElbowR.basis
+	_joint.WristR.basis = frame.inverse() * chest.slerp(palm, travel)
+	var swing := Basis(Vector3.RIGHT, 0.68 - 0.24 * lead * lead) * Basis(Vector3.BACK, -0.997 - 0.61 * lead)
+	_joint.ShoulderL.basis = Basis.IDENTITY.slerp(inverse * swing, travel)
+	_joint.ElbowL.basis = Basis(Vector3.BACK, (0.29 - 0.25 * lead) * travel)
+	_joint.WristL.basis = Basis(Vector3.RIGHT, -0.58 * travel)
+
+func pose(travel: float, lead: float, t: float, weight: float, aim: float) -> void:
 	var chest: Basis = _joint.Chest.basis
-	_joint.ShoulderR.basis = Basis(Vector3.BACK, 0.24 * wave)
-	_joint.ElbowR.basis = Basis(Vector3.RIGHT, -0.11 * wave)
-	_joint.WristR.basis = Basis(Vector3.UP, 0.15 * maxf(0, wave)) * Basis(Vector3.BACK, -0.17 * wave)
-	_joint.ShoulderL.basis = Basis(Vector3.BACK, -0.27 * wave)
-	_joint.ElbowL.basis = Basis(Vector3.BACK, -0.14 * wave)
-	_joint.WristL.basis = Basis.IDENTITY
+	_carry(chest, travel, lead)
 	if weight > 0.0:
-		_arm(t, aim, chest, weight, sin(PI * smoothstep(0.213, 0.46, age)))
+		_arm(t, aim, chest, weight, sin(PI * smoothstep(0.27, 0.60, t)))
 		# Pull the empty hand out of the path and counterbalance the follow-through.
-		var retract := smoothstep(0.0, 0.14, t)
+		var retract := drive(t)
 		_joint.ShoulderL.basis = _joint.ShoulderL.basis.slerp(Basis(Vector3.UP, 0.19 + 0.39 * retract)
 			* Basis(Vector3.BACK, 0.13 - 0.55 * retract), weight)
 		_joint.ElbowL.basis = _joint.ElbowL.basis.slerp(Basis(Vector3.BACK, 0.31 + 0.33 * retract), weight)
-		_joint.WristL.basis = Basis(Vector3.RIGHT, -0.55 * weight)
+		_joint.WristL.basis = _joint.WristL.basis.slerp(Basis(Vector3.RIGHT, -0.55), weight)
+	# Pass around the thigh during the transition from guard to full stride.
+	_joint.ShoulderL.basis = Basis(Vector3.RIGHT, 1.6 * travel * (1.0 - travel)) * _joint.ShoulderL.basis
 	for side in ["R", "L"]:
 		_joint["Guard"+side].basis = Basis.IDENTITY.slerp(_joint["Shoulder"+side].basis, 0.24)
-	if age > 0.024 and age < 0.24:
-		_trails(t, aim, age)
+	_joint.GuardR.basis = Basis(Vector3.UP, 0.53 * (1.0 - drive(t)) * weight) * _joint.GuardR.basis
+	if t > 0.024 and t < 0.322:
+		_trails(t, aim)
 	else:
 		end_cut()
 
@@ -97,30 +115,30 @@ func end_cut() -> void:
 		_ribbon.clear_surfaces()
 		hide()
 
-func _trails(t: float, aim: float, elapsed: float) -> void:
+func _trails(t: float, aim: float) -> void:
 	var now: Vector3 = _joint.Pelvis.position
-	var fade := smoothstep(0.024, 0.075, t) * (1.0 - smoothstep(0.155, 0.24, elapsed))
+	var fade := smoothstep(0.024, 0.075, t) * (1.0 - smoothstep(0.231, 0.322, t))
 	_ribbon.clear_surfaces()
 	show()
 	var samples: Array[Transform3D] = []
 	for i in SAMPLES + 1:
 		var age := maxf(0.0, t - ARC_SECONDS * i / SAMPLES)
 		var delta := drive(age) - drive(t)
-		var chest := Basis(Vector3.UP, twist(age) + aim) * Basis(Vector3.BACK, -0.15 * drive(age))
+		var chest := Basis(Vector3.UP, twist(age) + aim) * Basis(Vector3.BACK, LEAN * drive(age))
 		var grip := _arm(age, aim, chest, 0.0)
-		grip.origin += now + Vector3(0.19, -0.046, -0.038) * delta
+		grip.origin += now + LUNGE * delta
 		samples.append(grip)
 	for side in ["A", "B"]:
 		var mid: Vector3 = _joint["BladeMid" + side].position
 		var tip: Vector3 = _joint["BladeTip" + side].position
 		var base: Vector3 = _joint["BladeBase" + side].position
 		var outer := mid.lerp(tip, 0.18)
-		var inner := base.lerp(mid, 0.46)
+		var inner := base.lerp(mid, 0.23)
 		_ribbon.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _light)
 		for i in SAMPLES + 1:
 			var life := 1.0 - float(i) / SAMPLES
 			_ribbon.surface_set_color(Color(0.06, 0.91, 0.64, fade * life * 0.12))
-			_ribbon.surface_add_vertex(samples[i] * outer.lerp(inner, life))
+			_ribbon.surface_add_vertex(samples[i] * outer.lerp(inner, sqrt(life)))
 			_ribbon.surface_set_color(Color(0.15, 1.0, 0.63, fade * life * 0.78))
 			_ribbon.surface_add_vertex(samples[i] * outer)
 		_ribbon.surface_end()

@@ -186,7 +186,7 @@ python tools/art/pack_recruit_thumbnails.py
 
 ## 黑暗圣堂武士
 
-[修复版 PBR 源模型](dark_templar/dark_templar.glb)保留了独立面巾和肩后披带。[战场模型](dark_templar/dark_templar_rig.glb)按关节分件，动作由 Godot 在运行时驱动。行走时按位移交替落脚，挥砍时肩肘带动双刃镰刀，两个刃尖各自留下短弧光。暗影闪现只在可见的起点和落点绘制残影与裂隙。死亡沿用先锋的蓝色消散材质和使徒的灰烬效果。
+[修复版 PBR 源模型](dark_templar/dark_templar.glb)保留了独立面巾和肩后披带。[战场模型](dark_templar/dark_templar_rig.glb)按关节分件，动作由 Godot 在运行时驱动。待机时保留原模型的侧身架势。走动时胸口和头朝前，左右脚交替迈出，持镰的右手随左腿前摆。攻击时后脚抵地，前脚踏出，腰肩带动双刃镰刀从右后方向左横扫，越过对侧后再压低手臂收镰。两端的弧光按各自的刃口轨迹采样。暗影闪现只在可见的起点和落点绘制残影与裂隙。死亡沿用先锋的蓝色消散材质和使徒的灰烬效果。
 
 单屏最多保留 24 个该兵种的实时活动模型，其余使用[八方向图集](../units/dark_templar/battle_atlas.png)。每个方向 60 格，每格 92 × 92 像素，中心与战场单位位置对齐。重建时在项目根目录运行以下命令，需要 NumPy、SciPy、Pillow 和 Godot。烘焙图集需要图形环境。
 
