@@ -181,6 +181,7 @@ func _draw() -> void:
 			if not fleet.show_native_projectile(projectile, game):continue
 		if projectile.kind == "liberator" and not liberators.show_native_projectile(projectile, game):continue
 		if projectile.kind == "viking" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.vikings.owns_projectile(projectile):continue
+		if game.medivac_visual != null and game.medivac_visual.terran_bunkers.owns_projectile(projectile):continue
 		if projectile.kind == "marauder" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.marauders.owns_projectile(projectile):continue
 		var tint: Color = game.MINT if int(projectile.team)==0 else game.CORAL
 		var launch_offset := Vector2.ZERO
@@ -266,7 +267,9 @@ func _draw() -> void:
 		# 模型的边界与配置的宽高一致；全图不额外放大，近景下才显示细节。
 		if sim.is_structure(unit):
 			var level := int(unit.get("tower_level", 1))
-			if unit.kind == "protoss_photon_cannon" and game.medivac_visual != null and game.medivac_visual.photon_cannons.has_model(int(unit.id)):
+			if game.medivac_visual != null and (
+					(unit.kind == "protoss_photon_cannon" and game.medivac_visual.photon_cannons.has_model(int(unit.id))) or
+					(unit.kind == "terran_bunker" and game.medivac_visual.terran_bunkers.has_model(int(unit.id)))):
 				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,20,Color(color,0.8),1)
 			else:
 				_draw_structure(p, dimensions, unit.kind, sim.visible_race(0, int(unit.team)), color, 1.0, level)
@@ -336,6 +339,7 @@ func _draw() -> void:
 		game.medivac_visual.draw_layer(self,self)
 		game.medivac_visual.battlecruisers.draw_traces(self, self, game.medivac_visual.clock)
 		game.medivac_visual.thors.draw_ordnance(self, self, game, game.medivac_visual.thors.render_time(sim, alpha))
+		game.medivac_visual.terran_bunkers.draw_ordnance(self, self, game, alpha)
 		game.medivac_visual.marauders.draw_ordnance(self, self, game, game.medivac_visual.marauders.render_time(sim, alpha))
 		game.medivac_visual.tanks.draw_ordnance(self, self, game, game.medivac_visual.clock)
 		game.medivac_visual.assault_vikings.draw_ordnance(self, self, game, game.medivac_visual.assault_vikings.render_time(sim, alpha))
