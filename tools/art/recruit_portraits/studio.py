@@ -2,7 +2,7 @@
 
 Render with blender -b -t 3 -P tools/art/recruit_portraits/studio.py -- <unit IDs>.
 Geometry uses Z up, -Y forward. Framing is fitted to the projected subject.
-Protoss IDs use their original game model or painted master via render_protoss.
+Protoss portraits use the model, miniature or painted master registered in render_protoss.
 """
 import json
 import math
@@ -235,18 +235,19 @@ def main():
             raise ValueError(f"Unknown recruit portrait: {unit}")
 
     OUT.mkdir(exist_ok=True,parents=True)
-    angles={'agent':(3.1,-7.7,2.5),'widow_mine':(3.2,-7.,4.7),'viking':(4.6,-7.,5.8)}
+    angles={'agent':(3.1,-7.7,2.5),'widow_mine':(3.2,-7.,4.7),'viking':(4.6,-7.,5.8),
+            'raven':(-5.1,-7.,6.8),'herc':(-3.1,-8.2,3.2)}
     # GLB import resets Blender's scene and materials. Finish the modeled Terran portraits first.
     for unit in selection:
         if unit in terran:
             render(unit,terran[unit],angles.get(unit,(4.6,-7.7,4.4)),OUT)
+    rebuild([unit for unit in selection if unit in protoss])
     if "liberator" in selection:
         sys.path.insert(0, str(HERE.parent))
         from render_recruit_models import render as render_model
 
         with tempfile.TemporaryDirectory() as work:
             render_model("liberator", Path(work) / "portrait.png", OUT)
-    rebuild([unit for unit in selection if unit in protoss])
 
 
 if __name__ == '__main__':

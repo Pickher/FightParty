@@ -21,7 +21,7 @@ import protoss_finishes
 OUTPUT = ROOT / "assets/ui/recruits"
 MODELS = ROOT / "assets/models"
 PROTOSS_DISPLAY_MODELS = {"sentry", "disruptor", "vanguard", "colossus"}
-PORTRAIT_ROLL = {"carrier": 30.0, "sentry": -25.5, "ghost": 9.0}
+PORTRAIT_ROLL = {"carrier": 30.0, "sentry": -25.5, "ghost": 9.0, "dark_templar": 2.0, "tempest": 18.0}
 # Camera positions in Blender Z-up space. The GLB models face +X.
 VIEWS = {
     "rifle": (ROOT / "assets/units/rifle/source/special_ops.blend", (-.88, -1.0, .40)),
@@ -62,6 +62,13 @@ def model_scene(unit, source):
         scene = bpy.context.scene
     if unit in protoss_finishes.MODEL_UNITS and source.stem == unit:
         protoss_finishes.apply_finish(unit, source, scene)
+    if unit == "tempest":
+        # Keep the charged sphere legible between the tips of the crescent
+        # when the card is reduced to a small roster button.
+        scene.objects["ChargeOrb"].scale = (1.10,) * 3
+        orb = bpy.data.materials["Storm sphere"].node_tree.nodes.get("Principled BSDF")
+        orb.inputs["Emission Strength"].default_value = 1.55
+        orb.inputs["Roughness"].default_value = .62
     if unit == "marauder":
         # Use the in-game aiming axes to present the forearm launchers and their bores.
         for side in ("P", "N"):
@@ -131,8 +138,8 @@ def render(unit, temp, output=OUTPUT):
     protoss = unit in protoss_finishes.MODEL_UNITS
     if protoss:
         stem = unit + "_display" if unit in PROTOSS_DISPLAY_MODELS else unit
-        if unit == "stalker":
-            stem = "stalker_rig"
+        if unit in {"stalker", "tempest"}:
+            stem = unit + "_rig"
         source = MODELS / unit / f"{stem}.glb"
         camera_offset = protoss_finishes.view(unit)
     else:
@@ -207,11 +214,11 @@ def render(unit, temp, output=OUTPUT):
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.view_settings.exposure = {"battlecruiser": .68, "liberator": -.54, "vanguard": -.40}.get(unit, 0.0)
-    if unit in {"sentry", "disruptor"}:
-        # Preserve the saturated core colours in the two baked display models.
+    if unit in {"sentry", "disruptor", "dark_templar", "tempest"}:
+        # Preserve the saturated cores and the Templar's green blade edges.
         scene.view_settings.view_transform = "Khronos PBR Neutral"
         scene.view_settings.look = "None"
-        scene.view_settings.exposure = -.48
+        scene.view_settings.exposure = -.19 if unit == "dark_templar" else -.48
     scene.render.filepath = str(temp)
     bpy.ops.render.render(write_still=True)
     with Image.open(temp) as image:

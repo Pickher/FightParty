@@ -1,4 +1,4 @@
-"""Rebuild the Protoss recruit portraits from game models and painted masters."""
+"""Rebuild the Protoss recruit portraits from game models, miniatures and painted masters."""
 import argparse
 import subprocess
 import sys
@@ -9,12 +9,12 @@ HERE = Path(__file__).resolve().parent
 # Blender runs -P files without adding their directory to the Python import path.
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
-from protoss_finishes import MODEL_UNITS
+from protoss_finishes import FLEET_UNITS, MODEL_UNITS
 
 MASTERS = HERE / "protoss"
 OUT = HERE.parents[2] / "assets/ui/recruits"
 PAINTED_UNITS = ("adept", "archon", "high_templar", "void_ray")
-UNITS = tuple(sorted((*MODEL_UNITS, *PAINTED_UNITS)))
+UNITS = tuple(sorted((*MODEL_UNITS, *FLEET_UNITS, *PAINTED_UNITS)))
 
 
 def _export_painted(unit, output):
@@ -39,7 +39,8 @@ def rebuild(units, output=OUT):
 
     output = Path(output).resolve()
     models = [unit for unit in units if unit in MODEL_UNITS]
-    if models and "bpy" not in sys.modules:
+    fleet = [unit for unit in units if unit in FLEET_UNITS]
+    if (models or fleet) and "bpy" not in sys.modules:
         subprocess.run(
             ["blender", "-b", "-t", "3", "--python-exit-code", "1", "-P",
              str(Path(__file__).resolve()), "--", "--output", str(output), *units],
@@ -47,6 +48,10 @@ def rebuild(units, output=OUT):
         )
         return
     output.mkdir(parents=True, exist_ok=True)
+    # GLB loading resets the studio materials, so build the miniatures first.
+    if fleet:
+        from protoss_fleet import rebuild as render_fleet
+        render_fleet(fleet, output)
     if models:
         sys.path.insert(0, str(HERE.parent))
         from render_recruit_models import render
@@ -66,7 +71,7 @@ if __name__ == "__main__":
     else:
         selection = sys.argv[1:]
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("units", nargs="*", help="Unit IDs; defaults to all eleven")
+    parser.add_argument("units", nargs="*", help="Unit IDs (default: all Protoss units)")
     parser.add_argument("--output", type=Path, default=OUT, help="Directory for the 256 px PNGs")
     args = parser.parse_args(selection)
     rebuild(args.units or UNITS, args.output)

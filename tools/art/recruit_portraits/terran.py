@@ -1,4 +1,4 @@
-"""Four original Terran recruiting miniatures without corresponding unit models."""
+"""Original Terran recruiting miniatures without corresponding unit models."""
 import math
 from mathutils import Vector
 from studio import mat, ell, beam, loft, tube, box, plate, mesh
@@ -224,4 +224,183 @@ def viking():
     box('Dorsal brake',(0,.55,.641),(.27,.42,.058),dark,.035)
 
 
-BUILDERS={'agent':agent,'widow_mine':widow_mine,'viking':viking}
+
+def raven():
+    silver = mat('Drone pearl alloy','b7c4d2',.58,.34)
+    iris = mat('Ruby scan lens','f0190a',.25,.18,.91)
+    # The central shell bridges two independent, open-ring lift fans.
+    loft('Dorsal keel',[(0,-1.12,.32,.12,.11),(0,-.93,.36,.34,.25),
+         (0,-.38,.45,.36,.31),(0,.46,.54,.33,.27),(0,.92,.50,.26,.18),
+         (0,1.18,.54,.12,.11)],dark,12,1)
+    swept('Prow',[(0,-1.27,.49,.20,.05),(0,-.84,.60,.38,.14),
+          (0,-.36,.66,.38,.19),(0,.28,.70,.31,.14),(0,.76,.63,.13,.09)],silver,blue)
+    swept('Spine',[(0,-1.19,.53,.07,.04),(0,-.68,.75,.12,.067),
+          (0,-.15,.83,.18,.075),(0,.44,.80,.19,.044),(0,.68,.73,.13,.045)],blue,dark)
+    for i in range(3):
+        box('Dorsal vents',(0,.04+i*.11,.891),(.209,.067,.046),rubber,.018)
+    plate('Nav stripe',[(-.05,-.97,.673),(.05,-.97,.673),(.088,-.48,.849),(-.088,-.48,.849)],.018,amber,.009)
+    box('Receiver',(0,.63,.74),(.38,.57,.14),blue,.06)
+    for i in range(4):
+        box('Cross vent',(0,.49+.097*i,.81),(.28,.05,.035),rubber,.015)
+    # Suspended gimbal below the nose, with a large red glass aperture.
+    ell('Gimbal',(0,-1.07,.31),(.32,.29,.286),rubber)
+    for y,r,c in [(-1.27,.257,steel),(-1.32,.224,dark),(-1.35,.181,rubber)]:
+        beam('Lens ring',(0,y+.04,.323),(0,y-.034,.323),r,r*.98,c,32)
+    ell('Eye',(0,-1.375,.323),(.159,.077,.159),iris)
+    ell('Ghost reflection',(-.039,-1.444,.375),(.043,.014,.04),white)
+    for s in [-1,1]:
+        x = .93*s
+        wing('Armoured arch',[(s*.16,-.62),(s*.515,-.27),(s*.511,.51),
+              (s*.434,.72),(s*.21,.64)],.45,.17,blue)
+        plate('Forked rudder',[(s*.21,.37,.60),(s*.32,.85,1.075),(s*.36,1.25,1.13),
+              (s*.29,1.16,.76),(s*.28,.89,.5)],.075,silver)
+        plate('Rudder tip',[(s*.321,.854,1.077),(s*.361,1.25,1.135),
+              (s*.351,1.24,1.03),(s*.301,.755,.988)],.084,blue,.009)
+        box('Pylon',(s*.335,-.873,.4),(.11,.53,.23),blue,.038,(-.30,0,0))
+        ell('Side pivot',(s*.31,-1.069,.32),(.072,.147,.133),steel)
+        box('Cooling duct',(s*.373,-.728,.537),(.077,.299,.147),blue,.021,(.32,0,0))
+        for j in range(3):
+            box('Side intake',(s*.411,-.816+j*.072,.509+j*.02),(.028,.038,.095),rubber,.008,(.32,0,0))
+        plate('Tail stripe',[(s*.308,.80,1.02),(s*.349,1.24,1.055),
+              (s*.343,1.223,.995),(s*.293,.737,.961)],.09,red,.008)
+        beam('Repeater',(s*.335,-.93,.39),(s*.335,-.75,.76),.043,.035,dark)
+        beam('Whisker',(s*.335,-.75,.76),(s*.335,-.68,.92),.024,.016,steel)
+        # Concentric lips with an exposed turbine and a chamfered, segmented rim.
+        def ring(name, r, width, z, depth, color, start=0, span=math.tau):
+            count = max(4, round(48*span/math.tau))
+            points = []
+            for i in range(count+1):
+                a = start + span*i/count
+                for radius,h in [(r,-depth),(r,depth*.33),(r-.035,depth),
+                                 (r-width+.022,depth),(r-width,depth*.48),(r-width,-depth)]:
+                    points.append((x+radius*math.cos(a),.04+radius*math.sin(a),z+h))
+            faces = [(i*6+j, i*6+(j+1)%6, i*6+(j+1)%6+6, i*6+j+6)
+                     for i in range(count) for j in range(6)]
+            faces += [tuple(range(6)), tuple(range(count*6,count*6+6))]
+            mesh(name,points,faces,color,False)
+        beam('Jet basket',(x,.04,.19),(x,.04,.46),.38,.48,rubber,48)
+        ring('Engine cowling',.554,.137,.461,.175,dark)
+        ring('Intake lip',.455,.058,.59,.044,steel)
+        for i in range(6):
+            ring('Clamshell segment',.582,.127,.54,.136,silver if i%3 else blue,
+                 i*math.pi/3+.02,math.pi/3-.04)
+        for i in range(12):
+            a = i*math.pi/6
+            def blade(r, offset, z):
+                return (x+math.cos(a+offset)*r, .04+math.sin(a+offset)*r, z)
+            plate('Turbine blade',[blade(.088,0,.532),blade(.414,.25,.515),
+                  blade(.41,.57,.476),blade(.102,.55,.493)],.021,steel,.006)
+        ell('Hub',(x,.04,.521),(.146,.146,.113),blue)
+        ell('Hub cap',(x,.04,.598),(.083,.083,.061),silver)
+        for i in range(4):
+            angle = (i+.5)*math.pi/2
+            xx = x + .51*math.cos(angle)
+            yy = .04 + .51*math.sin(angle)
+            box('Engine clasp',(xx,yy,.676),(.104,.114,.038),blue,.011,(0,0,angle))
+            box('Clasp collar',(xx,yy,.696),(.106,.051,.017),amber,.004,(0,0,angle))
+        box('Navigation light',(x,-.534,.54),(.18,.055,.063),glow,.022)
+        for i in range(3):
+            box('Shoulder grille',(s*.287,-.39+i*.144,.716),(.091,.063,.027),dark,.016,(0,s*.70,0))
+
+
+
+def herc():
+    copper = mat('HERC construction orange','de6324',.47,.33)
+    oxide = mat('HERC primer','803722',.53,.36)
+    visor = mat('Rescue visor','39cdff',.35,.20,1.75)
+    # A broad, low-slung industrial lifter with a dark articulated waist.
+    box('Support frame',(0,.13,1.19),(.85,.59,.74),dark,.155)
+    ell('Harness',(0,0,.92),(.44,.31,.33),rubber)
+    loft('Chest cradle',[(0,0,.97,.24,.22),(0,0,1.14,.47,.35),
+              (0,.02,1.44,.57,.41),(0,.085,1.67,.54,.35),
+              (0,.10,1.72,.28,.24)],steel,12,1,'Z')
+    for i in range(3):
+        z = .902 + .093*i
+        box('Belly band',(0,-.244,z),(.512+i*.033,.146,.091),blue,.031)
+    box('Waist clasp',(0,-.328,.917),(.199,.101,.104),steel,.022)
+    for s in [-1,1]:
+        # A staggered stance keeps the near boot clear of the grapnel.
+        hip=(s*.237,.019,.89)
+        knee=(s*.354,-.08-s*.214,.552)
+        x,y,z=(s*.402,.051-s*.30,.236)
+        beam('Thigh',hip,knee,.154,.181,dark)
+        box('Hip skirt',(s*.352,-.031-s*.1,.793),(.194,.287,.285),blue,.061,(0,-s*.36,0))
+        beam('Greave',(x,y,z),knee,.171,.165,steel)
+        box('Hydraulic boot',(x,y-.112,.151),(.412,.58,.249),dark,.081)
+        box('Sole',(x,y-.118,.056),(.422,.61,.104),rubber,.036)
+        for i in range(3):
+            box('Tread',(x+(i-1)*.12,y-.427,.05),(.091,.042,.083),steel,.018)
+        box('Toe cap',(x,y-.252,.187),(.427,.356,.165),blue,.062)
+        box('Knee pad',(knee[0],knee[1]-.138,knee[2]),(.303,.169,.279),copper,.064,(-.21,0,0))
+        for i in range(2):
+            box('Knee notch',(knee[0],knee[1]-.213,knee[2]-.047+i*.046),(.168,.026,.02),oxide,.006,(-.21,0,0))
+        beam('Ankle hub',(x,y,z),(x+s*.205,y,z),.111,.101,rubber)
+        beam('Ankle hub bolt',(x+s*.183,y,z),(x+s*.221,y,z),.07,.069,steel)
+        box('Backpack tower',(s*.343,.321,1.51),(.256,.312,.815),blue,.069)
+        box('Cap',(s*.343,.321,1.892),(.262,.316,.151),steel,.049)
+        for j in range(3):
+            box('Tower intake',(s*.343,.225+j*.082,1.97),(.156,.054,.026),rubber,.008)
+        tube('Harness return',[(s*.257,.187,1.495),(s*.39,.29,1.797),
+              (s*.528,.082,1.53)],.042,rubber)
+        plate('Chest plate',[(s*.017,-.42,1.47),(s*.394,-.319,1.58),
+              (s*.475,-.291,1.412),(s*.32,-.339,1.222),
+              (s*.121,-.391,1.185),(s*.016,-.423,1.306)],.087,copper,.032)
+        box('Rescue stripe',(s*.216,-.415,1.383),(.278,.044,.075),white,.012,(0,-s*.29,s*.257))
+        tube('Chest trim',[(s*.124,-.389,1.179),(s*.306,-.347,1.221),(s*.417,-.292,1.335)],.025,dark)
+        for j in range(2):
+            box('Collar vent',(s*(.131+j*.051),-.417,1.288+j*.017),(.023,.027,.054),oxide,.009)
+        # Rounded layered pauldrons with hazard bands over the outer shoulder.
+        x=s*.601
+        ell('Shoulder socket',(x,.02,1.396),(.272,.256,.28),dark)
+        for z,w,h,c in [(1.384,.296,.164,oxide),(1.462,.32,.175,steel),(1.569,.322,.27,copper)]:
+            loft('Mantle',[(x,.017,z-.113,w,.32),(x,.017,z-.047,w*1.05,.351),
+                  (x,.023,z+h*.48,w,.328),(x,.026,z+h*.69,.182,.239),
+                  (x,.027,z+h*.71,.119,.142)],c,10,1,'Z')
+        for i in range(2):
+            tube('Safety stripe',[(s*(.63+i*.085),-.293,1.51),
+                  (s*(.573+i*.088),-.273,1.641),(s*(.554+i*.088),-.194,1.715),
+                  (s*(.554+i*.088),-.06,1.749)],.028,white)
+        beam('Arm',(s*.59,.014,1.458),(s*.691,-.034,1.02),.183,.17,rubber)
+        beam('Deltoid guard',(s*.621,.017,1.35),(s*.67,-.024,1.115),.203,.193,blue,10)
+    # The dark, recessed face and bright slit remain visible at button size.
+    ell('Neck seal',(0,-.20,1.548),(.333,.286,.206),rubber)
+    ell('Helmet',(0,-.156,1.674),(.255,.26,.273),copper)
+    box('Helmet brow',(0,-.347,1.787),(.441,.211,.155),copper,.063)
+    box('Brow trim',(0,-.428,1.792),(.384,.072,.051),blue,.024)
+    tube('Helmet marking',[(0,.002,1.893),(0,-.142,1.95),(0,-.281,1.912),(0,-.397,1.855)],.038,white)
+    box('Mask',(0,-.36,1.653),(.428,.208,.26),dark,.091)
+    box('Obsidian faceplate',(0,-.443,1.718),(.392,.09,.129),rubber,.043)
+    box('Luminous visor',(0,-.491,1.724),(.313,.043,.062),visor,.021)
+    for s in [-1,1]:
+        box('Jaw plate',(s*.158,-.425,1.606),(.094,.121,.097),steel,.031)
+        beam('Headset',(s*.179,-.189,1.689),(s*.285,-.189,1.689),.136,.105,blue)
+    for j in [-1,0,1]:
+        box('Breather intake',(j*.043,-.469,1.61),(.023,.021,.076),rubber,.009)
+    # A clenched arm on the far side balances the large grapple in silhouette.
+    beam('Elbow sleeve',(.69,-.023,1.033),(.746,-.523,1.096),.184,.147,steel)
+    box('Forearm gauntlet',(.718,-.306,1.099),(.398,.411,.348),copper,.093)
+    box('Fist',(.735,-.596,1.04),(.334,.238,.304),rubber,.09)
+    for i in range(4):
+        box('Knuckle',(.607+i*.08,-.693,1.081),(.076,.12,.165),steel,.026)
+    elbow=Vector((-.65,-.051,1.058))
+    palm=Vector((-.99,-.688,1.101))
+    axis=(palm-elbow).normalized()
+    for t,r,q,c in [(0,.165,.211,steel),(.23,.214,.246,copper),(.45,.23,.224,oxide),
+                    (.60,.24,.254,copper),(.80,.254,.252,dark),(.94,.249,.241,steel)]:
+        a=elbow.lerp(palm,t)
+        beam('Grapple drum',a,a+axis*.15,r,q,c,16)
+    ell('Cable boss',palm+axis*.113,(.19,.124,.194),rubber)
+    for j in range(3):
+        a=2*math.pi*j/3+.97
+        radial=Vector((math.cos(a),0,math.sin(a)))
+        p=palm+radial*.181
+        mid=p+axis*.27+radial*.141
+        end=p+axis*.493+radial*.108
+        tip=p+axis*.625-radial*.071
+        ell('Knuckle lug',p,(.103,.113,.11),dark)
+        beam('Grapple shank',p,mid,.092,.078,amber,8)
+        beam('Jaw shoulder',mid,end,.084,.072,white,8)
+        beam('Hook tip',end,tip,.073,.009,steel,8)
+
+
+BUILDERS={'agent':agent,'widow_mine':widow_mine,'viking':viking,'raven':raven,'herc':herc}

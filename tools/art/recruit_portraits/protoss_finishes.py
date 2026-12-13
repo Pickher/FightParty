@@ -9,8 +9,15 @@ _MODELS = {
     "colossus": ("protoss_walkers", 44),
     "immortal": ("protoss_walkers", 26),
 }
-# Vanguard already carries the same finishes used on the battlefield.
-MODEL_UNITS = (*_MODELS, "vanguard")
+# These models already have painted armour. The repaired Dark Templar
+# retains its original diagonal stance and the full-resolution PBR maps.
+_TEXTURED_VIEWS = {
+    "vanguard": (1.0, -.54, .40),
+    "dark_templar": (-.839, -.545, .36),
+    "tempest": (.695, -.719, 1.44),
+}
+MODEL_UNITS = (*_MODELS, *_TEXTURED_VIEWS)
+FLEET_UNITS = ("observer", "oracle", "mothership")
 
 # Polished armour, dark joints, coloured insets and luminous optics.
 # Display hex, metalness, roughness and emission strength.
@@ -40,8 +47,8 @@ CORE_COLORS = {
 
 
 def view(unit):
-    if unit == "vanguard":
-        return (1.0, -.54, .40)
+    if unit in _TEXTURED_VIEWS:
+        return _TEXTURED_VIEWS[unit]
     return import_module(_MODELS[unit][0]).VIEWS[unit]
 
 
@@ -83,6 +90,8 @@ def material(name):
 
 
 def apply_finish(unit, source, scene):
+    if unit in _TEXTURED_VIEWS:
+        return
     import numpy as np
     from scipy.spatial import cKDTree
     from rigid_glb import load_surface

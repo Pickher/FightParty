@@ -1,6 +1,7 @@
-"""Anatomy for the eleven recruitable Swarm organisms. +X faces the target."""
+"""Anatomy for the recruitable Swarm organisms. +X faces the target."""
 from math import cos, sin, pi
 from mathutils import Vector as V
+from zerg_brood import queen, overseer
 
 SIDES=(-1,1)
 
@@ -271,6 +272,115 @@ def brood_lord(a):
         if i>0: a.fang("mantle crest",[(x,0,1.46),(x-.14,0,1.64),(x-.27,0,1.69)],.075,"bone")
     head(a,(.77,0,1.10),.59,.83)
 
+def scourge(a):
+    # Compact glowing abdomen, two pairs of swept wings and a diving head.
+    a.ell("flight muscle",(.16,0,1),(.58,.37,.32),"rust",(0,.41,0))
+    a.ell("volatile abdomen",(-.46,0,1.25),(.72,.47,.48),"sac",(0,.39,0))
+    a.plate("thoracic gorget",(.22,0,1.09),(.48,.39,.29),"shell",(0,.51,0))
+    head(a,(.64,0,.77),.65,.76)
+    a.tube("caudal spike",[(-.92,0,1.42),(-1.12,0,1.52),(-1.32,0,1.61),(-1.51,0,1.78)],
+           [.31,.22,.09,.002],"shell")
+    for s in SIDES:
+        for x,z,r in [(-.15,1.14,.43),(-.48,1.26,.47),(-.81,1.39,.405)]:
+            rib=[(x+.21*sin(t),s*r*sin(t),z+r*cos(t)) for t in (0,.4,.85,1.36,1.86,2.4,3.14)]
+            a.tube("pulsing abdominal rib",rib,[.045,.038,.033,.059,.065,.04,.02],"rust")
+            a.ell("spiracle",rib[3],(.072,.05,.079),"dark")
+        root=(.20,s*.23,1.08)
+        wrist=(.40,s*.90,1.35)
+        rim=[wrist,(.36,s*1.32,1.52),(.08,s*1.67,1.69),(-.32,s*1.77,1.76),
+             (-.21,s*1.42,1.68),(-.39,s*1.18,1.62),(-.18,s*.92,1.41),(-.36,s*.69,1.31),(-.18,s*.47,1.20)]
+        a.membrane("swept forewing",rim,root,"wing",.068)
+        a.tube("armoured wing knuckle",[root,(.36,s*.55,1.21),wrist], [.14,.11,.07],"ridge")
+        a.fang("ivory leading edge",rim[:4],.067)
+        for i in (3,5,7):
+            mid=V(root).lerp(V(rim[i]),.6)+V((.04,0,.072))
+            a.tube("radial batten",[root,mid,rim[i]],[.056,.033,.002],"shell")
+        hind=(-.15,s*.38,1.10)
+        fin=[(-.28,s*.73,.88),(-.72,s*1.12,.59),(-1.22,s*1.28,.49),
+             (-.94,s*.91,.66),(-1.21,s*.82,.69),(-.75,s*.62,.85),(-.55,s*.39,1.12)]
+        a.membrane("rudder fan",fin,hind,"rust",.042)
+        a.fang("steering horn",[hind,*fin[:3]],.094,"shell")
+        a.fang("tail rib",[hind,fin[4]],.049,"ridge")
+        a.ell("wasp eye",(.823,s*.25,.89),(.082,.056,.065),"amber",(0,-.3,0))
+        a.fang("cheek horn",[(.55,s*.23,.71),(.70,s*.38,.75),(.94,s*.41,.78),(1.13,s*.33,.68)],.104)
+        a.fang("folded flight foot",[(.23,s*.24,.84),(.00,s*.42,.68),(-.27,s*.49,.69)],.080,"obsidian")
+    a.fang("drilling beak",[(.85,0,.77),(1.07,0,.65),(1.22,0,.46)],.087,"bone")
+
+def corruptor(a):
+    # A heavy domed skull trails ribbons of muscle under its articulated mantle.
+    a.ell("mantle bag",(.02,0,1.42),(.97,.57,.50),"skin",(0,.27,0))
+    a.ell("hollow throat",(.73,0,1.17),(.33,.37,.30),"dark",(0,.40,0))
+    a.plate("horned cranial shield",(.33,0,1.53),(.81,.57,.53),"obsidian",(0,.40,0))
+    for i,(x,z,w) in enumerate([(-.01,1.66,.60),(-.39,1.65,.56),(-.72,1.62,.42)]):
+        a.plate("mantle collar",(x,0,z),(.51,w,.37),"ridge" if i==1 else "shell",(0,.10,0))
+        a.fang("bony crest",[(x-.04,0,z+.26),(x-.22,0,z+.49),(x-.48,0,z+.58)],.112)
+    for s in SIDES:
+        for i in range(3):
+            x=.23-.35*i
+            a.plate("descending flange",(x,s*(.50-.056*i),1.50),(.48,.27,.25),"obsidian",(s*.85,.14,-s*.07))
+            a.fang("shell thorn",[(x,s*.54,1.67),(x-.19,s*.72,1.83),(x-.44,s*.78,1.83)],.091,"ridge")
+            a.ell("overheated gill",(x+.07,s*(.54-.052*i),1.31+i*.034),(.138,.072,.088),"aqua",(0,.45,0))
+        a.tube("heavy tusk",[(.48,s*.39,1.55),(.80,s*.54,1.55),(1.08,s*.57,1.41),
+               (1.34,s*.49,1.13),(1.42,s*.28,.81)],[.13,.183,.161,.107,.002],"bone",.80)
+        a.tube("cheek cowl",[(.39,s*.46,1.44),(.59,s*.53,1.50),(.79,s*.54,1.57)],
+               [.21,.20,.17],"shell")
+        for j in range(3):
+            a.ell("staring eye",(.912-.116*j,s*(.296+.068*j),1.682+.066*j),
+                   (.091-.016*j,.068,.070-.010*j),"aqua")
+            a.ell("eye hood",(.885-.116*j,s*(.264+.068*j),1.65+.066*j),
+                   (.119-.014*j,.096,.089-.008*j),"dark")
+            a.fang("tooth",[(1.01-.09*j,s*(.11+.077*j),1.25),
+                           (1.10-.092*j,s*(.136+.074*j),1.04)],.065)
+        a.fang("lower jaw",[(.61,s*.30,1.19),(.82,s*.37,.89),(1.04,s*.35,.84),(1.19,s*.19,.97)],.166,"ridge")
+        for j in range(4):
+            y=.39-.07*j
+            x=-.04-.22*j
+            tip=(-.95-.35*j,s*(.62-.11*j),.04+.245*j)
+            path=[(x,s*y,1.34+.025*j),(x+.05,s*(y+.15),.74+.11*j),
+                  (x-.26,s*(y+.23),.32+.15*j),(x-.67,s*(y+.22),.28+.19*j),tip]
+            a.tube("streaming tendril",path,[.144,.129,.089,.052,.003],"rust" if j%2 else "shell")
+            a.ell("tendril collar",path[1],(.15,.133,.16),"ridge")
+            a.fang("calcified tip",[path[-2],tip,(tip[0]-.11,tip[1],tip[2]+.16)],.059)
+    a.tube("forehead crest",[(1.067,0,1.56),(.87,0,1.76),(.55,0,1.99),(.19,0,2.04)],
+           [.015,.059,.087,.009],"ridge")
+
+def viper(a):
+    # The recurved abdomen frames the negative space below the raised neck.
+    tail=[(-1.24,-.02,1.70),(-1.50,-.07,1.49),(-1.48,-.21,1.14),(-1.13,-.39,.82),
+          (-.60,-.42,.72),(-.20,-.26,.91),(-.11,0,1.32),(.01,0,1.56),(.35,0,1.70),
+          (.63,0,1.66),(.92,0,1.46)]
+    a.tube("serpentine trunk",tail,[.015,.058,.095,.14,.192,.22,.33,.37,.238,.20,.24],"skin")
+    for i,angle in enumerate([1.40,1.13,.48,-.13,-.68,-1.11]):
+        x,y,z=tail[i+1]
+        r=.078+i*.048
+        a.ell("abdominal ring",(x,y,z),(.104,r*1.17,r*1.05),"shell",(0,angle,.17))
+        a.plate("scaly band",(x,y,z+r*.69),(.15,r*1.06,r*.55),"ridge",(0,angle,.12))
+    a.plate("flight crest",(-.06,0,1.70),(.51,.36,.40),"shell",(0,.11,0))
+    head(a,(.98,0,1.47),.72,.38)
+    a.tube("prehensile tongue",[(1.14,0,1.35),(1.42,0,1.14),(1.53,0,.86),(1.39,0,.68),(1.19,0,.68)],
+           [.081,.07,.046,.028,.002],"rust")
+    for s in SIDES:
+        a.fang("long cranial horn",[(.94,s*.19,1.57),(.83,s*.24,1.80),(.59,s*.27,2.01),(.35,s*.19,2.09)],.108)
+        a.ell("venom reservoir",(.73,s*.237,1.54),(.238,.114,.157),"acid",(0,.31,0))
+        for i in range(3):
+            x=.18-.14*i
+            a.ell("iridescent gland",(x,s*.287,1.80+.084*i),(.120,.091,.106),"acid")
+        for j,(root,tip) in enumerate([((.21,s*.20,1.72),(-.63,s*1.34,2.66-s*.31)),
+                                      ((-.05,s*.27,1.67),(-1.26,s*.92,2.25+s*.04))]):
+            r=V(root); t=V(tip)
+            bow=V((.16,.085*s,.025))
+            leading=[r,r.lerp(t,.32)+bow,r.lerp(t,.73)+bow,t]
+            edge=[*leading,t-bow*.72,r.lerp(t,.72)-bow*1.18,r.lerp(t,.52)-bow*.97,r.lerp(t,.25)-bow*.56]
+            a.membrane("gliding wing",edge[1:],r,"membrane",.065)
+            a.tube("leading spar",leading,[.087,.064,.039,.003],"bone" if not j else "ridge")
+            a.fang("swept wing rib",[r,r.lerp(t,.50)+V((0,0,.061)),t],.051,"ridge")
+            a.fang("trailing border",[r,*reversed(edge[3:])],.037,"shell")
+        a.tube("folded forelimb",[(.16,s*.19,1.53),(.35,s*.40,1.20),(.52,s*.43,1.28)],
+               [.089,.063,.074],"shell")
+        a.fang("forelimb spine",[(.50,s*.43,1.28),(.67,s*.48,1.16),(.72,s*.45,.92)],.078)
+        a.fang("tail fin",[tail[2],(-1.63,-.20+s*.09,1.24),(-1.79,-.20+s*.21,1.55)],.073,"bone")
+
 UNITS={fn.__name__:fn for fn in (
-    zergling,baneling,roach,hydralisk,ravager,piercer,tunneler,mutalisk,infestor,ultralisk,brood_lord
+    zergling,baneling,roach,hydralisk,ravager,piercer,tunneler,mutalisk,infestor,ultralisk,brood_lord,
+    scourge,corruptor,queen,viper,overseer
 )}

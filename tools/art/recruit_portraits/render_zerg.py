@@ -1,4 +1,4 @@
-"""Build the eleven Zerg recruiting portraits with Blender 4.x.
+"""Build the Zerg recruiting portraits with Blender 4.x.
 
 From the repository root: blender -b -P tools/art/recruit_portraits/render_zerg.py
 Append -- followed by unit IDs to render just those portraits.
@@ -220,7 +220,9 @@ def render(unit):
     cam=bpy.data.objects.new("Recruit portrait",cam_data);bpy.context.collection.objects.link(cam)
     view = {"mutalisk":(4.7,-3.75,5.9), "brood_lord":(4.9,-2.95,5.1),
             "ultralisk":(4.5,-4.4,3.45), "roach":(3.8,-5.5,4.2),
-            "hydralisk":(4.15,-4.9,2.9), "piercer":(3.5,-5.4,4.0)}
+            "hydralisk":(4.15,-4.9,2.9), "piercer":(3.5,-5.4,4.0),
+            "scourge":(4.1, -3.24, 5.5), "corruptor":(4.65, -5.3, 3.8), "viper":(5.0, -4.8, 4.9),
+            "queen":(5.1,-4.6,2.3), "overseer":(5.5,-4.75,2.7)}
     direction=V(view.get(unit,(3.5,-5.8,3.1))).normalized()
     cam.rotation_euler=(-direction).to_track_quat("-Z","Y").to_euler()
     orientation=cam.rotation_euler.to_quaternion()
