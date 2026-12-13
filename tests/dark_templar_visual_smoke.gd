@@ -176,7 +176,7 @@ func _contact_and_death() -> void:
 	_roster([])
 	layer.event({"type":"death", "id":unit.id, "team":unit.team, "pos":unit.pos}, before, game, host.clock)
 	_expect(not host.has_model(unit.id) and actor.death_age >= 0.0, "Death must interrupt the live pose")
-	_expect(not layer._next_cut.has(unit.id), "Death must discard the per-unit cut cycle")
+	_expect(not layer._next_cut.has(unit.id), "Death must discard the per-unit cut choice")
 	for i in 24:
 		_sample(2.05 + i / float(RATE))
 		if i == 5:
@@ -185,7 +185,7 @@ func _contact_and_death() -> void:
 	_expect(layer.entries.is_empty() and layer._flat_wrecks.is_empty(), "Dissolve must release the rig and ashes")
 
 
-func _cut_cycle() -> void:
+func _cut_selection() -> void:
 	_clear()
 	var unit := _templar(14)
 	var target := _unit(15, "roach", 1, unit.pos + Vector2.RIGHT * .8)
@@ -203,11 +203,11 @@ func _cut_cycle() -> void:
 	_sample(6.0)
 	var actor = layer.entries[unit.id].actor
 	var first: int = actor.attack_style
-	_expect(actor._preparing and first != layer._upcoming(unit.id + 1), "Stagger the initial cuts of adjacent units")
+	_expect(actor._preparing and first == layer._upcoming(unit.id), "Reserve one cut throughout the first windup")
 	unit.attack_cancelled_through = unit.attack_serial
 	_sample(6.05)
 	_expect(not actor._preparing and first == layer._upcoming(unit.id), "An interrupted windup must not spend a cut")
-	var styles := {}
+	var expected := first
 	for i in Actor.CUT_COUNT + 1:
 		var start := 7.0 + 1.5 * i
 		unit.attack_serial += 1
@@ -218,13 +218,15 @@ func _cut_cycle() -> void:
 		var frame: Dictionary = layer._blade_frame(unit.id, start)
 		_expect(actor._preparing and frame.get("style") == style and is_equal_approx(actor._windup, 1.0 - .17 / Actor.PREP_DURATION),
 			"Windup should follow the active sequence, including its speed")
-		_expect(style == (first + i) % Actor.CUT_COUNT, "Only distinct contacts advance the cut cycle")
-		styles[style] = true
+		_expect(style == expected, "Redrawing or cancelling a windup must not reroll the reserved cut")
 		var shot := _contact(unit, target)
 		shot.event.time = start + .17
 		game.sim.attack_sequences.clear()
 		var before: Dictionary = host.before_tick()
 		_send(layer, shot, before)
+		expected = layer._upcoming(unit.id)
+		_expect(expected != style, "A new contact must exclude the preceding cut")
+		var rng_state: int = layer._cut_rng.state
 		_send(layer, shot, before)
 		_sample(start + .16)
 		_expect(actor._preparing and actor.attack_style == style and layer._blade_frame(unit.id, start + .16).get("style") == style,
@@ -240,9 +242,40 @@ func _cut_cycle() -> void:
 			_sample(start + .24 + float(j) / RATE)
 		_send(layer, shot, before)
 		_expect(layer.shots.is_empty(), "A late duplicate must not restart an expired contact")
-	_expect(styles.size() == Actor.CUT_COUNT, "Each cut must appear before the cycle repeats")
+		_expect(layer._cut_rng.state == rng_state, "Repeated contacts, pauses and redraws must not draw another cut")
 	_clear()
-	_expect(layer._next_cut.is_empty(), "Reset must clear the cut cycle")
+	_expect(layer._next_cut.is_empty(), "Reset must clear all reserved cuts")
+
+
+func _random_contacts() -> void:
+	_clear()
+	var layer = host.dark_templars
+	# A fixed visual seed exercises both alternatives for each starting pose.
+	layer._cut_rng.seed = 73921
+	var a := _templar(21)
+	var b := _templar(22)
+	var target := _unit(23, "roach", 1, a.pos + Vector2.RIGHT * .8)
+	_roster([a, b, target])
+	var previous := {}
+	var transitions := {}
+	for i in 64:
+		var start := 20.0 + i
+		_sample(start)
+		var before: Dictionary = host.before_tick()
+		# Interleave different attack rates. Neither unit has a windup.
+		var attackers := [a, b] if i % 3 == 0 else [a]
+		for unit in attackers:
+			_expect(_send(layer, _contact(unit, target), before), "A direct contact must select a cut")
+		_sample(start + .03)
+		for unit in attackers:
+			var style: int = layer._blade_frame(unit.id, start + .03).get("style", -1)
+			_expect(style >= 0 and style < Actor.CUT_COUNT, "The chosen cut must have an animation")
+			_expect(layer.entries[unit.id].actor.attack_style == style, "The live model and atlas must agree")
+			if previous.has(unit.id):
+				_expect(style != previous[unit.id], "Consecutive attacks by the same Templar must differ")
+				transitions[Vector2i(previous[unit.id], style)] = true
+			previous[unit.id] = style
+	_expect(transitions.size() == Actor.CUT_COUNT * (Actor.CUT_COUNT - 1), "Each cut must allow either of the other cuts")
 
 
 func _blink(enemy: bool) -> void:
@@ -331,15 +364,17 @@ func _atlas() -> void:
 	var target := _unit(200, "roach", 1, last.pos + Vector2.RIGHT * .8)
 	units.append(target)
 	_roster(units)
-	var first: int = layer._upcoming(last.id)
+	var previous := -1
 	for i in Actor.CUT_COUNT:
 		var start := 5.0 + 1.5 * i
 		_sample(start)
 		_expect(layer.entries.size() == layer.MAX_LIVE and not host.has_model(last.id), "Overflow units must use the atlas")
+		var expected: int = layer._upcoming(last.id)
 		_expect(_send(layer, _contact(last, target), host.before_tick()), "A capped Templar still needs to claim its attack")
 		_sample(start + .05)
 		var blade: Dictionary = layer._blade_frame(last.id, start + .05)
-		_expect(blade.get("style") == (first + i) % Actor.CUT_COUNT, "Demotion must preserve the cut cycle")
+		_expect(blade.get("style") == expected and expected != previous, "The atlas must use the reserved non-repeating cut")
+		previous = expected
 		await _draw_capped(layer, last)
 		units.erase(last)
 		units.push_front(last)
@@ -358,7 +393,8 @@ func _run() -> void:
 	host.game = game
 	root.add_child(host)
 	_contact_and_death()
-	_cut_cycle()
+	_cut_selection()
+	_random_contacts()
 	_blink(false)
 	_blink(true)
 	await _atlas()

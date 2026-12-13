@@ -10,6 +10,8 @@ class Sweep:
 
 var _frame := 0
 var _teleports: Dictionary = {}
+# Cosmetic choices never draw from the battle's random stream.
+var _cut_rng := RandomNumberGenerator.new()
 var _next_cut: Dictionary = {}
 
 func _init() -> void:
@@ -62,10 +64,11 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 				return true
 	return super(data, before, game, clock)
 
-# Offset the three cuts by unit ID. Only a registered contact advances the
-# cycle. A cancelled preparation, a redraw or returning to 3D cannot advance it.
+# Reserve the first cut once, even if its windup is cancelled or redrawn.
 func _upcoming(id: int) -> int:
-	return _next_cut[id].style if _next_cut.has(id) else posmod(id - 1, Actor.CUT_COUNT)
+	if not _next_cut.has(id):
+		_next_cut[id] = {"style":_cut_rng.randi_range(0, Actor.CUT_COUNT - 1), "last_time":-INF}
+	return _next_cut[id].style
 
 func _register(key: Array, data: Dictionary, source: Dictionary, side: int, origin: Vector2, direction: Vector2, sim) -> void:
 	super(key, data, source, side, origin, direction, sim)
@@ -73,7 +76,9 @@ func _register(key: Array, data: Dictionary, source: Dictionary, side: int, orig
 	var style := _upcoming(id)
 	shots[key].style = style
 	_strikes[id].back().style = style
-	_next_cut[id] = {"style":(style + 1) % Actor.CUT_COUNT, "last_time":data.time}
+	# A nonzero offset selects uniformly among all other cuts, without retries.
+	var step := _cut_rng.randi_range(1, Actor.CUT_COUNT - 1)
+	_next_cut[id] = {"style":(style + step) % Actor.CUT_COUNT, "last_time":data.time}
 
 # A Templar has a single delayed contact. While it is pending, follow its
 # native time instead of raising the blade at the end of the prior cooldown.
@@ -96,7 +101,7 @@ func _index_preparations(game, diameter: float) -> void:
 		var offset := float(offsets[0]) if not offsets.is_empty() else float(seq.weapon.attack_duration) / float(seq.count)
 		var due := end + (float(seq.weapon.windup) + offset - float(seq.elapsed)) / speed
 		if due - end <= Actor.PREP_DURATION:
-			pending[seq.source_id] = {"time":due, "target_id":seq.target_id, "style":_upcoming(seq.source_id)}
+			pending[seq.source_id] = {"time":due, "target_id":seq.target_id}
 	# An event can already be queued while interpolation still shows its windup.
 	for id in _strikes:
 		var last: Dictionary = _strikes[id].back()
@@ -114,7 +119,9 @@ func _index_preparations(game, diameter: float) -> void:
 		_add_blade_window(game, unit, cut.target_id, 0, start, cut.time, cut.time, true, true,
 			reach, rate, diameter, targets[unit.team])
 		if _blade_count > index:
-			_blade_windows[index].pose.style = cut.style
+			# Queued contacts already own their cut. Only a visible new windup
+			# needs to reserve one.
+			_blade_windows[index].pose.style = cut.style if cut.has("style") else _upcoming(id)
 	_blade_windows.resize(_blade_count)
 
 func _prepare_actor(actor: Node3D, pose: Dictionary) -> void:
