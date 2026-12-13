@@ -58,7 +58,7 @@ func setup(model: PackedScene, bounds: AABB, initial_heading: float) -> bool:
 	_projection.add_child(_facing)
 	model_root = model.instantiate() as Node3D
 	_facing.add_child(model_root)
-	var names := PackedStringArray(["Pelvis", "Chest", "Head", "Cape", "CapeStreamer", "Veil", "Scythe"])
+	var names := PackedStringArray(["Pelvis", "Chest", "Head", "Cape", "CapeStreamer", "Veil", "Scythe", "WristLShell", "GripL"])
 	for side in ["L", "R"]:
 		for joint in ["Hip", "Knee", "Ankle", "Sole", "Shoulder", "Elbow", "Wrist", "Guard"]:
 			names.append(joint + side)
@@ -305,6 +305,8 @@ func _death_pose() -> void:
 		return
 	var stagger := smoothstep(0.0, 0.12, death_age)
 	var sink := smoothstep(0.09, 0.54, death_age)
+	if sink > 0.0:
+		_sweep.set_gripping(false)
 	_joint.Pelvis.position = _dying.Pelvis.origin + Vector3(-0.07 * stagger, -0.21 * sink, 0.062 * sink)
 	_joint.Chest.basis = _dying.Chest.basis * Basis(Vector3.BACK, 0.29 * stagger - 0.85 * sink) * Basis(Vector3.RIGHT, 0.26 * sink)
 	_joint.Head.basis = _dying.Head.basis * Basis(Vector3.BACK, 0.18 * stagger - 0.56 * sink)

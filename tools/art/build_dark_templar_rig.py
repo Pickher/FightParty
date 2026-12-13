@@ -10,6 +10,7 @@ from PIL import Image
 from build_ghost_rig import contour_split, limit
 from build_vanguard_display import read_array
 from build_vanguard_rig import branches, joint_liner, split
+from dark_templar_grip import closed_hand
 from liberator_forms import texture_coordinates
 from rigid_glb import Rig, labels, matrix
 from viking_panels import join
@@ -229,6 +230,20 @@ def build():
     rig.node("DarkTemplar", None, np.eye(4))
     for name, (parent, position) in joints.items():
         rig.node(name, parent, matrix(position))
+
+    def mesh(name, shell, vertices):
+        vertices, indices = np.unique(vertices.reshape(-1,8).astype("<f4"), axis=0, return_inverse=True)
+        assert len(vertices) < 65536
+        attrs = {k:rig.accessor(v,typ,5126,34962,k == "POSITION")
+                 for k,v,typ in (("POSITION",vertices[:,:3],"VEC3"),
+                                 ("NORMAL",vertices[:,3:6],"VEC3"),
+                                 ("TEXCOORD_0",vertices[:,6:],"VEC2"))}
+        node = rig.node(shell, name, rig.frames[name])
+        rig.nodes[node]["mesh"] = len(rig.meshes)
+        prim = {"attributes": attrs, "material": int(name == "Veil"),
+                "indices": rig.accessor(indices.ravel().astype("<u2"),"SCALAR",5123,34963)}
+        rig.meshes.append({"name":shell,"primitives":[prim]})
+
     for name, (faces,tags) in parts.items():
         uv = np.empty((len(faces),3,2))
         outer = tags >= 0
@@ -245,18 +260,9 @@ def build():
                 faces[flat,:,3:] = unit(direction+.81*falloff)
             uv[~outer] = underlay(faces[~outer])
         vertices = np.concatenate([faces[:,:,:3] - joints[name][1], faces[:,:,3:], uv], axis=2)
-        vertices, indices = np.unique(vertices.reshape(-1,8).astype("<f4"), axis=0, return_inverse=True)
-        assert len(vertices) < 65536
-        attrs = {k:rig.accessor(v,typ,5126,34962,k == "POSITION")
-                 for k,v,typ in (("POSITION",vertices[:,:3],"VEC3"),
-                                 ("NORMAL",vertices[:,3:6],"VEC3"),
-                                 ("TEXCOORD_0",vertices[:,6:],"VEC2"))}
-        shell = name + "Shell"
-        node = rig.node(shell, name, rig.frames[name])
-        rig.nodes[node]["mesh"] = len(rig.meshes)
-        prim = {"attributes": attrs, "material": int(name == "Veil"),
-                "indices": rig.accessor(indices.ravel().astype("<u2"),"SCALAR",5123,34963)}
-        rig.meshes.append({"name":shell,"primitives":[prim]})
+        mesh(name, name + "Shell", vertices)
+    # The animation picks either the spread fingers or the matching closed grip.
+    mesh("WristL", "GripL", closed_hand())
     for image, blob in zip(doc["images"], images):
         image["bufferView"] = rig.view(blob)
     doc["asset"]["generator"] = "FightParty Dark Templar rig"

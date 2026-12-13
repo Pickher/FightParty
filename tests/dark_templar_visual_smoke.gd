@@ -14,6 +14,49 @@ func _templar(id: int, team := 0) -> Dictionary:
 	return unit
 
 
+func _grips(actor) -> void:
+	var left := actor.find_child("WristL", true, false) as Node3D
+	var right := actor.find_child("WristR", true, false) as Node3D
+	var handle := actor.find_child("Scythe", true, false) as Node3D
+	if not (left and right and handle):
+		_expect(false, "Both wrists and the handle must exist on the rig")
+		return
+	var closed := left.get_node_or_null("GripL") as MeshInstance3D
+	var opened := left.get_node_or_null("WristLShell") as MeshInstance3D
+	if not (closed and opened):
+		_expect(false, "The left wrist needs both open and closed hand meshes")
+		return
+	var front := handle.get_node("BladeBaseA") as Node3D
+	var back := handle.get_node("BladeBaseB") as Node3D
+	var shaft := front.position.direction_to(back.position)
+	var right_socket := right.to_local(handle.global_position)
+	for style in [Actor.Cut.SWEEP, Actor.Cut.RISE]:
+		# Check the actual glove mesh in handle space, before projection and scale.
+		for action in [&"prepare", &"attack"]:
+			var poses := 2 if action == &"prepare" else 20
+			for frame in poses:
+				var phase := .75 + frame * .25 if action == &"prepare" else frame * .04
+				actor.set_sprite_pose(PI / 3.0, action, phase, style)
+				var label := "Cut %d, %s frame %d" % [style, action, frame]
+				_expect(closed.visible and not opened.visible, label + " must show only the closed glove")
+				var glove := handle.global_transform.affine_inverse() * closed.global_transform
+				_expect(glove.basis.z.normalized().dot(shaft) > .999, label + " must wrap around the shaft")
+				var palm := glove * Actor.Sweep.GRASP
+				var gap := palm.distance_to(Actor.Sweep.LEFT_SOCKET)
+				_expect(gap < .003, label + " left palm slipped %.5f off the handle" % gap)
+				_expect(right.to_local(handle.global_position).distance_to(right_socket) < .003,
+					label + " must retain the original right-hand grip")
+		actor.set_sprite_pose(0.0, &"attack", .90, style)
+		_expect(opened.visible and not closed.visible, "The returning hand must release the handle")
+	for action in [&"idle", &"move", &"prepare", &"attack"]:
+		# Interrupt a held pose to catch stale visibility on the next action.
+		actor.set_sprite_pose(0.0, &"attack", .25, Actor.Cut.SWEEP)
+		var next_style := Actor.Cut.DROP if action in [&"prepare", &"attack"] else Actor.Cut.SWEEP
+		for frame in 13:
+			actor.set_sprite_pose(0.0, action, frame / 12.0, next_style)
+			_expect(opened.visible and not closed.visible, "The one-handed %s pose must leave the left hand open" % action)
+
+
 func _poses(actor) -> void:
 	var left := actor.find_child("SoleL", true, false) as Node3D
 	var right := actor.find_child("SoleR", true, false) as Node3D
@@ -115,6 +158,7 @@ func _contact_and_death() -> void:
 		_expect(false, "An allied cloaked Templar needs a visible rig")
 		return
 	var actor = layer.entries[unit.id].actor
+	_grips(actor)
 	_poses(actor)
 	var shot := _contact(unit, target)
 	var before: Dictionary = host.before_tick()
@@ -135,6 +179,9 @@ func _contact_and_death() -> void:
 	_expect(not layer._next_cut.has(unit.id), "Death must discard the per-unit cut cycle")
 	for i in 24:
 		_sample(2.05 + i / float(RATE))
+		if i == 5:
+			var glove := actor.find_child("GripL", true, false) as MeshInstance3D
+			_expect(not glove.visible, "The closing hand must release when the arms fall")
 	_expect(layer.entries.is_empty() and layer._flat_wrecks.is_empty(), "Dissolve must release the rig and ashes")
 
 
