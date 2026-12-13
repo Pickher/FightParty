@@ -10,6 +10,7 @@ class Sweep:
 
 var _frame := 0
 var _teleports: Dictionary = {}
+var _next_cut: Dictionary = {}
 
 func _init() -> void:
 	super("dark_templar", Actor, Actor.MODE, Sweep)
@@ -19,10 +20,12 @@ func _init() -> void:
 func reset() -> void:
 	super()
 	_teleports = {}
+	_next_cut.clear()
 
 func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 	if data.type in ["death", "expired"]:
 		var id := int(data.id)
+		_next_cut.erase(id)
 		var old: Dictionary = before.get(id, {})
 		if old.get("kind") != _kind:
 			# A vanished enemy has no public snapshot. Discard any earlier
@@ -48,11 +51,93 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		if not game._hidden_team(int(data.team)):
 			_record_blink(data, before, game)
 		return true
-	elif data.type == "attack" and int(data.team) != 0:
-		var old: Dictionary = before.get(data.source_id, {})
-		if old.is_empty() or not game._unit_visible(old):
+	elif data.type == "attack":
+		# Ignore a repeated launch even after its transient shot entry expires.
+		var prior: Dictionary = _next_cut.get(data.source_id, {})
+		if data.get("mode") == Actor.MODE and data.has("time") and not prior.is_empty() and data.time <= prior.last_time:
 			return true
+		if int(data.team) != 0:
+			var old: Dictionary = before.get(data.source_id, {})
+			if old.is_empty() or not game._unit_visible(old):
+				return true
 	return super(data, before, game, clock)
+
+# Offset the three cuts by unit ID. Only a registered contact advances the
+# cycle. A cancelled preparation, a redraw or returning to 3D cannot advance it.
+func _upcoming(id: int) -> int:
+	return _next_cut[id].style if _next_cut.has(id) else posmod(id - 1, Actor.CUT_COUNT)
+
+func _register(key: Array, data: Dictionary, source: Dictionary, side: int, origin: Vector2, direction: Vector2, sim) -> void:
+	super(key, data, source, side, origin, direction, sim)
+	var id := int(key[0])
+	var style := _upcoming(id)
+	shots[key].style = style
+	_strikes[id].back().style = style
+	_next_cut[id] = {"style":(style + 1) % Actor.CUT_COUNT, "last_time":data.time}
+
+# A Templar has a single delayed contact. While it is pending, follow its
+# native time instead of raising the blade at the end of the prior cooldown.
+func _index_preparations(game, diameter: float) -> void:
+	_blade_count = 0
+	var sim = game.sim
+	var rate := float(sim.rules.tick_rate)
+	var start := float(sim.tick - 1) / rate
+	var end := float(sim.tick) / rate
+	var pending := {}
+	var sequences = sim.get("attack_sequences")
+	for seq: Dictionary in sequences if sequences != null else []:
+		if seq.weapon.get("id") != Actor.MODE or seq.next_strike != 0:
+			continue
+		var unit: Dictionary = sim.by_id.get(seq.source_id, {})
+		var speed := float(unit.get("attack_rate", 1.0))
+		if speed <= 0.0 or unit.is_empty() or seq.serial <= int(unit.get("attack_cancelled_through", -1)):
+			continue
+		var offsets: Array = seq.weapon.get("strike_offsets", [])
+		var offset := float(offsets[0]) if not offsets.is_empty() else float(seq.weapon.attack_duration) / float(seq.count)
+		var due := end + (float(seq.weapon.windup) + offset - float(seq.elapsed)) / speed
+		if due - end <= Actor.PREP_DURATION:
+			pending[seq.source_id] = {"time":due, "target_id":seq.target_id, "style":_upcoming(seq.source_id)}
+	# An event can already be queued while interpolation still shows its windup.
+	for id in _strikes:
+		var last: Dictionary = _strikes[id].back()
+		if last.time > start:
+			pending[id] = last
+	var targets: Array[Dictionary] = [{}, {}]
+	var stats: Dictionary = sim.catalog[_kind]
+	var reach := float(stats.attack_modes[0].range) + float(stats.collision_radius)
+	for id in pending:
+		var unit: Dictionary = sim.by_id.get(id, {})
+		if unit.get("kind") != _kind or unit.hp <= 0 or not game._unit_visible(unit):
+			continue
+		var cut: Dictionary = pending[id]
+		var index := _blade_count
+		_add_blade_window(game, unit, cut.target_id, 0, start, cut.time, cut.time, true, true,
+			reach, rate, diameter, targets[unit.team])
+		if _blade_count > index:
+			_blade_windows[index].pose.style = cut.style
+	_blade_windows.resize(_blade_count)
+
+func _prepare_actor(actor: Node3D, pose: Dictionary) -> void:
+	actor.set_attack_preparation(pose.strike, pose.offset, pose.seconds, pose.style)
+
+func _release_shot(id: int, shot: Dictionary, sim, now: float, diameter: float) -> void:
+	if has_model(id):
+		var entry: Dictionary = entries[id]
+		var offset := (_goal(shot, sim, now) - Vector2(entry.pos)) / diameter
+		entry.actor.fire_at(shot.side, offset, now - float(shot.release_time), shot.style)
+
+func _blade_frame(id: int, now: float) -> Dictionary:
+	var strikes: Array = _strikes.get(id, [])
+	for i in range(strikes.size() - 1, -1, -1):
+		var strike: Dictionary = strikes[i]
+		var age := now - float(strike.time)
+		if age >= 0.0 and age < Actor.SLASH_DURATION:
+			return {"action":&"attack", "heading":strike.heading, "phase":age / Actor.SLASH_DURATION, "style":strike.style}
+	var pose: Dictionary = _preparations.get(id, {})
+	if pose.is_empty():
+		return {}
+	return {"action":&"prepare", "heading":Vector2(pose.offset).angle(),
+		"phase":1.0 - float(pose.seconds) / Actor.PREP_DURATION, "style":pose.style}
 
 func display_position(unit: Dictionary, alpha: float, tick: int) -> Vector2:
 	# A previously hidden arrival may have no visual event or recorded origin.
@@ -130,12 +215,12 @@ func draw_fallback(canvas: CanvasItem, center: Vector2, diameter: float, opacity
 	var blade := _blade_frame(unit.id, now)
 	if not blade.is_empty():
 		heading = blade.heading
-		action = &"prepare" if blade.action == &"prepare" else &"attack"
+		action = blade.action
 		phase = blade.phase
 	elif _blinks.has(unit.id):
 		action = &"blink"
 		phase = clampf((now - float(_blinks[unit.id].start)) / Actor.BLINK_DURATION, 0.0, 1.0)
-	Atlas.draw(canvas, center, diameter, opacity, heading, action, phase)
+	Atlas.draw(canvas, center, diameter, opacity, heading, action, phase, blade.get("style", Actor.Cut.SWEEP))
 
 func draw_effects(canvas: CanvasItem, view, game, now: float) -> void:
 	if _blinks.is_empty() and _flat_wrecks.is_empty():

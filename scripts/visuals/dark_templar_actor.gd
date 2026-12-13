@@ -16,6 +16,10 @@ const Phase = preload("res://scripts/visuals/dark_templar_phase.gdshader")
 const Dissolve = preload("res://scripts/visuals/vanguard_phase.gdshader")
 const Sweep = preload("res://scripts/visuals/dark_templar_sweep.gd")
 
+const Cut = Sweep.Cut
+const CUT_COUNT := Cut.DROP + 1
+
+var attack_style: int = Cut.SWEEP
 var heading := 0.0
 var slash_age := INF
 var blink_age := INF
@@ -95,16 +99,18 @@ func set_cloaked(active: bool) -> void:
 func travel_phase() -> float:
 	return _stride
 
-func set_attack_preparation(strike: int, offset: Vector2, seconds: float) -> void:
+func set_attack_preparation(strike: int, offset: Vector2, seconds: float, style: int = Cut.SWEEP) -> void:
 	_preparing = strike == 0 and seconds >= 0.0 and seconds <= PREP_DURATION and slash_age >= SLASH_DURATION
 	if _preparing:
+		attack_style = style
 		_windup = 1.0 - seconds / PREP_DURATION
 		if not offset.is_zero_approx():
 			_aim = offset.angle()
 
-func fire_at(side: int, offset: Vector2, age: float = 0.0) -> void:
+func fire_at(side: int, offset: Vector2, age: float = 0.0, style: int = Cut.SWEEP) -> void:
 	if side != 0 or death_age >= 0.0 or age >= SLASH_DURATION or _merge_progress >= 0.0:
 		return
+	attack_style = style
 	_aim = offset.angle() if not offset.is_zero_approx() else heading
 	heading = _aim - clampf(angle_difference(heading, _aim), -0.48, 0.48)
 	_preparing = false
@@ -169,7 +175,8 @@ func advance(dt: float, desired_heading: float, distance: float, aim_heading: fl
 	slash_age += dt
 	_pose()
 
-func set_sprite_pose(facing: float, action: StringName, phase: float) -> void:
+func set_sprite_pose(facing: float, action: StringName, phase: float, style: int = Cut.SWEEP) -> void:
+	attack_style = style
 	var t := clampf(phase, 0.0, 1.0)
 	death_age = -1.0
 	model_root.show()
@@ -205,12 +212,14 @@ func _pose() -> void:
 	var breath := sin(_clock * BREATH_RATE) * (1.0 - travel)
 	var turn := -clampf(angle_difference(heading, _aim), -0.48, 0.48) * cut
 	var sample := slash_age if not merging and slash_age < SLASH_DURATION else 0.0
+	_sweep.style = attack_style
 	var drive := Sweep.drive(sample) * cut
-	var twist := (0.397 + 0.195 * lead) * travel + Sweep.twist(sample) * cut
-	var pitch := -0.105 * travel - 0.16 * arrival + Sweep.LEAN * drive + 0.018 * breath
-	var shift := Vector3(0.018 * travel + 0.065 * arrival + Sweep.LUNGE.x * drive - 0.076 * cut,
-		-0.084 * arrival + Sweep.LUNGE.y * drive + 0.008 * breath - travel * (0.041 + 0.032 * cos(2 * TAU * _stride)), -0.027 * wave + Sweep.LUNGE.z * drive)
-	_joint.Pelvis.basis = Basis(Vector3.UP, (1.10 - 0.29 * lead) * travel + 0.77 * drive - 0.11 * cut)
+	var lunge := _sweep.lunge(sample) * cut
+	var twist := (0.397 + 0.195 * lead) * travel + _sweep.twist(sample) * cut
+	var pitch := -0.105 * travel - 0.16 * arrival + _sweep.lean(sample) * cut + 0.018 * breath
+	var shift := Vector3(0.018 * travel + 0.065 * arrival + lunge.x - 0.076 * cut,
+		-0.084 * arrival + lunge.y + 0.008 * breath - travel * (0.041 + 0.032 * cos(2 * TAU * _stride)), -0.027 * wave + lunge.z)
+	_joint.Pelvis.basis = Basis(Vector3.UP, (1.10 - 0.29 * lead) * travel + _sweep.hip_turn(sample) * cut)
 	_plant(shift, travel, drive)
 	_joint.Chest.basis = Basis(Vector3.UP, twist + turn) * Basis(Vector3.BACK, pitch)
 	_joint.Head.basis = Basis(Vector3.UP, -twist + 0.24 * cut * twist + 0.065 * travel - _look) * Basis(Vector3.BACK, -0.83 * pitch + 0.028 * travel * sin(TAU * _stride * 2.0))

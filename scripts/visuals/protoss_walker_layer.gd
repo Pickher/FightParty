@@ -483,13 +483,16 @@ func _sample_form(entry: Dictionary, unit: Dictionary, sim, now: float) -> void:
 		if pose.is_empty():
 			entry.actor.set_attack_preparation(-1, Vector2.ZERO, 0.0)
 		else:
-			entry.actor.set_attack_preparation(pose.strike, pose.offset, pose.seconds)
+			_prepare_actor(entry.actor, pose)
 	if _blinks.has(unit.id):
 		var start: float = _blinks[unit.id].start
 		var age := now - start
 		if age >= 0 and age < _blink_duration and entry.get("blink_at", -1.0) != start:
 			entry.actor.blink(age)
 			entry.blink_at = start
+
+func _prepare_actor(actor: Node3D, pose: Dictionary) -> void:
+	actor.set_attack_preparation(pose.strike, pose.offset, pose.seconds)
 
 func _fire_actor(actor: Node3D, mode: String, offset: Vector2, age: float, side: int) -> void:
 	if _melee:

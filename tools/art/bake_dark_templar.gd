@@ -1,5 +1,6 @@
 extends SceneTree
 ## godot --rendering-method gl_compatibility --script res://tools/art/bake_dark_templar.gd
+## Append -- attacks for only the extra cuts, or -- base for only the original sheet.
 const Sprites = preload("res://scripts/visuals/dark_templar_sprites.gd")
 const Actor = preload("res://scripts/visuals/dark_templar_actor.gd")
 const Bounds = preload("res://scripts/visuals/rig_bounds.gd")
@@ -39,26 +40,54 @@ func _bake() -> void:
 
 	var rig := load(Actor.RIG_PATH) as PackedScene
 	var bounds := Bounds.from_scene(rig)
+	var sheets := OS.get_cmdline_user_args()
+	if sheets.is_empty():
+		sheets = PackedStringArray(["base", "attacks"])
+	for sheet in sheets:
+		if sheet not in ["base", "attacks"]:
+			push_error("Unknown Dark Templar atlas " + sheet)
+			quit(1)
+			return
+		if not await _sheet(rig, bounds, sheet == "attacks"):
+			quit(1)
+			return
+	quit(0)
+
+func _sheet(rig: PackedScene, bounds: AABB, extra: bool) -> bool:
+	var path: String = Sprites.ATTACK_PATH if extra else Sprites.PATH
+	var styles := range(1, Actor.CUT_COUNT) if extra else [Actor.Cut.SWEEP]
+	var actions := Sprites.ATTACK_ACTIONS if extra else Sprites.CLIPS.keys()
 	var count := 0
-	for clip: Vector2i in Sprites.CLIPS.values():
-		count = maxi(count, clip.x + clip.y)
-	var rows := ceili(float(count * Sprites.BEARINGS) / Sprites.COLUMNS)
+	for action: StringName in actions:
+		count += Sprites.CLIPS[action].y
+	count *= styles.size() * Sprites.BEARINGS
+	var rows := ceili(float(count) / Sprites.COLUMNS)
 	var atlas := Image.create_empty(Sprites.COLUMNS * Sprites.CELL, rows * Sprites.CELL, false, Image.FORMAT_RGBA8)
+	for style: int in styles:
+		if not await _record(atlas, rig, bounds, actions, style):
+			return false
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	if atlas.save_png(path) != OK:
+		push_error("Could not write " + path)
+		return false
+	print("Baked Dark Templar: ", count, " poses at ", path)
+	return true
+
+func _record(atlas: Image, rig: PackedScene, bounds: AABB, actions: Array, style: int) -> bool:
 	for bearing in Sprites.BEARINGS:
 		var heading := TAU * bearing / Sprites.BEARINGS
-		for action: StringName in Sprites.CLIPS:
+		for action: StringName in actions:
 			var actor := Actor.new()
 			view.add_child(actor)
 			camera.size = Sprites.span(action)
 			if not actor.setup(rig, bounds, heading):
 				push_error("Failed to bind the Dark Templar rig.")
 				actor.free()
-				quit(1)
-				return
+				return false
 			var clip: Vector2i = Sprites.CLIPS[action]
 			for frame in clip.y:
 				var phase := Sprites.sample_phase(action, frame)
-				actor.set_sprite_pose(heading, action, phase)
+				actor.set_sprite_pose(heading, action, phase, style)
 				view.render_target_update_mode = SubViewport.UPDATE_ONCE
 				await RenderingServer.frame_post_draw
 				var image := view.get_texture().get_image()
@@ -67,20 +96,13 @@ func _bake() -> void:
 				var may_vanish := (action == &"death" and phase >= 0.5) or (action == &"blink" and phase < 0.34)
 				if (used.has_area() and not Rect2i(Vector2i.ZERO, view.size).grow(-SCALE).encloses(used)
 						or not used.has_area() and not may_vanish):
-					push_error("Empty or clipped Dark Templar %s at bearing %d, frame %d, bounds %s" % [action, bearing, frame, used])
+					push_error("Empty or clipped Dark Templar %s style %d at bearing %d, frame %d, bounds %s" % [action, style, bearing, frame, used])
 					actor.free()
-					quit(1)
-					return
+					return false
 				var cell := _downsample(image)
-				atlas.blit_rect(cell, Rect2i(Vector2i.ZERO, cell.get_size()), Sprites.tile(bearing, clip.x + frame).position)
+				atlas.blit_rect(cell, Rect2i(Vector2i.ZERO, cell.get_size()), Sprites.tile(bearing, clip.x + frame, style).position)
 			actor.free()
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(Sprites.PATH.get_base_dir()))
-	if atlas.save_png(Sprites.PATH) != OK:
-		push_error("Could not write " + Sprites.PATH)
-		quit(1)
-		return
-	print("Baked Dark Templar: ", count * Sprites.BEARINGS, " poses at ", Sprites.PATH)
-	quit(0)
+	return true
 
 # Keep premultiplied colors through resampling, then convert to straight alpha
 # to preserve the bright blade trails against the battlefield background.

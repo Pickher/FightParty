@@ -1,5 +1,6 @@
 extends "res://tests/cyclone_banshee_visual_smoke.gd"
 ## Presentation only. Run with godot --headless --script res://tests/dark_templar_visual_smoke.gd
+const Actor = preload("res://scripts/visuals/dark_templar_actor.gd")
 const Atlas = preload("res://scripts/visuals/dark_templar_sprites.gd")
 
 class TemplarSnapshot extends Snapshot:
@@ -22,9 +23,10 @@ func _poses(actor) -> void:
 	var shoulder_r := actor.find_child("ShoulderR", true, false) as Node3D
 	var near := actor.find_child("BladeBaseA", true, false) as Node3D
 	var far := actor.find_child("BladeBaseB", true, false) as Node3D
+	var edge := actor.find_child("BladeMidA", true, false) as Node3D
 	var first := actor.find_child("BladeTipA", true, false) as Node3D
 	var second := actor.find_child("BladeTipB", true, false) as Node3D
-	if not (left and right and wrist and hand and shoulder_l and shoulder_r and near and far and first and second):
+	if not (left and right and wrist and hand and shoulder_l and shoulder_r and near and far and edge and first and second):
 		_expect(false, "Both feet and both blade tips must exist on the rig")
 		return
 	_expect(wrist.is_ancestor_of(first) and wrist.is_ancestor_of(second), "Both blades must follow the same hand")
@@ -70,6 +72,19 @@ func _poses(actor) -> void:
 		sweep = sweep.max(Vector2(a.distance_to(tip_a), b.distance_to(tip_b)))
 	_expect(absf(arc) > PI, "A complete sweep must travel past the opposite flank")
 	_expect(sweep.x > span * 1.25 and sweep.y > span * .65, "Both ends must sweep through the cut")
+
+	for style in [Actor.Cut.RISE, Actor.Cut.DROP]:
+		actor.set_sprite_pose(0.0, &"prepare", 1.0, style)
+		var ready := model.to_local(edge.global_position)
+		for frame in 13:
+			actor.set_sprite_pose(0.0, &"attack", .38 * frame / 12.0, style)
+			if frame == 0:
+				_expect(ready.distance_to(model.to_local(edge.global_position)) < .002, "The prepared grip must match the attack")
+			var tip_a := model.to_local(first.global_position)
+			var tip_b := model.to_local(second.global_position)
+			_expect(absf(tip_a.distance_to(tip_b) - span) < .002, "The two tips must remain rigid in both vertical cuts")
+		var rise := model.to_local(edge.global_position).y - ready.y
+		_expect(rise > 1.0 if style == Actor.Cut.RISE else rise < -1.0, "Uppercut and overhead cut must cross in opposite directions")
 
 	actor.set_sprite_pose(0.0, &"idle", 0.0)
 	var initial := model.global_transform
@@ -117,9 +132,70 @@ func _contact_and_death() -> void:
 	_roster([])
 	layer.event({"type":"death", "id":unit.id, "team":unit.team, "pos":unit.pos}, before, game, host.clock)
 	_expect(not host.has_model(unit.id) and actor.death_age >= 0.0, "Death must interrupt the live pose")
+	_expect(not layer._next_cut.has(unit.id), "Death must discard the per-unit cut cycle")
 	for i in 24:
 		_sample(2.05 + i / float(RATE))
 	_expect(layer.entries.is_empty() and layer._flat_wrecks.is_empty(), "Dissolve must release the rig and ashes")
+
+
+func _cut_cycle() -> void:
+	_clear()
+	var unit := _templar(14)
+	var target := _unit(15, "roach", 1, unit.pos + Vector2.RIGHT * .8)
+	_roster([unit, target])
+	var layer = host.dark_templars
+	unit.attack_target_id = target.id
+	unit.attack_phase = "firing"
+	unit.attack_rate = 1.5
+	unit.attack_serial = 7
+	var mode: Dictionary = game.sim.catalog[unit.kind].attack_modes[0]
+	# At tick end the contact is 120 ms away, or 170 ms from the displayed tick start.
+	var seq := {"source_id":unit.id, "serial":unit.attack_serial, "target_id":target.id, "weapon":mode,
+		"next_strike":0, "count":1, "elapsed":float(mode.attack_duration) - .12 * unit.attack_rate}
+	game.sim.attack_sequences = [seq]
+	_sample(6.0)
+	var actor = layer.entries[unit.id].actor
+	var first: int = actor.attack_style
+	_expect(actor._preparing and first != layer._upcoming(unit.id + 1), "Stagger the initial cuts of adjacent units")
+	unit.attack_cancelled_through = unit.attack_serial
+	_sample(6.05)
+	_expect(not actor._preparing and first == layer._upcoming(unit.id), "An interrupted windup must not spend a cut")
+	var styles := {}
+	for i in Actor.CUT_COUNT + 1:
+		var start := 7.0 + 1.5 * i
+		unit.attack_serial += 1
+		seq.serial = unit.attack_serial
+		game.sim.attack_sequences = [seq]
+		_sample(start)
+		var style: int = actor.attack_style
+		var frame: Dictionary = layer._blade_frame(unit.id, start)
+		_expect(actor._preparing and frame.get("style") == style and is_equal_approx(actor._windup, 1.0 - .17 / Actor.PREP_DURATION),
+			"Windup should follow the active sequence, including its speed")
+		_expect(style == (first + i) % Actor.CUT_COUNT, "Only distinct contacts advance the cut cycle")
+		styles[style] = true
+		var shot := _contact(unit, target)
+		shot.event.time = start + .17
+		game.sim.attack_sequences.clear()
+		var before: Dictionary = host.before_tick()
+		_send(layer, shot, before)
+		_send(layer, shot, before)
+		_sample(start + .16)
+		_expect(actor._preparing and actor.attack_style == style and layer._blade_frame(unit.id, start + .16).get("style") == style,
+			"Queued contacts must retain their own windup before the interpolated hit")
+		_sample(start + .19)
+		_expect(not actor._preparing and is_equal_approx(actor.slash_age, .02) and actor.attack_style == style,
+			"Contact must play the prepared cut at the native release time")
+		game.paused = true
+		host.sync(view, .1)
+		game.paused = false
+		_expect(actor.attack_style == style and is_equal_approx(actor.slash_age, .02), "Pause must preserve the chosen cut")
+		for j in 15:
+			_sample(start + .24 + float(j) / RATE)
+		_send(layer, shot, before)
+		_expect(layer.shots.is_empty(), "A late duplicate must not restart an expired contact")
+	_expect(styles.size() == Actor.CUT_COUNT, "Each cut must appear before the cycle repeats")
+	_clear()
+	_expect(layer._next_cut.is_empty(), "Reset must clear the cut cycle")
 
 
 func _blink(enemy: bool) -> void:
@@ -161,6 +237,18 @@ func _blink(enemy: bool) -> void:
 	_expect(layer._blinks.is_empty(), "Blink effects must expire")
 
 
+func _draw_capped(layer, last: Dictionary) -> void:
+	var sample := preload("res://tests/protoss_walker_visual_smoke.gd").FallbackSample.new()
+	sample.layer = layer
+	sample.game = game
+	sample.unit = last
+	root.add_child(sample)
+	await process_frame
+	await process_frame
+	_expect(sample.sampled and layer._steps.has(last.id), "A capped Templar must reach the 2D draw path")
+	sample.free()
+
+
 func _atlas() -> void:
 	var texture := load(Atlas.PATH) as Texture2D
 	if texture == null:
@@ -173,6 +261,20 @@ func _atlas() -> void:
 			var frame := Atlas.frame_at(action, Atlas.sample_phase(action, i))
 			_expect(frame == i and sheet.encloses(Atlas.tile(Atlas.BEARINGS - 1, clip.x + frame)),
 				"Invalid fallback frame for %s %d" % [action, i])
+	var attacks := load(Atlas.ATTACK_PATH) as Texture2D
+	if attacks == null:
+		_expect(false, "Missing alternative cut atlas")
+		return
+	var extra := Rect2i(Vector2i.ZERO, attacks.get_size())
+	var occupied := {}
+	for style in [Actor.Cut.RISE, Actor.Cut.DROP]:
+		for action: StringName in Atlas.ATTACK_ACTIONS:
+			var clip: Vector2i = Atlas.CLIPS[action]
+			for i in clip.y:
+				for bearing in Atlas.BEARINGS:
+					var cell := Atlas.tile(bearing, clip.x + i, style)
+					_expect(extra.encloses(cell) and not occupied.has(cell), "Every alternative pose needs its own atlas cell")
+					occupied[cell] = true
 	_clear()
 	var layer = host.dark_templars
 	var units := []
@@ -182,25 +284,25 @@ func _atlas() -> void:
 	var target := _unit(200, "roach", 1, last.pos + Vector2.RIGHT * .8)
 	units.append(target)
 	_roster(units)
-	_sample(5.0)
-	_expect(layer.entries.size() == layer.MAX_LIVE and not host.has_model(last.id), "Overflow units must use the atlas")
-	_expect(_send(layer, _contact(last, target), host.before_tick()), "A capped Templar still needs to claim its attack")
-	_sample(5.05)
-	var sample := preload("res://tests/protoss_walker_visual_smoke.gd").FallbackSample.new()
-	sample.layer = layer
-	sample.game = game
-	sample.unit = last
-	root.add_child(sample)
-	await process_frame
-	await process_frame
-	_expect(sample.sampled and layer._steps.has(last.id), "A capped Templar must reach the 2D draw path")
-	sample.free()
-	units.erase(last)
-	units.push_front(last)
-	_roster(units)
-	_sample(5.1)
-	_expect(host.has_model(last.id) and is_equal_approx(layer.entries[last.id].actor.slash_age, .08),
-		"Promotion from the atlas must preserve the original release time")
+	var first: int = layer._upcoming(last.id)
+	for i in Actor.CUT_COUNT:
+		var start := 5.0 + 1.5 * i
+		_sample(start)
+		_expect(layer.entries.size() == layer.MAX_LIVE and not host.has_model(last.id), "Overflow units must use the atlas")
+		_expect(_send(layer, _contact(last, target), host.before_tick()), "A capped Templar still needs to claim its attack")
+		_sample(start + .05)
+		var blade: Dictionary = layer._blade_frame(last.id, start + .05)
+		_expect(blade.get("style") == (first + i) % Actor.CUT_COUNT, "Demotion must preserve the cut cycle")
+		await _draw_capped(layer, last)
+		units.erase(last)
+		units.push_front(last)
+		_roster(units)
+		_sample(start + .1)
+		_expect(host.has_model(last.id) and layer.entries[last.id].actor.attack_style == blade.get("style")
+			and is_equal_approx(layer.entries[last.id].actor.slash_age, .08), "Promotion must restore the same cut and time")
+		units.erase(last)
+		units.push_back(last)
+		_roster(units)
 
 
 func _run() -> void:
@@ -209,6 +311,7 @@ func _run() -> void:
 	host.game = game
 	root.add_child(host)
 	_contact_and_death()
+	_cut_cycle()
 	_blink(false)
 	_blink(true)
 	await _atlas()

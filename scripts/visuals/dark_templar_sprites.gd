@@ -1,6 +1,8 @@
 extends RefCounted
 ## Each row of poses shares the live actor's ground anchor and screen heading.
 const PATH := "res://assets/units/dark_templar/battle_atlas.png"
+const ATTACK_PATH := "res://assets/units/dark_templar/battle_attacks.png"
+const ATTACK_ACTIONS := [&"prepare", &"attack"]
 const CELL := 92
 const COLUMNS := 22
 const BEARINGS := 8
@@ -9,11 +11,13 @@ const CLIPS := {
 	&"idle": Vector2i(0, 4), &"move": Vector2i(4, 10), &"prepare": Vector2i(14, 5),
 	&"attack": Vector2i(19, 19), &"blink": Vector2i(38, 9), &"death": Vector2i(47, 13),
 }
+const CUT_POSES := CLIPS[&"prepare"].y + CLIPS[&"attack"].y
 # The forward cut covers more ground than the longer recovery. Give it ten
 # frame intervals so the two ends of the scythe read as one continuous sweep.
 const SWEEP_END := 0.4
 const SWEEP_FRAME := 10
 static var _sheet: Texture2D
+static var _attacks: Texture2D
 
 static func span(action: StringName) -> float:
 	match action:
@@ -24,7 +28,10 @@ static func span(action: StringName) -> float:
 		_:
 			return 2.85
 
-static func tile(bearing: int, pose: int) -> Rect2i:
+static func tile(bearing: int, pose: int, style: int = 0) -> Rect2i:
+	# Each extra cut has just the two contiguous attack clips, starting at frame zero.
+	if style > 0:
+		pose += (style - 1) * CUT_POSES - CLIPS[&"prepare"].x
 	var index := pose * BEARINGS + bearing
 	return Rect2i(Vector2i(index % COLUMNS, floori(float(index) / COLUMNS)) * CELL, Vector2i.ONE * CELL)
 
@@ -50,11 +57,16 @@ static func frame_at(action: StringName, phase: float) -> int:
 	return roundi(t * (count - 1))
 
 static func draw(canvas: CanvasItem, center: Vector2, diameter: float, opacity: float,
-		heading: float, action: StringName, phase: float) -> void:
-	if _sheet == null:
-		_sheet = load(PATH) as Texture2D
+		heading: float, action: StringName, phase: float, style: int = 0) -> void:
+	if style > 0 and action in ATTACK_ACTIONS:
+		if _attacks == null:
+			_attacks = load(ATTACK_PATH) as Texture2D
+	else:
+		style = 0
+		if _sheet == null:
+			_sheet = load(PATH) as Texture2D
 	var bearing := posmod(roundi(heading * BEARINGS / TAU), BEARINGS)
 	var pose: int = CLIPS[action].x + frame_at(action, phase)
 	var size := Vector2.ONE * diameter * span(action)
-	canvas.draw_texture_rect_region(_sheet, Rect2(center - size * 0.5, size),
-		tile(bearing, pose), Color(Color.WHITE, opacity))
+	canvas.draw_texture_rect_region(_attacks if style > 0 else _sheet, Rect2(center - size * 0.5, size),
+		tile(bearing, pose, style), Color(Color.WHITE, opacity))
