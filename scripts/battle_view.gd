@@ -266,7 +266,10 @@ func _draw() -> void:
 		# 模型的边界与配置的宽高一致；全图不额外放大，近景下才显示细节。
 		if sim.is_structure(unit):
 			var level := int(unit.get("tower_level", 1))
-			_draw_structure(p, dimensions, unit.kind, sim.visible_race(0, int(unit.team)), color, 1.0, level)
+			if unit.kind == "protoss_photon_cannon" and game.medivac_visual != null and game.medivac_visual.photon_cannons.has_model(int(unit.id)):
+				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,20,Color(color,0.8),1)
+			else:
+				_draw_structure(p, dimensions, unit.kind, sim.visible_race(0, int(unit.team)), color, 1.0, level)
 			if pixels(1.0) >= 8.0:
 				var name_label := str(stats.name)
 				if unit.kind == "zerg_tower_cluster":

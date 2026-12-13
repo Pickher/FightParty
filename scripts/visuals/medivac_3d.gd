@@ -14,6 +14,7 @@ const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 const MarauderLayer = preload("res://scripts/visuals/marauder_layer.gd")
 const DarkTemplarLayer = preload("res://scripts/visuals/dark_templar_layer.gd")
 const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
+const PhotonCannonLayer = preload("res://scripts/visuals/photon_cannon_layer.gd")
 const ProtossLayer = preload("res://scripts/visuals/protoss_support_layer.gd")
 const ENABLED := true # Source-level fallback/performance comparison switch.
 const MODEL_PATH := "res://assets/models/medivac/medivac.glb"
@@ -35,6 +36,7 @@ var ghosts = GhostLayer.new()
 var tanks = TankLayer.new()
 var marauders = MarauderLayer.new()
 var protoss = ProtossLayer.new()
+var photon_cannons := PhotonCannonLayer.new()
 var dark_templars = DarkTemplarLayer.new()
 var vanguards = WalkerLayer.new("vanguard")
 var stalkers = WalkerLayer.new("stalker")
@@ -93,7 +95,8 @@ func _ready() -> void:
 	vanguards.load_model()
 	stalkers.load_model()
 	protoss.load_models()
-	if adepts.model == null and tempests.model == null and ghosts.model == null and dark_templars.model == null and vanguards.model == null and stalkers.model == null and cyclones.model == null and banshees.model == null and protoss.models.is_empty() and packed == null and flagship == null and walker == null and infantry == null and mech == null and tank == null and fighter == null and gunship == null:return
+	photon_cannons.load_model()
+	if adepts.model == null and tempests.model == null and ghosts.model == null and dark_templars.model == null and vanguards.model == null and stalkers.model == null and cyclones.model == null and banshees.model == null and protoss.models.is_empty() and photon_cannons.model == null and packed == null and flagship == null and walker == null and infantry == null and mech == null and tank == null and fighter == null and gunship == null:return
 	viewport=SubViewport.new()
 	viewport.transparent_bg=true
 	viewport.own_world_3d=true
@@ -136,6 +139,7 @@ func _ready() -> void:
 	tempests.scene = scene
 	ghosts.scene = scene
 	dark_templars.scene = scene
+	photon_cannons.scene = scene
 	vanguards.scene = scene
 	stalkers.scene = scene
 	cyclones.configure(scene, cyclones.model, cyclones.bounds)
@@ -159,6 +163,7 @@ func reset() -> void:
 	thors.reset()
 	marauders.reset()
 	protoss.reset()
+	photon_cannons.reset()
 	adepts.reset()
 	tempests.reset()
 	ghosts.reset()
@@ -270,6 +275,7 @@ func events(tick_events: Array, before: Dictionary) -> Dictionary:
 	liberators.observe_step(game, before)
 	if not ready_model:return {}
 	for event in tick_events:
+		photon_cannons.event(event, game)
 		if event.type == "cone_attack" and event.kind == "hellbat_mech":
 			var source = game.sim.by_id.get(event.source_id)
 			if source != null and game._unit_visible(source):
@@ -317,7 +323,10 @@ func sync(view, delta: float) -> void:
 		if bool(beam.get("healing",false)):healing[beam.source_id]=true
 	var retained: Dictionary = {}
 	var count := 0
+	var cannon_units: Array = []
 	for unit in game.sim.units:
+		if unit.kind == PhotonCannonLayer.KIND:
+			cannon_units.append(unit)
 		if packed == null or unit.kind!="medivac" or not game._unit_visible(unit):continue
 		var position: Vector2 = unit.prev.lerp(unit.pos,alpha)
 		if not game._camera_rect().grow(2).has_point(position) or count>=MAX_LIVE:continue
@@ -376,6 +385,7 @@ func sync(view, delta: float) -> void:
 	vanguards.sync(game, view, dt, clock, alpha)
 	stalkers.sync(game, view, dt, clock, alpha)
 	protoss.sync(scene, game, view, dt, clock, alpha)
+	photon_cannons.sync(cannon_units, game, view, dt, alpha)
 	hellbat_mechs.sync(game, view, dt, alpha)
 	tanks.sync(game, view, dt, clock, alpha)
 	vikings.sync(game, view, dt, clock, alpha)
@@ -383,7 +393,7 @@ func sync(view, delta: float) -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _has_actors() else SubViewport.UPDATE_DISABLED
 
 func _has_actors() -> bool:
-	return not entries.is_empty() or not battlecruisers.entries.is_empty() or not thors.entries.is_empty() or not marauders.entries.is_empty() or not hellbat_mechs.entries.is_empty() or not tanks.entries.is_empty() or not liberators.entries.is_empty() or not vikings.entries.is_empty() or not assault_vikings.entries.is_empty() or not protoss.entries.is_empty() or not adepts.entries.is_empty() or not adepts.projection.entries.is_empty() or not tempests.entries.is_empty() or not ghosts.entries.is_empty() or not cyclones.entries.is_empty() or not banshees.entries.is_empty() or not dark_templars.entries.is_empty() or not vanguards.entries.is_empty() or not stalkers.entries.is_empty()
+	return not entries.is_empty() or not battlecruisers.entries.is_empty() or not thors.entries.is_empty() or not marauders.entries.is_empty() or not hellbat_mechs.entries.is_empty() or not tanks.entries.is_empty() or not liberators.entries.is_empty() or not vikings.entries.is_empty() or not assault_vikings.entries.is_empty() or not protoss.entries.is_empty() or not photon_cannons.entries.is_empty() or not adepts.entries.is_empty() or not adepts.projection.entries.is_empty() or not tempests.entries.is_empty() or not ghosts.entries.is_empty() or not cyclones.entries.is_empty() or not banshees.entries.is_empty() or not dark_templars.entries.is_empty() or not vanguards.entries.is_empty() or not stalkers.entries.is_empty()
 
 func has_model(id: int) -> bool:
 	return ready_model and ((entries.has(id) and not bool(entries[id].dead)) or battlecruisers.has_model(id) or thors.has_model(id) or marauders.has_model(id) or hellbat_mechs.has_model(id) or tanks.has_model(id) or liberators.has_model(id) or vikings.has_model(id) or assault_vikings.has_model(id) or protoss.entries.has(id) or adepts.has_model(id) or tempests.has_model(id) or ghosts.has_model(id) or cyclones.has_model(id) or banshees.has_model(id) or dark_templars.has_model(id) or vanguards.has_model(id) or stalkers.has_model(id))
