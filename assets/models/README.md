@@ -162,6 +162,10 @@ godot --headless --editor --import
 godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 ```
 
+## 巢虫领主（虫族）
+
+[巢虫领主源模型](brood_lord/brood_lord.glb)对应单位 `brood_lord`，有 7,878 个三角面。模型内嵌三张 2048 × 2048 的 PNG 贴图，分别用于基础色、法线以及金属度与粗糙度。源文件不含骨骼和动画，尚未接入战场。
+
 ## 单位表面贴图
 
 飓风、女妖、幽灵、巨像、先锋与追猎者各使用三张 1024 × 1024 纹理。底色与发光图使用 sRGB，表面参数图的绿色、蓝色通道分别存储线性粗糙度和金属度。纹理内嵌在展示或战场 GLB 中，先锋的两份模型共用同一套图像。装甲分色与灯光位置按上传模型的外形绘制。[六个兵种的涂装对照](../../docs/media/unit-surface-paint.jpg) · [《星际争霸 II》兵种配色参考](https://github.com/MatthewMarinets/ap_sc2_icons/tree/main/icons/blizzard)
