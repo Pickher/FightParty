@@ -209,3 +209,20 @@ godot --headless --script res://tests/dark_templar_visual_smoke.gd
 ```
 
 [战场角色脚本](../../scripts/visuals/dark_templar_actor.gd)预留了合体接口。未来的合体控制器可向双方传入相对方向和同步进度。黑暗圣堂武士一侧的 `set_merge_pose(partner_kind, target_offset, progress)` 接受 `dark_templar` 和 `high_templar`，进度范围为 0 到 1。`merge_anchor()` 返回胸前的 3D 世界坐标，供特效连接两人。`clear_merge_pose()` 解除姿态。配对、执政官生成及合体特效留待后续实现。
+
+## 爬虫防御群
+
+[爬虫防御群模型](zerg_tower_cluster/zerg_tower_cluster.glb)由程序化网格与内嵌贴图生成。三根对地脊针和两个对空孢囊共用一座甲壳基座。模型默认显示四级外观，尚未接入战场。满级有 17,936 个三角面，六个网格共用一个材质。
+
+根节点 `CrawlerNest` 位于占地中心的地面上，正面朝 +X，+Y 向上。按 1 个模型单位对应 1 格计算，根系宽 2.472 格，适合现有 2.5 × 2.5 格占地。保留 `TowerBase`，按等级累计显示其子节点。
+
+| 等级 | 新增节点 | 脊针 | 孢囊 |
+| --- | --- | ---: | ---: |
+| 一 | `SpineC` | 1 | 0 |
+| 二 | `SporeL` | 1 | 1 |
+| 三 | `SpineL`、`SpineR` | 3 | 1 |
+| 四 | `SporeR` | 3 | 2 |
+
+各部件的旋转中心位于和塔身连接的根部。每根脊针的 `Tip` 子节点标记尖端，每个孢囊的 `Vent` 子节点标记囊口，例如 `SpineCTip` 和 `SporeLVent`。这些空节点用于后续动画和特效定位。
+
+在项目根目录运行 `python tools/art/build_zerg_tower.py` 可重建 GLB，需要 NumPy、SciPy 和 Pillow。改动轮廓和部件位置请编辑 [建模脚本](../../tools/art/build_zerg_tower.py)，改动配色和纹理请编辑 [贴图脚本](../../tools/art/zerg_tower_surface.py)。
