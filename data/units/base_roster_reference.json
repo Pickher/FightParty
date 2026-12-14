@@ -409,7 +409,8 @@
         "skills/detector/release_enemy_range": "ValidatorData.xml:3942 的 detectorai2 使用 observergetnoenemy_20（4216）或 NoFriendsNearByOB（3098）。",
         "skills/detector/release_ally_range": "ValidatorData.xml:3942 的 detectorai2 使用 observergetnoenemy_20（4216）或 NoFriendsNearByOB（3098）。",
         "skills/detector/morph_seconds": "AbilData.xml:10668 / 10703，两方向移动段均为0.75游戏秒，按开局Faster ÷1.4。",
-        "skills/support_escort": "FightParty 支援走位。无武装单位随作战队伍在中后方移动；没有作战队伍时退回基地。"
+        "skills/support_escort": "FightParty 支援走位。无武装单位随作战队伍在中后方移动；没有作战队伍时退回基地。",
+        "collision_radius": "主包未明确普通侦测器的碰撞半径，私有依赖中的最终值未核对。"
       },
       "abilities": [
         "ObserverMorphtoObserverSiege",
@@ -464,10 +465,10 @@
         "cost": "普通浮游铁鸦生产建筑 StarportTechLab，UnitData.xml:11180、GameStrings.txt:3307，1100矿一组2架。原图的 Raven/RavenNew 分别列在 MapScript.galaxy:35208/35216，项目合并为一个兵种。",
         "gas_cost": "普通浮游铁鸦生产建筑 StarportTechLab，UnitData.xml:11180、GameStrings.txt:3307，1100矿一组2架。原图的 Raven/RavenNew 分别列在 MapScript.galaxy:35208/35216，项目合并为一个兵种。",
         "spawn_count": "普通浮游铁鸦生产建筑 StarportTechLab，UnitData.xml:11180、GameStrings.txt:3307，1100矿一组2架。原图的 Raven/RavenNew 分别列在 MapScript.galaxy:35208/35216，项目合并为一个兵种。",
-        "hp": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，半径0.625。",
-        "collision_radius": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，半径0.625。",
-        "layer": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，半径0.625。",
-        "armor_type": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，半径0.625。",
+        "hp": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，原版半径0.625。",
+        "collision_radius": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，原版半径0.625。",
+        "layer": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，原版半径0.625。",
+        "armor_type": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，原版半径0.625。",
         "armor": "原图浮游型 Raven，UnitData.xml:26401；4甲、移速2.75、初始能量200。",
         "speed": "原图浮游型 Raven，UnitData.xml:26401；4甲、移速2.75、初始能量200。",
         "food": "原图浮游型 Raven，UnitData.xml:26401；4甲、移速2.75、初始能量200。",
@@ -560,11 +561,6 @@
       "id": "observer",
       "path": "speed",
       "reason": "本图未覆盖默认 Observer 的基础速度。暂取原版 Liberty 的1.875加开局重力推进器1.3515；独立地图依赖是否改了基础速度，仍待核对。"
-    },
-    {
-      "id": "observer",
-      "path": "collision_radius",
-      "reason": "主包未明确普通侦测器的碰撞半径。项目使用半径0.5；私有依赖中的最终值待核对。"
     }
   ]
 }

@@ -112,8 +112,9 @@ static func resolve_pulls(sim, moves: Dictionary) -> void:
 			field.remaining -= dt
 			if field.remaining <= 0.000001:
 				sim.support_fields.remove_at(i)
-	# Airborne hosts may move and die in this step. The bomb keeps the host's
-	# final position for its remaining pulses, including an abducted host.
+
+## 携带者可能在移动后当步死亡。待绑架、避让全部结算后记录寄生弹中心。
+static func sync_bomb_positions(sim, moves: Dictionary) -> void:
 	for field in sim.support_fields:
 		if field.type == "bomb" and moves.has(field.target_id):
 			field.pos = moves[field.target_id]

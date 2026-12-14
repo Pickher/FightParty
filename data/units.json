@@ -501,7 +501,7 @@
     "mechanical",
     "armored"
    ],
-   "collision_radius": 0.75,
+   "collision_radius": 0.64,
    "primary_mode": "medivac_heal",
    "attack_modes": [
     {
@@ -951,7 +951,7 @@
    "tags": [
     "mechanical"
    ],
-   "collision_radius": 0.75,
+   "collision_radius": 0.6,
    "primary_mode": "anti_air_missile",
    "attack_modes": [
     {
@@ -1148,7 +1148,7 @@
    "tags": [
     "mechanical"
    ],
-   "collision_radius": 0.75,
+   "collision_radius": 0.6,
    "primary_mode": "anti_air_burst",
    "attack_modes": [
     {
@@ -1470,7 +1470,7 @@
     "mechanical",
     "massive"
    ],
-   "collision_radius": 1.25,
+   "collision_radius": 1,
    "primary_mode": "ats_laser",
    "attack_modes": [
     {
@@ -1760,7 +1760,7 @@
     "mechanical",
     "detector"
    ],
-   "collision_radius": 0.625,
+   "collision_radius": 0.5,
    "primary_mode": "raven_support",
    "attack_modes": [
     {
@@ -1840,7 +1840,7 @@
    "tags": [
     "mechanical"
    ],
-   "collision_radius": 0.75,
+   "collision_radius": 0.6,
    "primary_mode": "backlash_rockets",
    "attack_modes": [
     {
@@ -2706,7 +2706,7 @@
    "tags": [
     "biological"
    ],
-   "collision_radius": 0.5,
+   "collision_radius": 0.4,
    "pending": [],
    "primary_mode": "glaive_wurm",
    "attack_modes": [
@@ -3004,7 +3004,7 @@
     "biological",
     "massive"
    ],
-   "collision_radius": 1.25,
+   "collision_radius": 1,
    "pending": [],
    "primary_mode": "broodling_strike",
    "attack_modes": [
@@ -3096,7 +3096,7 @@
     "biological",
     "impact"
    ],
-   "collision_radius": 0.375,
+   "collision_radius": 0.3,
    "pending": [],
    "primary_mode": "scourge_collision",
    "attack_modes": [
@@ -3201,7 +3201,7 @@
    "tags": [
     "biological"
    ],
-   "collision_radius": 0.625,
+   "collision_radius": 0.5,
    "pending": [],
    "primary_mode": "parasite_spore",
    "attack_modes": [
@@ -3528,7 +3528,7 @@
     "biological",
     "psionic"
    ],
-   "collision_radius": 1,
+   "collision_radius": 0.8,
    "primary_mode": "acid_spore_volley",
    "attack_modes": [
     {
@@ -3609,7 +3609,7 @@
     2,
     2
    ],
-   "collision_radius": 1,
+   "collision_radius": 0.8,
    "energy": 0,
    "initial_energy": 0,
    "health_regen": 0.38276,
@@ -4678,7 +4678,7 @@
    "tags": [
     "mechanical"
    ],
-   "collision_radius": 0.5,
+   "collision_radius": 0.4,
    "pending": [],
    "primary_mode": "prismatic_beam",
    "attack_modes": [
@@ -4787,7 +4787,7 @@
     "mechanical",
     "massive"
    ],
-   "collision_radius": 1.5,
+   "collision_radius": 1.2,
    "pending": [
     "机库循环仍简化：脱战返航随舰，没有真正回收入库、补盾或付费制造"
    ],
@@ -4954,7 +4954,7 @@
     2.5,
     2.5
    ],
-   "collision_radius": 1.25,
+   "collision_radius": 1,
    "energy": 0,
    "initial_energy": 0,
    "health_regen": 0,
@@ -5124,7 +5124,7 @@
     "mechanical",
     "detector"
    ],
-   "collision_radius": 0.5,
+   "collision_radius": 0.4,
    "pending": [],
    "primary_mode": "reconnaissance",
    "attack_modes": [
@@ -5244,7 +5244,7 @@
     "mechanical",
     "psionic"
    ],
-   "collision_radius": 0.75,
+   "collision_radius": 0.6,
    "pending": [],
    "primary_mode": "reconnaissance",
    "attack_modes": [
@@ -5385,7 +5385,7 @@
     "massive",
     "heroic"
    ],
-   "collision_radius": 1.75,
+   "collision_radius": 1.4,
    "pending": [],
    "primary_mode": "purifier_beams",
    "attack_modes": [
@@ -5909,7 +5909,7 @@
    "tags": [
     "biological"
    ],
-   "collision_radius": 0.5,
+   "collision_radius": 0.4,
    "primary_mode": "fly_bite",
    "attack_modes": [
     {
@@ -5997,7 +5997,7 @@
    "tags": [
     "biological"
    ],
-   "collision_radius": 0.5,
+   "collision_radius": 0.4,
    "primary_mode": "spore_shot",
    "attack_modes": [
     {
@@ -6623,7 +6623,7 @@
     "structure",
     "summoned"
    ],
-   "collision_radius": 0.625,
+   "collision_radius": 0.5,
    "pending": [],
    "primary_mode": "interception",
    "attack_modes": [
@@ -6794,7 +6794,7 @@
     "mechanical",
     "summoned"
    ],
-   "collision_radius": 0.25,
+   "collision_radius": 0.2,
    "pending": [],
    "primary_mode": "pulse_cannons",
    "attack_modes": [

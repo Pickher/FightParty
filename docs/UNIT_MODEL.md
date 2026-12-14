@@ -35,7 +35,7 @@ unit.hp -= 5.0   # model.hp 也立即可读
 | --- | --- | --- |
 | 资源 | hp、shield、energy、initial_energy | 最大生命/护盾/能量，出生能量；无护盾/能量设 0 |
 | 防御 | armor_type、armor、shield_armor | 护甲类型、生命护甲和护盾护甲 |
-| 移动/体积 | speed、size、collision_radius、separate_when_stopped | 格/秒、模型宽×高、圆形避让半径、停步时是否整理队形 |
+| 移动/体积 | speed、size、collision_radius、separate_when_stopped | 格/秒、模型宽×高、圆形避让半径、停步时是否整理队形。未指定半径时取模型长边的 40%（空中）或 50%（地面）。空中避让也在悬停时生效。 |
 | 分类 | race、layer、unit_type、tags | 种族、ground/air、unit/summon/structure、多标签 |
 | 回血 | health_regen、health_regen_delay | 每秒恢复量、最后一次受击后的等待秒数 |
 | 回盾 | shield_regen、shield_regen_delay | 每秒恢复量、最后一次受击后的等待秒数 |

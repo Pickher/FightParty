@@ -196,7 +196,8 @@
         "cost": "UnitData/VikingFighter/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/VikingFighter/CostResource[Vespene] × spawn_count",
         "skills/combat_mobility": "BehaviorData/speed225; ValidatorData/Speedfixcancel",
-        "food": "UnitData/VikingFighter/Food（补给占用）"
+        "food": "UnitData/VikingFighter/Food（补给占用）",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
       },
       "abilities": [
         "wanttoattackA",
@@ -248,7 +249,8 @@
         "attack_modes/1/range": "WeaponData/LiberatorAGWeapon/Range",
         "attack_modes/1/damage": "EffectData/LiberatorAGDamage/Amount",
         "attack_modes/1/interval": "WeaponData/LiberatorAGWeapon/Period=2.56 游戏秒，按开局 Faster ÷1.4（完整周期减出手与前后摇）",
-        "food": "UnitData/Liberator/Food（补给占用）"
+        "food": "UnitData/Liberator/Food（补给占用）",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
       },
       "abilities": [
         "LiberatorAttackLandOrderNormal",
@@ -293,7 +295,8 @@
         "skills/combat_mobility": "BehaviorData/speed225; ValidatorData/Speedfixcancel",
         "attack_modes/0/damage": "EffectData/ATSLaserBatteryU/Amount",
         "attack_modes/1/damage": "EffectData/ATALaserBatteryU/Amount",
-        "food": "UnitData/Battlecruiser/Food（补给占用）"
+        "food": "UnitData/Battlecruiser/Food（补给占用）",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
       },
       "abilities": [
         "wanttoattackGA",
@@ -454,7 +457,8 @@
         "cost": "UnitData/Mutalisk/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/Mutalisk/CostResource[Vespene] × spawn_count",
         "attack_modes/0/damage": "EffectData/MutaliskGlaiveWurmDamage/Amount",
-        "food": "UnitData/Mutalisk/Food（补给占用）"
+        "food": "UnitData/Mutalisk/Food（补给占用）",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
       },
       "abilities": [
         "wanttoattackGA",
@@ -512,7 +516,8 @@
         "cost": "UnitData/BroodLord/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/BroodLord/CostResource[Vespene] × spawn_count",
         "attack_modes/0/damage": "EffectData/BroodlingEscortDamage/Amount",
-        "food": "UnitData/BroodLord/Food（补给占用）"
+        "food": "UnitData/BroodLord/Food（补给占用）",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
       },
       "abilities": [
         "wanttoattackG",
@@ -709,7 +714,8 @@
         "skills/combat_mobility": "BehaviorData/slowprotoss275; ValidatorData/Speedfixcancel",
         "attack_modes/0/damage": "EffectData/VoidRaySwarmDamage/Amount",
         "skills/weapon_buff/cooldown": "AbilData/DSVoidRaySwarmDamageBoost/Cost/Cooldown@TimeUse",
-        "food": "UnitData/VoidRay/Food（补给占用）"
+        "food": "UnitData/VoidRay/Food（补给占用）",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
       },
       "abilities": [
         "wanttoattackGA",
@@ -728,7 +734,8 @@
         "cost": "UnitData/Carrier/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/Carrier/CostResource[Vespene] × spawn_count",
         "skills/combat_mobility": "BehaviorData/slowprotoss275,CarrierSearchforAttack; ValidatorData/Speedfixcancel",
-        "food": "UnitData/Carrier/Food（补给占用）"
+        "food": "UnitData/Carrier/Food（补给占用）",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
       },
       "abilities": [
         "wanttoattackGA",
@@ -775,7 +782,8 @@
         "armor": "UnitData/Interceptor/LifeArmor",
         "shield_armor": "UnitData/Interceptor/ShieldArmor",
         "tags": "UnitData/Interceptor/Attributes[Summoned]",
-        "attack_modes/0/damage": "EffectData/InterceptorBeamDamage/Amount"
+        "attack_modes/0/damage": "EffectData/InterceptorBeamDamage/Amount",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
       },
       "abilities": [
         "InterceptorAutoAttack"
@@ -908,7 +916,8 @@
         "skills/medivac_healing/start_energy": "ValidatorData/healCasterMinEnergy/Value",
         "skills/medivac_healing/sustain_energy": "Liberty Campaign/ValidatorData/HealPeriodicCombine → Liberty/ValidatorData/CasterHasEnergy",
         "skills/medivac_healing/energy_cost": "Liberty Campaign/EffectData/MedivacHealModifyCasterEnergy/VitalArray[Energy]",
-        "food": "UnitData/Medivac/Food（补给占用）"
+        "food": "UnitData/Medivac/Food（补给占用）",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
       },
       "abilities": [
         "MedivacDoubleBeamHeal",
@@ -998,7 +1007,7 @@
         "tags": "单位属性及生产建筑普通部署说明",
         "armor_type": "普通部署说明；UnitData/Banshee/Attributes",
         "food": "UnitData/Banshee/Food（补给占用）",
-        "collision_radius": "Liberty UnitData/Banshee/Radius",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Liberty UnitData/Banshee/Radius",
         "initial_energy": "UnitData/Banshee/EnergyStart",
         "energy": "Liberty UnitData/Banshee/EnergyMax",
         "energy_regen": "Liberty UnitData/Banshee/EnergyRegenRate，默认 Faster 实战每秒",
@@ -1060,7 +1069,7 @@
         "cost": "UnitData/ZergTowerArtillery/CostResource[Minerals]=1080",
         "spawn_count": "UnitData/ZergTowerArtillery/EnergyMax=9；MapScript.galaxy L35604；GameStrings/Button/Tooltip/DSScourgeNest",
         "food": "UnitData/Scourge/Food（补给占用）",
-        "collision_radius": "Liberty Campaign/UnitData/Scourge/Radius=0.375",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Liberty Campaign/UnitData/Scourge/Radius=0.375",
         "health_regen": "Liberty Campaign/Scourge/LifeRegenRate=0.2734 × Faster 1.4",
         "attack_modes/0/damage": "EffectData/SuicideDamage/Amount=190",
         "attack_modes/0/bonus_tags/structure": "EffectData/SuicideDamage/AttributeBonus[Structure]=-80",
@@ -1087,7 +1096,7 @@
         "armor": "UnitData/Corruptor/LifeArmor=5",
         "speed": "UnitData/Corruptor/Speed=3.375",
         "food": "UnitData/Corruptor/Food（补给占用）",
-        "collision_radius": "Liberty/UnitData/Corruptor/Radius=0.625",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Liberty/UnitData/Corruptor/Radius=0.625",
         "cost": "UnitData/Spire/CostResource[Minerals]=200",
         "spawn_count": "UnitData/Spire/EnergyMax=1；Button/Tooltip/DSSpire",
         "attack_modes/0/damage": "EffectData/ParasiteSporeDamage/Amount=17",
@@ -1172,7 +1181,7 @@
         "hp": "Void/UnitData/Viper",
         "speed": "Void/UnitData/Viper",
         "energy": "FightParty 自定义，能量上限 250。",
-        "collision_radius": "Swarm/UnitData/Viper（每秒恢复按 Faster ×1.4）",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Swarm/UnitData/Viper（每秒恢复按 Faster ×1.4）",
         "energy_regen": "Swarm/UnitData/Viper（每秒恢复按 Faster ×1.4）",
         "health_regen": "Swarm/UnitData/Viper（每秒恢复按 Faster ×1.4）",
         "attack_modes/0/damage": "WeaponData/ViperAir；EffectData/ViperAirDamage=13、ViperAttackCP（同时4发）、ViperAttackSearch（半径0.5）；Swarm Campaign/ViperAir 周期1.5、ViperAirDamage 重甲+5",
@@ -1238,7 +1247,7 @@
         "spawn_count": "UnitData/Obelisk、UnitData/Tempest；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
         "gas_cost": "UnitData/Obelisk、UnitData/Tempest；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
         "requires": "UnitData/Obelisk、UnitData/Tempest；GameStrings/DSObelisk；建造要求 HaveStargate（虚空辉光舰）",
-        "collision_radius": "Swarm/UnitData/Tempest（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Swarm/UnitData/Tempest（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
         "tags": "Swarm/UnitData/Tempest（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
         "armor_type": "Swarm/UnitData/Tempest（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
         "shield_regen": "Swarm/UnitData/Tempest（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）",
@@ -1272,7 +1281,7 @@
         "shield": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
         "energy": "FightParty 先知能量上限250。",
         "energy_regen": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
-        "collision_radius": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
         "armor_type": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
         "tags": "Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复",
         "skills/permanent_cloak": "UnitData/Oracle FlagArray[Cloaked]；OracleNormal/BehaviorArray → Behavior_SJHC_YY；MapScript gt_OracleBack",
@@ -1314,7 +1323,7 @@
         "shield_armor": "UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
         "energy": "UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
         "speed": "UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
-        "collision_radius": "UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
         "tags": "UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮",
         "food": "UnitData/Mothership/Food（补给占用）",
         "attack_modes/0": "WeaponData/MothershipBeam；Liberty Period=2.21，地图 MothershipSearch 搜索4目标，MothershipBeamPersistent 和 Secondary 各两段，MothershipBeamDamage=9。Faster ÷1.4",
@@ -1359,7 +1368,8 @@
         "skills/detector/release_enemy_range": "ValidatorData.xml:3942 的 detectorai2 使用 observergetnoenemy_20（4216）或 NoFriendsNearByOB（3098）。",
         "skills/detector/release_ally_range": "ValidatorData.xml:3942 的 detectorai2 使用 observergetnoenemy_20（4216）或 NoFriendsNearByOB（3098）。",
         "skills/detector/morph_seconds": "AbilData.xml:10668 / 10703，两方向移动段均为0.75游戏秒，按开局Faster ÷1.4。",
-        "skills/support_escort": "FightParty 支援走位。无武装单位随作战队伍在中后方移动；没有作战队伍时退回基地。"
+        "skills/support_escort": "FightParty 支援走位。无武装单位随作战队伍在中后方移动；没有作战队伍时退回基地。",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：主包未明确普通侦测器的碰撞半径，私有依赖中的最终值未核对。"
       },
       "abilities": [
         "ObserverMorphtoObserverSiege",
@@ -1379,7 +1389,7 @@
         "spawn_count": "UnitData.xml:6786 EvolutionChamber2_1 建造所需550矿；GameStrings.txt:3323 每组一只；MapScript.galaxy:35516 为可驻留的普通 Overseer。",
         "requires": "AbilData.xml:10261 的 ZergBuild23 / HaveLair，项目按普通兽穴前置映射跳虫。",
         "hp": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
-        "collision_radius": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
         "armor_type": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
         "layer": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
         "health_regen": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
@@ -1414,10 +1424,10 @@
         "cost": "普通浮游铁鸦生产建筑 StarportTechLab，UnitData.xml:11180、GameStrings.txt:3307，1100矿一组2架。原图的 Raven/RavenNew 分别列在 MapScript.galaxy:35208/35216，项目合并为一个兵种。",
         "gas_cost": "普通浮游铁鸦生产建筑 StarportTechLab，UnitData.xml:11180、GameStrings.txt:3307，1100矿一组2架。原图的 Raven/RavenNew 分别列在 MapScript.galaxy:35208/35216，项目合并为一个兵种。",
         "spawn_count": "普通浮游铁鸦生产建筑 StarportTechLab，UnitData.xml:11180、GameStrings.txt:3307，1100矿一组2架。原图的 Raven/RavenNew 分别列在 MapScript.galaxy:35208/35216，项目合并为一个兵种。",
-        "hp": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，半径0.625。",
-        "collision_radius": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，半径0.625。",
-        "layer": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，半径0.625。",
-        "armor_type": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，半径0.625。",
+        "hp": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，原版半径0.625。",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，原版半径0.625。",
+        "layer": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，原版半径0.625。",
+        "armor_type": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，原版半径0.625。",
         "armor": "原图浮游型 Raven，UnitData.xml:26401；4甲、移速2.75、初始能量200。",
         "speed": "原图浮游型 Raven，UnitData.xml:26401；4甲、移速2.75、初始能量200。",
         "food": "原图浮游型 Raven，UnitData.xml:26401；4甲、移速2.75、初始能量200。",
@@ -1467,7 +1477,7 @@
         "energy": "Liberty/UnitData.xml:1852 PointDefenseDrone：50生命、200初始及最大能量、每游戏秒回能1、半径0.625，沿用0护甲。",
         "initial_energy": "Liberty/UnitData.xml:1852 PointDefenseDrone：50生命、200初始及最大能量、每游戏秒回能1、半径0.625，沿用0护甲。",
         "energy_regen": "Liberty/UnitData.xml:1852 PointDefenseDrone：50生命、200初始及最大能量、每游戏秒回能1、半径0.625，沿用0护甲。",
-        "collision_radius": "Liberty/UnitData.xml:1852 PointDefenseDrone：50生命、200初始及最大能量、每游戏秒回能1、半径0.625，沿用0护甲。",
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Liberty/UnitData.xml:1852 PointDefenseDrone：50生命、200初始及最大能量、每游戏秒回能1、半径0.625，沿用0护甲。",
         "armor": "Liberty/UnitData.xml:1852 PointDefenseDrone：50生命、200初始及最大能量、每游戏秒回能1、半径0.625，沿用0护甲。",
         "layer": "原图 UnitData.xml:9959、原版 Liberty/UnitData.xml:1852；能被攻击的轻甲、机械、空中召唤建筑。",
         "armor_type": "原图 UnitData.xml:9959、原版 Liberty/UnitData.xml:1852；能被攻击的轻甲、机械、空中召唤建筑。",
@@ -3367,6 +3377,146 @@
       "before": 3.0,
       "after": 1.842857,
       "source": "Liberty/WeaponData/CrucioShockCannon/Period=3 游戏秒，按开局 Faster ÷1.4（完整周期减出手与前后摇）"
+    },
+    {
+      "id": "medivac",
+      "path": "collision_radius",
+      "before": 0.75,
+      "after": 0.64,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
+    },
+    {
+      "id": "viking",
+      "path": "collision_radius",
+      "before": 0.75,
+      "after": 0.6,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
+    },
+    {
+      "id": "liberator",
+      "path": "collision_radius",
+      "before": 0.75,
+      "after": 0.6,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
+    },
+    {
+      "id": "battlecruiser",
+      "path": "collision_radius",
+      "before": 1.25,
+      "after": 1,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
+    },
+    {
+      "id": "raven",
+      "path": "collision_radius",
+      "before": 0.625,
+      "after": 0.5,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，原版半径0.625。"
+    },
+    {
+      "id": "banshee",
+      "path": "collision_radius",
+      "before": 0.75,
+      "after": 0.6,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Liberty UnitData/Banshee/Radius"
+    },
+    {
+      "id": "mutalisk",
+      "path": "collision_radius",
+      "before": 0.5,
+      "after": 0.4,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
+    },
+    {
+      "id": "brood_lord",
+      "path": "collision_radius",
+      "before": 1.25,
+      "after": 1,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
+    },
+    {
+      "id": "scourge",
+      "path": "collision_radius",
+      "before": 0.375,
+      "after": 0.3,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Liberty Campaign/UnitData/Scourge/Radius=0.375"
+    },
+    {
+      "id": "corruptor",
+      "path": "collision_radius",
+      "before": 0.625,
+      "after": 0.5,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Liberty/UnitData/Corruptor/Radius=0.625"
+    },
+    {
+      "id": "viper",
+      "path": "collision_radius",
+      "before": 1,
+      "after": 0.8,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Swarm/UnitData/Viper（每秒恢复按 Faster ×1.4）"
+    },
+    {
+      "id": "overseer",
+      "path": "collision_radius",
+      "before": 1,
+      "after": 0.8,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。"
+    },
+    {
+      "id": "void_ray",
+      "path": "collision_radius",
+      "before": 0.5,
+      "after": 0.4,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
+    },
+    {
+      "id": "carrier",
+      "path": "collision_radius",
+      "before": 1.5,
+      "after": 1.2,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
+    },
+    {
+      "id": "tempest",
+      "path": "collision_radius",
+      "before": 1.25,
+      "after": 1,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Swarm/UnitData/Tempest（护盾恢复2/游戏秒，10游戏秒后开始，按Faster换算）"
+    },
+    {
+      "id": "observer",
+      "path": "collision_radius",
+      "before": 0.5,
+      "after": 0.4,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：主包未明确普通侦测器的碰撞半径，私有依赖中的最终值未核对。"
+    },
+    {
+      "id": "oracle",
+      "path": "collision_radius",
+      "before": 0.75,
+      "after": 0.6,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Swarm/UnitData/Oracle；OracleNormal 继承 Oracle。按 Faster 折算能量恢复"
+    },
+    {
+      "id": "mothership",
+      "path": "collision_radius",
+      "before": 1.75,
+      "after": 1.4,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：UnitData/Mothership；重甲、机械、重型、英雄见 DSMothershipCore 按钮"
+    },
+    {
+      "id": "point_defense_drone",
+      "path": "collision_radius",
+      "before": 0.625,
+      "after": 0.5,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Liberty/UnitData.xml:1852 PointDefenseDrone：50生命、200初始及最大能量、每游戏秒回能1、半径0.625，沿用0护甲。"
+    },
+    {
+      "id": "interceptor",
+      "path": "collision_radius",
+      "before": 0.25,
+      "after": 0.2,
+      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
     }
   ],
   "unresolved": [
@@ -4479,11 +4629,6 @@
       "id": "observer",
       "path": "speed",
       "reason": "本图未覆盖默认 Observer 的基础速度。暂取原版 Liberty 的1.875加开局重力推进器1.3515；独立地图依赖是否改了基础速度，仍待核对。"
-    },
-    {
-      "id": "observer",
-      "path": "collision_radius",
-      "reason": "主包未明确普通侦测器的碰撞半径。项目使用半径0.5；私有依赖中的最终值待核对。"
     }
   ]
 }

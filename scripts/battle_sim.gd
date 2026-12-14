@@ -7,6 +7,7 @@ extends RefCounted
 const Economy = preload("res://scripts/economy/desert_storm_economy.gd")
 const WaveMarch = preload("res://scripts/skills/services/wave_march.gd")
 const GroundContact = preload("res://scripts/units/ground_contact.gd")
+const AirContact = preload("res://scripts/units/air_contact.gd")
 const FormationLayout = preload("res://scripts/formation_layout.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Unit = preload("res://scripts/units/unit.gd")
@@ -859,6 +860,8 @@ func _separation(unit: Dictionary) -> Vector2:
 		var contact: float = body_radius(unit)+body_radius(other)
 		var distance: float = offset.length()
 		if distance >= contact:continue
+		if definitions[unit.kind].layer == "air" and not AirContact.can_collide(self, unit, other):
+			continue
 		# 完全重叠也能分开；用稳定 ID 决定上下方向，左右镜像局仍保持对称。
 		var direction := Vector2(0,1 if int(unit.id)>int(other.id) else -1) if distance<0.00001 else offset/distance
 		separation += direction*(contact-distance)/contact
@@ -1274,6 +1277,7 @@ func step() -> Array:
 	var heals: Dictionary = {}
 	var shield_gains: Dictionary = {}
 	var moves: Dictionary = {}
+	var flyers: Array[Dictionary] = []
 	var approach_contacts: Dictionary = {}
 	var combat_detour_goals: Dictionary = {}
 	var spacing_only: Dictionary = {}
@@ -1291,6 +1295,8 @@ func step() -> Array:
 	BaseDefense.fire(self, frame)
 	wave_march.prepare(self)
 	for unit in units:
+		if definitions[unit.kind].layer == "air":
+			flyers.append(unit)
 		var ctx: Dictionary = frame.duplicate()
 		ctx.unit=unit
 		ctx.can_act=true
@@ -1376,8 +1382,8 @@ func step() -> Array:
 				spacing_only[unit.id]=true
 		else:
 			var direction: Vector2 = (goal - unit.pos).normalized()
-			# 局部分离：离其他单位太近时轻微避让，降低拥挤；这里不是复杂障碍物寻路。
-			var separation := _separation(unit)
+			# 地面行军先做局部避让，空军在所有移动意图确定后统一调整落点。
+			var separation := _separation(unit) if catalog[unit.kind].layer == "ground" else Vector2.ZERO
 			# limit_length 限制方向长度，避免加上避让向量后跑得更快；clampf 把位置留在场内。
 			var velocity: Vector2 = (direction + separation * 0.65).limit_length(1.0) * _march_speed(unit)
 			moves[unit.id] = clamp_to_field(unit.pos + velocity * dt)
@@ -1391,7 +1397,9 @@ func step() -> Array:
 					approach_contacts[unit.id] = [int(target.id), reach]
 		skill_system.after_action(ctx)
 	ZergSupportEffects.resolve_pulls(self,moves)
+	AirContact.resolve(self, flyers, moves, dt)
 	GroundContact.new().resolve(self, moves, approach_contacts, spacing_only, combat_detour_goals, ground_detours)
+	ZergSupportEffects.sync_bomb_positions(self, moves)
 	# 空间桶保存步初位置；瞬发范围武器和弹体还需搜索可能在步内移进范围的单位。
 	var motion_margin := 0.0
 	for id in moves:

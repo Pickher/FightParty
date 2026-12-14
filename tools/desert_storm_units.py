@@ -22,6 +22,7 @@ BLAST_SOURCE = 'FightParty 毒爆虫自爆，从自身碰撞边缘向外扩展�
 CLEAVE_SOURCE = 'FightParty 雷兽顺劈，从自身碰撞前缘向前覆盖扇形，主目标全伤，次目标使用溅射倍率'
 PROJECT_CONTACT_RADII = {'rifle', 'hellbat', 'hellbat_mech', 'zergling', 'baneling', 'hydralisk', 'vanguard', 'adept'}
 CONTACT_BALANCE_SOURCE = 'FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。'
+AIR_CONTACT_SOURCE = 'FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。'
 PACK_BALANCE_SOURCE = 'FightParty 试玩平衡：保留兵种配置中的数值；原图参考 '
 UNIT_IDS = {
  'rifle':'Marine', 'hellbat':'Hellion', 'hellbat_mech':'Hellbat', 'marauder':'Marauder', 'medic':'Medic',
@@ -208,6 +209,8 @@ def apply_medivac(cat, write):
 
 def apply():
  cat=Catalog();path=ROOT/'data/units.json';data=json.loads(path.read_text(encoding='utf-8'));units=data['units']
+ radius_sources=dict.fromkeys(PROJECT_CONTACT_RADII,CONTACT_BALANCE_SOURCE)
+ radius_sources.update({uid:AIR_CONTACT_SOURCE for uid,unit in units.items() if unit.get('layer')=='air'})
  profile_version=data['version']
  previous_path=ROOT/'data/units/desert_storm_reference.json'
  previous=json.loads(previous_path.read_text(encoding='utf-8')) if previous_path.exists() else {}
@@ -221,7 +224,7 @@ def apply():
   if (uid in PROJECT_PACKS and path=='cost') or (uid=='zergling' and path=='hp'):
    value=old
    source=PACK_BALANCE_SOURCE+source
-  if uid in PROJECT_CONTACT_RADII and path == 'collision_radius' and old is not None:
+  if uid in radius_sources and path == 'collision_radius' and old is not None:
    value=old
   if isinstance(value,float) and value.is_integer():value=int(value)
   if old!=value:audit['changes'].append({'id':uid,'path':path,'before':copy.deepcopy(old),'after':copy.deepcopy(value),'source':source})
@@ -455,12 +458,6 @@ def apply():
  write('hellbat','sc2','恶火 Hellion','UnitData/Hellion 对应关系（内部ID保留hellbat）')
  write('immortal','role','刚毅护盾 · 前排抗压','BehaviorData/ImmortalBarrierBase3')
  write('immortal','counter','护盾受损时短时增加40护盾护甲；不生成吸收盾','BehaviorData/ImmortalBarrierBase3')
- # Preserve the FightParty collision trial over source-map defaults.
- for uid in sorted(PROJECT_CONTACT_RADII):
-  fields=audit['units'][uid]['fields']
-  source=fields.get('collision_radius')
-  if source:source=source.split('原图参考：',1)[-1]
-  fields['collision_radius']=CONTACT_BALANCE_SOURCE+('原图参考：'+source if source else '')
  # Source removes unit-side movement upgrades? Absence is not a removal; keep existing skills unless a confirmed replacement exists.
  for uid,entry in audit['units'].items():
   units[uid]['source_profile']={'map_unit':entry['source_unit'],'source':'desert-storm','status':'explicit_overrides'}
@@ -480,6 +477,11 @@ def apply():
    audit['units'].update(extension['units'])
    audit['unresolved'].extend(extension.get('unresolved',[]))
  for uid,entry in audit['units'].items():
+  # Apply radius provenance after loading the Medivac and extended rosters.
+  if uid in radius_sources:
+   fields=entry['fields']
+   source=fields.get('collision_radius','').split('原图参考：',1)[-1]
+   fields['collision_radius']=radius_sources[uid]+('原图参考：'+source if source else '')
   if units[uid].get('unit_type')!='unit':continue
   sid=entry['source_unit']
   food=cat.scalar('UnitData',sid,'Food')

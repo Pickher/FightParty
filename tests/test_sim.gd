@@ -7,6 +7,7 @@ const Sim = preload("res://scripts/battle_sim.gd")
 const LineAttack = preload("res://scripts/skills/line_attack.gd")
 const AI = preload("res://scripts/commander_ai.gd")
 const GroundContact = preload("res://scripts/units/ground_contact.gd")
+const AirContact = preload("res://scripts/units/air_contact.gd")
 const FormationLayout = preload("res://scripts/formation_layout.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Shield = preload("res://scripts/skills/services/shield_service.gd")
@@ -54,7 +55,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_oracle_beam","_raven_support","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_tower_levels","_tower_scan","_setup_options","_armor_and_shields","_roster_data","_races","_ai_planning","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour"]
+const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_oracle_beam","_raven_support","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_tower_levels","_tower_scan","_setup_options","_armor_and_shields","_roster_data","_races","_ai_planning","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour","_air_contact"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -3150,6 +3151,56 @@ func _zerg_contact_and_splash() -> void:
 		check(is_equal_approx(direct.hp,hp-(44.0-armor)) and is_equal_approx(side.hp,hp-(13.2-armor)),"ultralisk cone queues 100 and 30 percent before armor")
 		check(outside_angle.hp==hp and beyond_tip.hp==hp,"ultralisk cleave stops at its 45-degree half-angle and one-grid length")
 		check(behind.hp==hp and ally.hp==hp and air.hp==cone.catalog.viking.hp,"ultralisk cone excludes rear, friendly and airborne units")
+
+## 原先两架医疗机会飞到同一跟随点，满血的后一架会盖住受击者。
+func _air_contact() -> void:
+	var origin := field(0, 0)
+	for team in range(2):
+		var sim = bare()
+		var forward := Vector2.RIGHT if team == 0 else Vector2.LEFT
+		var first: Dictionary = sim.spawn_unit(team, "medivac", origin + Vector2.UP * 0.8)
+		var second: Dictionary = sim.spawn_unit(team, "medivac", origin + Vector2.DOWN * 0.8)
+		var diameter: float = 2.0 * sim.body_radius(first)
+		var follow: float = sim.catalog.medivac.skills.medivac_healing.follow_distance
+		sim.spawn_unit(team, "mortar", origin + forward * follow)
+		ticks(sim, int(sim.rules.tick_rate) * 2)
+		check(first.pos.distance_to(second.pos) >= diameter - 0.001, "Medivacs keep separate space behind one tank")
+		check((first.pos - origin).dot(forward) > 1.0 and (second.pos - origin).dot(forward) > 1.0,
+			"avoiding a wingmate still allows both Medivacs to advance")
+
+	var sim = bare()
+	var dt := 1.0 / float(sim.rules.tick_rate)
+	var a: Dictionary = sim.spawn_unit(0, "tempest", origin)
+	var b: Dictionary = sim.spawn_unit(0, "tempest", origin)
+	var moves := {}
+	AirContact.resolve(sim, [a, b], moves, dt)
+	check(moves.get(a.id, origin).y < origin.y and moves.get(b.id, origin).y > origin.y,
+		"stationary overlapping aircraft separate in stable directions")
+	for unit in [a, b]:
+		check(origin.distance_to(moves.get(unit.id, origin)) <= sim._movement_speed(unit) * dt + 0.0001,
+			"separation cannot teleport an aircraft")
+
+	for kind in ["liberator", "overseer", "battlecruiser", "point_defense_drone"]:
+		var fixed: Dictionary = sim.spawn_unit(0, kind, origin)
+		match kind:
+			"liberator": fixed.siege_state = "deploying"
+			"overseer": fixed.watch_state = "deployed"
+			"battlecruiser": fixed.yamato_target = a.id
+		moves.clear()
+		AirContact.resolve(sim, [a, fixed], moves, dt)
+		check(moves.get(fixed.id, origin) == origin and moves.get(a.id, origin) != origin,
+			kind + " occupies airspace without being pushed")
+
+	var drone: Dictionary = sim.spawn_unit(0, "interceptor", origin)
+	var cloaked: Dictionary = sim.spawn_unit(1, "observer", origin)
+	check(not AirContact.can_collide(sim, a, drone), "interceptors can fly through larger aircraft")
+	check(not AirContact.can_collide(sim, a, cloaked), "unseen enemies do not affect flight")
+	cloaked.revealed_until_tick = sim.tick + 1
+	check(AirContact.can_collide(sim, a, cloaked), "revealed enemies occupy airspace")
+	sim.teleports[b.id] = true
+	moves = {b.id:origin + Vector2.RIGHT * 0.5}
+	AirContact.resolve(sim, [a, b], moves, dt)
+	check(moves[b.id] == origin + Vector2.RIGHT * 0.5, "forced movement preserves its endpoint")
 
 ## 固定位置较容易隔离占位逻辑；另走正常 step 验证开火不会因位移被直接取消。
 func _massive_traffic() -> void:
