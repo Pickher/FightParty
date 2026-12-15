@@ -1,11 +1,16 @@
 extends Node3D
-## One local clock for the two ruptures and the later collapse of the root mat.
+## One local clock for the spore sacs, torn necks, root collapse and landing marks.
 ## Each batch shares its mesh and material across towers; no timers or physics bodies.
 
 enum Kind { SAP, SCALE, HAZE }
 const GRAVITY := 17.5
 const FLOOR_Y := 0.018
-const END := 1.91
+const END := 2.42
+const SAC_END := 1.91
+const NECKS := 3
+const THREADS := 4
+const SPRAY := 13
+const SPLASH := 4
 const JETS := 8
 const PLATES := 10
 const CLOUDS := 7
@@ -19,6 +24,7 @@ class Fragment:
 	var flight: float
 	var spin: float
 	var finish: float
+	var filament: bool
 
 static var _shapes: Array[Mesh] = []
 var _batches: Array[MultiMesh] = []
@@ -56,13 +62,19 @@ void fragment() {
 		_shapes = [bead, _chitin(), _mist()]
 	if not _batches.is_empty():
 		return
-	# Two sacs with paired droplets and three chipped tips each, then one root burst.
+	# Reserve all three necks as well as the two sacs and the root burst.
+	# Each connected jet has two additional tapered segments until it snaps.
+	var capacity := [
+		4 * JETS + PLATES + NECKS * (SPRAY + 2 * THREADS + SPLASH + 1),
+		6 + PLATES + NECKS * 4,
+		4 + CLOUDS + NECKS
+	]
 	for kind in Kind.size():
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.use_colors = true
 		batch.mesh = _shapes[kind]
-		batch.instance_count = [4 * JETS + PLATES, 6 + PLATES, 4 + CLOUDS][kind]
+		batch.instance_count = capacity[kind]
 		batch.visible_instance_count = 0
 		_batches.append(batch)
 		var node := MultiMeshInstance3D.new()
@@ -113,7 +125,8 @@ void fragment() {
 	quad.size = Vector2.ONE
 	return quad
 
-func _add(kind: Kind, start: Vector3, velocity: Vector3, radius: float, color: Color, phase: float) -> void:
+func _add(kind: Kind, start: Vector3, velocity: Vector3, radius: float, color: Color, phase: float,
+		end_at := END, filament := false) -> void:
 	if _fragments[kind].size() >= _batches[kind].instance_count:
 		return
 	var f := Fragment.new()
@@ -123,12 +136,13 @@ func _add(kind: Kind, start: Vector3, velocity: Vector3, radius: float, color: C
 	f.tint = color
 	f.spin = phase
 	f.birth = _clock
-	f.finish = END - 0.13 * (1.0 + sin(phase))
+	f.finish = end_at - 0.13 * (1.0 + sin(phase))
+	f.filament = filament
 	# Solve the time of first ground contact. A large frame step still leaves
 	# the stain at the same point as many short steps.
 	f.flight = (velocity.y + sqrt(velocity.y * velocity.y + 2.0 * GRAVITY * maxf(0, start.y - FLOOR_Y))) / GRAVITY
 	if kind == Kind.HAZE:
-		f.finish = _clock + 0.48 + 0.12 * sin(phase)
+		f.finish = minf(end_at, _clock + 0.48 + 0.12 * sin(phase))
 	_fragments[kind].append(f)
 
 func burst_sac(at: Vector3, side: float) -> void:
@@ -140,12 +154,55 @@ func burst_sac(at: Vector3, side: float) -> void:
 		var v := out * speed + Vector3.UP * (1.87 + 1.71 * cos(a * 2.28))
 		var tint := Color("89d538").lerp(Color("e1ff67"), 0.47 + 0.45 * cos(a))
 		var origin := at + out * 0.14
-		_add(Kind.SAP, origin, v, 0.073 + 0.022 * sin(a), tint, a)
-		_add(Kind.SAP, at, v * 0.72, 0.037, tint, a + 1.04)
+		_add(Kind.SAP, origin, v, 0.073 + 0.022 * sin(a), tint, a, SAC_END)
+		_add(Kind.SAP, at, v * 0.72, 0.037, tint, a + 1.04, SAC_END)
 		if i < 3:
-			_add(Kind.SCALE, origin, v * 0.82, 0.105, Color("8a4b62"), a)
+			_add(Kind.SCALE, origin, v * 0.82, 0.105, Color("8a4b62"), a, SAC_END)
 		if i < 2:
 			_add(Kind.HAZE, at, 0.48 * out + Vector3.UP * 0.56, 1.05, Color("c8f35b99"), a)
+	_draw()
+
+func burst_neck(at: Vector3, axis: Vector3, size: float) -> void:
+	_prepare()
+	# Fan out around the departing neck, keeping its path clear of the spray.
+	var outward := axis.normalized() if not axis.is_zero_approx() else Vector3.RIGHT
+	var lateral := outward.cross(Vector3.UP).normalized()
+	if lateral.is_zero_approx():
+		lateral = Vector3.FORWARD
+	var normal := lateral.cross(outward)
+	var phase := atan2(outward.z, outward.x) + 0.37
+	var force := sqrt(size)
+	_add(Kind.HAZE, at, outward * 0.34, 1.36 * force, Color("caff57d8"), phase, _clock + 0.24)
+	for i in SPRAY:
+		var angle := phase + i * 2.4
+		var ray := cos(angle) * lateral + sin(angle) * normal
+		var velocity := outward * (1.65 + 0.56 * sin(1.8 * angle)) + ray * (2.49 + 0.68 * cos(2.1 * angle))
+		velocity = (velocity + Vector3.UP * 1.15) * force
+		var sap := Color("a4ef2a").lerp(Color("f0ff75"), 0.52 + 0.44 * sin(angle))
+		if i >= SPRAY - 2:
+			sap = Color("9c234a")
+		var radius := (0.066 if i < THREADS else 0.045 + 0.009*sin(angle)) * force
+		var jet := velocity * 1.37 if i < THREADS else velocity
+		_add(Kind.SAP, at + ray * 0.13 * size, jet, radius, sap, angle, 2.11, i < THREADS)
+		if i < 2:
+			_add(Kind.SCALE, at, velocity * 0.85, 0.095 * size, Color("773658"), angle, 2.17)
+	_draw()
+
+func land_neck(at: Vector3, size: float) -> void:
+	_prepare()
+	var spot := Vector3(at.x, FLOOR_Y, at.z)
+	var heading := atan2(spot.z, spot.x)
+	# A short, low splash at the contact point. The pooled sap spreads under
+	# the fragment while the small chips skip past its edge.
+	_add(Kind.SAP, spot, Vector3.ZERO, 0.171 * size, Color("481c3b"), heading)
+	for i in SPLASH:
+		var a := heading + 0.32 + i * 2.4
+		var ray := Vector3(cos(a), 0, sin(a))
+		var velocity := (ray * 1.94 + Vector3.UP * (1.25 + 0.44 * cos(a))) * sqrt(size)
+		var origin := spot + ray * 0.13 * size
+		_add(Kind.SAP, origin, velocity, 0.049 * size, Color("792547"), a)
+		if i < 2:
+			_add(Kind.SCALE, origin, velocity * 1.08, 0.063 * size, Color("58283e"), a)
 	_draw()
 
 func burst_base(at: Vector3) -> void:
@@ -167,6 +224,25 @@ func advance(delta: float) -> void:
 		return
 	_clock += delta
 	_draw()
+
+# Stretch a thread behind a fast droplet. As the strand breaks, its tail
+# retracts towards the droplet and its cross-section pinches down to nothing.
+func _thread(batch: MultiMesh, index: int, f: Fragment, tip: Vector3, t: float) -> int:
+	var snap := smoothstep(0.125, 0.222, t)
+	var tail := f.start.lerp(tip, snap)
+	var bend := tail.lerp(tip, 0.48) + Vector3.DOWN * 0.051 * (1.0 - snap)
+	var width := f.radius * 0.61 * (1.0 - snap)
+	for part in 2:
+		var point := bend if part == 0 else tip
+		var distance := point.distance_to(tail)
+		var basis := Basis(Quaternion(Vector3.UP, tail.direction_to(point)))
+		var extent := Vector3(width, 0.58 * distance, width)
+		batch.set_instance_transform(index, Transform3D(basis.scaled_local(extent), tail.lerp(point, 0.5)))
+		batch.set_instance_color(index, f.tint)
+		index += 1
+		tail = point
+		width *= 0.68
+	return index
 
 func _draw() -> void:
 	visible = _clock < END and not _batches.is_empty()
@@ -203,8 +279,11 @@ func _draw() -> void:
 						roll = lerp_angle(roll, 0.0, bounce)
 					basis = (Basis(Vector3.UP, f.spin) * Basis(Vector3.RIGHT, roll)).scaled(Vector3.ONE * size)
 				elif t < f.flight:
+					if f.filament and t > 0.008 and t < 0.21:
+						count = _thread(batch, count, f, center, t)
 					var axis := (f.drift - Vector3.UP * GRAVITY * t).normalized()
-					var length := 1.0 + 1.6 * (1.0 - smoothstep(0.0, 0.26, t))
+					var stretch := 0.52 if f.filament else 1.6
+					var length := 1.0 + stretch * (1.0 - smoothstep(0.0, 0.26, t))
 					basis = Basis(Quaternion(Vector3.UP, axis)).scaled_local(Vector3(0.8, length, 0.8) * size)
 				else:
 					var spread := smoothstep(0, 0.092, landed)

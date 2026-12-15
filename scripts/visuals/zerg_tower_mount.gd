@@ -1,10 +1,12 @@
 extends RefCounted
 ## One independent growth on the nest. Pose in TowerBase space, with the
 ## attachment point fixed even while the soft stalk stretches below the skull.
+const Spine = preload("res://scripts/visuals/zerg_tower_spine.gd")
 const AIR := "Spore"
 const UP := Vector3.UP
 const GROW_TIME := 0.82
 
+var spine: Spine
 var stem: MeshInstance3D
 var head: MeshInstance3D
 var payload: MeshInstance3D
@@ -39,7 +41,11 @@ func bind(base: Node3D, id: String, visual_seed: int) -> bool:
 	stem = base.get_node_or_null(id)
 	if not stem:
 		return false
-	head = stem.get_node_or_null(id + ("Bulb" if air else "Head"))
+	if air:
+		head = stem.get_node_or_null(id+"Bulb")
+	else:
+		spine = Spine.new()
+		head = spine.bind(stem, id)
 	if not head:
 		return false
 	payload = head.get_node_or_null(id + ("Seed" if air else "Needle"))
@@ -56,12 +62,18 @@ func bind(base: Node3D, id: String, visual_seed: int) -> bool:
 		return false
 	_stalk = head.position
 	_socket = payload.position
+	if spine:
+		_stalk += spine.neck.position
+		spine.set_arc(tip.position, _socket)
 	_axis = tip.position.normalized()
 	_front = Vector3(_axis.x, 0, _axis.z).normalized()
 	_rng.seed = visual_seed
 	_phase = _rng.randf_range(0.0, TAU)
 	_scan_wait = _rng.randf_range(0.4, 3.6)
-	rupture_at = 0.14 if stem.position.z < 0 else 0.25
+	if air:
+		rupture_at = 0.14 if stem.position.z < 0 else 0.25
+	else:
+		rupture_at = 0.69 if id == "SpineC" else (0.34 if id == "SpineL" else 0.50)
 	stem.visible = false
 	return true
 
@@ -84,7 +96,8 @@ func discharge(point: Vector3) -> Transform3D:
 	_shot = INF
 	_growth = INF
 	_pose()
-	var launch := stem.transform * head.transform * payload.transform
+	var neck_pose := spine.neck.transform if spine else Transform3D.IDENTITY
+	var launch := stem.transform * neck_pose * head.transform * payload.transform
 	_shot = 0.0
 	_pose()
 	return launch
@@ -160,10 +173,7 @@ func _pose_spine(reach: float, breath: float, grow: float, bloom: float, spring:
 	var pose := Basis(axis, tilt + 0.141*kick - (1.0-bloom)*0.48) * yaw
 	var size := maxf(0.01, bloom + 0.07*spring)
 	head.basis = stem.basis.inverse() * pose.scaled(Vector3.ONE*size)
-	var bud := smoothstep(0.38, GROW_TIME, _growth) * smoothstep(0.114, 0.338, _shot)
-	payload.visible = bud > 0.01
-	payload.position = _socket - _axis * (1.0-bud)*0.056
-	payload.scale = Vector3.ONE * maxf(0.01, bud)
+	spine.feed(payload, _socket, _shot, _growth)
 
 func _pose_spore(reach: float, breath: float, grow: float, bloom: float, spring: float) -> void:
 	var puff := smoothstep(0, 0.04, _shot) * (1.0 - smoothstep(0.04, 0.175, _shot))
@@ -199,13 +209,16 @@ static func _axis_scale(axis: Vector3, radius: float, length: float) -> Basis:
 	return frame.scaled_local(Vector3(radius, length, radius)) * frame.transposed()
 
 func capture_death() -> void:
+	if spine:
+		spine.prepare_break(stem, rupture_at)
+		return
 	_fold_from = stem.basis
 	_head_from = head.basis
 
-func collapse(t: float) -> void:
-	if not stem.visible:
-		return
-	if air:
+func collapse(t: float, actor: Node3D, effects: Node3D) -> void:
+	if spine:
+		spine.break_away(t, stem, head, payload, actor, effects)
+	elif stem.visible:
 		var at := t - rupture_at
 		var inflation := smoothstep(-rupture_at, 0.0, at)
 		var burst := smoothstep(0.0, 0.13, at)
@@ -213,16 +226,4 @@ func collapse(t: float) -> void:
 		head.basis = _head_from.scaled_local(Vector3.ONE * (1.0 + inflation*0.21) * (1.0 - burst*0.99))
 		stem.basis = _fold_from.scaled_local(Vector3.ONE*(1.0-shrink*0.99))
 		if at > 0.38:
-			stem.visible = false
-	else:
-		var delay := 0.18 if absf(stem.position.z) < 0.1 else (0.02 if stem.position.z < 0 else 0.105)
-		var bend := smoothstep(delay, delay + 0.64, t)
-		var drop := smoothstep(delay, delay + 0.42, t)
-		var fade := smoothstep(0.75, 1.26, t)
-		var forward := _front.rotated(UP, _yaw)
-		var hinge := UP.cross(forward)
-		stem.basis = (Basis(hinge, 1.13*bend) * _fold_from).scaled_local(
-				Vector3(1.0, 1.0-0.35*bend, 1.0)*(1.0-0.99*fade))
-		head.basis = _head_from * Basis(UP.cross(_front), 0.72*drop - 0.62*bend)
-		if t >= 1.26:
 			stem.visible = false

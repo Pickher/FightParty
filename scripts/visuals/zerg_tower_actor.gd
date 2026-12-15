@@ -8,7 +8,7 @@ const Rupture = preload("res://scripts/visuals/zerg_tower_rupture.gd")
 # Append order of the independent mounts in the four growth stages.
 const SLOTS := ["SpineC", "SporeL", "SpineL", "SpineR", "SporeR"]
 const UNLOCKED := [0, 1, 2, 4, 5]
-const DEATH_TIME := 1.95
+const DEATH_TIME := 2.5
 const PROJECTILE_SPEED := 20.0
 
 var level := 0
@@ -123,14 +123,14 @@ func _collapse(delta: float) -> void:
 		if mount.air and before < mount.rupture_at and wreck_age >= mount.rupture_at and mount.stem.visible:
 			var local := mount.stem.transform * mount.head.transform
 			_rupture.burst_sac(local * (mount.tip.position*0.52), signf(mount.stem.position.z))
-		mount.collapse(wreck_age)
-	if before < 0.48 and wreck_age >= 0.48:
+		mount.collapse(wreck_age, self, _rupture)
+	if before < 0.85 and wreck_age >= 0.85:
 		_rupture.burst_base(Vector3.UP*0.37)
-	var sink := smoothstep(0.33, 1.17, wreck_age)
+	var sink := smoothstep(0.73, 1.42, wreck_age)
 	var spread := 1.0 + 0.14*sin(PI*sink)
-	var shrink := 1.0 - 0.994*smoothstep(1.0, 1.67, wreck_age)
+	var shrink := 1.0 - 0.994*smoothstep(1.27, 1.95, wreck_age)
 	_base.scale = Vector3(spread, 1.0-0.88*sink, spread) * shrink
 	_roots.scale = Vector3(1.0+0.13*sink, 1.0-0.31*sink, 1.0+0.13*sink)
-	_base.visible = wreck_age < 1.67
+	_base.visible = wreck_age < 1.95
 	if wreck_age >= DEATH_TIME:
 		hide()

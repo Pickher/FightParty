@@ -233,12 +233,72 @@ def mantle(articulated):
     return parts
 
 
+def needle_socket(parts, head, name, f, forward, side, scale):
+    """Leave a fixed recessed socket under the independently contracting lip."""
+    center = np.asarray(f(0.53, 0, 1.187))
+    normal = unit(forward - 0.30 * UP)
+    axis = unit(np.cross(normal, side))
+    frame = (center, side * scale, axis * scale, normal * scale)
+    head.funnel(
+        *frame,
+        [
+            (-0.26, 0),
+            (-0.21, 0.164),
+            (-0.134, 0.19),
+            (-0.056, 0.183),
+            (-0.027, 0.176),
+            (-0.024, 0.137),
+            (-0.041, 0.113),
+            (-0.076, 0.072),
+            (-0.086, 0),
+        ],
+        "shadow",
+        14,
+        0.04,
+    )
+    lip = Part(name + "Lip", center, head.name)
+    parts.append(lip)
+    lip.funnel(
+        *frame,
+        [
+            (-0.070, 0.16),
+            (-0.038, 0.19),
+            (-0.019, 0.195),
+            (0.011, 0.193),
+            (0.032, 0.17),
+            (0.028, 0.145),
+            (0.003, 0.137),
+            (-0.044, 0.132),
+            (-0.070, 0.16),
+        ],
+        "web",
+        16,
+        0.04,
+    )
+
+
 def spine(name, angle, pivot, scale, articulated):
     """Scalloped dorsal armour, corrugated flexor and a long, down-curving hook."""
     p = Part(name, pivot, "TowerBase")
     parts = [p]
     f = local(angle, pivot, scale)
     forward, side = polar(angle), polar(angle + pi / 2)
+    upper = p
+    if articulated:
+        joint = f(-0.15, 0, 0.47)
+        upper = Part(name + "Neck", joint, name)
+        cyst = Part(name + "Cyst", joint, name)
+        # Breaking the stalk exposes a lobed brood sac between the ribs.
+        # Staggered heights let individual blisters push through the seam.
+        cyst.egg(joint, scale * np.array([0.072, 0.074, 0.091]), "bile", sides=10, rings=5)
+        for i in range(6):
+            a = i * pi / 3 + 0.15
+            r = 0.047 + 0.009 * sin(i * 5.64)
+            origin = f(-0.15 + 0.070 * cos(a), 0.070 * sin(a), 0.47 + 0.023 * cos(a * 3))
+            cyst.egg(origin, scale * np.array([r, r, 1.18*r]), "bile", sides=9, rings=5, flute=0.04)
+            pore = f(-0.15 + (0.065+r)*cos(a), (0.065+r)*sin(a), 0.48 + 0.023 * cos(a * 3))
+            cyst.egg(pore, scale * np.array([0.014, 0.014, 0.020]), "sap", sides=6, rings=3)
+        parts.extend([upper, cyst])
     # High arch of the neck, with two tendons running from the shoulders to the crown.
     neck = [
         (0, 0, -0.21, 0),
@@ -253,7 +313,7 @@ def spine(name, angle, pivot, scale, articulated):
         (0.205, 0, 1.178, 0.168, 0.156),
         (0.319, 0, 1.14, 0),
     ]
-    tube(p, f, neck, "sinew", 12, up=forward)
+    tube(p, f, neck, "sinew", 12, up=forward, split=(upper, 3, 0.74) if articulated else None)
     for s in (-1, 1):
         tube(
             p,
@@ -270,6 +330,7 @@ def spine(name, angle, pivot, scale, articulated):
             ],
             "edge",
             7,
+            split=(upper, 2, 0.68) if articulated else None,
         )
     # Plates curl outwards like overlapping thorns on the back of a scorpion.
     for k, (x, z, w) in enumerate(
@@ -282,6 +343,8 @@ def spine(name, angle, pivot, scale, articulated):
             (-0.178, 0.922, 0.262),
         ]
     ):
+        if k == 3:
+            p = upper
         tube(
             p,
             f,
@@ -329,7 +392,7 @@ def spine(name, angle, pivot, scale, articulated):
             )
     if articulated:
         # The overlapping throat and shell can pivot without opening a cut seam.
-        p = Part(name + "Head", f(-0.12, 0, 1.032), name)
+        p = Part(name + "Head", f(-0.12, 0, 1.032), upper.name)
         parts.append(p)
     # Broad fluted crest; the downward-facing tip remains clear of the chest.
     tube(
@@ -342,8 +405,9 @@ def spine(name, angle, pivot, scale, articulated):
             (0.033, 0, 1.255, 0.343, 0.25),
             (0.22, 0, 1.28, 0.302, 0.223),
             (0.36, 0, 1.239, 0.219, 0.167),
-            (0.524, 0, 1.156, 0.111, 0.084),
-            (0.60, 0, 1.074, 0),
+            # The articulated shell ends behind the socket's recessed floor.
+            (0.390, 0, 1.218, 0.111, 0.084) if articulated else (0.524, 0, 1.156, 0.111, 0.084),
+            (0.413, 0, 1.198, 0) if articulated else (0.60, 0, 1.074, 0),
         ],
         "shell",
         14,
@@ -358,7 +422,7 @@ def spine(name, angle, pivot, scale, articulated):
             (-0.04, 0, 1.485, 0.207, 0.107),
             (0.207, 0, 1.471, 0.177, 0.075),
             (0.38, 0, 1.381, 0.089, 0.041),
-            (0.548, 0, 1.223, 0),
+            (0.46, 0, 1.274, 0) if articulated else (0.548, 0, 1.223, 0),
         ],
         "crown",
         14,
@@ -439,26 +503,28 @@ def spine(name, angle, pivot, scale, articulated):
             "horn",
             7,
         )
-    tube(
-        p,
-        f,
-        [
-            (0.223, 0, 1.185, 0),
-            (0.316, 0, 1.215, 0.158, 0.142),
-            (0.40, 0, 1.215, 0.191, 0.174),
-            (0.502, 0, 1.179, 0.188, 0.175),
-            (0.611, 0, 1.139, 0.122, 0.113),
-            (0.657, 0, 1.064, 0),
-        ],
-        "shadow",
-        10,
-        flute=0.11,
-    )
     # Keep the dark socket and cheek barbs attached when the ivory lance departs.
     needle = p
     if articulated:
+        needle_socket(parts, p, name, f, forward, side, scale)
         needle = Part(name + "Needle", f(0.376, 0, 1.19), p.name)
         parts.append(needle)
+    else:
+        tube(
+            p,
+            f,
+            [
+                (0.223, 0, 1.185, 0),
+                (0.316, 0, 1.215, 0.158, 0.142),
+                (0.40, 0, 1.215, 0.191, 0.174),
+                (0.502, 0, 1.179, 0.188, 0.175),
+                (0.611, 0, 1.139, 0.122, 0.113),
+                (0.657, 0, 1.064, 0),
+            ],
+            "shadow",
+            10,
+            flute=0.11,
+        )
     tube(
         needle,
         f,

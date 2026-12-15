@@ -229,12 +229,14 @@ godot --headless --script res://tests/dark_templar_visual_smoke.gd
 
 ### 爬虫防御群动作
 
-[可动模型](zerg_tower_cluster/zerg_tower_rig.glb)保留原有外形，将根系、颈部、头壳、白色骨针、孢囊、齿冠和孢子拆成 19 个网格。运行 `python tools/art/build_zerg_tower.py --rig` 可以单独重建它。动作由 [Godot 表现脚本](../../scripts/visuals/zerg_tower_actor.gd) 驱动，单独打开 GLB 只能看到默认姿态。模型与表现脚本尚未替换战场中的旧绘制。
+[可动模型](zerg_tower_cluster/zerg_tower_rig.glb)保留原有外形，将根系、上下颈段、头壳、腔口、白色骨针、孢囊、齿冠和孢子拆成 28 个网格，共 22,268 个三角面。运行 `python tools/art/build_zerg_tower.py --rig` 可以单独重建它。动作由 [Godot 表现脚本](../../scripts/visuals/zerg_tower_actor.gd) 驱动，单独打开 GLB 只能看到默认姿态。模型与表现脚本尚未替换战场中的旧绘制。
 
 将演员加入 3D 容器后，调用 `setup(load(Actor.RIG_PATH), level, visual_seed)`，再用表现层时钟驱动 `advance(delta)`。传入不同的单位标识作为视觉种子，可以让待机巡视错开。所有目标都是演员局部坐标，地面为 XZ 平面。按上表的解锁顺序，槽位 0 到 4 分别为 `SpineC`、`SporeL`、`SpineL`、`SpineR`、`SporeR`。缩放时使用固定的 2.472 格根系宽度，避免瞄准和飞行改变整塔大小。
 
 - `aim(slot, target)` 让单个器官伸展和瞄准。传入 `Vector3.INF` 解除锁定并收回。
-- `fire(slot, target, duration)` 在发射瞬间复制该器官的弹体网格和姿态。下一根骨针约 0.34 秒长成，孢子约 0.22 秒凝聚。可以传入实际飞行时长（秒），缺省时仅用 20 格/秒估算视觉时长。返回的弹体支持 `retarget(point)`，仅在这次飞行期间更新目标。结束后弹体可能被复用。
-- `set_level(level)` 只让新出现的器官生长，不重置已有动作。调用 `start_death()` 后两侧孢囊依次破裂，脊针失去支撑，根系塌陷，碎片与黏液在 1.95 秒内消散。
+- `fire(slot, target, duration)` 在发射瞬间复制该器官的弹体网格和姿态。下一根骨针约 0.35 秒就位，孢子约 0.22 秒凝聚。可以传入实际飞行时长（秒），缺省时仅用 20 格/秒估算视觉时长。返回的弹体支持 `retarget(point)`，仅在这次飞行期间更新目标。结束后弹体可能被复用。
+- `set_level(level)` 只让新出现的器官生长，不重置已有动作。调用 `start_death()` 后两侧孢囊依次破裂。已长出的左、右、中央脊针在第 0.34、0.50、0.69 秒从颈内破裂。上颈段带着当时的头壳与骨针脱离基座，翻滚落地后消散。第 2.5 秒隐藏演员。
 
-独立的[美术检查](../../tests/zerg_tower_animation_smoke.gd)使用固定点位和手动时钟，覆盖四级生长、八方向瞄准、巡视、双模块同时发射、再生和倒伏。导入资源后运行 `godot --headless --script res://tests/zerg_tower_animation_smoke.gd`。
+[脊针脚本](../../scripts/visuals/zerg_tower_spine.gd)沿骨针中心线拟合的圆弧推出新针。腔口先收紧再扩张，针尖先露出，针根最后小幅回弹。[甲壳材质](../../scripts/visuals/zerg_tower_chitin.gdshader)遮住留在腔内的部分，并在触臂炸断后保留中断时的伸出长度。换模型时需一起校准 `Lip` 的位置、针的曲率和上下颈段的拼合处。
+
+独立的[美术检查](../../tests/zerg_tower_animation_smoke.gd)使用固定点位和手动时钟，覆盖四级生长、八方向瞄准、巡视、双模块同时发射、三根针的再生曲线、一级和满级的断臂时序。导入资源后运行 `godot --headless --script res://tests/zerg_tower_animation_smoke.gd`。

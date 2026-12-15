@@ -24,7 +24,7 @@ class Part:
         self.surfaces = []
         self.anchors = {}
 
-    def loft(self, centers, radii, paint, sides=9, up=UP, ridge=0, flute=0, sweep=0):
+    def loft(self, centers, radii, paint, sides=9, up=UP, ridge=0, flute=0, sweep=0, split=None):
         """Parallel-transport the crown of each cross section along its centreline."""
         centers = np.array(centers, dtype=float)
         tangents = unit(np.gradient(centers, axis=0))
@@ -52,7 +52,38 @@ class Part:
             + a[:, None] * high[:, :, None] * radii[:, 1, None, None]
             + b[:, None] * wide[:, :, None] * radii[:, 0, None, None]
         )
-        self._rings(xyz, paint)
+        if split is None:
+            self._rings(xyz, paint)
+        else:
+            self._split_tube(xyz, paint, *split)
+
+    def _split_tube(self, xyz, paint, upper, index, fraction):
+        """Join two closed pieces along the same ragged loop until the neck tears."""
+        lo, hi = xyz[index : index + 2]
+        angle = np.linspace(0, 2 * np.pi, len(lo))
+        t = fraction + 0.082 * np.cos(angle * 3) + 0.053 * np.sin(angle * 5)
+        seam = lo + (hi - lo) * t[:, None]
+        v = np.arange(len(xyz)) / (len(xyz) - 1)
+        cut = (index + fraction) / (len(xyz) - 1)
+        self._rings(np.vstack((xyz[: index + 1], seam[None])), paint, np.r_[v[: index + 1], cut])
+        upper._rings(np.vstack((seam[None], xyz[index + 1 :])), paint, np.r_[cut, v[index + 1 :]])
+
+        # The caps share the boundary positions but shade independently of the skin.
+        # Reverse the upper winding so the exposed end faces downwards.
+        center = seam[:-1].mean(axis=0)
+        radial = seam - center
+        axis = unit((hi - lo)[:-1].mean(axis=0))
+        depth = np.linalg.norm(radial[:-1], axis=1).mean() * axis
+        folds = (0.10 + 0.075 * np.cos(angle * 4))[:, None] * depth
+        for part, sign in ((self, 1), (upper, -1)):
+            rings = np.stack([
+                seam,
+                center + 0.76 * radial - sign * folds,
+                center + 0.48 * radial - sign * 0.035 * depth,
+                center + 0.25 * radial - sign * (0.13 * depth + folds),
+                np.broadcast_to(center - sign * 0.16 * depth, seam.shape),
+            ])
+            part._rings(rings[:, ::sign], "web")
 
     def funnel(self, origin, axis, lateral, normal, profile, paint, sides, flute):
         """Keep the winding around the mouth when the lip curls back down inside."""
@@ -62,10 +93,12 @@ class Part:
         rings = [origin + normal * z + r * out for z, r in profile]
         self._rings(np.array(rings), paint)
 
-    def _rings(self, xyz, paint):
+    def _rings(self, xyz, paint, v=None):
         # Wrap the texture while sharing the normals on the longitudinal seam.
         rings, n = xyz.shape[:2]
-        uv = np.stack(np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, rings)), axis=-1)
+        if v is None:
+            v = np.linspace(0, 1, rings)
+        uv = np.stack(np.meshgrid(np.linspace(0, 1, n), v), axis=-1)
         indices = np.arange(rings * n).reshape((rings, n))
         i = indices[:-1, :-1].ravel()
         faces = np.concatenate([np.column_stack((i, i + 1, i + n + 1)), np.column_stack((i, i + n + 1, i + n))])
