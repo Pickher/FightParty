@@ -14,13 +14,33 @@ var _launch: Transform3D
 var _side: float
 var _sap: MultiMesh
 var _goal := Vector3.ZERO
+var landed := false
+var _handed_off := false
+var _invalid := false
+
+# Swap, rather than duplicate, the insect that was hovering by the tail.
+func take_reserve(stored: Larva) -> Larva:
+	var spare := larva
+	if spare.get_parent():
+		remove_child(spare)
+	stored.get_parent().remove_child(stored)
+	larva = stored
+	add_child(larva)
+	larva.show()
+	return spare
 
 func launch(start: Transform3D, goal: Vector3, seconds: float, side: int) -> void:
-	if not _sap:
+	if not larva.get_parent():
 		add_child(larva)
 		larva.setup()
+	if not _sap:
 		add_child(splash)
 		_trail()
+	_invalid = false
+	landed = false
+	_handed_off = false
+	larva.show()
+	larva.scale = Vector3.ONE
 	splash.setup(false,side+17)
 	_side = -1.0 if side == 0 else 1.0
 	_launch = start.orthonormalized()
@@ -55,27 +75,55 @@ func _trail() -> void:
 func _path(u: float) -> Vector3:
 	var end := _goal + Vector3.UP*0.15
 	var length := _launch.origin.distance_to(end)
-	var arc := minf(0.93,length*0.18)*4.0*u*(1.0-u)
-	var spread := _launch.basis.x*_side * minf(0.53,length*0.12) * sin(PI*u)
-	return _launch.origin.lerp(end,u) + Vector3.UP*arc + spread
+	# Climb and swing out around the wing before diving. The extra distance
+	# is visual only: the supplied arrival time and moving goal stay fixed.
+	var travel := u*u*(2.0-u)
+	var arc := minf(1.12,length*0.29)*4.0*u*(1.0-u)
+	var flare := smoothstep(0.0,0.28,u)*(1.0-smoothstep(0.28,1.0,u))
+	var spread := _launch.basis.x*_side * minf(0.87,length*0.24) * flare
+	return _launch.origin.lerp(end,travel) + Vector3.UP*arc + spread
+
+# A lost airborne shot cannot be resurrected by a later target or contact.
+# After landing the broodling belongs to the ground unit, not the old target.
+func invalidate() -> void:
+	if landed:
+		return
+	_invalid = true
+	hide()
 
 func sample(age: float, goal: Vector3, hit: bool) -> void:
+	if _invalid:
+		return
 	var after := age-duration
-	visible = age >= 0.0 and (after < 0.0 or hit)
+	if after >= 0.0 and not hit and not landed:
+		invalidate()
+		return
+	visible = age >= 0.0
 	if not visible:
 		return
-	_goal = goal
+	if not landed:
+		_goal = goal
+		landed = after >= 0.0
 	var u := minf(1.0,age/duration)
 	var bearing := _goal - _launch.origin
 	var yaw := atan2(bearing.x,bearing.z)
 	var forward := Basis(Vector3.UP,yaw)
 	_sap.visible_instance_count = BEADS if after < 0 else 0
-	splash.position = goal
+	splash.position = _goal
 	splash.sample(after)
+	if _handed_off:
+		return
+	if after >= OPEN_TIME:
+		_handed_off = true
+		# Finish the handoff even when the last opening frame was skipped.
+		larva.position = _goal + Vector3.UP*0.12
+		larva.basis = forward
+		larva.pose(0.0,0.0)
+		return
 	if after >= 0.0:
 		var spring := sin(PI*clampf(after/OPEN_TIME,0.0,1.0))
 		var curl := 0.60*(1.0-smoothstep(0.0,OPEN_TIME,after))
-		larva.position = goal + Vector3.UP*(0.12+0.03*curl+0.045*spring)
+		larva.position = _goal + Vector3.UP*(0.12+0.03*curl+0.045*spring)
 		larva.basis = forward * Basis(Vector3.RIGHT,-0.29*spring)
 		larva.pose(curl,0.0,0.64*spring)
 		return

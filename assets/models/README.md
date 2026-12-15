@@ -168,12 +168,14 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 
 [骨架脚本](../../scripts/visuals/brood_lord_rig.gd)为原网格绑定 28 根骨骼。两侧各有独立的翼根、翼面、骨刺、上下颚和四个育囊。相同位置的顶点共用权重，贴图接缝在屈伸时保持闭合。首个实例生成骨骼权重和甲壳断面，其余实例共用网格及绑定数据。部位坐标以这份 GLB 的局部空间为准，若更换模型，需重新校准关节和蒙皮范围。
 
-- [巢虫领主](../../scripts/visuals/brood_lord_actor.gd)的 `setup(model, bounds, facing, seed_value)` 将机体宽度归一化为 1。外层按 2.5 格等比缩放。角度用弧度，零朝地图右侧，正方向转向地图下方。用 `advance(dt, desired, distance, aim)` 驱动悬停、滑翔和转向，位移以体宽为单位。
-- 用 `prepare(side, remaining)` 预备投掷，`cancel_preparation()` 取消前摇。仅在实际发射时调用 `fire_at(mode, offset, age, side)`，左右两次分别取 `side = 0, 1`。预备动作不会自行发射。两次投掷按项目当前基础节奏错开 0.15 秒。
-- [飞行脚本](../../scripts/visuals/brood_lord_flight.gd)在母体之外单独实例化。将 `launch_pose(side)` 从母体局部变换至地图格坐标后传给 `launch(start, goal, seconds, side)`。再以 `sample(age, goal, hit)` 更新飞行、拦截或命中。落地后可把同一只[巢虫](../../scripts/visuals/broodling_actor.gd)交给现有召唤单位的表现层。调用 `pose(curl, stride, bite)`，蜷缩与扑咬幅度取 0 到 1，步态周期为 2π。
+- [巢虫领主](../../scripts/visuals/brood_lord_actor.gd)的 `setup(model, bounds, facing, seed_value, initially_full)` 将机体宽度归一化为 1，外层按 2.5 格等比缩放。角度用弧度，零朝地图右侧，正方向转向地图下方。用 `advance(dt, desired, distance, aim)` 驱动悬停、滑翔和转向，位移以体宽为单位。
+- 默认有两只巢虫随行。将 `initially_full` 设为 `false` 可从空位开始播放孵化。两侧分别计时，发射后约 0.36 秒开始钻出，约 1.40 秒到达尾后。无目标也会补位，补满即停。`reserve_count()` 只统计空中待命的巢虫，上限为 2。补位时长仅用于表现，不参与伤害或召唤判定。
+- 用 `prepare(side, remaining)` 预备弹射，`cancel_preparation()` 取消前摇，两者都不消耗巢虫。每次发射时在母体之外创建独立的[飞行节点](../../scripts/visuals/brood_lord_flight.gd)，传入 `fire_at(mode, offset, age, side, flight)`。返回真时，该节点接管原来悬停的巢虫，将母体局部的 `launch_pose(side)` 变换至地图格坐标后调用 `flight.launch(start, goal, seconds, side)`。本轮两个发射事件分别取 `side = 0, 1`，基础节奏相隔 0.15 秒。
+- 用 `flight.sample(age, goal, hit)` 更新飞行和命中状态。命中前若目标死亡，立即调用 `flight.invalidate()`，该弹体不会再出现或生成落地效果。命中时以实际召唤位置作为 `goal`，每次在距目标 0.7 格处落下一只。展开后，原目标或领主死亡均不影响已落地的巢虫。
+- 命中后经过 `Flight.OPEN_TIME`，将[巢虫](../../scripts/visuals/broodling_actor.gd)交由召唤单位驱动。`flight.larva.ground_pose(feet, heading, distance, bite_age, hurt_age, remaining)` 接收脚下位置、朝向、累计移动格数、攻击和受击动作已过秒数（无事件传 `INF`）及剩余寿命。索敌、移动、受击、存活 3.57 秒和每击 7 点基础伤害由对局规则决定，美术层只播放动作。
 - `destroy()` 让领主失衡坠落，0.92 秒后触地解体并扬起尘土和孢子，`is_finished()` 为真即可回收。已投出的巢虫可继续独立播放。
 
-导入资源后可运行 `godot --headless --script res://tests/brood_lord_animation_smoke.gd`，用手动时钟检查骨骼、落点、未命中和解体，不加载对局。
+导入资源后可运行 `godot --headless --script res://tests/brood_lord_animation_smoke.gd`，用手动时钟检查骨骼、储备、弹射、孵化、目标失效、落地动作和解体，不加载对局。
 
 ## 单位表面贴图
 

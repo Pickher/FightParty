@@ -81,6 +81,27 @@ func pose(curl: float, stride: float, bite: float = 0.0) -> void:
 			_limb(joint, hip, knee)
 			_limb(joint+1, knee, toe)
 
+# Ground motion is driven by this summon’s own pose and events. All positions
+# are in map cells. Neither the parent nor the original impact target is needed.
+func ground_pose(feet: Vector3, heading: float, distance: float, bite_age: float,
+		hurt_age: float, remaining: float) -> void:
+	visible = remaining > 0.0
+	if not visible:
+		return
+	var gait := distance*TAU/0.52
+	var pull := smoothstep(0.0,0.085,bite_age)*(1.0-smoothstep(0.085,0.145,bite_age))
+	var bite := smoothstep(0.083,0.15,bite_age)*(1.0-smoothstep(0.15,0.31,bite_age))
+	var recoil := smoothstep(0.0,0.045,hurt_age)*(1.0-smoothstep(0.045,0.186,hurt_age))
+	var fade := 1.0-smoothstep(0.0,0.17,remaining)
+	var size := maxf(0.001,1.0-fade*fade)
+	var face := Basis(Vector3.UP,PI*0.5-heading)
+	var reach := 0.125*bite-0.052*pull-0.086*recoil
+	var rise := (0.12+0.012*absf(sin(gait))+0.042*bite+0.028*recoil)*size
+	position = feet + face*Vector3(0,rise,reach)
+	var pitch := -0.24*pull+0.14*bite-0.42*recoil
+	basis = (face*Basis.from_euler(Vector3(pitch,0.0,0.34*recoil))).scaled(Vector3.ONE*size)
+	pose(fade,gait,bite)
+
 # Millimetre profiles. Each ring carries xyz center, radius and a paint tint.
 var _surface: SurfaceTool
 var _count := 0
