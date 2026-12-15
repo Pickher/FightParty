@@ -1,6 +1,6 @@
 extends Node3D
 ## One local unit is one body diameter. +X at heading zero, +Y up.
-## The owner supplies motion, the two strike times, and actual projectile hits.
+## The owner supplies motion, individual strike times, and actual projectile hits.
 const Rig = preload("res://scripts/visuals/brood_lord_rig.gd")
 const Larva = preload("res://scripts/visuals/broodling_actor.gd")
 const Flight = preload("res://scripts/visuals/brood_lord_flight.gd")
@@ -11,9 +11,11 @@ const FALL_TIME := 0.92
 const DEATH_TIME := FALL_TIME + 1.31
 const CHARGE := 0.24
 const HEIGHT := 0.625
-const RELOAD_TIME := 1.40
-const EMERGE := 0.36
-const CLEAR_SHELL := 0.82
+const BURST_WINDOW := 0.30
+const RELOAD_TIME := 1.50
+const EMERGE := 0.66
+const CLEAR_SHELL := 1.22
+const DOCK_TIME := 0.44
 
 var heading := 0.0
 var height := HEIGHT
@@ -21,8 +23,12 @@ var wreck_age := -1.0
 var rig := Rig.new()
 var _pose := Node3D.new()
 var _clutches: Array[Larva] = []
-# Independent visual clocks. Aiming or losing a target never adds or spends a larva.
-var _ages := [INF, INF]
+# Vacant slots in release order share one incubation clock. A negative
+# value holds the first slot until the second strike of a prepared pair.
+var _vacant: Array[int] = []
+var _incubation := 0.0
+var _shot_age := [INF, INF]
+var _dock_age := [INF, INF]
 var _lead := [INF, INF]
 var _released := [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _fall_from: Array[Transform3D] = []
@@ -50,7 +56,7 @@ func setup(model: PackedScene, _bounds: AABB, facing: float, seed_value: int = 0
 		larva.setup()
 		_clutches.append(larva)
 		if not initially_full:
-			_ages[side] = 0.15 if side == 0 else 0.0
+			_vacant.append(side)
 	heading = facing
 	_phase = fposmod(seed_value*2.399963,TAU)
 	_time = _phase/2.32
@@ -58,17 +64,42 @@ func setup(model: PackedScene, _bounds: AABB, facing: float, seed_value: int = 0
 	return true
 
 func _ready_to_release(side: int) -> bool:
-	return wreck_age < 0.0 and side in [0,1] and _ages[side] >= RELOAD_TIME
+	return wreck_age < 0.0 and side in [0,1] and not _vacant.has(side)
 
 func reserve_count() -> int:
-	return int(_ready_to_release(0)) + int(_ready_to_release(1))
+	return _clutches.size()-_vacant.size() if wreck_age < 0.0 else 0
+
+func hatching_side() -> int:
+	if wreck_age >= 0.0 or _vacant.is_empty() or _incubation < 0.0:
+		return -1
+	return _vacant[0]
+
+func hatch_progress() -> float:
+	return _incubation/RELOAD_TIME if hatching_side() >= 0 else 0.0
+
+func _incubate(dt: float) -> void:
+	if _vacant.is_empty():
+		return
+	_incubation += dt
+	# Carry fractional frame time into the next slot, never into a full pair.
+	while not _vacant.is_empty() and _incubation >= RELOAD_TIME-1e-8:
+		_incubation = maxf(0.0,_incubation-RELOAD_TIME)
+		var side: int = _vacant.pop_front()
+		_dock_age[side] = _incubation
+	if _vacant.is_empty():
+		_incubation = 0.0
 
 func prepare(side: int, remaining: float) -> void:
-	if _ready_to_release(side) and remaining > 0.0:
+	if remaining <= 0.0 or side not in [0,1]:
+		return
+	# A newborn can wind up during its final contraction, but cannot leave
+	# before it has matured. Without a strike it floats back to the tail.
+	if _ready_to_release(side) or (side == hatching_side() and _incubation+remaining >= RELOAD_TIME-1e-8):
 		_lead[side] = remaining
 
 func cancel_preparation() -> void:
 	_lead.fill(INF)
+	_incubation = maxf(0.0,_incubation)
 
 # Detach the actual resting insect before the parent recoils. The flight's
 # spare mesh becomes the next hatchling, hidden inside the emptied chamber.
@@ -78,12 +109,22 @@ func fire_at(_mode: String, _offset: Vector2, age: float, side: int, flight: Fli
 	var stored := _clutches[side]
 	_released[side] = stored.transform.orthonormalized()
 	if flight:
-		var replacement := flight.take_reserve(stored)
+		var replacement := flight.take_reserve(stored, _dock_age[side] < 0.08)
 		add_child(replacement)
 		replacement.setup()
 		_clutches[side] = replacement
 	_lead[side] = INF
-	_ages[side] = maxf(age,0.0)
+	_shot_age[side] = maxf(age,0.0)
+	var other := 1-side
+	if _vacant.is_empty():
+		# No incubation between the two launches of an announced volley.
+		var gap: float = _lead[other]
+		_incubation = -gap if gap <= BURST_WINDOW else _shot_age[side]
+	elif _shot_age[other]-_shot_age[side] <= BURST_WINDOW:
+		# Also handle paired strike events received without a windup.
+		_incubation = _shot_age[side]
+	_vacant.append(side)
+	_incubate(0.0)
 	_animate()
 	return true
 
@@ -104,8 +145,10 @@ func advance(dt: float, desired: float, distance: float, aim: float = NAN) -> vo
 	_time += dt
 	_phase += dt*(2.48+2.16*_thrust)
 	for i in 2:
-		_ages[i] += dt
+		_shot_age[i] += dt
+		_dock_age[i] += dt
 		_lead[i] = maxf(0.0,_lead[i]-dt)
+	_incubate(dt)
 	_animate()
 
 func _bend(id: int, pitch: float, yaw: float, roll: float) -> void:
@@ -117,16 +160,26 @@ func _animate() -> void:
 	var wind := Vector2.ZERO
 	var kick := Vector2.ZERO
 	for i in 2:
-		var t: float = _ages[i]
+		var t: float = _shot_age[i]
 		wind[i] = 1.0 - smoothstep(0.0,CHARGE,_lead[i])
 		if t < 0.09:
 			wind[i] = 1.0 - smoothstep(0.0,0.09,t)
 		kick[i] = smoothstep(0.0,0.065,t)*(1.0-smoothstep(0.065,0.31,t))
+	# A single newborn is pushed out by one shoulder. The full pair instead
+	# draws the wings back together, with two separate recoil beats.
+	var squeeze := Vector2.ZERO
+	var active := hatching_side()
+	for i in 2:
+		if i == active:
+			squeeze[i] = wind[i] * smoothstep(CLEAR_SHELL,RELOAD_TIME,_incubation)
+		elif _dock_age[i] < 0.09:
+			squeeze[i] = wind[i] * (1.0-smoothstep(0.0,0.09,_dock_age[i]))
 	var load := maxf(wind.x,wind.y)
 	var push := maxf(kick.x,kick.y)
 	height = HEIGHT + 0.034*beat + 0.014*breath + 0.022*load - 0.041*push
 	var lean := 0.142*_thrust + 0.052*cos(_phase) - 0.113*load + 0.139*push
 	var roll := 0.388*_bank + 0.034*sin(1.57*_time) + 0.129*(kick.x-kick.y)
+	roll += 0.14*(squeeze.y-squeeze.x)
 	_pose.rotation = Vector3(lean, PI*0.5-heading, roll)
 	_pose.position = Vector3.UP*height + Vector3(cos(heading),0,sin(heading))*(0.038*push-0.034*load)
 	rig.set_bone_pose_scale(0, Vector3(1.0+0.014*breath,1.0+0.05*breath+0.084*load,1.0))
@@ -143,7 +196,7 @@ func _animate() -> void:
 		var b := Rig.LEFT + i*Rig.PER_SIDE
 		var swing := _phase+s*0.18
 		var lift := 0.124+0.115*_thrust
-		var flare := wind[i]-kick[i]
+		var flare := wind[i]-kick[i]+0.54*squeeze[i]
 		_bend(b, 0.056*cos(swing), s*(0.042+0.098*_thrust+0.169*flare),
 			s*(lift*sin(swing)+0.103*flare) - 0.145*_bank)
 		_bend(b+1, -0.134*sin(swing-0.8),s*(0.109*flare+0.083*cos(swing-0.55)),
@@ -154,12 +207,13 @@ func _animate() -> void:
 		var open := 0.158+0.105*breath+0.39*load+0.25*push
 		_bend(b+5, -0.22*open,s*open,0.0)
 		_bend(b+6, 0.86*open,0.45*s*open,0.0)
-		var t: float = _ages[i]
-		# The pulse now travels from the large anterior sac back to the
-		# smaller dorsal pore after firing. No glow wave for an idle full side.
-		if t < CLEAR_SHELL:
+		# A queued slot is hidden. Only the one active sac swells and glows.
+		var t: float = RELOAD_TIME + _dock_age[i]
+		if _vacant.has(i):
+			t = _incubation if i == active else -1.0
+		if i == active and t < CLEAR_SHELL:
 			wave[i] = lerpf(0.59,0.07,smoothstep(0.07,CLEAR_SHELL,t))
-		var brood := smoothstep(0.06,EMERGE,t)*(1.0-smoothstep(0.59,CLEAR_SHELL,t))
+		var brood := smoothstep(0.06,EMERGE,t)*(1.0-smoothstep(0.93,CLEAR_SHELL,t))
 		pressure[i] = 0.24+0.10*sin(2.32*_time+s*0.59)+0.83*brood
 		for k in 4:
 			var scale_y := 1.0 + 0.095*sin(2.96*_time-0.61*k+s*0.49)
@@ -186,19 +240,20 @@ func _place_reserve(side: int, s: float, t: float) -> void:
 		-0.14*s+0.078*sin(drift),0.12*sin(drift*0.72)-0.16*_bank))
 	var rest := Vector3.UP * (HEIGHT + 0.024*sin(_phase-0.55)) + facing*dock
 	var emergence := smoothstep(EMERGE,CLEAR_SHELL,t)
-	var travel := smoothstep(CLEAR_SHELL-0.14,RELOAD_TIME,t)
+	var travel := smoothstep(RELOAD_TIME,RELOAD_TIME+DOCK_TIME,t)
 	var point := rest
-	if t < RELOAD_TIME:
+	if travel < 1.0:
 		var pore := Rig.LEFT + side*Rig.PER_SIDE + Rig.CLUTCH + 1
 		var socket := rig.transform * rig.get_bone_global_pose(pore).origin
-		# The curled body first clears the shell, then drifts aft on a
-		# rising curve. Unfold its legs as it settles into the empty slot.
-		var hatch := _pose.transform * (socket + Vector3(s*0.049*emergence,
-			-0.065+0.217*emergence,-0.075*emergence))
+		# Both paths reach this same airborne pose at 1.50 s. A direct shot
+		# departs here. Only an unspent broodling completes the arc aft.
+		var eject := smoothstep(CLEAR_SHELL-0.08,RELOAD_TIME,t)
+		var hatch := _pose.transform * (socket + Vector3(s*(0.05*emergence+0.178*eject),
+			-0.065+0.206*emergence+0.114*eject,-0.075*emergence-0.051*eject))
 		var rise := facing*Vector3(0.151*s,0.12,-0.164)
 		var brake := facing*Vector3(0.055*s,0.095,0.072)
 		point = hatch.bezier_interpolate(hatch+rise,rest+brake,rest,travel)
-		aim = aim * Basis(Vector3.RIGHT,-0.63*(1.0-travel)) * Basis(Vector3.BACK,s*0.46*sin(PI*travel))
+		aim = aim * Basis(Vector3.RIGHT,(-0.63+0.42*eject)*(1.0-travel)) * Basis(Vector3.BACK,s*0.46*sin(PI*travel))
 	larva.transform = Transform3D(aim.scaled(Vector3.ONE*maxf(0.01,emergence)/DIAMETER), point)
 	var fold := lerpf(1.0,0.27+0.069*cos(drift),travel)
 	larva.pose(lerpf(fold,1.0,coil), drift*0.78)

@@ -17,9 +17,12 @@ var _goal := Vector3.ZERO
 var landed := false
 var _handed_off := false
 var _invalid := false
+var _fresh := false
+var _next_fresh := false
 
 # Swap, rather than duplicate, the insect that was hovering by the tail.
-func take_reserve(stored: Larva) -> Larva:
+func take_reserve(stored: Larva, fresh: bool = false) -> Larva:
+	_next_fresh = fresh
 	var spare := larva
 	if spare.get_parent():
 		remove_child(spare)
@@ -36,6 +39,8 @@ func launch(start: Transform3D, goal: Vector3, seconds: float, side: int) -> voi
 	if not _sap:
 		add_child(splash)
 		_trail()
+	_fresh = _next_fresh
+	_next_fresh = false
 	_invalid = false
 	landed = false
 	_handed_off = false
@@ -75,8 +80,13 @@ func _trail() -> void:
 func _path(u: float) -> Vector3:
 	var end := _goal + Vector3.UP*0.15
 	var length := _launch.origin.distance_to(end)
-	# Climb and swing out around the wing before diving. The extra distance
-	# is visual only: the supplied arrival time and moving goal stay fixed.
+	# A direct launch already clears the wing. It springs forward on a
+	# lower, straighter trajectory than the two insects held by the tail.
+	if _fresh:
+		var spring := u*(1.34-0.34*u)
+		var lift := minf(0.59,length*0.19)*4.0*u*(1.0-u)
+		return _launch.origin.lerp(end,spring) + Vector3.UP*lift
+	# Stored insects swing out around the wing before diving.
 	var travel := u*u*(2.0-u)
 	var arc := minf(1.12,length*0.29)*4.0*u*(1.0-u)
 	var flare := smoothstep(0.0,0.28,u)*(1.0-smoothstep(0.28,1.0,u))
@@ -129,7 +139,10 @@ func sample(age: float, goal: Vector3, hit: bool) -> void:
 		return
 	larva.position = _path(u)
 	var turn := _launch.basis.slerp(forward,smoothstep(0,0.64,u))
-	larva.basis = turn*Basis(Vector3.RIGHT,TAU*u)*Basis(Vector3.BACK,sin(PI*u)*0.61*_side)
+	if _fresh:
+		larva.basis = turn*Basis(Vector3.RIGHT,0.58*sin(PI*u))*Basis(Vector3.BACK,TAU*u*_side)
+	else:
+		larva.basis = turn*Basis(Vector3.RIGHT,TAU*u)*Basis(Vector3.BACK,sin(PI*u)*0.61*_side)
 	larva.pose(1.0-0.4*smoothstep(0.79,1.0,u),0.0)
 	for i in BEADS:
 		var t := (i+1.0)/BEADS

@@ -15,48 +15,90 @@ func _check(ok: bool, message: String) -> void:
 func _check_pair(actor: Actor) -> void:
 	var front := Vector3(cos(actor.heading),0,sin(actor.heading))
 	_check(actor.reserve_count()==2 and actor._clutches.size()==2,"Exactly two ready broodlings")
+	_check(actor.hatching_side()==-1 and actor.hatch_progress()==0,"A full pair stops incubation")
 	for larva in actor._clutches:
 		_check(larva.visible and larva.position.dot(front)<-0.2,"Ready broodling stays behind the body")
 
-func _reload(actor: Actor) -> void:
+func _cancel_second(actor: Actor) -> void:
 	var spared := actor._clutches[1]
 	actor.prepare(0,.15)
 	actor.prepare(1,.30)
 	_check(actor.reserve_count()==2,"Anticipation consumes nothing")
 	actor.advance(.15,actor.heading,0)
 	_check(actor.fire_at("broodling_strike",Vector2.LEFT,0,0),"Single release")
+	_check(actor.hatching_side()==-1,"Wait for the pending second strike")
 	actor.cancel_preparation()
 	_check(actor.reserve_count()==1 and spared.visible,"Cancelled second release keeps its reserve")
-	actor.advance(.70,actor.heading,0)
+	actor.advance(.75,actor.heading,0)
+	_check(actor.hatching_side()==0,"Ceasefire starts the single replacement")
 	var hatch := actor._clutches[0]
 	var pose := hatch.transform
 	actor.advance(0,actor.heading,0)
-	_check(hatch.visible and pose.is_equal_approx(hatch.transform) and actor.reserve_count()==1,"Pause mid-hatch")
+	_check(pose.is_equal_approx(hatch.transform) and actor.reserve_count()==1,"Pause mid-hatch")
 	_check(not actor.fire_at("broodling_strike",Vector2.LEFT,0,0),"Cannot release an immature broodling")
-	actor.advance(Actor.RELOAD_TIME-.70+.01,actor.heading,0)
-	_check(actor._clutches[1]==spared and hatch.position.distance_to(pose.origin)>.1,"Only the spent side refills")
+	actor.advance(.75,actor.heading,0)
+	_check(actor.reserve_count()==2 and actor._clutches[1]==spared,"Only the spent side refills")
+	actor.advance(.8,actor.heading,0)
 	_check_pair(actor)
-	actor.fire_at("broodling_strike",Vector2.LEFT,0,0)
+
+func _reload(actor: Actor, announced: bool) -> void:
+	if announced:
+		actor.prepare(0,.15)
+		actor.prepare(1,.30)
+		actor.advance(.15,actor.heading,0)
+	_check(actor.fire_at("broodling_strike",Vector2.LEFT,0,0),"First release")
 	actor.advance(.15,actor.heading,0)
-	actor.fire_at("broodling_strike",Vector2.LEFT,0,1)
-	_check(actor.reserve_count()==0,"Both reserves spent")
-	actor.advance(Actor.RELOAD_TIME-.08,actor.heading,0)
-	_check(actor.reserve_count()==1,"Refills preserve the interval between launches")
-	actor.advance(.10,actor.heading,0)
+	_check(actor.fire_at("broodling_strike",Vector2.LEFT,0,1),"Second release")
+	_check(actor.reserve_count()==0 and actor.hatching_side()==0,"Begin with the first spent side")
+	# Even an unannounced pair starts the shared clock at the SECOND release.
+	for i in 2:
+		actor.advance(Actor.RELOAD_TIME-.125,actor.heading,0)
+		_check(actor.reserve_count()==i and actor.hatching_side()==i,"No premature or parallel hatch")
+		actor.advance(.125,actor.heading,0)
+		_check(actor.reserve_count()==i+1,"One broodling per 1.5 seconds")
+	actor.advance(.8,actor.heading,0)
 	_check_pair(actor)
-	for i in 120:
-		actor.advance(1./30.,actor.heading,0)
+	actor.advance(4.0,actor.heading,0)
 	_check_pair(actor)
 
 func _check_from_empty(model: PackedScene) -> void:
 	var parent := Actor.new()
 	root.add_child(parent)
 	_check(parent.setup(model,AABB(),0,3,false),"Start with empty reserves")
-	_check(parent.reserve_count()==0,"No ammunition before hatching")
-	parent.advance(Actor.RELOAD_TIME-.08,0,0)
-	_check(parent.reserve_count()==1,"First reserve ready before second")
-	parent.advance(.09,0,0)
+	_check(parent.reserve_count()==0 and parent.hatching_side()==0,"Empty spawn incubates left first")
+	# With continuous demand the newborn launches directly from the sac.
+	var flight := Flight.new()
+	root.add_child(flight)
+	var goal := Vector3.RIGHT*6
+	for side in [0,1,0]:
+		parent.advance(Actor.RELOAD_TIME-.15,0,0)
+		_check(parent.reserve_count()==0 and parent.hatching_side()==side,"Alternate the active sac")
+		var newborn := parent._clutches[side]
+		_check(newborn.visible and not parent._clutches[1-side].visible,"Only one sac can produce a visible broodling")
+		parent.prepare(side,.15)
+		parent.advance(.15,0,0)
+		_check(parent.fire_at("broodling_strike",Vector2.RIGHT,0,side,flight),"Release just in time")
+		_check(parent.launch_pose(side).origin.x>-.15,"Direct launch bypasses the tail")
+		var start := parent.launch_pose(side)
+		start.origin *= Actor.DIAMETER
+		flight.launch(start,goal,.3,side)
+		_check(flight.larva==newborn and flight.larva.position.is_equal_approx(start.origin),"Newborn passes straight into its own flight")
+		flight.sample(.15,goal,false)
+		_check(flight.larva.position.x>start.origin.lerp(goal,.5).x,"Direct launch accelerates past the midpoint")
+		_check(parent.reserve_count()==0,"No extra reserve on a direct launch")
+	flight.free()
+	# A long render frame can cross both hatch boundaries without a target.
+	parent.advance(2.0*Actor.RELOAD_TIME+.8,0,0)
 	_check_pair(parent)
+	# Re-engaging with one ready slot must not discard the other sac's progress.
+	parent.fire_at("broodling_strike",Vector2.RIGHT,0,0)
+	parent.advance(.15,0,0)
+	parent.fire_at("broodling_strike",Vector2.RIGHT,0,1)
+	parent.advance(Actor.RELOAD_TIME*1.5,0,0)
+	_check(parent.reserve_count()==1 and is_equal_approx(parent.hatch_progress(),.5),"Progress carries across a missed frame")
+	parent.fire_at("broodling_strike",Vector2.RIGHT,0,0)
+	parent.advance(Actor.RELOAD_TIME*.5,0,0)
+	_check(parent.reserve_count()==1 and parent.hatching_side()==0,"An attack with one reserve preserves partial incubation")
 	parent.free()
 
 func _check_handoff(shot: Flight, goal: Vector3) -> void:
@@ -97,6 +139,7 @@ func _run() -> void:
 		printerr("No brood lord model")
 		quit(1)
 		return
+	_check(is_equal_approx(Actor.RELOAD_TIME,1.5),"Single broodling incubation time")
 	_check_from_empty(model)
 	var rig := a.rig
 	_check(rig.get_bone_count()==28 and rig.surface.mesh==b.rig.surface.mesh, "Shared shell, independent poses")
@@ -121,7 +164,9 @@ func _run() -> void:
 	_check(not rig.get_bone_global_pose(4).is_equal_approx(sting) and level!=a.height,"Breathing and articulated tail")
 	_check(a.launch_pose(0).origin.z>a.launch_pose(1).origin.z and b.launch_pose(0).origin.z<b.launch_pose(1).origin.z,"Team orientation")
 	_check_pair(a)
-	_reload(b)
+	_cancel_second(b)
+	_reload(b,true)
+	_reload(b,false)
 	for i in 90:
 		a.advance(1./60.,PI*.5,1./60.)
 	_check(absf(a.heading-PI*.5)<0.01,"Bank and recover toward the new heading")
@@ -129,8 +174,8 @@ func _run() -> void:
 	var port := a.launch_pose(0)
 	a.advance(0,PI,0.2)
 	_check(port.is_equal_approx(a.launch_pose(0)),"Pause")
-	a.prepare(0,.14)
-	a.prepare(1,.29)
+	a.prepare(0,.15)
+	a.prepare(1,.30)
 	a.advance(.1,a.heading,0.)
 	_check_pair(a)
 	var goal := Vector3(0,0,6)
@@ -150,6 +195,7 @@ func _run() -> void:
 		_check(shot.larva==reserved and shot.larva.position.is_equal_approx(start.origin),"Same broodling enters flight")
 		shots.append(shot)
 	a.destroy()
+	_check(a.hatching_side()==-1,"Death stops incubation immediately")
 	for i in 12:
 		a.advance(1./60.,0,0)
 	var age := a.wreck_age
