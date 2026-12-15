@@ -87,12 +87,15 @@ func fire(slot: int, target: Vector3, duration: float = -1.0) -> Shot:
 	bolt.launch(mount.payload.mesh, launch, target, duration, mount.air, mount.tip.position)
 	return bolt
 
-func advance(delta: float) -> void:
+# Standalone previews advance the whole rig. The battlefield samples each
+# projectile separately on the interpolated attack timeline.
+func advance(delta: float, advance_shots: bool = true) -> void:
 	if delta <= 0 or not visible or level == 0:
 		return
-	for shot in _shots:
-		if shot.visible:
-			shot.advance(delta)
+	if advance_shots:
+		for shot in _shots:
+			if shot.visible:
+				shot.advance(delta)
 	if wreck_age >= 0.0:
 		_collapse(delta)
 		return

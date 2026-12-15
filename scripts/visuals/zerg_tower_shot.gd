@@ -87,7 +87,10 @@ func retarget(point: Vector3) -> void:
 		_hit = point
 
 func advance(delta: float) -> void:
-	age += delta
+	sample(age + delta)
+
+func sample(elapsed: float) -> void:
+	age = elapsed
 	if age < duration:
 		_flight(age/duration)
 	elif age < duration+IMPACT_TIME:

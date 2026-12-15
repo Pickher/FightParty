@@ -182,6 +182,7 @@ func _draw() -> void:
 		if projectile.kind == "liberator" and not liberators.show_native_projectile(projectile, game):continue
 		if projectile.kind == "viking" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.vikings.owns_projectile(projectile):continue
 		if game.medivac_visual != null and game.medivac_visual.terran_bunkers.owns_projectile(projectile):continue
+		if game.medivac_visual != null and game.medivac_visual.zerg_towers.owns_projectile(projectile):continue
 		if projectile.kind == "marauder" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.marauders.owns_projectile(projectile):continue
 		var tint: Color = game.MINT if int(projectile.team)==0 else game.CORAL
 		var launch_offset := Vector2.ZERO
@@ -269,7 +270,8 @@ func _draw() -> void:
 			var level := int(unit.get("tower_level", 1))
 			if game.medivac_visual != null and (
 					(unit.kind == "protoss_photon_cannon" and game.medivac_visual.photon_cannons.has_model(int(unit.id))) or
-					(unit.kind == "terran_bunker" and game.medivac_visual.terran_bunkers.has_model(int(unit.id)))):
+					(unit.kind == "terran_bunker" and game.medivac_visual.terran_bunkers.has_model(int(unit.id))) or
+					(unit.kind == "zerg_tower_cluster" and game.medivac_visual.zerg_towers.has_model(int(unit.id)))):
 				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,20,Color(color,0.8),1)
 			else:
 				_draw_structure(p, dimensions, unit.kind, sim.visible_race(0, int(unit.team)), color, 1.0, level)

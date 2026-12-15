@@ -216,7 +216,7 @@ godot --headless --script res://tests/dark_templar_visual_smoke.gd
 
 ## 爬虫防御群
 
-[爬虫防御群模型](zerg_tower_cluster/zerg_tower_cluster.glb)由程序化网格与内嵌贴图生成。三根对地脊针和两个对空孢囊共用一座甲壳基座。模型默认显示四级外观，尚未接入战场。满级有 17,936 个三角面，六个网格共用一个材质。
+[爬虫防御群模型](zerg_tower_cluster/zerg_tower_cluster.glb)由程序化网格与内嵌贴图生成。三根对地脊针和两个对空孢囊共用一座甲壳基座。这份静态模型用于查看四级外观，战场使用下方的可动模型。满级有 17,936 个三角面，六个网格共用一个材质。
 
 根节点 `CrawlerNest` 位于占地中心的地面上，正面朝 +X，+Y 向上。按 1 个模型单位对应 1 格计算，根系宽 2.472 格，适合现有 2.5 × 2.5 格占地。保留 `TowerBase`，按等级累计显示其子节点。
 
@@ -227,13 +227,13 @@ godot --headless --script res://tests/dark_templar_visual_smoke.gd
 | 三 | `SpineL`、`SpineR` | 3 | 1 |
 | 四 | `SporeR` | 3 | 2 |
 
-各部件的旋转中心位于和塔身连接的根部。每根脊针的 `Tip` 子节点标记尖端，每个孢囊的 `Vent` 子节点标记囊口，例如 `SpineCTip` 和 `SporeLVent`。这些空节点用于后续动画和特效定位。
+各部件的旋转中心位于和塔身连接的根部。每根脊针的 `Tip` 子节点标记尖端，每个孢囊的 `Vent` 子节点标记囊口，例如 `SpineCTip` 和 `SporeLVent`。这些空节点用于动画和特效定位。
 
 在项目根目录运行 `python tools/art/build_zerg_tower.py` 可重建 GLB，需要 NumPy、SciPy 和 Pillow。改动轮廓和部件位置请编辑 [建模脚本](../../tools/art/build_zerg_tower.py)，改动配色和纹理请编辑 [贴图脚本](../../tools/art/zerg_tower_surface.py)。
 
 ### 爬虫防御群动作
 
-[可动模型](zerg_tower_cluster/zerg_tower_rig.glb)保留原有外形，将根系、上下颈段、头壳、腔口、白色骨针、孢囊、齿冠和孢子拆成 28 个网格，共 22,268 个三角面。运行 `python tools/art/build_zerg_tower.py --rig` 可以单独重建它。动作由 [Godot 表现脚本](../../scripts/visuals/zerg_tower_actor.gd) 驱动，单独打开 GLB 只能看到默认姿态。模型与表现脚本尚未替换战场中的旧绘制。
+[可动模型](zerg_tower_cluster/zerg_tower_rig.glb)保留原有外形，将根系、上下颈段、头壳、腔口、白色骨针、孢囊、齿冠和孢子拆成 28 个网格，共 22,268 个三角面。运行 `python tools/art/build_zerg_tower.py --rig` 可以单独重建它。动作由 [Godot 表现脚本](../../scripts/visuals/zerg_tower_actor.gd) 驱动，单独打开 GLB 只能看到默认姿态。[战场显示层](../../scripts/visuals/zerg_tower_layer.gd)将可动模型接入战场的共享 3D 视口，保留阵营圈、等级和血条。模型不可用时沿用原来的二维绘制。
 
 将演员加入 3D 容器后，调用 `setup(load(Actor.RIG_PATH), level, visual_seed)`，再用表现层时钟驱动 `advance(delta)`。传入不同的单位标识作为视觉种子，可以让待机巡视错开。所有目标都是演员局部坐标，地面为 XZ 平面。按上表的解锁顺序，槽位 0 到 4 分别为 `SpineC`、`SporeL`、`SpineL`、`SpineR`、`SporeR`。缩放时使用固定的 2.472 格根系宽度，避免瞄准和飞行改变整塔大小。
 
@@ -244,3 +244,7 @@ godot --headless --script res://tests/dark_templar_visual_smoke.gd
 [脊针脚本](../../scripts/visuals/zerg_tower_spine.gd)沿骨针中心线拟合的圆弧推出新针。腔口先收紧再扩张，针尖先露出，针根最后小幅回弹。[甲壳材质](../../scripts/visuals/zerg_tower_chitin.gdshader)遮住留在腔内的部分，并在触臂炸断后保留中断时的伸出长度。换模型时需一起校准 `Lip` 的位置、针的曲率和上下颈段的拼合处。
 
 独立的[美术检查](../../tests/zerg_tower_animation_smoke.gd)使用固定点位和手动时钟，覆盖四级生长、八方向瞄准、巡视、双模块同时发射、三根针的再生曲线、一级和满级的断臂时序。导入资源后运行 `godot --headless --script res://tests/zerg_tower_animation_smoke.gd`。
+
+战场按 `tower_level` 更新器官，按 `skill_states.independent_weapons.mounts` 的锁定目标和攻击序号区分同一时刻的多次发射。模型朝向随阵营旋转，发射后按 `projectile_id` 跟踪各自的飞行时间和目标位置。拦截单独移除对应弹体，只有收到命中事件才播放撞击效果。塔被毁后已发射的弹体仍可飞完。
+
+导入资源后运行 `godot --headless --script res://tests/zerg_tower_layer_smoke.gd` 可用手写的单位快照和事件检查显示层，无需启动对局。
