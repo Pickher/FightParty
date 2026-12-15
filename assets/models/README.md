@@ -164,7 +164,16 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 
 ## 巢虫领主（虫族）
 
-[巢虫领主源模型](brood_lord/brood_lord.glb)对应单位 `brood_lord`，有 7,878 个三角面。模型内嵌三张 2048 × 2048 的 PNG 贴图，分别用于基础色、法线以及金属度与粗糙度。源文件不含骨骼和动画，尚未接入战场。
+[巢虫领主源模型](brood_lord/brood_lord.glb)对应单位 `brood_lord`，有 7,878 个三角面。模型内嵌三张 2048 × 2048 的 PNG 贴图，分别用于基础色、法线以及金属度与粗糙度。源文件为静态网格，动画由 Godot 在加载时驱动，单独打开 GLB 不会播放。此版本供美术预览，尚未挂接战场事件。
+
+[骨架脚本](../../scripts/visuals/brood_lord_rig.gd)为原网格绑定 28 根骨骼。两侧各有独立的翼根、翼面、骨刺、上下颚和四个育囊。相同位置的顶点共用权重，贴图接缝在屈伸时保持闭合。首个实例生成骨骼权重和甲壳断面，其余实例共用网格及绑定数据。部位坐标以这份 GLB 的局部空间为准，若更换模型，需重新校准关节和蒙皮范围。
+
+- [巢虫领主](../../scripts/visuals/brood_lord_actor.gd)的 `setup(model, bounds, facing, seed_value)` 将机体宽度归一化为 1。外层按 2.5 格等比缩放。角度用弧度，零朝地图右侧，正方向转向地图下方。用 `advance(dt, desired, distance, aim)` 驱动悬停、滑翔和转向，位移以体宽为单位。
+- 用 `prepare(side, remaining)` 预备投掷，`cancel_preparation()` 取消前摇。仅在实际发射时调用 `fire_at(mode, offset, age, side)`，左右两次分别取 `side = 0, 1`。预备动作不会自行发射。两次投掷按项目当前基础节奏错开 0.15 秒。
+- [飞行脚本](../../scripts/visuals/brood_lord_flight.gd)在母体之外单独实例化。将 `launch_pose(side)` 从母体局部变换至地图格坐标后传给 `launch(start, goal, seconds, side)`。再以 `sample(age, goal, hit)` 更新飞行、拦截或命中。落地后可把同一只[巢虫](../../scripts/visuals/broodling_actor.gd)交给现有召唤单位的表现层。调用 `pose(curl, stride, bite)`，蜷缩与扑咬幅度取 0 到 1，步态周期为 2π。
+- `destroy()` 让领主失衡坠落，0.92 秒后触地解体并扬起尘土和孢子，`is_finished()` 为真即可回收。已投出的巢虫可继续独立播放。
+
+导入资源后可运行 `godot --headless --script res://tests/brood_lord_animation_smoke.gd`，用手动时钟检查骨骼、落点、未命中和解体，不加载对局。
 
 ## 单位表面贴图
 

@@ -1,0 +1,95 @@
+extends Node3D
+## A detached, curled broodling. The caller supplies a flight time and hit
+## confirmation, then takes over the same larva for its ground animation.
+const Larva = preload("res://scripts/visuals/broodling_actor.gd")
+const Burst = preload("res://scripts/visuals/brood_burst.gd")
+const BEADS := 12
+const OPEN_TIME := 0.17
+static var _resin: SphereMesh
+
+var larva := Larva.new()
+var splash := Burst.new()
+var duration: float
+var _launch: Transform3D
+var _side: float
+var _sap: MultiMesh
+var _goal := Vector3.ZERO
+
+func launch(start: Transform3D, goal: Vector3, seconds: float, side: int) -> void:
+	if not _sap:
+		add_child(larva)
+		larva.setup()
+		add_child(splash)
+		_trail()
+	splash.setup(false,side+17)
+	_side = -1.0 if side == 0 else 1.0
+	_launch = start.orthonormalized()
+	duration = maxf(seconds,0.001)
+	_goal = goal
+	sample(0.0,goal,false)
+
+func _trail() -> void:
+	if not _resin:
+		_resin = SphereMesh.new()
+		_resin.radial_segments = 7
+		_resin.rings = 4
+		var material := StandardMaterial3D.new()
+		material.vertex_color_use_as_albedo = true
+		material.roughness = 0.23
+		material.emission_enabled = true
+		material.emission = Color("e64715")
+		material.emission_energy_multiplier = 0.43
+		_resin.material = material
+	_sap = MultiMesh.new()
+	_sap.transform_format = MultiMesh.TRANSFORM_3D
+	_sap.use_colors = true
+	_sap.mesh = _resin
+	_sap.instance_count = BEADS
+	for i in BEADS:
+		_sap.set_instance_color(i, Color("ffad34") if i%3 == 0 else Color("bc3932"))
+	var stream := MultiMeshInstance3D.new()
+	stream.multimesh = _sap
+	stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(stream)
+
+func _path(u: float) -> Vector3:
+	var end := _goal + Vector3.UP*0.15
+	var length := _launch.origin.distance_to(end)
+	var arc := minf(0.93,length*0.18)*4.0*u*(1.0-u)
+	var spread := _launch.basis.x*_side * minf(0.53,length*0.12) * sin(PI*u)
+	return _launch.origin.lerp(end,u) + Vector3.UP*arc + spread
+
+func sample(age: float, goal: Vector3, hit: bool) -> void:
+	var after := age-duration
+	visible = age >= 0.0 and (after < 0.0 or hit)
+	if not visible:
+		return
+	_goal = goal
+	var u := minf(1.0,age/duration)
+	var bearing := _goal - _launch.origin
+	var yaw := atan2(bearing.x,bearing.z)
+	var forward := Basis(Vector3.UP,yaw)
+	_sap.visible_instance_count = BEADS if after < 0 else 0
+	splash.position = goal
+	splash.sample(after)
+	if after >= 0.0:
+		var spring := sin(PI*clampf(after/OPEN_TIME,0.0,1.0))
+		var curl := 0.60*(1.0-smoothstep(0.0,OPEN_TIME,after))
+		larva.position = goal + Vector3.UP*(0.12+0.03*curl+0.045*spring)
+		larva.basis = forward * Basis(Vector3.RIGHT,-0.29*spring)
+		larva.pose(curl,0.0,0.64*spring)
+		return
+	larva.position = _path(u)
+	var turn := _launch.basis.slerp(forward,smoothstep(0,0.64,u))
+	larva.basis = turn*Basis(Vector3.RIGHT,TAU*u)*Basis(Vector3.BACK,sin(PI*u)*0.61*_side)
+	larva.pose(1.0-0.4*smoothstep(0.79,1.0,u),0.0)
+	for i in BEADS:
+		var t := (i+1.0)/BEADS
+		var part := maxf(0,u-t*minf(0.41,0.076/duration))
+		var a := 2.4*i + 11*age
+		var offset := Vector3(cos(a),sin(a)*0.79-0.85*t,sin(a))*(0.034+t*0.152)
+		var p := _path(part)+offset
+		var r := (0.095-0.062*t) * smoothstep(0,0.11*t,part)*(1.0-smoothstep(0.78,1.0,u))
+		var axis := (_path(part+0.002)-_path(part)).normalized()
+		var b := Basis(Quaternion(Vector3.UP,axis)).scaled_local(Vector3(r,r*(1.0+(1.0-t)*2.1),r))
+		_sap.set_instance_transform(i,Transform3D(b,p))
