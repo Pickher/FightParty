@@ -166,6 +166,14 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 
 [巢虫领主源模型](brood_lord/brood_lord.glb)对应单位 `brood_lord`，有 7,878 个三角面。模型内嵌三张 2048 × 2048 的 PNG 贴图，分别用于基础色、法线以及金属度与粗糙度。源文件不含骨骼和动画，尚未接入战场。
 
+## 巢虫、穿刺者与眼虫（虫族）
+
+[巢虫](broodling/broodling.glb)是巢虫领主发射的召唤单位，使用独立的单位 ID `broodling`。它有 7,390 个三角面，[眼虫](overseer/overseer.glb)有 7,980 个三角面。两者各内嵌一张自发光贴图。
+
+[穿刺者](piercer/piercer.glb)使用项目中的单位 ID `piercer`，有 7,886 个三角面。模型内嵌三张贴图，分别用于基础色、法线以及金属度与粗糙度。
+
+这三个源模型的贴图均为 2048 × 2048 的 PNG，均不依赖外置贴图。源模型不含骨骼和动画。
+
 ## 单位表面贴图
 
 飓风、女妖、幽灵、巨像、先锋与追猎者各使用三张 1024 × 1024 纹理。底色与发光图使用 sRGB，表面参数图的绿色、蓝色通道分别存储线性粗糙度和金属度。纹理内嵌在展示或战场 GLB 中，先锋的两份模型共用同一套图像。装甲分色与灯光位置按上传模型的外形绘制。[六个兵种的涂装对照](../../docs/media/unit-surface-paint.jpg) · [《星际争霸 II》兵种配色参考](https://github.com/MatthewMarinets/ap_sc2_icons/tree/main/icons/blizzard)
