@@ -18,13 +18,17 @@ def number(value):
     return '%g' % value if isinstance(value, (int, float)) else str(value)
 
 
-def weapon(mode):
+def weapon(mode, reserve_id=None):
     text = number(mode['damage'])
     bonuses = ['%+g%s' % (v, {'light': '轻', 'heavy': '重'}.get(k, k)) for k, v in (mode.get('bonus') or {}).items()]
     bonuses += ['%+g %s' % (v, k) for k, v in (mode.get('bonus_tags') or {}).items()]
     if bonuses: text += '（' + '、'.join(bonuses) + '）'
-    if mode.get('hit_count', 1) > 1: text += '×%d' % mode['hit_count']
-    text += ' / %s / %s' % (number(mode['interval']), number(mode['range']))
+    if mode['id'] == reserve_id:
+        text += ' / 每%s秒补1只 / %s，满仓%s只在%s秒内连发，持续交战时补1只发1只' % (
+            number(mode['interval']), number(mode['range']), number(mode['hit_count']), number(mode['attack_duration']))
+    else:
+        if mode.get('hit_count', 1) > 1: text += '×%d' % mode['hit_count']
+        text += ' / %s / %s' % (number(mode['interval']), number(mode['range']))
     if mode.get('splash_rings'):
         rings = sorted(mode['splash_rings'], key=lambda ring: ring['radius'])
         text += '，溅射 ' + '、'.join('%s 格内 %s%%' % (
@@ -55,7 +59,8 @@ def render(data):
             cost = '%d/%d/%d' % (unit['cost'], unit.get('gas_cost', 0), unit.get('core_cost', 0))
             health = number(unit['hp']) + ('/' + number(unit['shield']) if unit.get('shield') else '')
             armor = '%s %s' % (ARMOR[unit['armor_type']], number(unit['armor']))
-            modes = '<br>'.join(weapon(m) for m in unit.get('attack_modes', [])) or '—'
+            reserve_id = unit.get('skills', {}).get('ammo_reserve', {}).get('mode_id')
+            modes = '<br>'.join(weapon(m, reserve_id) for m in unit.get('attack_modes', [])) or '—'
             skills = '、'.join('`%s`' % k for k in unit.get('skills', {})) or '—'
             lines.append('| `%s` | %s | %s | %s | %d | %s | %s | %s | %s | %s | %s |' % (
                 uid, unit['name'], status, cost, unit.get('spawn_count', 1), health, armor,

@@ -49,10 +49,15 @@ func _efficiency(kind: String, enemy_kind: String) -> float:
 	var enemy: Dictionary = catalog[enemy_kind]
 	var victim := {"kind": enemy_kind, "shield": float(enemy.shield)}
 	var stats: Dictionary = catalog[kind]
+	var reserve_mode: String = stats.get("skills", {}).get("ammo_reserve", {}).get("mode_id", "")
 	var best := 0.0
 	for weapon in stats.get("attack_modes", stats.get("skills", {}).get("weapon_switch", {}).get("weapons", [stats])):
 		if float(weapon.damage) > 0 and weapon.get("target_layers", stats.target_layers).has(enemy.layer):
-			best = maxf(best, AttackTypes.for_weapon(weapon).expected_dps(calculator, weapon, victim))
+			if not reserve_mode.is_empty() and weapon.id == reserve_mode:
+				# 开局连发只消耗预存量，持续火力取决于单发补充速度。
+				best = maxf(best, calculator.expected_damage(weapon, victim) / float(weapon.interval))
+			else:
+				best = maxf(best, AttackTypes.for_weapon(weapon).expected_dps(calculator, weapon, victim))
 	scores[kind] = best * float(stats.get("spawn_count", 1)) / maxf(1.0, float(stats.cost))
 	return scores[kind]
 

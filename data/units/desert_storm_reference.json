@@ -518,7 +518,10 @@
         "gas_cost": "UnitData/BroodLord/CostResource[Vespene] × spawn_count",
         "attack_modes/0/damage": "EffectData/BroodlingEscortDamage/Amount",
         "food": "UnitData/BroodLord/Food（补给占用）",
-        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。",
+        "attack_modes/0/hit_count": "FightParty 巢虫储备，储备上限兼满仓连发数",
+        "attack_modes/0/attack_duration": "FightParty 巢虫储备，满仓连发用时（秒）",
+        "attack_modes/0/interval": "FightParty 巢虫储备，孵化一只巢虫所需时间（秒）"
       },
       "abilities": [
         "wanttoattackG",
@@ -3531,6 +3534,13 @@
       "before": 0.25,
       "after": 0.2,
       "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
+    },
+    {
+      "id": "brood_lord",
+      "path": "attack_modes/0/interval",
+      "before": 1.79,
+      "after": 1.5,
+      "source": "FightParty 巢虫储备，孵化一只巢虫所需时间（秒）"
     }
   ],
   "unresolved": [
@@ -4283,16 +4293,6 @@
       "id": "brood_lord",
       "path": "attack_modes/0/range",
       "reason": "WeaponData/BroodLord/Range继承原版，不把MinScanRange当成射程"
-    },
-    {
-      "id": "brood_lord",
-      "path": "attack_modes/0/interval",
-      "reason": "WeaponData/BroodLord/Period继承原版，保留当前轮后间隔"
-    },
-    {
-      "id": "brood_lord",
-      "path": "attack_modes/0/hit_count",
-      "reason": "每轮段数未显式覆盖，仍用现有参数；不使用显示Level反推段数"
     },
     {
       "id": "brood_lord",

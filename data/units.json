@@ -2973,8 +2973,12 @@
    "speed": 2.5,
    "color": "a080d0",
    "role": "远程空投 · 召唤巢虫",
-   "counter": "每次命中生成临时巢虫；怕对空",
+   "counter": "最多储备2只巢虫，满仓时0.3秒内连发两只，随后每1.5秒孵化一只，有目标就立即发射。怕对空。",
    "skills": {
+    "ammo_reserve": {
+     "mode_id": "broodling_strike",
+     "display_name": "巢虫储备"
+    },
     "summon": {
      "kind": "broodling",
      "on": "hit",
@@ -3017,7 +3021,7 @@
      "shield_bonus": 0,
      "range_from_edge": false,
      "range": 10,
-     "interval": 1.79,
+     "interval": 1.5,
      "windup": 0,
      "backswing": 0,
      "splash": 0.0,

@@ -197,6 +197,8 @@ def validate(units):
                     if delivery['angle_degrees']>360:raise ValueError(where+'扇形角度不能超过360度。')
             skills=unit.get('skills',{})
             references=list(skills.get('weapon_switch',{}).get('mode_ids',[]))
+            if 'ammo_reserve' in skills:
+                references.append(skills['ammo_reserve'].get('mode_id'))
             for key in ('deployment','defender_zone','void_ray'):
                 if 'mode_id' in skills.get(key,{}):references.append(skills[key]['mode_id'])
             references.extend(g['mode_id'] for g in skills.get('independent_weapons',{}).get('weapons',[]) if 'mode_id' in g)
@@ -385,6 +387,7 @@ def export_workbook(source=ROOT/'data/units.json', destination=DEFAULT_WORKBOOK)
         ['零飞行耗时','特战队员、幽灵步枪、坦克双模式、地堡驻军特战队员：projectile + flight=fixed/seconds=0，发射当步命中，出手持续时间不变；地堡劫掠者保留飞行弹道。'],
         ['多段攻击','段数与出手持续时间共同决定发射时刻；各段独立飞行、命中、扣甲/盾及触发技能；最后一段出手（含后摇）后再等待interval，飞行不占冷却。目标死亡后的未发出段由continue_on_target_death控制，已发出范围弹仍爆炸。'],
         ['坦克分圈溅射','在“武器模式”页找到坦克的“攻城炮击”，可分别编辑每圈半径、伤害倍率和主目标只受直击的碰撞半径下限。主目标全额承伤。触发溅射时，按爆心到旁兵中心的距离，从小到大选取第一个覆盖该距离的分圈。各自对甲加成先计入伤害，再乘倍率、扣甲。'],
+        ['巢虫储备','在武器模式页调整巢虫轰击。hit_count 决定储备上限和满仓连发数，attack_duration 是满仓连发用时，interval 是孵化一只的时间。有目标时孵化一只就发射一只，脱战后继续孵化直到满仓。'],
         ['雷神','各模式伤害和射程以武器模式页实际数据为准；原图没有明确覆盖的另一对空模式保留回退并标记，未用Level推算伤害。'],
         ['技能能力','填参数仅能调整已实现机制；填写文字不会自动产生新的技能效果。']]
     for row in notes: guide.append(row)
@@ -430,6 +433,9 @@ def export_workbook(source=ROOT/'data/units.json', destination=DEFAULT_WORKBOOK)
                     period=u[key][int(p[1])]['attack_duration']
                     if p[-1] in ('damage','healing','heavy','light','shield_bonus') or 'bonus' in p or 'bonus_tags' in p:label+='（每%s秒总量）'%period
                     if p[-1]=='hit_count':label=context+' · 面板周期内结算次数'
+                if key=='attack_modes' and len(p)==3 and u[key][int(p[1])]['id']==u.get('skills',{}).get('ammo_reserve',{}).get('mode_id'):
+                    reserve_labels={'hit_count':'储备上限与满仓连发数', 'attack_duration':'满仓连发用时（秒）', 'interval':'单只孵化时间（秒）'}
+                    if field in reserve_labels:label=context+' · '+reserve_labels[field]
                 ws.append([uid,u['name'],label,'/'.join(p),kind(v),encode(v)])
                 if key=='attack_modes' and len(p)>2 and p[-2]=='delivery':
                     options=ATTACK_TYPES if p[-1]=='type' else FLIGHT_TYPES if p[-1]=='flight' else None

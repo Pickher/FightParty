@@ -43,7 +43,7 @@
 | `mutalisk` | 飞龙 | 可用 | 120/0/0 | 1 | 120 | 轻 3 | 空 | 5.6 | 刃虫弹射 12 / 1.09 / 3（地、空，projectile） | `chain_attack` |
 | `infestor` | 感染虫 | 可用 | 400/0/0 | 1 | 90 | 重 3 | 地 | 3.15 | 感染支援（无普通攻击） 0 / 1 / 10（地、空，projectile） | `delayed_area` |
 | `ultralisk` | 雷兽 | 可用 | 700/0/0 | 1 | 500 | 重 6 | 地 | 4.13 | 巨刃横扫 44 / 0.61 / 1（地，cone） | `combat_mobility` |
-| `brood_lord` | 巢虫领主 | 可用 | 1450/0/0 | 1 | 225 | 重 4 | 空 | 2.5 | 巢虫轰击 26×2 / 1.79 / 10（地，projectile） | `summon` |
+| `brood_lord` | 巢虫领主 | 可用 | 1450/0/0 | 1 | 225 | 重 4 | 空 | 2.5 | 巢虫轰击 26 / 每1.5秒补1只 / 10，满仓2只在0.3秒内连发，持续交战时补1只发1只（地，projectile） | `ammo_reserve`、`summon` |
 | `scourge` | 爆蚊 | 可用 | 1080/0/0 | 9 | 35 | 轻 3 | 空 | 3.5 | 自毁撞击 190（-80 structure） / 0.594 / 0.25（空，projectile） | `contact_self_destruct` |
 | `corruptor` | 腐化者 | 可用 | 200/0/0 | 1 | 200 | 重 5 | 空 | 3.375 | 寄生孢子 17（+9 massive） / 1.15714 / 6（空，projectile） | `corruption`、`combat_mobility` |
 | `queen` | 虫后 | 可用 | 420/0/0 | 1 | 175 | 无 4 | 地 | 2.5 | 双刃虫爪 7×2 / 0.380714 / 5（地，projectile）<br>酸性脊刺 12 / 0.595 / 8（空，projectile） | `weapon_switch`、`transfusion`、`creep_source` |

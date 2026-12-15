@@ -1353,6 +1353,8 @@ func step() -> Array:
 		if ctx.weapon_engaged or (target_in_reach and skill_system.contributes_damage(unit)):
 			mark_engaged(unit)
 		skill_system.before_action(ctx)
+		# 技能可按当前库存调整本轮段数与时长，攻击时钟与发射序列共用同一份配置。
+		stats = ctx.weapon
 		_tick_attack_clock(unit,dt)
 		if not ctx.can_act or ctx.handled:
 			unit_model(unit).cancel_attack()

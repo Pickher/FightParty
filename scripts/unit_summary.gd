@@ -45,6 +45,8 @@ static func skill_names(stats: Dictionary, modes: Array) -> Array:
 	var hidden_weapons: Dictionary = {}
 	for key in stats.get("skills",{}):
 		var config: Dictionary = stats.skills[key]
+		if key == "ammo_reserve":
+			hidden_weapons[config.mode_id] = true
 		if bool(config.get("hidden_in_summary",false)):
 			if config.has("mode_id"):
 				hidden_weapons[config.mode_id] = true

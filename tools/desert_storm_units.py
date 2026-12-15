@@ -17,6 +17,11 @@ FASTER_GAME_SPEED = 1.4  # MapScript sets the opening speed to c_gameSpeedFaster
 PROJECT_PACKS = {'rifle', 'hellbat', 'hellbat_mech', 'zergling', 'roach', 'hydralisk'}
 PACK_COUNT_SOURCE = 'FightParty 试玩平衡：每组数量由兵种配置指定'
 CONTACT_MODE_IDS = {'claw_strike', 'broodling_claws', 'volatile_burst', 'kaiser_blades'}
+RESERVE_FIELDS = {
+ 'hit_count':'FightParty 巢虫储备，储备上限兼满仓连发数',
+ 'attack_duration':'FightParty 巢虫储备，满仓连发用时（秒）',
+ 'interval':'FightParty 巢虫储备，孵化一只巢虫所需时间（秒）',
+}
 EDGE_RANGE_SOURCE = 'FightParty 近战规则，按双方碰撞边缘的间距开火'
 BLAST_SOURCE = 'FightParty 毒爆虫自爆，从自身碰撞边缘向外扩展技能配置的距离'
 CLEAVE_SOURCE = 'FightParty 雷兽顺劈，从自身碰撞前缘向前覆盖扇形，主目标全伤，次目标使用溅射倍率'
@@ -290,7 +295,9 @@ def apply():
   for mid,wid,eid in mappings:
    if mid not in modes:pending(uid,'attack_modes/'+mid,'当前模式ID不匹配');continue
    i,mode=modes[mid];prefix=f'attack_modes/{i}/'
+   reserve=mid==unit.get('skills',{}).get('ammo_reserve',{}).get('mode_id')
    for native,key in [('Range','range'),('DamagePoint','windup'),('Backswing','backswing'),('DisplayAttackCount','hit_count')]:
+    if reserve and key in RESERVE_FIELDS:continue
     # Preserve project-approved melee/contact ranges when refreshing the source map.
     if mid in CONTACT_MODE_IDS and key=='range':continue
     val=cat.scalar('WeaponData',wid,native)
@@ -336,7 +343,10 @@ def apply():
    if wid in ('CrucioShockCannon','LiberatorAGWeapon') and isinstance(period,(int,float)):
     period_source+=f'={period:g} 游戏秒，按开局 Faster ÷{FASTER_GAME_SPEED}'
     period/=FASTER_GAME_SPEED
-   if isinstance(period,(int,float)):
+   if reserve:
+    # Reserve size and hatch time are editable independently of the map's attack cycle.
+    for key,source in RESERVE_FIELDS.items():write(uid,prefix+key,mode[key],source)
+   elif isinstance(period,(int,float)):
     if mode['delivery']['type']=='beam':
      write(uid,prefix+'delivery/tick_interval',period,f'WeaponData/{wid}/Period')
      write(uid,prefix+'attack_duration',period,f'WeaponData/{wid}/Period')
@@ -344,8 +354,8 @@ def apply():
      wait=max(.001,round(period-mode.get('attack_duration',.1)-mode.get('windup',0)-mode.get('backswing',0),6))
      write(uid,prefix+'interval',wait,period_source+'（完整周期减出手与前后摇）')
    if mid not in CONTACT_MODE_IDS and cat.scalar('WeaponData',wid,'Range') is None:pending(uid,prefix+'range',f'WeaponData/{wid}/Range继承原版，不把MinScanRange当成射程')
-   if period is None:pending(uid,prefix+'interval',f'WeaponData/{wid}/Period继承原版，保留当前轮后间隔')
-   if cat.scalar('WeaponData',wid,'DisplayAttackCount') is None:pending(uid,prefix+'hit_count','每轮段数未显式覆盖，仍用现有参数；不使用显示Level反推段数')
+   if not reserve and period is None:pending(uid,prefix+'interval',f'WeaponData/{wid}/Period继承原版，保留当前轮后间隔')
+   if not reserve and cat.scalar('WeaponData',wid,'DisplayAttackCount') is None:pending(uid,prefix+'hit_count','每轮段数未显式覆盖，仍用现有参数；不使用显示Level反推段数')
    if not cat.children('EffectData',eid,'AttributeBonus'):
     pending(uid,prefix+'bonus','加成未显式覆盖，可能继承原版；保留现有加成，不把缺失当作0')
  # Filter inheritance warnings now resolved from the ground Viking's underlying catalogs.

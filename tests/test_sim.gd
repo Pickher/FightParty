@@ -55,7 +55,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_oracle_beam","_raven_support","_swarm_evolution","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_tower_levels","_tower_scan","_setup_options","_armor_and_shields","_roster_data","_races","_ai_planning","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour","_air_contact"]
+const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_oracle_beam","_raven_support","_swarm_evolution","_brood_reserve","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_tower_levels","_tower_scan","_setup_options","_armor_and_shields","_roster_data","_races","_ai_planning","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour","_air_contact"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -3787,6 +3787,49 @@ func _point_defense_interception() -> void:
 		var expected_cost := 10.0 if intercepted else 0.0
 		check(frame.base_hits[foe] == expected_damage and drone.energy == energy_before - expected_cost,
 				"only an intercepted enemy missile loses its damage and costs the drone energy: %s" % str(example))
+
+## 按发射事件的精确时间（毫秒）核对节奏，排除飞行耗时与落地巢虫的撕咬。
+func _brood_launches_until(sim, lord: Dictionary, seconds: float) -> Array[int]:
+	var launches: Array[int] = []
+	var end_tick := roundi(seconds * float(sim.rules.tick_rate))
+	for _step in range(sim.tick, end_tick):
+		for event in sim.step():
+			if event.type == "attack" and event.source_id == lord.id:
+				launches.append(roundi(float(event.time) * 1000.0))
+	return launches
+
+func _brood_reserve() -> void:
+	var sim = bare()
+	tune(sim, "brood_lord", {"speed":0})
+	tune(sim, "dummy", {"hp":10000, "speed":0, "damage":0})
+	var lord: Dictionary = sim.spawn_unit(0, "brood_lord", field(0,0))
+	var target: Dictionary = sim.spawn_unit(1, "dummy", field(8,0))
+	check(lord.ammo_count == 2, "Brood Lord spawns with two reserves")
+	check(_brood_launches_until(sim, lord, 0.2) == [150] and lord.ammo_count == 1, "only the first launch spends a reserve")
+	check(_brood_launches_until(sim, lord, 0.4) == [300] and lord.ammo_count == 0, "opening pair empties the reserve in 0.3s")
+	check(not sim.units.any(func(u): return u.kind == "broodling"), "broodlings do not land before projectile impact")
+	check(_brood_launches_until(sim, lord, 0.8).is_empty()
+		and sim.units.filter(func(u): return u.kind == "broodling" and u.owner_id == lord.id).size() == 2,
+		"each hit still spawns one independent broodling")
+	check(_brood_launches_until(sim, lord, 3.6) == [1800, 3300], "each new broodling fires immediately after 1.5s")
+
+	# 4.8 秒孵好第一只，5.3 秒再接敌。用掉它时，下一只已孵化了 0.5 秒。
+	target.pos = field(32,0)
+	check(_brood_launches_until(sim, lord, 5.3).is_empty() and lord.ammo_count == 1, "one reserve grows out of combat")
+	target.pos = field(8,0)
+	check(_brood_launches_until(sim, lord, 6.6) == [5300, 6300], "a single reserve fires without restarting the next hatch")
+	target.pos = field(32,0)
+	check(_brood_launches_until(sim, lord, 11.0).is_empty() and lord.ammo_count == 2, "idle reserves stop at two")
+	target.pos = field(8,0)
+	check(_brood_launches_until(sim, lord, 13.0) == [11150, 11300, 12800], "a full reserve restores the opening pair without banking extra time")
+
+	var interrupted = bare()
+	var source: Dictionary = interrupted.spawn_unit(0, "brood_lord", field(0,0))
+	var victim: Dictionary = interrupted.spawn_unit(1, "dummy", field(8,0))
+	_brood_launches_until(interrupted, source, 0.2)
+	interrupted.units.erase(victim)
+	check(_brood_launches_until(interrupted, source, 0.8).is_empty() and source.ammo_count == 1,
+		"lost target cancels the unlaunched second shot and preserves exactly one reserve")
 
 ## 原位进化与退款走购买、重放和出兵入口；腐化增伤在每次实际扣血时结算。
 func _swarm_evolution() -> void:

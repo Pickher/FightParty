@@ -103,7 +103,8 @@
 - [ ] **雷兽**。补狂暴对精神控制及指定减速、束缚、禁锢、恐惧和昏迷效果的免疫，并校对跨越矮小友军的行为。验收沿用项目指定的前缘 1 格、90°、主次目标 100%/30% 扫击。[原图被动](../reference/desert-storm/Base.SC2Data/GameData/UnitData.xml#L41183) · [控制免疫边界](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3431) · [当前缺口](../data/units.json#L2425)
 - [ ] **破坏者**。现有胆汁按敌群密度选点。原图自动释放挑静止、生命或护盾至少 60 的目标，排除幻象和召唤物，优先重甲。力场接入时还应能摧毁力场。[释放条件](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L4737) · [技能说明](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3262) · [当前选点](../scripts/skills/delayed_area.gd#L12)
 - [ ] **刺蛇**。突击已有持续时间和冷却。补未移动时才可触发的门槛，验证正在行军且身边无敌时不空耗突击。原图同时检查未移动和近处无敌。[能力验证器](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L2555) · [当前触发](../scripts/skills/mobility_burst.gd#L6)
-- [ ] **巢虫领主**。现有每段命中在受击者位置生成巢虫。原图普通型从自身孵化后投出，普通虫舱 `BroodLordHangar` 有 2 原图秒的装填字段。接入库存、装填和发射前先核清基础依赖的容量与起始弹量。原图普通武器射程 14，当前为 10。[普通型说明](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L2925) · [普通虫舱](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L1398) · [普通武器](../reference/desert-storm/Base.SC2Data/GameData/WeaponData.xml#L1202) · [当前配置](../data/units.json#L2499) · [当前生成时机](../scripts/skills/summon.gd#L24)
+- [x] **巢虫领主储备与发射**。按本作设定，出生储备 2 只，满仓在 0.3 秒内连发两只，之后每 1.5 秒补 1 只，有目标就立即发射。每次命中时落地 1 只。原图普通虫舱的装填字段为 2 原图秒。[普通型说明](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L2925) · [普通虫舱](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L1398) · [储备组件](../scripts/skills/ammo_reserve.gd) · [落地逻辑](../scripts/skills/summon.gd#L24)
+- [ ] **巢虫领主射程**。原图普通武器射程 14，当前为 10，待确认是否调整。[普通武器](../reference/desert-storm/Base.SC2Data/GameData/WeaponData.xml#L1202) · [当前配置](../data/units.json#L2959)
 
 ### 神族已有单位
 
