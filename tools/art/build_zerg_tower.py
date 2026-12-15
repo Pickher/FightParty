@@ -1,5 +1,6 @@
-"""Build the four-stage Crawler Nest. Run with Python, NumPy, SciPy and Pillow."""
+"""Build the four-stage Crawler Nest, or its articulated variant with --rig."""
 
+import argparse
 from math import cos, pi, sin
 from pathlib import Path
 
@@ -27,8 +28,10 @@ def tube(part, project, samples, paint, sides=8, **settings):
     part.tube([project(*s) for s in samples], paint, sides, **settings)
 
 
-def mantle():
-    p = Part("TowerBase")
+def mantle(articulated):
+    core = Part("TowerBase")
+    parts = [core]
+    p = core
     p.tube(
         [
             (0, 0, 0.016, 0),
@@ -43,6 +46,9 @@ def mantle():
         22,
         flute=0.052,
     )
+    if articulated:
+        p = Part("TowerRoots", parent=core.name)
+        parts.append(p)
     # Flattened walking roots terminate in a hooked, weight-bearing outer claw.
     for i in range(8):
         ang = (i + 0.48) * pi / 4 + 0.041 * sin(i * 7)
@@ -184,6 +190,7 @@ def mantle():
             7,
             ridge=0.22,
         )
+    p = core
     # A shielded anterior keel with small paired vents, also visible before growth.
     for s in (-1, 1):
         f = local(0.29 * s)
@@ -223,12 +230,13 @@ def mantle():
             "horn",
             8,
         )
-    return p
+    return parts
 
 
-def spine(name, angle, pivot, scale):
+def spine(name, angle, pivot, scale, articulated):
     """Scalloped dorsal armour, corrugated flexor and a long, down-curving hook."""
     p = Part(name, pivot, "TowerBase")
+    parts = [p]
     f = local(angle, pivot, scale)
     forward, side = polar(angle), polar(angle + pi / 2)
     # High arch of the neck, with two tendons running from the shoulders to the crown.
@@ -319,6 +327,10 @@ def spine(name, angle, pivot, scale):
                 "web",
                 6,
             )
+    if articulated:
+        # The overlapping throat and shell can pivot without opening a cut seam.
+        p = Part(name + "Head", f(-0.12, 0, 1.032), name)
+        parts.append(p)
     # Broad fluted crest; the downward-facing tip remains clear of the chest.
     tube(
         p,
@@ -442,9 +454,13 @@ def spine(name, angle, pivot, scale):
         10,
         flute=0.11,
     )
-    # A single fluted ivory lance with a thicker, blood-coloured root.
+    # Keep the dark socket and cheek barbs attached when the ivory lance departs.
+    needle = p
+    if articulated:
+        needle = Part(name + "Needle", f(0.376, 0, 1.19), p.name)
+        parts.append(needle)
     tube(
-        p,
+        needle,
         f,
         [
             (0.376, 0, 1.19, 0),
@@ -489,13 +505,14 @@ def spine(name, angle, pivot, scale):
             "horn",
             7,
         )
-    p.anchors[name + "Tip"] = f(1.146, 0, 0.462)
-    return p
+    needle.anchors[name + "Tip"] = f(1.146, 0, 0.462)
+    return parts
 
 
-def spore(name, s, pivot):
+def spore(name, s, pivot, articulated):
     """A luminous, hollow spore funnel embraced by recurved chitin sepals."""
     p = Part(name, pivot, "TowerBase")
+    parts = [p]
     # Bulbs grow away from the centreline so the two throats never overlap.
     up = unit(np.array([-0.072, 0.206 * s, 1.0]))
     axis = unit(np.cross([0, 1, 0], up))
@@ -505,25 +522,31 @@ def spore(name, s, pivot):
     def point(x, y, z):
         return o + x * axis + y * lateral + z * 1.15 * up
 
-    def section(samples, paint, n=14, flute=0):
-        p.funnel(o, axis, lateral, 1.15 * up, samples, paint, n, flute)
+    def section(part, samples, paint, n=14, flute=0):
+        part.funnel(o, axis, lateral, 1.15 * up, samples, paint, n, flute)
 
     section(
+        p,
         [
             (-0.21, 0),
             (-0.12, 0.22),
             (0.066, 0.226),
             (0.206, 0.202),
             (0.32, 0.236),
-            (0.51, 0.303),
-            (0.614, 0.203),
-            (0.635, 0),
+            # A short rounded joint nests inside the moving sac, even at full tilt.
+            (0.357, 0.207) if articulated else (0.51, 0.303),
+            (0.388, 0.140) if articulated else (0.614, 0.203),
+            (0.416 if articulated else 0.635, 0),
         ],
         "sinew",
         12,
         flute=0.067,
     )
+    if articulated:
+        p = Part(name + "Bulb", o + 0.36 * up, name)
+        parts.append(p)
     section(
+        p,
         [
             (0.22, 0),
             (0.286, 0.207),
@@ -542,6 +565,7 @@ def spore(name, s, pivot):
         flute=0.042,
     )
     section(
+        p,
         [
             (0.62, 0),
             (0.656, 0.141),
@@ -558,7 +582,18 @@ def spore(name, s, pivot):
         18,
         flute=0.067,
     )
-    section([(0.607, 0), (0.719, 0.086), (0.772, 0.117), (0.816, 0.098), (0.856, 0.062), (0.875, 0)], "sap", 12)
+    # Seed scales about its centre. The tooth ring opens independently of the bulb.
+    seed = crown = p
+    if articulated:
+        seed = Part(name + "Seed", point(0, 0, 0.772), p.name)
+        crown = Part(name + "Crown", point(0, 0, 0.84), p.name)
+        parts.extend([seed, crown])
+    section(
+        seed,
+        [(0.607, 0), (0.719, 0.086), (0.772, 0.117), (0.816, 0.098), (0.856, 0.062), (0.875, 0)],
+        "sap",
+        12,
+    )
     for i in range(6):
         a = (i + 0.07 * s) * pi / 3
         out = axis * cos(a) + lateral * sin(a)
@@ -629,13 +664,14 @@ def spore(name, s, pivot):
             point(0, 0, z) + out * d
             for z, d in ((0.786, 0.28), (0.86, 0.261), (0.91, 0.233), (0.958, 0.213), (0.985, 0.153))
         ]
-        p.loft(hook, [0, 0.052, 0.043, 0.025, 0], "horn", 7, up=out)
+        crown.loft(hook, [0, 0.052, 0.043, 0.025, 0], "horn", 7, up=out)
     p.anchors[name + "Vent"] = point(0, 0, 0.95)
-    return p
+    return parts
 
 
-def build():
-    base = mantle()
+def build(articulated=False):
+    parts = mantle(articulated)
+    base = parts[0]
     # Sealed buds fill the sockets before each tier grows out of the mantle.
     sockets = {
         "SpineC": (0.006, 0, 0.524),
@@ -667,14 +703,16 @@ def build():
                 up=polar(a + i * pi * 0.5),
                 ridge=0.25,
             )
-    parts = [base, spine("SpineC", 0, sockets["SpineC"], 1.0)]
+    parts.extend(spine("SpineC", 0, sockets["SpineC"], 1.0, articulated))
     for suffix, sign in [("L", 1), ("R", -1)]:
         name = "Spine" + suffix
-        parts.append(spine(name, sign * 0.675, sockets[name], 0.656))
+        parts.extend(spine(name, sign * 0.675, sockets[name], 0.656, articulated))
         name = "Spore" + suffix
-        parts.append(spore(name, sign, sockets[name]))
-    write_model(OUTPUT, parts)
+        parts.extend(spore(name, sign, sockets[name], articulated))
+    write_model(OUTPUT.with_name("zerg_tower_rig.glb") if articulated else OUTPUT, parts)
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rig", action="store_true", help="separate the animated parts into rigid nodes")
+    build(parser.parse_args().rig)

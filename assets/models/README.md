@@ -226,3 +226,15 @@ godot --headless --script res://tests/dark_templar_visual_smoke.gd
 各部件的旋转中心位于和塔身连接的根部。每根脊针的 `Tip` 子节点标记尖端，每个孢囊的 `Vent` 子节点标记囊口，例如 `SpineCTip` 和 `SporeLVent`。这些空节点用于后续动画和特效定位。
 
 在项目根目录运行 `python tools/art/build_zerg_tower.py` 可重建 GLB，需要 NumPy、SciPy 和 Pillow。改动轮廓和部件位置请编辑 [建模脚本](../../tools/art/build_zerg_tower.py)，改动配色和纹理请编辑 [贴图脚本](../../tools/art/zerg_tower_surface.py)。
+
+### 爬虫防御群动作
+
+[可动模型](zerg_tower_cluster/zerg_tower_rig.glb)保留原有外形，将根系、颈部、头壳、白色骨针、孢囊、齿冠和孢子拆成 19 个网格。运行 `python tools/art/build_zerg_tower.py --rig` 可以单独重建它。动作由 [Godot 表现脚本](../../scripts/visuals/zerg_tower_actor.gd) 驱动，单独打开 GLB 只能看到默认姿态。模型与表现脚本尚未替换战场中的旧绘制。
+
+将演员加入 3D 容器后，调用 `setup(load(Actor.RIG_PATH), level, visual_seed)`，再用表现层时钟驱动 `advance(delta)`。传入不同的单位标识作为视觉种子，可以让待机巡视错开。所有目标都是演员局部坐标，地面为 XZ 平面。按上表的解锁顺序，槽位 0 到 4 分别为 `SpineC`、`SporeL`、`SpineL`、`SpineR`、`SporeR`。缩放时使用固定的 2.472 格根系宽度，避免瞄准和飞行改变整塔大小。
+
+- `aim(slot, target)` 让单个器官伸展和瞄准。传入 `Vector3.INF` 解除锁定并收回。
+- `fire(slot, target, duration)` 在发射瞬间复制该器官的弹体网格和姿态。下一根骨针约 0.34 秒长成，孢子约 0.22 秒凝聚。可以传入实际飞行时长（秒），缺省时仅用 20 格/秒估算视觉时长。返回的弹体支持 `retarget(point)`，仅在这次飞行期间更新目标。结束后弹体可能被复用。
+- `set_level(level)` 只让新出现的器官生长，不重置已有动作。调用 `start_death()` 后两侧孢囊依次破裂，脊针失去支撑，根系塌陷，碎片与黏液在 1.95 秒内消散。
+
+独立的[美术检查](../../tests/zerg_tower_animation_smoke.gd)使用固定点位和手动时钟，覆盖四级生长、八方向瞄准、巡视、双模块同时发射、再生和倒伏。导入资源后运行 `godot --headless --script res://tests/zerg_tower_animation_smoke.gd`。
