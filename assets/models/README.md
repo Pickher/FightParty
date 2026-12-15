@@ -213,3 +213,34 @@ godot --headless --script res://tests/dark_templar_visual_smoke.gd
 ```
 
 [战场角色脚本](../../scripts/visuals/dark_templar_actor.gd)预留了合体接口。未来的合体控制器可向双方传入相对方向和同步进度。黑暗圣堂武士一侧的 `set_merge_pose(partner_kind, target_offset, progress)` 接受 `dark_templar` 和 `high_templar`，进度范围为 0 到 1。`merge_anchor()` 返回胸前的 3D 世界坐标，供特效连接两人。`clear_merge_pose()` 解除姿态。配对、执政官生成及合体特效留待后续实现。
+
+## 爬虫防御群
+
+[爬虫防御群模型](zerg_tower_cluster/zerg_tower_cluster.glb)由程序化网格与内嵌贴图生成。三根对地脊针和两个对空孢囊共用一座甲壳基座。模型默认显示四级外观，尚未接入战场。满级有 17,936 个三角面，六个网格共用一个材质。
+
+根节点 `CrawlerNest` 位于占地中心的地面上，正面朝 +X，+Y 向上。按 1 个模型单位对应 1 格计算，根系宽 2.472 格，适合现有 2.5 × 2.5 格占地。保留 `TowerBase`，按等级累计显示其子节点。
+
+| 等级 | 新增节点 | 脊针 | 孢囊 |
+| --- | --- | ---: | ---: |
+| 一 | `SpineC` | 1 | 0 |
+| 二 | `SporeL` | 1 | 1 |
+| 三 | `SpineL`、`SpineR` | 3 | 1 |
+| 四 | `SporeR` | 3 | 2 |
+
+各部件的旋转中心位于和塔身连接的根部。每根脊针的 `Tip` 子节点标记尖端，每个孢囊的 `Vent` 子节点标记囊口，例如 `SpineCTip` 和 `SporeLVent`。这些空节点用于后续动画和特效定位。
+
+在项目根目录运行 `python tools/art/build_zerg_tower.py` 可重建 GLB，需要 NumPy、SciPy 和 Pillow。改动轮廓和部件位置请编辑 [建模脚本](../../tools/art/build_zerg_tower.py)，改动配色和纹理请编辑 [贴图脚本](../../tools/art/zerg_tower_surface.py)。
+
+### 爬虫防御群动作
+
+[可动模型](zerg_tower_cluster/zerg_tower_rig.glb)保留原有外形，将根系、上下颈段、头壳、腔口、白色骨针、孢囊、齿冠和孢子拆成 28 个网格，共 22,268 个三角面。运行 `python tools/art/build_zerg_tower.py --rig` 可以单独重建它。动作由 [Godot 表现脚本](../../scripts/visuals/zerg_tower_actor.gd) 驱动，单独打开 GLB 只能看到默认姿态。模型与表现脚本尚未替换战场中的旧绘制。
+
+将演员加入 3D 容器后，调用 `setup(load(Actor.RIG_PATH), level, visual_seed)`，再用表现层时钟驱动 `advance(delta)`。传入不同的单位标识作为视觉种子，可以让待机巡视错开。所有目标都是演员局部坐标，地面为 XZ 平面。按上表的解锁顺序，槽位 0 到 4 分别为 `SpineC`、`SporeL`、`SpineL`、`SpineR`、`SporeR`。缩放时使用固定的 2.472 格根系宽度，避免瞄准和飞行改变整塔大小。
+
+- `aim(slot, target)` 让单个器官伸展和瞄准。传入 `Vector3.INF` 解除锁定并收回。
+- `fire(slot, target, duration)` 在发射瞬间复制该器官的弹体网格和姿态。下一根骨针约 0.35 秒就位，孢子约 0.22 秒凝聚。可以传入实际飞行时长（秒），缺省时仅用 20 格/秒估算视觉时长。返回的弹体支持 `retarget(point)`，仅在这次飞行期间更新目标。结束后弹体可能被复用。
+- `set_level(level)` 只让新出现的器官生长，不重置已有动作。调用 `start_death()` 后两侧孢囊依次破裂。已长出的左、右、中央脊针在第 0.34、0.50、0.69 秒从颈内破裂。上颈段带着当时的头壳与骨针脱离基座，翻滚落地后消散。第 2.5 秒隐藏演员。
+
+[脊针脚本](../../scripts/visuals/zerg_tower_spine.gd)沿骨针中心线拟合的圆弧推出新针。腔口先收紧再扩张，针尖先露出，针根最后小幅回弹。[甲壳材质](../../scripts/visuals/zerg_tower_chitin.gdshader)遮住留在腔内的部分，并在触臂炸断后保留中断时的伸出长度。换模型时需一起校准 `Lip` 的位置、针的曲率和上下颈段的拼合处。
+
+独立的[美术检查](../../tests/zerg_tower_animation_smoke.gd)使用固定点位和手动时钟，覆盖四级生长、八方向瞄准、巡视、双模块同时发射、三根针的再生曲线、一级和满级的断臂时序。导入资源后运行 `godot --headless --script res://tests/zerg_tower_animation_smoke.gd`。
