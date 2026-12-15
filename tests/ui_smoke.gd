@@ -1,6 +1,7 @@
 # 中文导读：真实主场景的程序化冒烟测试，验证基本按钮路径和完整对局并截图。
 # 注意：它会调用真实存档逻辑，覆盖本机最近阵容/战报。学习玩法时直接 F5，不要运行此脚本。
 extends SceneTree
+const FormationLayout = preload("res://scripts/formation_layout.gd")
 var game
 var failed := false
 
@@ -247,11 +248,12 @@ func run() -> void:
 		verify(slot.kind=="zergling" and int(slot.cell)==63 and points.size()==4,"legacy zergling group expands to four members")
 		if points.size()==4:
 			verify(points[0]==old_point,"migration preserves the legacy point overlapping a new default")
+			var min_spacing := 2.0 * float(game.sim.deployment_members(0)[0].radius) + FormationLayout.GAP
 			for i in range(points.size()):
 				for j in range(i):
 					var a := Vector2(float(points[i][0]),float(points[i][1]))
 					var b := Vector2(float(points[j][0]),float(points[j][1]))
-					verify(a.distance_to(b)>=1.0998,"generated zerglings clear same-layer occupants")
+					verify(a.distance_to(b)>=min_spacing-2.0*FormationLayout.EPSILON,"generated zerglings clear same-layer occupants")
 	verify(game.saved_formation_preset==preserved,"loading does not rewrite the legacy preset")
 	await _zerg_tower_upgrade_ui()
 	game.handle_action("restart")

@@ -318,7 +318,8 @@
         "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定",
         "attack_modes/0/range": "FightParty 近战规则，按双方碰撞边缘的间距开火",
         "attack_modes/0/range_from_edge": "FightParty 近战规则，按双方碰撞边缘的间距开火",
-        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。",
+        "size": "FightParty 跳虫模型从 1×1 缩到 0.75×0.75，碰撞半径从 0.375 缩到 0.28125，后续保留兵种表数值。",
+        "collision_radius": "FightParty 跳虫模型从 1×1 缩到 0.75×0.75，碰撞半径从 0.375 缩到 0.28125，后续保留兵种表数值。",
         "food": "UnitData/Zergling/Food（补给占用）"
       },
       "abilities": [
@@ -3338,10 +3339,23 @@
     },
     {
       "id": "zergling",
+      "path": "size",
+      "before": [
+        1,
+        1
+      ],
+      "after": [
+        0.75,
+        0.75
+      ],
+      "source": "FightParty 跳虫模型从 1×1 缩到 0.75×0.75，碰撞半径从 0.375 缩到 0.28125，后续保留兵种表数值。"
+    },
+    {
+      "id": "zergling",
       "path": "collision_radius",
       "before": 0.5,
-      "after": 0.375,
-      "source": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
+      "after": 0.28125,
+      "source": "FightParty 跳虫模型从 1×1 缩到 0.75×0.75，碰撞半径从 0.375 缩到 0.28125，后续保留兵种表数值。"
     },
     {
       "id": "baneling",

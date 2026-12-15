@@ -2016,8 +2016,8 @@
    "counter": "便宜快速，包围后排；怕溅射与喷火",
    "layer": "ground",
    "size": [
-    1,
-    1
+    0.75,
+    0.75
    ],
    "spawn_count": 4,
    "shield": 0,
@@ -2034,7 +2034,7 @@
    "tags": [
     "biological"
    ],
-   "collision_radius": 0.375,
+   "collision_radius": 0.28125,
    "pending": [
     "代谢加速 / 肾上腺素：未默认研究"
    ],
