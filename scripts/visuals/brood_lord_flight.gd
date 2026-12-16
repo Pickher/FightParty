@@ -5,6 +5,7 @@ const Larva = preload("res://scripts/visuals/broodling_actor.gd")
 const Burst = preload("res://scripts/visuals/brood_burst.gd")
 const BEADS := 12
 const OPEN_TIME := 0.17
+const IMPACT_CURL := 0.36
 static var _resin: SphereMesh
 
 var larva := Larva.new()
@@ -78,7 +79,7 @@ func _trail() -> void:
 	add_child(stream)
 
 func _path(u: float) -> Vector3:
-	var end := _goal + Vector3.UP*0.15
+	var end := _goal + Vector3.UP*(Larva.CENTER_HEIGHT+0.03*IMPACT_CURL)
 	var length := _launch.origin.distance_to(end)
 	# A direct launch already clears the wing. It springs forward on a
 	# lower, straighter trajectory than the two insects held by the tail.
@@ -126,31 +127,35 @@ func sample(age: float, goal: Vector3, hit: bool) -> void:
 	if after >= OPEN_TIME:
 		_handed_off = true
 		# Finish the handoff even when the last opening frame was skipped.
-		larva.position = _goal + Vector3.UP*0.12
+		larva.position = _goal + Vector3.UP*Larva.CENTER_HEIGHT
 		larva.basis = forward
 		larva.pose(0.0,0.0)
 		return
 	if after >= 0.0:
 		var spring := sin(PI*clampf(after/OPEN_TIME,0.0,1.0))
-		var curl := 0.60*(1.0-smoothstep(0.0,OPEN_TIME,after))
-		larva.position = _goal + Vector3.UP*(0.12+0.03*curl+0.045*spring)
+		var curl := IMPACT_CURL*(1.0-smoothstep(0.0,OPEN_TIME,after))
+		larva.position = _goal + Vector3.UP*(Larva.CENTER_HEIGHT+0.03*curl+0.045*spring)
 		larva.basis = forward * Basis(Vector3.RIGHT,-0.29*spring)
 		larva.pose(curl,0.0,0.64*spring)
 		return
 	larva.position = _path(u)
+	# Keep the shell uppermost. The rear pair bank out around the wings
+	# before diving, while a newborn follows a shallow arc from the sac.
 	var turn := _launch.basis.slerp(forward,smoothstep(0,0.64,u))
-	if _fresh:
-		larva.basis = turn*Basis(Vector3.RIGHT,0.58*sin(PI*u))*Basis(Vector3.BACK,TAU*u*_side)
-	else:
-		larva.basis = turn*Basis(Vector3.RIGHT,TAU*u)*Basis(Vector3.BACK,sin(PI*u)*0.61*_side)
-	larva.pose(1.0-0.4*smoothstep(0.79,1.0,u),0.0)
+	var arch := sin(PI*u)
+	var bank := (0.32 if _fresh else 0.72)*_side*arch
+	var pitch := arch * lerpf(-0.24 if _fresh else -0.43,0.57,smoothstep(0.08,0.82,u))
+	var yaw_out := (0.0 if _fresh else 0.41)*_side*sin(TAU*u)*(1.0-u)
+	larva.basis = turn*Basis.from_euler(Vector3(pitch,yaw_out,bank))
+	var unfold := smoothstep(0.04,0.83,u)
+	larva.pose(lerpf(1.0,IMPACT_CURL,unfold),0.0)
 	for i in BEADS:
 		var t := (i+1.0)/BEADS
-		var part := maxf(0,u-t*minf(0.41,0.076/duration))
+		var part := maxf(0,u-(0.15+0.85*t)*minf(0.41,0.076/duration))
 		var a := 2.4*i + 11*age
 		var offset := Vector3(cos(a),sin(a)*0.79-0.85*t,sin(a))*(0.034+t*0.152)
 		var p := _path(part)+offset
-		var r := (0.095-0.062*t) * smoothstep(0,0.11*t,part)*(1.0-smoothstep(0.78,1.0,u))
+		var r := (0.048-0.035*t) * smoothstep(0,0.11*t,part)*(1.0-smoothstep(0.78,1.0,u))
 		var axis := (_path(part+0.002)-_path(part)).normalized()
 		var b := Basis(Quaternion(Vector3.UP,axis)).scaled_local(Vector3(r,r*(1.0+(1.0-t)*2.1),r))
 		_sap.set_instance_transform(i,Transform3D(b,p))

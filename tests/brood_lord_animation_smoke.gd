@@ -12,6 +12,33 @@ func _check(ok: bool, message: String) -> void:
 		failures += 1
 		printerr("FAIL: ",message)
 
+func _check_broodling_model(actor: Actor) -> void:
+	var l := actor._clutches[0]
+	var r := actor._clutches[1]
+	var mesh := l._surface.mesh
+	_check(mesh == r._surface.mesh and l._rig != r._rig,"Shared broodling mesh, independent skeletons")
+	_check(mesh.get_surface_count()==1 and mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size()==7390*3,
+		"Retain every triangle of the uploaded broodling")
+	var paint := l._surface.get_active_material(0) as StandardMaterial3D
+	_check(paint.albedo_texture != null and paint.albedo_texture == paint.emission_texture,
+		"Shared shaded texture")
+	_check(l._rig.get_bone_count()==18 and l._surface.skin.get_bind_count()==18,"Articulated broodling skin")
+	var width := mesh.get_aabb().size.x*l._rig.get_parent_node_3d().scale.x
+	_check(is_equal_approx(width,.5),"Broodling width in map cells")
+	var tail := l._rig.find_bone("Tail3")
+	var other_tail := r._rig.get_bone_pose_rotation(tail)
+	l.pose(1.,0.)
+	var curl := l._rig.get_bone_pose_rotation(tail)
+	l.pose(0.,0.)
+	_check(not curl.is_equal_approx(l._rig.get_bone_pose_rotation(tail)) and
+		other_tail.is_equal_approx(r._rig.get_bone_pose_rotation(tail)),"Curl only the released broodling")
+	var jaw := l._rig.find_bone("LJaw")
+	var rest := l._rig.get_bone_pose_rotation(jaw)
+	l.pose(0.,0.,1.)
+	_check(not rest.is_equal_approx(l._rig.get_bone_pose_rotation(jaw)),"Mandibles close on contact")
+	actor.advance(1./120.,actor.heading,0.)
+
+
 func _check_pair(actor: Actor) -> void:
 	var front := Vector3(cos(actor.heading),0,sin(actor.heading))
 	_check(actor.reserve_count()==2 and actor._clutches.size()==2,"Exactly two ready broodlings")
@@ -141,6 +168,7 @@ func _run() -> void:
 		return
 	_check(is_equal_approx(Actor.RELOAD_TIME,1.5),"Single broodling incubation time")
 	_check_from_empty(model)
+	_check_broodling_model(a)
 	var rig := a.rig
 	_check(rig.get_bone_count()==28 and rig.surface.mesh==b.rig.surface.mesh, "Shared shell, independent poses")
 	_check(rig.shell!=b.rig.shell and rig.surface.skin.get_bind_count()==28,"Independent pulses, shared bind layout")
