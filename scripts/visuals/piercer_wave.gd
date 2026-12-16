@@ -3,6 +3,7 @@ extends Node3D
 ## Time belongs to the wave, so an ongoing strike can outlive its launcher.
 const LINGER := 0.65
 const STEP := 0.72
+const SPINE_SCALE := 0.85
 const CHIPS := 7
 const PUFFS := 3
 
@@ -221,7 +222,7 @@ func sample(age: float) -> void:
 			if ext < .001:
 				continue
 			var mass := 1.0 + .19*cos(a*1.57) + .08*sin(a*4.31)
-			var size := mass*(.44+.09*sin(a+j) if lateral else 1.)
+			var size := SPINE_SCALE*mass*(.44+.09*sin(a+j) if lateral else 1.)
 			var origin := p
 			if lateral:
 				origin += Vector3(-.105+.047*cos(a+j),0.,_width*.42*side)

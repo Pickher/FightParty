@@ -66,6 +66,22 @@ func _burrow(actor: Actor) -> void:
 		actor.sample(1.0, 0.0, 0.0, 0.0, 0.45)
 		_check(actor.shell.is_visible_in_tree() and _matches(digging, _pose(actor)), "Seek restores the exact digging pose")
 
+func _spine_scale(wave: Wave) -> void:
+	# Seed zero produces a mass of 1.19 in the first cluster. At 90 ms
+	# all three spines in it have cleared the soil, including the later pair.
+	var first := 0.59 * wave._length / wave._groups
+	wave.sample(first / wave._speed + 0.09)
+	var bank: MultiMesh = wave._spines
+	_check(bank.visible_instance_count >= 3, "A main spine and two side spines overlap")
+	if DisplayServer.get_name() == "headless" and bank.get_instance_transform(0) == Transform3D.IDENTITY:
+		print("MultiMesh transform readback unavailable. Run the art check with GL to verify spine size.")
+		return
+	var original := Vector3(0.92, 1.27, 1.12) * 1.19
+	for j in 3:
+		var relative := 1.0 if j == 0 else 0.44 + 0.09 * sin(float(j))
+		var scale := bank.get_instance_transform(j).basis.get_scale()
+		_check(scale.is_equal_approx(original * relative * 0.85), "All axes at 85 percent for spine %d" % j)
+
 func _wave() -> void:
 	var wave := Wave.new()
 	root.add_child(wave)
@@ -73,6 +89,7 @@ func _wave() -> void:
 	_check(is_equal_approx(wave.duration(), 12.0/9.2857 + Wave.LINGER), "Travel across the configured twelve cells")
 	wave.sample(-0.01)
 	_check(not wave.visible, "No spikes before release")
+	_spine_scale(wave)
 	wave.sample(0.48)
 	_check(wave.visible, "Wave travels independently after the launcher is gone")
 	wave.sample(wave.duration())
