@@ -80,7 +80,7 @@ func _spine_scale(wave: Wave) -> void:
 	for j in 3:
 		var relative := 1.0 if j == 0 else 0.44 + 0.09 * sin(float(j))
 		var scale := bank.get_instance_transform(j).basis.get_scale()
-		_check(scale.is_equal_approx(original * relative * 0.85), "All axes at 85 percent for spine %d" % j)
+		_check(scale.is_equal_approx(original * relative * 0.35), "All axes at 35 percent of original size for spine %d" % j)
 
 func _wave() -> void:
 	var wave := Wave.new()

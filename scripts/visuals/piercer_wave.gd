@@ -3,7 +3,7 @@ extends Node3D
 ## Time belongs to the wave, so an ongoing strike can outlive its launcher.
 const LINGER := 0.65
 const STEP := 0.72
-const SPINE_SCALE := 0.85
+const SPINE_SCALE := 0.35
 const CHIPS := 7
 const PUFFS := 3
 
