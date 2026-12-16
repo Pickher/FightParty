@@ -227,6 +227,8 @@ func _draw() -> void:
 			draw_circle(b,maxf(2,pixels(0.5))*fade,Color(Color("ffb347"),fade*0.4))
 			continue
 		if effect.type=="line_attack":
+			if effect.kind == "piercer" and game.medivac_visual != null and game.medivac_visual.piercers.owns_segment(effect):
+				continue
 			if effect.has("colossus_source") and game.medivac_visual != null and game.medivac_visual.protoss.entries.has(effect.colossus_source) and not game._hidden_team(int(effect.team)):
 				continue
 			if effect.has("hellion_source") and game.hellion_visual.has_model(int(effect.hellion_source)):

@@ -199,7 +199,8 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 - `sample(time, heading, distance, moving, depth, shot_age, death_age, emerging)` 读取绝对时间（秒）、弧度朝向、累计移动格数、行走强度（0 至 1）和埋地进度。行走时用脚尖目标点反求五条步足的关节角度。埋地用 2.5 秒从 0 到 1，破土时设置 `emerging = true` 并在 0.75 秒内从 1 回到 0。
 - 无攻击或死亡时对应参数用 `INF`。仅在完全埋地时，从发射前 0.25 秒开始传入 `shot_age`，发射瞬间为 0。死亡时固定当时的埋地进度并传入 `death_age`，地面与地下各有不同表现，2 秒后可回收。地表遮挡由[甲壳材质](../../scripts/visuals/piercer_shell.gdshader)完成，[土层节点](../../scripts/visuals/piercer_bed.gd)在首次埋地或死亡时创建。
 - [地刺波](../../scripts/visuals/piercer_wave.gd)独立于施放者，局部 +X 对准直线方向。调用 `setup(length, speed, half_width, seed_value)` 后，用 `sample(age)` 播放。默认长度 12 格，速度每秒 9.2857 格，半宽 0.5 格。末段沉入地面并散去尘土后，在 `duration()` 回收。该节点不处理命中或伤害。
-- 导入资源后可运行 `godot --headless --script res://tests/piercer_animation_smoke.gd`。检查使用手动时钟，不启动战斗。
+- [战场显示层](../../scripts/visuals/piercer_layer.gd)按行进距离驱动步足，按部署状态播放埋地与出土。主刺和副刺都是原始尺寸的 35%。同一条地刺波仅创建一次，按原有发射时间与方向推进，施放者死亡后仍可播完。显示地刺时隐藏对应的二维攻击线。
+- 导入资源后可运行 `godot --headless --script res://tests/piercer_animation_smoke.gd` 和 `godot --headless --script res://tests/piercer_layer_smoke.gd`。检查使用手动时钟，不启动战斗。核对每根尖刺的实际缩放时，请在支持 OpenGL 的环境下去掉 `--headless`。
 
 ## 单位表面贴图
 
