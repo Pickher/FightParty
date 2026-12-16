@@ -67,6 +67,25 @@ def bind(rig, xyz):
     return joints.astype("u1"), selected.astype("<f4")
 
 
+def fracture(xyz, triangles):
+    # Keep the paired hooks, claws, head and sections of tail intact. Adjacent
+    # plates share positions and skin weights but have different UV2 pivots.
+    x, y, z = xyz[triangles].mean(axis=1).T
+    a = abs(x)
+    arm = (a > .265) & (a < .535) & (z > .105) & ((y < .285) | (z > .325))
+    plate = np.select([z < -.55, z < -.22, arm & (z > .43), arm, a > .52,
+                       a > .31, z > .24, z > .025], np.arange(8), default=8)
+    plate = plate * 2 + ((x > 0) & (plate >= 2) & (plate != 6))
+    keys = np.column_stack([triangles.ravel(), plate.repeat(3)])
+    split, new_ids = np.unique(keys, axis=0, return_inverse=True)
+    # Store horizontal pivots in [0, 1]. The live material only uses UV0.
+    centers = np.zeros((18, 2))
+    for i in np.unique(plate):
+        centers[i] = xyz[triangles[plate == i]].mean(axis=(0, 1))[[0, 2]]
+    uv2 = .5 + .5 * centers[split[:, 1]]
+    return split[:, 0], new_ids.reshape(-1).astype("<u2"), uv2.astype("<f4")
+
+
 def build():
     source = (ROOT / "broodling.glb").read_bytes()
     length, = struct.unpack_from("<I", source, 12)
@@ -79,14 +98,17 @@ def build():
         raise ValueError("Broodling topology changed, recalibrate its joints")
     rig = Rig([], "Broodling")
     joints, weights = bind(rig, xyz)
-    # Keep all original vertex and index buffers. The only image is an
-    # already shaded scan. Share one mipmapped texture across all summons.
+    triangles = read_array(doc, blob, prim["indices"]).reshape(-1, 3)
+    source_ids, indices, pivots = fracture(xyz, triangles)
+    for name, accessor in attrs.items():
+        data = read_array(doc, blob, accessor)[source_ids]
+        attrs[name] = rig.accessor(data, doc["accessors"][accessor]["type"], 5126, 34962, name == "POSITION")
+    attrs["TEXCOORD_1"] = rig.accessor(pivots, "VEC2", 5126, 34962)
+    prim["indices"] = rig.accessor(indices, "SCALAR", 5123, 34963)
+    # The only image is an already shaded scan. Share it across all summons.
     image, = doc["images"]
     view = doc["bufferViews"][image["bufferView"]]
     offset = view["byteOffset"]
-    rig.blob.extend(blob[:offset])
-    rig.views = doc["bufferViews"][:image["bufferView"]]
-    rig.accessors = doc["accessors"]
     texture = BytesIO()
     with Image.open(BytesIO(blob[offset:offset+view["byteLength"]])) as atlas:
         atlas.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
@@ -98,8 +120,8 @@ def build():
     mat["pbrMetallicRoughness"].update(baseColorTexture=mat["emissiveTexture"],
         baseColorFactor=[.31, .31, .31, 1], roughnessFactor=.73)
 
-    attrs["JOINTS_0"] = rig.accessor(joints, "VEC4", 5121, 34962)
-    attrs["WEIGHTS_0"] = rig.accessor(weights, "VEC4", 5126, 34962)
+    attrs["JOINTS_0"] = rig.accessor(joints[source_ids], "VEC4", 5121, 34962)
+    attrs["WEIGHTS_0"] = rig.accessor(weights[source_ids], "VEC4", 5126, 34962)
     inverse = np.array([np.linalg.inv(m).T for m in rig.frames.values()], dtype="<f4")
     skin = {"name": "BroodlingSkin", "skeleton": 0, "joints": list(range(len(rig.nodes))),
             "inverseBindMatrices": rig.accessor(inverse, "MAT4", 5126, None)}

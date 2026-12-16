@@ -159,3 +159,17 @@ func sample(age: float, goal: Vector3, hit: bool) -> void:
 		var axis := (_path(part+0.002)-_path(part)).normalized()
 		var b := Basis(Quaternion(Vector3.UP,axis)).scaled_local(Vector3(r,r*(1.0+(1.0-t)*2.1),r))
 		_sap.set_instance_transform(i,Transform3D(b,p))
+
+# The burst stays at impact. Spring back to the summon's real position,
+# turning the mandibles toward the point of contact during the landing.
+func open_at(feet: Vector3, after: float) -> void:
+	if not landed or opened:
+		return
+	var direction := _goal - feet
+	var u := smoothstep(0.0, OPEN_TIME, after)
+	var height := larva.position.y + .075*sin(PI*u)
+	larva.position = _goal.lerp(feet, u)
+	larva.position.y = height
+	if direction.length_squared() > .000001:
+		var facing := atan2(direction.x, direction.z)
+		larva.basis = larva.basis.slerp(Basis(Vector3.UP, facing), u)

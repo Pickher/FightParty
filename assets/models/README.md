@@ -177,11 +177,12 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 - 满储备接敌时，调用 `prepare(0, 0.15)` 和 `prepare(1, 0.30)` 安排前摇。由外部在第 0.15 秒和第 0.30 秒分别发射一次，尾后两只依次越过翼缘。第二只发出后才开始孵化。若第二次发射取消，调用 `cancel_preparation()` 保留未发出的巢虫并开始补位。
 - 持续接敌时，每过 1.50 秒只有一只成熟。在孵化结束前可给当前侧调用 `prepare(side, remaining)`。成熟时立即发射，巢虫直接从育囊上方沿低弧线飞出。以上述起手为例，第 1.80、3.30、4.80 秒各发一只。若停火，当前进度保留，新巢虫成熟后再用 0.44 秒飘到尾后，下一只同时开始孵化。两只齐备后停止计时。
 - 每次实际发射时在母体之外创建独立的[飞行节点](../../scripts/visuals/brood_lord_flight.gd)，传入 `fire_at(mode, offset, age, side, flight)`。返回真时，该节点接管同一只巢虫。将 `launch_pose(side)` 从母体局部变换至地图格坐标，调用 `flight.launch(start, goal, seconds, side)`。动画层不自行创建攻击事件。
-- 用 `flight.sample(age, goal, hit)` 更新飞行和命中状态。命中前若目标死亡，立即调用 `flight.invalidate()`，该弹体不会再出现或生成落地效果。命中时以实际召唤位置作为 `goal`，每次在距目标 0.7 格处落下一只。展开后，原目标或领主死亡均不影响已落地的巢虫。
-- 命中后经过 `Flight.OPEN_TIME`，将[巢虫](../../scripts/visuals/broodling_actor.gd)交由召唤单位驱动。`flight.larva.ground_pose(feet, heading, distance, bite_age, hurt_age, remaining)` 接收脚下位置、朝向、累计移动格数、攻击和受击动作已过秒数（无事件传 `INF`）及剩余寿命。索敌、移动、受击、存活 3.57 秒和每击 7 点基础伤害由对局规则决定，美术层只播放动作。
+- 用 `flight.sample(age, goal, hit)` 更新飞行和命中状态。命中前若目标死亡，立即调用 `flight.invalidate()`，该弹体不会再出现或生成落地效果。命中时保留目标接触点作为 `goal`，在随后 0.17 秒内调用 `flight.open_at(feet, after)`。同一只巢虫展开钩爪、转向并弹落到距目标 0.7 格的真实召唤坐标。展开后，原目标或领主死亡均不影响已落地的巢虫。
+- 命中后经过 `Flight.OPEN_TIME`，将[巢虫](../../scripts/visuals/broodling_actor.gd)交由召唤单位驱动。`flight.larva.ground_pose(feet, heading, distance, bite_age, hurt_age, remaining)` 接收脚下位置、朝向、累计移动格数、相对撕咬接触的秒数、受击已过秒数（无事件传 `INF`）及剩余寿命。撕咬用负时间张颚，零时合颚并短暂前伸。索敌、移动、受击、存活 3.57 秒和每击 7 点基础伤害由对局规则决定，美术层只播放动作。
+- [巢虫死亡动作](../../scripts/visuals/broodling_death.gd)接管原模型。普通击杀时按第二套 UV 中记录的各块中心抛出甲壳、头、尾和前爪。恶火或恶蝠对应的正伤害 `attack_hit` 与死亡发生在同一步时，播放灼烧、碳化、余烬消散。死亡事件未标记致命来源，混合伤害优先显示灼烧。收到 `expired` 后才收爪、卷尾、萎缩。超出视野或动画结束时回收，同屏最多保留 24 个死亡动作。
 - `destroy()` 让领主失衡坠落，0.92 秒后触地解体并扬起尘土和孢子，`is_finished()` 为真即可回收。已投出的巢虫可继续独立播放。
 
-导入资源后可运行 `godot --headless --script res://tests/brood_lord_animation_smoke.gd` 检查骨骼、储备、弹射、孵化、落地和解体。用 `godot --headless --script res://tests/brood_lord_layer_smoke.gd` 检查模型交接、拦截和目标失效。两项检查均使用手动时钟，不加载对局。
+导入资源后可运行 `godot --headless --script res://tests/brood_lord_animation_smoke.gd` 检查骨骼、储备、弹射、孵化、落地和解体。用 `godot --headless --script res://tests/brood_lord_layer_smoke.gd` 检查模型交接、拦截、目标失效及巢虫死亡事件分流。用 `godot --headless --script res://tests/broodling_animation_smoke.gd` 检查巢虫甲壳分块、移动、撕咬和三种死亡姿态。三项检查均使用手动时钟，不加载对局。
 
 ## 巢虫、穿刺者与眼虫（虫族）
 

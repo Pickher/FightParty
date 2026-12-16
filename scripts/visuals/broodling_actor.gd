@@ -82,15 +82,52 @@ func ground_pose(feet: Vector3, heading: float, distance: float, bite_age: float
 	if not visible:
 		return
 	var gait := distance*TAU/0.62
-	var pull := smoothstep(0.0,0.085,bite_age)*(1.0-smoothstep(0.085,0.145,bite_age))
-	var bite := smoothstep(0.083,0.15,bite_age)*(1.0-smoothstep(0.15,0.31,bite_age))
+	# A short jaw snap. Windup uses negative ages and contact is exactly zero.
+	var open := smoothstep(-0.15,-0.072,bite_age)*(1.0-smoothstep(-0.050,0.0,bite_age))
+	var grip := smoothstep(-0.046,0.0,bite_age)*(1.0-smoothstep(0.046,0.165,bite_age))
+	var reach := smoothstep(-0.086,0.006,bite_age)*(1.0-smoothstep(0.028,0.205,bite_age))
 	var recoil := smoothstep(0.0,0.045,hurt_age)*(1.0-smoothstep(0.045,0.186,hurt_age))
-	var fade := 1.0-smoothstep(0.0,0.17,remaining)
-	var size := maxf(0.001,1.0-fade*fade)
+	var brace := clampf(open+reach,0.0,1.0)
 	var face := Basis(Vector3.UP,PI*0.5-heading)
-	var reach := 0.125*bite-0.052*pull-0.086*recoil
-	var rise := (CENTER_HEIGHT+0.009*absf(sin(gait))+0.042*bite+0.028*recoil)*size
-	position = feet + face*Vector3(0,rise,reach)
-	var pitch := -0.24*pull+0.14*bite-0.42*recoil
-	basis = (face*Basis.from_euler(Vector3(pitch,0.0,0.34*recoil))).scaled(Vector3.ONE*size)
-	pose(fade,gait,bite)
+	var forward := 0.051*reach-0.014*open-0.067*recoil
+	var rise := CENTER_HEIGHT+0.007*absf(sin(gait))*(1.0-brace)+0.009*open+0.024*recoil
+	position = feet + face*Vector3(0,rise,forward)
+	var pitch := -0.072*open+0.052*reach-0.35*recoil
+	basis = face*Basis.from_euler(Vector3(pitch,0.0,0.28*recoil))
+	pose(0.0,gait,0.14*grip)
+	if brace > 0.0:
+		# Keep both feet braced. Head and opposing mandibles lead the attack.
+		_bend(_head,-0.19*open+0.10*grip-0.058*(1.0-brace)*sin(2.0*gait),0.0,0.0)
+		for side in 2:
+			var s := -1.0 if side == 0 else 1.0
+			_bend(_jaws[side],-0.08*open+0.055*grip,s*(0.125+0.44*open-0.48*grip),0.0)
+			# Draw the long front hooks away from the face as the jaws
+			# open. They close around the point of contact without a swipe.
+			var palm := _rig.get_bone_pose_rotation(_elbows[side])
+			var pinch := s*(0.43*open-0.34*grip)
+			_rig.set_bone_pose_rotation(_elbows[side],palm*Quaternion(Vector3.UP,pinch))
+			var wrist := _rig.get_bone_pose_rotation(_claws[side])
+			_rig.set_bone_pose_rotation(_claws[side],wrist*Quaternion(Vector3.UP,-s*0.49*grip))
+
+
+# Curl the two elbow chains independently and let the tail lag behind the head.
+func collapse(age: float, charred: bool) -> void:
+	var drop := smoothstep(0.04,0.34,age)
+	var convulsion := sin(age*46.0)*smoothstep(0.0,0.07,age)*(1.0-smoothstep(0.10,0.38,age))
+	var tension := 0.24 if charred else 0.095
+	_bend(_thorax, -convulsion*tension, 0.08*drop, convulsion*tension*0.8)
+	_bend(_head,0.52*drop-0.18*convulsion,-0.13*drop,0.0)
+	for i in 4:
+		var lag := i*0.036
+		var tuck := smoothstep(0.06+lag,0.46+lag,age)
+		_bend(_tail[i],tuck*(0.34 if charred else 0.17)+0.06*convulsion,
+				tuck*(0.20 if charred else 0.55),0.0)
+	for side in 2:
+		var s := -1.0 if side==0 else 1.0
+		var close := smoothstep(0.026+0.043*side,0.42,age)
+		_bend(_jaws[side],0.08*drop,s*(0.125-0.48*drop),0.0)
+		_bend(_wings[side],0.13*close,s*0.71*close,-s*0.26*close)
+		_bend(_hooks[side],0.21*close,s*0.54*close,0.0)
+		_bend(_arms[side],0.29*close-0.13*convulsion,-s*0.37*close,s*0.11*close)
+		_bend(_elbows[side],0.53*close,s*0.19*close,0.0)
+		_bend(_claws[side],0.18+0.93*close,-s*0.48*close,0.0)

@@ -105,6 +105,12 @@ func _volley() -> void:
 			"id":2, "mode":MODE, "strike":0, "time":0.45, "amount":26},
 			{"type":"death", "kind":"walker", "id":2, "team":1, "pos":GOAL}], {2:target})
 	display.sim.by_id[3] = child
+	_frame(10)
+	var landing: Vector3 = insect.position
+	_check(first.flight.splash.position.is_equal_approx(Vector3(GOAL.x, 0, GOAL.y))
+			and landing.x > GOAL.x and landing.x < feet.x, "Rebound from the victim toward the summon")
+	layer.sync(display, display, 0.0, 0.5, 1.0)
+	_check(insect.position.is_equal_approx(landing), "Holding the opening frame keeps one landing pose")
 	_frame(13)
 	_check(layer.has_model(3) and layer.ground.size() == 1, "Killing blow still hands off one summon")
 	if _check(is_instance_valid(insect) and insect.is_visible_in_tree(), "Original insect survives target death"):
@@ -116,8 +122,10 @@ func _volley() -> void:
 	# Drain queued frees while the flight's impact burst is still active.
 	await process_frame
 	_frame(15)
-	_check(not is_instance_valid(insect) and not layer.has_model(3) and layer.ground.is_empty(),
-			"A lingering impact cannot resurrect a fallen summon")
+	_check(not layer.has_model(3) and layer.ground.is_empty(), "A lingering impact cannot resurrect a fallen summon")
+	_check(layer.deaths.has(3) and layer.deaths[3].kind == Layer.Death.BURST
+			and is_instance_valid(insect) and insect.get_parent() == layer.deaths[3].node,
+			"The same insect passes from the volley to its final burst")
 
 
 func _reenter() -> void:
@@ -178,6 +186,39 @@ func _detached() -> void:
 			"The summon receives its own bite and damage events after the lord dies")
 
 
+func _endings() -> void:
+	layer.reset()
+	display.sim.units.clear()
+	display.sim.by_id.clear()
+	for id in range(6, 10):
+		var pos := GOAL + Vector2(0, id - 6)
+		var child := {"kind":"broodling", "id":id, "team":0, "pos":pos, "prev":pos,
+				"expires_tick":91 if id == 9 else 150}
+		display.sim.units.append(child)
+		display.sim.by_id[id] = child
+	_frame(89)
+	_frame(90, [{"type":"attack_hit", "kind":"hellbat", "team":1, "id":8, "amount":1}])
+	_check(layer.deaths.is_empty(), "A nonlethal flame hit does not kill the model")
+	display.sim.units.clear()
+	display.sim.by_id.clear()
+	var events := [
+		{"type":"attack_hit", "kind":"hellbat", "team":1, "id":6, "amount":22},
+		{"type":"attack_hit", "kind":"hellbat_mech", "team":1, "id":7, "amount":24, "time":4.55},
+		{"type":"attack_hit", "kind":"rifle", "team":1, "id":8, "amount":21},
+		{"type":"death", "id":6, "team":0, "pos":GOAL},
+		{"type":"death", "id":7, "team":0, "pos":GOAL + Vector2.DOWN},
+		{"type":"death", "id":8, "team":0, "pos":GOAL + Vector2.DOWN * 2},
+		{"type":"expired", "id":9}]
+	var original := events.duplicate(true)
+	_frame(91, events)
+	_check(events == original and layer.ground.is_empty() and layer.active(), "Only death visuals remain")
+	var expected := {6:Layer.Death.BURN, 7:Layer.Death.BURN, 8:Layer.Death.BURST, 9:Layer.Death.WITHER}
+	for id in expected:
+		_check(layer.deaths.get(id, {}).get("kind") == expected[id], "Independent death cause for %d" % id)
+	_frame(160)
+	_check(not layer.active() and layer.deaths.is_empty(), "Reclaim all three endings")
+
+
 func _run() -> void:
 	layer.scene = Node3D.new()
 	root.add_child(layer.scene)
@@ -190,6 +231,7 @@ func _run() -> void:
 		_reenter()
 		_single()
 		_detached()
+		_endings()
 	layer.reset()
 	_check(layer.entries.is_empty() and layer.shots.is_empty() and layer.ground.is_empty(), "Reset presentation")
 	layer.scene.free()
