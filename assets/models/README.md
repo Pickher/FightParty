@@ -164,7 +164,24 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 
 ## 巢虫领主（虫族）
 
-[巢虫领主源模型](brood_lord/brood_lord.glb)对应单位 `brood_lord`，有 7,878 个三角面。模型内嵌三张 2048 × 2048 的 PNG 贴图，分别用于基础色、法线以及金属度与粗糙度。源文件不含骨骼和动画，尚未接入战场。
+[巢虫领主源模型](brood_lord/brood_lord.glb)对应单位 `brood_lord`，有 7,878 个三角面。模型内嵌三张 2048 × 2048 的 PNG 贴图，分别用于基础色、法线以及金属度与粗糙度。源文件为静态网格，动画由 Godot 在加载时驱动，单独打开 GLB 不会播放。[战场表现层](../../scripts/visuals/brood_lord_layer.gd)读取每次实际发射、命中和召唤事件。重新入镜时按库存快照恢复育囊，拦截或提前失去目标时撤下飞行中的巢虫。
+
+[骨架脚本](../../scripts/visuals/brood_lord_rig.gd)为原网格绑定 28 根骨骼。两侧各有独立的翼根、翼面、骨刺、上下颚和四个育囊。相同位置的顶点共用权重，贴图接缝在屈伸时保持闭合。首个实例生成骨骼权重和甲壳断面，其余实例共用网格及绑定数据。部位坐标以这份 GLB 的局部空间为准，若更换模型，需重新校准关节和蒙皮范围。
+
+[巢虫动画模型](broodling/broodling_rig.glb)从 `cloud/test` 的 `assets/models/broodling/broodling.glb` 制作，沿用原始 7,390 个三角面和 UV。工作模型宽 0.5 格，头部朝局部 +Z。18 根骨骼控制胸、头、四节尾刺、两侧弯钩、口器和分节前爪。待命、出囊、飞行与落地使用同一实例。多个实例共用网格和一张 1024 × 1024 贴图，单独驱动骨骼。原始贴图已带明暗，将其同时用于底色与部分自发光，保留明暗并接受环境光照。
+
+如需重建，准备上述源文件，在项目根目录运行 `python tools/art/build_broodling_rig.py`。依赖 NumPy、SciPy 和 Pillow。构建脚本只写入 `broodling_rig.glb`。运行时由 [巢虫脚本](../../scripts/visuals/broodling_actor.gd) 驱动，不依赖构建工具。
+
+- [巢虫领主](../../scripts/visuals/brood_lord_actor.gd)的 `setup(model, bounds, facing, seed_value, initially_full)` 将机体宽度归一化为 1，外层按 2.5 格等比缩放。角度用弧度，零朝地图右侧，正方向转向地图下方。用 `advance(dt, desired, distance, aim)` 驱动悬停、滑翔和转向，位移以体宽为单位。
+- 默认带两只尾后巢虫。设置 `initially_full = false` 可从空位开始。所有空位按消耗顺序共用一次孵化计时。`hatching_side()` 返回正在孵化的一侧，空闲时返回 -1。`hatch_progress()` 给出本只的进度，`reserve_count()` 只计成熟且未发射的巢虫。
+- 满储备接敌时，调用 `prepare(0, 0.15)` 和 `prepare(1, 0.30)` 安排前摇。由外部在第 0.15 秒和第 0.30 秒分别发射一次，尾后两只依次越过翼缘。第二只发出后才开始孵化。若第二次发射取消，调用 `cancel_preparation()` 保留未发出的巢虫并开始补位。
+- 持续接敌时，每过 1.50 秒只有一只成熟。在孵化结束前可给当前侧调用 `prepare(side, remaining)`。成熟时立即发射，巢虫直接从育囊上方沿低弧线飞出。以上述起手为例，第 1.80、3.30、4.80 秒各发一只。若停火，当前进度保留，新巢虫成熟后再用 0.44 秒飘到尾后，下一只同时开始孵化。两只齐备后停止计时。
+- 每次实际发射时在母体之外创建独立的[飞行节点](../../scripts/visuals/brood_lord_flight.gd)，传入 `fire_at(mode, offset, age, side, flight)`。返回真时，该节点接管同一只巢虫。将 `launch_pose(side)` 从母体局部变换至地图格坐标，调用 `flight.launch(start, goal, seconds, side)`。动画层不自行创建攻击事件。
+- 用 `flight.sample(age, goal, hit)` 更新飞行和命中状态。命中前若目标死亡，立即调用 `flight.invalidate()`，该弹体不会再出现或生成落地效果。命中时以实际召唤位置作为 `goal`，每次在距目标 0.7 格处落下一只。展开后，原目标或领主死亡均不影响已落地的巢虫。
+- 命中后经过 `Flight.OPEN_TIME`，将[巢虫](../../scripts/visuals/broodling_actor.gd)交由召唤单位驱动。`flight.larva.ground_pose(feet, heading, distance, bite_age, hurt_age, remaining)` 接收脚下位置、朝向、累计移动格数、攻击和受击动作已过秒数（无事件传 `INF`）及剩余寿命。索敌、移动、受击、存活 3.57 秒和每击 7 点基础伤害由对局规则决定，美术层只播放动作。
+- `destroy()` 让领主失衡坠落，0.92 秒后触地解体并扬起尘土和孢子，`is_finished()` 为真即可回收。已投出的巢虫可继续独立播放。
+
+导入资源后可运行 `godot --headless --script res://tests/brood_lord_animation_smoke.gd` 检查骨骼、储备、弹射、孵化、落地和解体。用 `godot --headless --script res://tests/brood_lord_layer_smoke.gd` 检查模型交接、拦截和目标失效。两项检查均使用手动时钟，不加载对局。
 
 ## 巢虫、穿刺者与眼虫（虫族）
 
