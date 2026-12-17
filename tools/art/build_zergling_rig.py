@@ -9,6 +9,33 @@ def ramp(x, start, end):
     return t * t * (3 - 2 * t)
 
 
+def wings(x, y, z):
+    # The upper pair fold together above the abdomen, offset to the left
+    # of the spine. Smaller lateral membranes sit beneath the main pair.
+    offset = x + .038
+    upper = ramp(-z, .025, .155) * ramp(y, .558, .595) * ramp(abs(offset), .16, .132)
+    lower = ramp(-z, .086, .188) * ramp(y, .432, .482) * ramp(abs(offset), .114, .18)
+    return upper, lower
+
+
+def plates(xyz):
+    """Fracture the mesh at the wing roots, legs, scythes, neck and tail."""
+    x, y, z = xyz.T
+    upper, lower = wings(x, y, z)
+    right = (x > 0).astype(int)
+    offset = (x > -.038).astype(int)
+    scythe = (y > .566) & (z > .208) & ((abs(x) > .114) | (z > .435))
+    tip = (y + z > np.where(right, 1.235, 1.108)).astype(int)
+    fore = (z > np.where(right, .118, .048)).astype(int)
+    # Two rows of thoracic plates remain after separating the appendages.
+    return np.select([upper > .5, lower > .5, scythe, (z < -.227) & (x > 0),
+                      z > .415, y < .326],
+                     [offset, 2 + offset, 4 + 2 * tip + right,
+                      np.where(z < -.525, 8, 9), np.where(y > .417, 10, 11),
+                      12 + 2 * fore + right],
+                     default=16 + 2 * (z > .06) + right)
+
+
 def bind(rig, xyz):
     # Weld UV seams for island detection and weight diffusion only. Each
     # raised claw is a separate island which overlaps the thorax at its base.
@@ -39,11 +66,29 @@ def bind(rig, xyz):
     barb = ramp(-z, .39, .62)
     parts["Tail"] = ("Thorax", (.095, .425, -.17), tail * (1 - barb))
     parts["Barb"] = ("Tail", (.326, .26, -.526), tail * barb)
-    parts["Crest"] = ("Thorax", (0, .635, .065),
-                      take(ramp(y, .60, .71) * ramp(z, .17, -.13) * ramp(abs(x), .21, .14)))
+    upper, lower = wings(x, y, z)
+    for prefix, sign in [("L", -1), ("R", 1)]:
+        side = (x + .038) * sign > 0
+        wing = take(upper * side)
+        tip = ramp(-z, .26, .58)
+        parts[prefix + "Wing"] = ("Thorax", (sign*.112-.038, .666, -.077), wing * (1-tip))
+        parts[prefix + "Tip"] = (prefix + "Wing", (sign*.09-.038, .77, -.414), wing * tip)
+        parts[prefix + "Fan"] = ("Thorax", (sign*.19-.026, .567, -.123), take(lower * side))
     head = take(ramp(z, .31, .438) * ramp(abs(x), .237, .14) * ramp(y, .232, .32))
-    jaw = ramp(y, .451, .389) * ramp(z, .413, .498)
+    # The tusks sweep upward beyond the teeth. Keep their tips on the
+    # mandible while pinning the short upper teeth to the skull.
+    lip = .397 + .083 * ramp(abs(x), .049, .089)
+    tusk = ramp(z, .603, .621) * ramp(y, .48, .46)
+    jaw = np.maximum(ramp(y, lip+.012, lip-.013), tusk) * ramp(z, .419, .482)
+    # The scan's mouth is sealed. Recess a narrow strip along the bite
+    # seam to form an interior rather than elongating the front teeth.
+    seam = .396 + .025 * ramp(abs(x), .012, .071)
+    throat = ramp(abs(y-seam), .023, .007) * ramp(z, .476, .546) * ramp(z, .625, .611)
+    throat *= ramp(abs(x), .086, .062)
+    throat *= head
+    head -= throat
     parts["Skull"] = ("Thorax", (0, .47, .346), head * (1 - jaw))
+    parts["Gullet"] = ("Skull", (0, .405, .54), throat)
     parts["Jaw"] = ("Skull", (0, .418, .445), head * jaw)
 
     # Front feet are narrow spurs, the rear hooves much larger. The right
@@ -82,4 +127,4 @@ def bind(rig, xyz):
 
 
 if __name__ == "__main__":
-    build("zergling", bind)
+    build("zergling", bind, plates)

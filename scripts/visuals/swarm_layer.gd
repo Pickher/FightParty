@@ -78,7 +78,7 @@ func _ensure(unit: Dictionary, pos: Vector2) -> Dictionary:
 		heading = motion.angle()
 	entries[id] = {"actor":actor, "kind":kind, "team":unit.team, "pos":pos, "heading":heading,
 			"moving":0.0, "distance":0.0, "turn":0.0, "side":0, "attack_time":-INF,
-			"attack_goal":pos, "death_time":INF}
+			"attack_goal":pos, "death_time":INF, "burn":false}
 	_live[kind] = count + 1
 	return entries[id]
 
@@ -97,7 +97,19 @@ func _burst(kind: String, pos: Vector2, team: int, radius: float, at: float, see
 	bursts.append({"kind":kind, "team":team, "pos":pos, "radius":radius, "start":at,
 			"seed":seed_value, "node":null})
 
-func _death(event: Dictionary, before: Dictionary, game, at: float) -> void:
+# One bite in each four-strike sequence. Stagger the slot by ID and
+# sequence so a pack does not all lunge at once. This uses no game RNG.
+static func _attack_variant(id: int, serial: int) -> int:
+	var index := maxi(0, serial-1)
+	var group := index >> 2
+	var slot := index & 3
+	var bite := 1 + (hash(id + group*173) & 1)
+	if slot == bite:
+		return 2 + ((id+group) & 1)
+	return (index - group - int(slot > bite)) & 1
+
+
+func _death(event: Dictionary, before: Dictionary, game, at: float, burned: bool) -> void:
 	var id: int = event.id
 	var old: Dictionary = before.get(id, game.sim.by_id.get(id, {}))
 	if old.get("kind") not in KINDS or not game._unit_visible(old):
@@ -113,9 +125,12 @@ func _death(event: Dictionary, before: Dictionary, game, at: float) -> void:
 	entry.pos = event.pos
 	match entry.kind:
 		"zergling":
-			_burst(entry.kind, event.pos, entry.team, .38, at, id)
+			entry.burn = burned
+			if not burned:
+				_burst(entry.kind, event.pos, entry.team, .58, at, id)
 		"mutalisk":
-			_burst(entry.kind, event.pos, entry.team, .64, at + Mutalisk.FALL_TIME, id)
+			_burst("mutalisk_air", event.pos, entry.team, .71, at, id)
+			_burst(entry.kind, event.pos, entry.team, .40, at + Mutalisk.FALL_TIME, id)
 		"baneling":
 			# The acid is a separate area_impact, delayed one tick on an external kill.
 			entry.attack_time = at if game.sim.self_destruct.has(id) else -INF
@@ -127,6 +142,7 @@ func observe(events: Array, before: Dictionary, game) -> void:
 	var area: Rect2 = game._camera_rect().grow(1.5)
 	var native = null
 	var lost := {}
+	var fire_hits := {}
 	var contact := {}
 	var air_positions := []
 	for event in events:
@@ -142,8 +158,8 @@ func observe(events: Array, before: Dictionary, game) -> void:
 					if not entry.is_empty():
 						entry.attack_time = event.time
 						entry.attack_goal = event.to
-						entry.side = (int(source.get("attack_serial", 1)) - 1) & 1
 						if event.kind == "zergling":
+							entry.side = _attack_variant(event.source_id, source.get("attack_serial", 1))
 							_claimed[event] = true
 				if event.kind == "mutalisk" and event.mode == "glaive_wurm" and shots.size() < MAX_SHOTS:
 					if native == null:
@@ -154,6 +170,10 @@ func observe(events: Array, before: Dictionary, game) -> void:
 					_launch(event, native.get(event.projectile_id, {}), sim)
 					_claimed[event] = true
 			"attack_hit":
+				# Damage is applied together. Only a positive flame hit in
+				# this same batch can char a zergling, as with broodlings.
+				if event.kind in ["hellbat", "hellbat_mech"] and event.get("amount", 0.0) > 0.0:
+					fire_hits[event.id] = true
 				# chain_attack emits zero, one or two consecutive hops after
 				# each hit. A new contact always ends the previous group.
 				contact = _hit(event, sim) if event.kind == "mutalisk" else {}
@@ -178,7 +198,7 @@ func observe(events: Array, before: Dictionary, game) -> void:
 			"death", "expired", "structure_destroyed":
 				lost[event.id] = true
 				if event.type == "death" and area.has_point(event.pos):
-					_death(event, before, game, end)
+					_death(event, before, game, end, fire_hits.has(event.id))
 	for shot in shots.values():
 		if not shot.hit:
 			if lost.has(shot.target_id):
@@ -317,6 +337,8 @@ func _explosions(game, area: Rect2) -> void:
 			_retire(burst.node)
 			bursts.remove_at(i)
 		else:
+			if burst.kind == "mutalisk_air":
+				burst.node.position.y = Mutalisk.AIR_HEIGHT - FLOOR_Y/_field.scale.y
 			burst.node.sample(age)
 
 static func _target(unit: Dictionary, game, firing: bool) -> Dictionary:
@@ -336,9 +358,15 @@ static func _target(unit: Dictionary, game, firing: bool) -> Dictionary:
 func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, game, dt: float, alpha: float) -> void:
 	var motion: Vector2 = unit.pos - unit.prev
 	var walking := motion.length_squared() > .000001
-	entry.distance += pos.distance_to(entry.pos)
+	var travel := pos.distance_to(entry.pos)
 	entry.pos = pos
-	entry.moving = move_toward(entry.moving, 1.0 if walking else 0.0, dt * 12.0)
+	if unit.kind == "baneling":
+		var curl := move_toward(entry.moving, 1.0 if walking else 0.0, dt/.24)
+		entry.distance = Baneling.advance(entry.distance, travel, entry.moving, curl)
+		entry.moving = curl
+	else:
+		entry.distance += travel
+		entry.moving = move_toward(entry.moving, 1.0 if walking else 0.0, dt * 12.0)
 	var facing: float = motion.angle() if walking else entry.heading
 	var firing: bool = unit.get("attack_phase") == "firing" and unit.get("attack_rate", 1.0) > 0
 	var age: float = _time - entry.attack_time
@@ -354,7 +382,8 @@ func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, game, dt: float, a
 	elif firing:
 		var step_end := float(game.sim.tick) / float(game.sim.rules.tick_rate)
 		age = _time - step_end - float(unit.attack_phase_left) / float(unit.get("attack_rate", 1.0))
-		entry.side = (int(unit.get("attack_serial", 1)) - 1) & 1
+		if unit.kind == "zergling":
+			entry.side = _attack_variant(unit.id, unit.get("attack_serial", 1))
 	elif age < .10:
 		aim = entry.attack_goal
 	var attacking := firing or (age > -.20 and age < .10)
@@ -394,12 +423,17 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 		var plane := 1.0 if entry.kind == "mutalisk" else 0.0
 		if is_finite(entry.death_time):
 			var age := maxf(0.0, _time - entry.death_time)
-			if age >= ACTORS[entry.kind].DEATH_TIME or game._hidden_team(entry.team) or not area.has_point(entry.pos):
+			var duration: float = Zergling.BURN_TIME if entry.burn else ACTORS[entry.kind].DEATH_TIME
+			if age >= duration or game._hidden_team(entry.team) or not area.has_point(entry.pos):
 				_remove(id)
 				continue
 			plane *= 1.0 - pow(clampf(age / Mutalisk.FALL_TIME, 0.0, 1.0), 2.0)
-			entry.actor.sample(_time, entry.heading, entry.distance, entry.moving,
-					_time - entry.attack_time, age, entry.turn, entry.side)
+			if entry.kind == "zergling":
+				entry.actor.sample(_time, entry.heading, entry.distance, entry.moving,
+						INF, age, entry.turn, entry.side, entry.burn)
+			else:
+				entry.actor.sample(_time, entry.heading, entry.distance, entry.moving,
+						_time - entry.attack_time, age, entry.turn, entry.side)
 		elif not retained.has(id):
 			_remove(id)
 			continue

@@ -1,13 +1,13 @@
 extends Node3D
-## Four-legged surface gait. Travel is measured in cells, not elapsed seconds.
+## Fold around the belly before tumbling. Travel is measured in grid cells.
 const Model = preload("res://assets/models/baneling/baneling_rig.glb")
 const Coat = preload("res://scripts/visuals/baneling_shell.gdshader")
 const DEATH_TIME := 1.08
 const LENGTH := 1.8952
-const STRIDE := .68
+const ROLL_RADIUS := .34
+const CENTER := Vector3(0.,.462,0.)
 const FEET := [Vector3(-.678,.011,.537), Vector3(-.744,0,-.409),
 	Vector3(.674,.019,.951), Vector3(.744,0,-.410)]
-const PHASES := [.0, .56, .5, .06]
 
 var rig: Skeleton3D
 var shell: MeshInstance3D
@@ -44,28 +44,30 @@ func setup(seed_value: int = 0) -> void:
 		_knees.append(_bones[limb+"Knee"])
 	sample(0,0,0,0)
 
-# Solve the two links back from the claw. The four tips in the scanned
-# resting pose aren't mirrored, so each has a separate reach and bend plane.
-func _step(i: int, cycle: float, gait: float, turn: float, brace: float, inverse: Transform3D) -> void:
+# Keep only the current signed arc, in cells. When braking, settle along
+# the shorter arc while the shell is still closed. A mid-stop restart
+# continues from that pose, even across the +/- PI boundary.
+static func advance(distance: float, travel: float, previous: float, moving: float) -> float:
+	if moving <= .0:
+		return .0
+	if moving < previous:
+		var remaining := smoothstep(.43,1.,moving)
+		return distance*remaining/maxf(.00001,smoothstep(.43,1.,previous))
+	var arc := distance+travel*smoothstep(.16,.69,moving)
+	return wrapf(arc,-PI*ROLL_RADIUS,PI*ROLL_RADIUS)
+
+# Plant while resting, then bring each hook in under its own shoulder.
+# Solve in the unrolled thorax frame so the toes stay folded upside-down.
+func _fold(i: int, tuck: float, spring: float, brace: float, inverse: Transform3D) -> void:
 	var hip := _base + rig.get_bone_rest(_hips[i]).origin
 	var upper := rig.get_bone_rest(_knees[i]).origin
 	var toe: Vector3 = FEET[i]
 	var lower := toe - hip - upper
 	var fore := i % 2 == 0
 	var s := signf(toe.x)
-	var t := fposmod(cycle + float(PHASES[i]), 1.)
-	var duty := .392
-	var recover := clampf((t-duty)/(1.-duty), 0, 1)
-	var lift := sin(PI*recover)
-	var travel := (.5*duty-t+smoothstep(0,1,recover))*LENGTH*STRIDE
-	var target := Vector3(s*(.6+.052*lift),.0,(.577+.067*s) if fore else -.286)
-	target.z += travel*(1.+s*.23*turn)
-	target.y = (.198 if fore else .156)*lift*lift
-	target.x += .046*turn*(1. if fore else -.75)
-	target = toe.lerp(target, gait)
-	target.y -= toe.y*(1.-gait)
-	target.x += .075*s*brace
-	var delta := inverse*target + _base-hip
+	var foot := Vector3(toe.x+.075*s*brace,0.,toe.z)
+	var bent := Vector3(s*(.235+.022*spring),.106+.025*spring,-.024 if fore else .108)
+	var delta := (inverse*foot+_base).lerp(bent,tuck)-hip
 	var size := clampf(delta.length(),absf(upper.length()-lower.length())+.001,upper.length()+lower.length()-.001)
 	var axis := delta.normalized()
 	var rest := (toe-hip).normalized()
@@ -82,7 +84,7 @@ func _turn(joint: int, pitch: float, yaw: float, roll: float) -> void:
 	rig.set_bone_pose_rotation(joint, Quaternion.from_euler(Vector3(pitch,yaw,roll)))
 
 # attack_age counts up to contact at zero. An interrupted charge can ease
-# back into walking. Only the death clock can actually fracture the model.
+# back into rolling. Only the death clock can actually fracture the model.
 func sample(time: float, heading: float, distance: float, moving: float,
 		attack_age: float = INF, death_age: float = INF, turn: float = 0., _side: int = 0) -> void:
 	var age := death_age if is_finite(death_age) and death_age >= 0. else -1.
@@ -92,31 +94,42 @@ func sample(time: float, heading: float, distance: float, moving: float,
 	time -= maxf(.0, age)
 	var pressure := smoothstep(-.20,.0,attack_age) if is_finite(attack_age) else .0
 	var swell := pressure+(1.-pressure)*smoothstep(.0,.05,age)
-	var gait := clampf(moving,0,1)*(1.-.35*pressure)
-	var cycle := distance/STRIDE+_phase/TAU
-	var stride := gait*sin(TAU*cycle)
-	var bob := gait*sin(TAU*(cycle*2.-.18))
+	var curl := smoothstep(.08,.86,moving)
+	var tucked := smoothstep(.0,.69,moving)
+	var angle := distance/ROLL_RADIUS if moving > .0 else .0
+	var press := cos(angle)*curl
 	var inhale := sin(4.5*time+_phase)
 	var heave := sin(4.5*time+_phase-.64)
 	var twitch := smoothstep(.49,.95,sin(time*3.3+_phase))*sin(time*16.+_phase)
-	var pitch := .026*inhale-.056*bob+.113*pressure
-	var roll := .019*heave+.082*stride+.135*turn
-	var root := _base+Vector3(.04*stride-.04*turn,.017*inhale+.037*bob-.021*pressure,.032*bob+.11*pressure)
-	var torso := Transform3D(Basis.from_euler(Vector3(pitch,.081*stride,roll)),root)
+	var pitch := .026*inhale+.113*pressure
+	var lean := .019*heave+.135*turn
+	var rest := _base+Vector3(-.04*turn,.017*inhale-.021*pressure,.11*pressure)
+	var torso := Transform3D(Basis.from_euler(Vector3(pitch,0.,lean)),rest)
+	# Positive local X pitch sends the top of the shell forward (+Z).
+	var tilt := Basis.from_euler(Vector3(pitch*(1.-curl),0.,lerpf(lean,.19*turn,curl)))
+	var ball := tilt*Basis(Vector3.RIGHT,angle)
+	var height := LENGTH*ROLL_RADIUS+.012*cos(3.*angle)+.055*swell
+	var root := Vector3(0.,height,0.)+ball*(_base-CENTER)
 	_model.rotation.y = PI*.5-heading
-	rig.set_bone_pose_position(_bones.Thorax,root)
-	rig.set_bone_pose_rotation(_bones.Thorax,torso.basis.get_rotation_quaternion())
+	rig.set_bone_pose_position(_bones.Thorax,rest.lerp(root,curl))
+	rig.set_bone_pose_rotation(_bones.Thorax,ball.get_rotation_quaternion())
 	var inverse := torso.inverse()
 	for i in 4:
-		_step(i,cycle,gait,turn,pressure,inverse)
-	_turn(_bones.Head, -.06*inhale+.032*bob+.085*pressure,
-		-.06*stride-.21*turn+.117*heave*(1.-gait),-.039*stride)
-	var gape := .07+.043*heave+.097*twitch+.12*gait+.36*swell
-	_turn(_bones.LHook, .069*twitch,-gape,-.085*inhale)
-	_turn(_bones.RHook,-.069*twitch, gape, .085*inhale)
-	_turn(_bones.Bladder, .093*heave-.081*bob,.115*stride+.23*turn,-.074*stride)
-	var pulse := .051*heave-.046*bob
-	rig.set_bone_pose_scale(_bones.Bladder, Vector3(1.+pulse+.43*swell,
-		1.+.69*pulse+.245*swell,1.-.54*pulse+.19*swell))
+		var fold := smoothstep(.10,.73,moving) if i%2==0 else smoothstep(.22,.85,moving)
+		_fold(i,fold,press,pressure,inverse)
+	var neck: int = _bones.Head
+	rig.set_bone_pose_position(neck,rig.get_bone_rest(neck).origin+Vector3(0.,.026,-.127)*tucked)
+	_turn(neck, lerpf(-.06*inhale+.085*pressure,1.38,tucked),
+		(-.21*turn+.117*heave)*(1.-tucked),0.)
+	var gape := lerpf(.07+.043*heave+.097*twitch+.36*swell,.037,tucked)
+	_turn(_bones.LHook, .069*twitch*(1.-tucked)+.58*tucked,-gape,-.085*inhale)
+	_turn(_bones.RHook,-.069*twitch*(1.-tucked)+.58*tucked, gape, .085*inhale)
+	var sac: int = _bones.Bladder
+	rig.set_bone_pose_position(sac,rig.get_bone_rest(sac).origin+Vector3(0.,-.114,.166)*curl)
+	_turn(sac,lerpf(.093*heave,-.49,curl),.23*turn*(1.-curl),0.)
+	var pulse := .051*heave*(1.-curl)
+	rig.set_bone_pose_scale(sac,Vector3(1.+pulse+.43*swell,
+		1.+.69*pulse+.245*swell,1.-.54*pulse+.19*swell-.13*curl))
+	_coat.set_shader_parameter("roll",Vector3(curl,height,angle))
 	_coat.set_shader_parameter("pressure",swell)
 	_coat.set_shader_parameter("age",age)

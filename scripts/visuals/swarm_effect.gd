@@ -14,6 +14,7 @@ var _beads: MultiMesh
 var _mist: MultiMesh
 var _blade: MeshInstance3D
 var _acid := false
+var _air := false
 var _radius := .0
 var _phase := .0
 var _end := .0
@@ -26,6 +27,11 @@ func setup_burst(kind: String, origin: Vector3, radius: float, seed_value: int) 
 	position = origin
 	_radius = radius
 	_phase = fposmod(seed_value*GOLDEN, TAU)
+	_air = kind == "mutalisk_air"
+	if _air:
+		_end = .59
+		_prepare(48, 14)
+		return
 	_acid = kind == "baneling"
 	_end = 1.08 if _acid else (.73 if kind == "mutalisk" else .57)
 	_prepare(77 if _acid else 24, 23 if _acid else 5)
@@ -69,6 +75,8 @@ func sample(age: float, goal: Vector3 = Vector3.INF, confirmed: bool = true) -> 
 			hide()
 			return
 		_impact((age-_flight)/.19)
+	elif _air:
+		_rupture(age/_end)
 	else:
 		_splash(age/_end)
 
@@ -299,4 +307,35 @@ func _splash(t: float) -> void:
 		var opacity := (.62-.31*t)*(1.-smoothstep(.15,.80,t))
 		var color := hot.lerp(base,t).lerp(Color(.45,.53,.25),t*.8)
 		_put(_mist,i,p*_radius,Vector3.ONE*_radius*(.28+.42*t+.19*sin(a*3.1)),Color(color,opacity))
+	_mist.visible_instance_count = _mist.instance_count
+
+
+# The first pressure pulse stays at the fatal hit position. Two staggered
+# rings of fine droplets clear the torso, leaving the wings unobscured.
+func _rupture(t: float) -> void:
+	var size := _radius
+	var n := 0
+	for i in _beads.instance_count:
+		var strand := i % 3
+		var a := _phase + floori(i / 3.)*GOLDEN
+		var u := (t-.046*strand) / (.72+.24*sin(6.41*a))
+		if u <= 0. or u >= 1.:
+			continue
+		var velocity := Vector3(cos(a),.27+.64*sin(3.92*a),sin(a))
+		velocity *= (1.04+.43*sin(8.1*a))*(1.-.27*strand)
+		var drag := 1.-exp(-3.64*u)
+		var p := size*(velocity*drag-Vector3.UP*1.55*u*u)
+		var dir := (velocity*(3.64-3.64*drag)-Vector3.UP*3.10*u).normalized()
+		var r := size*(.035+.016*cos(6.42*a))*(1.-.18*strand)*(1.-smoothstep(.24,1.,u))
+		var color := Color(.82,.054,.096).lerp(Color(.22,.014,.13),smoothstep(.0,.34,u))
+		_put(_beads,n,p,Vector3(1.,1.4+2.8*exp(-7.*u),1.)*r,color,Basis(Quaternion(Vector3.UP,dir)))
+		n += 1
+	_beads.visible_instance_count = n
+	for i in _mist.instance_count:
+		var a := _phase + i*GOLDEN
+		var ray := Vector3(cos(a),.62*sin(3.3*a),sin(a))
+		var p := ray*size*(.39+.22*sin(6.53*a))*smoothstep(0.,.61,t)
+		var color := Color(1.,.367,.073).lerp(Color(.42,.036,.13),smoothstep(.01,.24,t))
+		var opacity := .63*(1.-smoothstep(.04,.72,t))
+		_put(_mist,i,p,Vector3.ONE*size*(.32+.44*t),Color(color,opacity))
 	_mist.visible_instance_count = _mist.instance_count

@@ -59,5 +59,20 @@ def bind(rig, xyz):
         rig.bone(side+"Fang", "Maw", (-.11+.109*s, .19, .344), bottom*(s*(x+.11)>=0))
 
 
+def shards(xyz):
+    """Free both wing membranes at their sockets. Split the dorsal plates
+    and tail at the thin joints so each disconnected fragment can tumble."""
+    x, y, z = xyz.T
+    wide = np.abs(x)
+    group = np.zeros(len(x), dtype=int)
+    group[y < .627-.12*z] = 1
+    group[(y < .55) & (z > .184)] = 2
+    horns = (y > 1.156) & (wide > .136)
+    group[horns] = 3 + (x[horns] > 0)
+    wing = (wide > .243 + .041*ramp(1.03, 1.14, y)) & (y > .791)
+    group[wing] = 5 + (x[wing] > 0)
+    return group
+
+
 if __name__ == "__main__":
-    build("mutalisk", bind)
+    build("mutalisk", bind, shards)

@@ -78,15 +78,29 @@ func _movement() -> void:
 		_check(entry.distance > 0.0 and entry.pos.is_equal_approx(unit.pos), "Follow moving " + unit.kind)
 	layer.sync(display.sim.units, display, display, 0.0, 1.0)
 	for unit in display.sim.units:
-		_check(layer.entries[unit.id].distance == distances[unit.id], "Pause holds travel for " + unit.kind)
+		_check(is_equal_approx(layer.entries[unit.id].distance, distances[unit.id]), "Pause holds travel for " + unit.kind)
 		unit.prev = unit.pos
 
 
 func _ground() -> void:
 	var ling: Dictionary = display.sim.by_id[1]
+	var counts := [0, 0, 0, 0]
+	var last_claw := -1
+	ling.attack_serial = 1
+	for serial in range(1, 9):
+		var variant := Layer._attack_variant(ling.id, serial)
+		counts[variant] += 1
+		if variant >= 2:
+			ling.attack_serial = serial
+		else:
+			_check(variant != last_claw, "Scythes alternate across intervening bites")
+			last_claw = variant
+	_check(counts == [3, 3, 1, 1], "Two sequences include both bites and six claw attacks")
 	ling.attack_phase = "firing"
 	ling.attack_phase_left = 0.1
 	_frame(3)
+	var choice := Layer._attack_variant(ling.id, ling.attack_serial)
+	_check(choice >= 2 and layer.entries[1].side == choice, "Begin the selected bite during windup")
 	_check(not is_finite(layer.entries[1].attack_time), "Windup alone does not confirm a contact")
 	ling.attack_phase = "idle"
 	ling.attack_phase_left = 0.0
@@ -96,7 +110,8 @@ func _ground() -> void:
 	_frame(5, [claw, {"type":"attack_hit", "kind":"zergling", "mode":"claw_strike", "team":0,
 			"source_id":1, "id":10, "strike":0, "time":0.25, "amount":10.0}])
 	_check(layer.owns_effect(claw) and is_equal_approx(layer.entries[1].attack_time, 0.25)
-			and layer.shots.is_empty(), "Contact claws replace the tracer without a projectile")
+			and layer.entries[1].side == choice and layer.shots.is_empty(),
+			"Contact keeps the selected bite and suppresses the tracer")
 
 	# Contact explodes immediately. Being killed creates a delayed native impact next tick.
 	var contact := {"type":"area_impact", "kind":"baneling", "team":0, "radius":0.875,
@@ -147,6 +162,8 @@ func _air() -> void:
 	_launch(32, 22)
 	display.sim.projectiles[0].pos = GOAL - Vector2(2, 0)
 	_frame(33, [_death(3)])
+	_check(_visible_burst("mutalisk_air") and not _visible_burst("mutalisk"),
+			"Airborne rupture precedes the ground splash")
 	_check(not layer.has_model(3) and is_finite(layer.entries[3].death_time)
 			and layer.shots.has(22) and layer.shots[22].chain.is_empty(),
 			"A launched glaive survives the flyer without inventing bounces")
@@ -161,12 +178,38 @@ func _air() -> void:
 		_check(hops[0].node != null and hops[1].node == null, "Only the first bounce launches on contact")
 		_frame(37)
 		_check(hops[1].node != null and hops[1].goal == second.to, "Second bounce reaches the last target")
-	_frame(48)
-	_check(not layer.bursts.is_empty() and layer.bursts.back().kind == "mutalisk"
-			and layer.bursts.back().node != null, "A falling flyer bursts on landing")
+	_frame(34 + ceili(20 * Layer.Mutalisk.FALL_TIME))
+	_check(_visible_burst("mutalisk"), "A falling flyer bursts on landing")
 	_frame(100)
 	_check(not layer.active() and layer.entries.is_empty() and layer.shots.is_empty()
 			and layer.bursts.is_empty(), "Reclaim the falling flyer, ground deaths and glaive")
+
+
+func _visible_burst(kind: String) -> bool:
+	for burst in layer.bursts:
+		if burst.kind == kind and burst.node != null and burst.node.visible:
+			return true
+	return false
+
+
+func _fire() -> void:
+	for id in range(14, 18):
+		_spawn(id, "zergling", Vector2(id, 6))
+	_frame(101)
+	_frame(102, [{"type":"attack_hit", "kind":"hellbat", "team":1, "id":16, "amount":8.0}])
+	_frame(103, [
+		{"type":"attack_hit", "kind":"hellbat", "team":1, "id":14, "amount":20.0},
+		{"type":"attack_hit", "kind":"hellbat_mech", "team":1, "id":15, "amount":20.0},
+		{"type":"attack_hit", "kind":"rifle", "team":1, "id":16, "amount":20.0},
+		{"type":"attack_hit", "kind":"hellbat", "team":1, "id":17, "amount":0.0},
+		_death(14), _death(15), _death(16), _death(17)])
+	_check(layer.entries[14].burn and layer.entries[15].burn, "Both flame weapons trigger charring")
+	_check(not layer.entries[16].burn and not layer.entries[17].burn, "Ignore older or zero-damage flames")
+	_check(layer.bursts.size() == 2, "Only the two ordinary deaths burst open")
+	_frame(104 + ceili(20 * Layer.Zergling.DEATH_TIME))
+	_check(layer.entries.has(14) and not layer.entries.has(16), "Keep only the longer burn deaths")
+	_frame(104 + ceili(20 * Layer.Zergling.BURN_TIME))
+	_check(layer.entries.is_empty(), "Reclaim burned actors")
 
 
 func _run() -> void:
@@ -190,6 +233,7 @@ func _run() -> void:
 		_movement()
 		_ground()
 		_air()
+		_fire()
 	layer.reset()
 	layer.scene.free()
 	print("Swarm layer failures: ", failures)

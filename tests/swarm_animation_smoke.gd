@@ -33,21 +33,68 @@ func _same(a: Dictionary, b: Dictionary) -> bool:
 	return true
 
 
-func _claws(actor: Zergling, rig: Skeleton3D) -> void:
+func _zergling(actor: Zergling, rig: Skeleton3D) -> void:
+	actor.sample(1, 0, 0.23, 1)
+	var wings := _pose(rig)
+	actor.sample(1.08, 0, 0.23, 1)
+	var flap := _pose(rig)
+	for joint in ["LWing", "RWing"]:
+		_check(not wings[joint].is_equal_approx(flap[joint]), "Running flaps " + joint)
 	actor.sample(1, 0, 0, 0, -0.08)
 	var wind := _pose(rig)
 	actor.sample(1, 0, 0, 0, 0)
 	var left := _pose(rig)
 	actor.sample(1, 0, 0, 0, 0, INF, 0, 1)
 	var right := _pose(rig)
-	_check(not wind.Jaw.is_equal_approx(left.Jaw) and not wind.LHook.is_equal_approx(left.LHook),
-			"Jaw and leading claw snap together at contact")
+	_check(not wind.LHook.is_equal_approx(left.LHook), "Leading claw snaps at contact")
 	_check(not left.LScythe.is_equal_approx(right.LScythe) and not left.RScythe.is_equal_approx(right.RScythe),
 			"Alternating attacks swap the leading scythe")
+	var bites := []
+	for variant in [2, 3]:
+		actor.sample(1, 0, 0, 0, -0.08, INF, 0, variant)
+		var open := _pose(rig)
+		actor.sample(1, 0, 0, 0, 0, INF, 0, variant)
+		var snap := _pose(rig)
+		_check(open.Jaw.basis.get_euler().x > snap.Jaw.basis.get_euler().x + 0.15
+				and not open.Gullet.is_equal_approx(snap.Gullet),
+				"Bite %d closes the jaw on contact" % variant)
+		actor.sample(1, 0, 0, 0, 0.09, INF, 0, variant)
+		bites.append(_pose(rig))
+	_check(not bites[0].Skull.is_equal_approx(bites[1].Skull)
+			and not bites[0].Thorax.is_equal_approx(bites[1].Thorax), "Twisting bite wrenches after contact")
+	var shell := rig.get_node("Carapace") as MeshInstance3D
+	actor.sample(1, 0, 0, 0, INF, 0.3)
+	var fracture := (shell.material_override as ShaderMaterial).shader
+	actor.sample(1, 0, 0, 0, INF, 0.3, 0, 0, true)
+	_check((shell.material_override as ShaderMaterial).shader != fracture
+			and actor._remains._fire.visible_instance_count > 0, "Fire chars the shell instead of splitting it")
+	actor.sample(1, 0, 0, 0, INF, Zergling.DEATH_TIME + 0.01, 0, 0, true)
+	_check(shell.is_visible_in_tree(), "Charred remains outlast the ordinary death")
+	actor.sample(1, 0, 0, 0, INF, Zergling.BURN_TIME + 0.01, 0, 0, true)
+	_check(not shell.is_visible_in_tree(), "Burned remains disappear")
+	actor.sample(1, 0, 0, 0)
+	_check(shell.material_override == null and not actor._remains.visible, "Rewind restores unburnt carapace")
 
 
 func _acid(actor: Baneling, rig: Skeleton3D) -> void:
 	var coat := actor.shell.material_override as ShaderMaterial
+	actor.sample(1, 0, 0, 0)
+	var idle := _pose(rig)
+	actor.sample(1, 0, 0, 1)
+	var tucked := _pose(rig)
+	actor.sample(1, 0, 0.23, 1)
+	var rolled := _pose(rig)
+	var roll: Basis = tucked.Thorax.basis.inverse() * rolled.Thorax.basis
+	_check(absf(roll.get_euler().x - 0.23 / Baneling.ROLL_RADIUS) < 0.05,
+			"Forward roll follows distance and shell radius")
+	_check(tucked.Head.basis.get_euler().x > 1.0, "Tuck the head inside the rolling shell")
+	for joint in ["LForeHip", "RForeHip", "LHindKnee", "RHindKnee"]:
+		_check(not idle[joint].is_equal_approx(tucked[joint]), "Tuck " + joint)
+	var arc := Baneling.advance(0.23, TAU * Baneling.ROLL_RADIUS, 1, 1)
+	_check(is_equal_approx(arc, 0.23), "A full revolution restores the same roll angle")
+	var braking := Baneling.advance(arc, 0, 1, 0.65)
+	_check(braking > 0 and braking < arc and Baneling.advance(braking, 0, 0.65, 0) == 0,
+			"Braking settles the shell upright")
 	actor.sample(1, 0, 0, 0, -0.17)
 	var early := _pose(rig)
 	actor.sample(1, 0, 0, 0, 0)
@@ -74,7 +121,12 @@ func _flight(actor: Mutalisk, rig: Skeleton3D) -> void:
 	_check(actor.muzzle().distance_to(muzzle.rotated(Vector3.UP, -PI * 0.5)) < 0.0001,
 			"Projectile outlet follows the animated tail through a turn")
 	actor.sample(1, 0, 0, 0, INF, Mutalisk.FALL_TIME)
-	_check(actor.muzzle().y < muzzle.y, "The flyer drops to ground level")
+	var shell := rig.get_node("Carapace") as MeshInstance3D
+	var breakup := shell.material_override as ShaderMaterial
+	_check(breakup != null and is_equal_approx(breakup.get_shader_parameter("age"), Mutalisk.FALL_TIME),
+			"Fragments reach the ground on the landing clock")
+	actor.sample(1, 0, 0, 0)
+	_check(shell.material_override == null, "Seeking back restores the intact flyer")
 
 
 func _exercise(actor, kind: String, duration: float, limbs: Array) -> void:
@@ -95,7 +147,7 @@ func _exercise(actor, kind: String, duration: float, limbs: Array) -> void:
 	actor.sample(1, 0, 0, 0, 0)
 	_check(not _same(idle, _pose(rig)), kind + " attacks")
 	match kind:
-		"zergling": _claws(actor, rig)
+		"zergling": _zergling(actor, rig)
 		"baneling": _acid(actor, rig)
 		"mutalisk": _flight(actor, rig)
 	actor.sample(1, 0, 0, 0, INF, 0.38)
@@ -138,7 +190,7 @@ func _effects() -> void:
 func _run() -> void:
 	const LEGS := ["LForeHip", "RForeHip", "LHindKnee", "RHindKnee"]
 	_exercise(Zergling.new(), "zergling", Zergling.DEATH_TIME, LEGS)
-	_exercise(Baneling.new(), "baneling", Baneling.DEATH_TIME, LEGS)
+	_exercise(Baneling.new(), "baneling", Baneling.DEATH_TIME, ["Thorax"])
 	_exercise(Mutalisk.new(), "mutalisk", Mutalisk.DEATH_TIME, ["LArm", "RArm", "LWrist", "RWeb"])
 	_effects()
 	print("Swarm animation failures: ", failures)
