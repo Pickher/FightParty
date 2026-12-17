@@ -203,6 +203,11 @@ func run() -> void:
 		root.get_texture().get_image().save_png(destination)
 	while not game.sim.finished:game.advance_tick()
 	verify(game.sim.journal.has("result"),"full match reaches recorded result")
+	# 后续预设检查会写入未开打的战报；保留真实结算时写出的文件供 replay.gd 使用。
+	const JOURNAL_PATH := "user://last_match.json"
+	var completed_journal := FileAccess.get_file_as_string(JOURNAL_PATH)
+	var completed_record = JSON.parse_string(completed_journal)
+	verify(completed_record is Dictionary and completed_record.has("result"),"completed match journal was written to disk")
 	game.effects.clear()
 	game.queue_redraw()
 	await process_frame
@@ -268,6 +273,12 @@ func run() -> void:
 	game.handle_action("restart")
 	game.handle_action("setup_reset")
 	game.handle_action("setup_confirm")
+	if completed_record is Dictionary and completed_record.has("result"):
+		var replay_file := FileAccess.open(JOURNAL_PATH, FileAccess.WRITE)
+		verify(replay_file != null,"restore completed journal for replay")
+		if replay_file != null:
+			replay_file.store_string(completed_journal)
+			replay_file.close()
 	print("UI SMOKE: ","FAIL" if failed else "PASS", " capture=",destination if DisplayServer.get_name() != "headless" else "skipped (headless)")
 	game.speaker.stop()
 	game.speaker.stream = null
@@ -375,9 +386,9 @@ func _zerg_tower_upgrade_ui() -> void:
 ## 仅准备待运行回归：不写设置文件，检查迁移先于提交/恢复排布。
 func _saved_medic_migration() -> void:
 	var saved: Array = [
-		{"kind":"hellbat","cell":2,"member_positions":[[-4,0],[-4,2]]},
-		{"kind":"medic","cell":3,"member_positions":[[-4,0]]},
-		{"kind":"hellbat","cell":9,"member_positions":[[4,0],[4,2]]}
+		{"kind":"hellbat","cell":2,"member_positions":[[-4.0,0.0],[-4.0,2.0]]},
+		{"kind":"medic","cell":3,"member_positions":[[-4.0,0.0]]},
+		{"kind":"hellbat","cell":9,"member_positions":[[4.0,0.0],[4.0,2.0]]}
 	]
 	var untouched: Array = saved.duplicate(true)
 	var migrated: Array = game._migrate_saved_formation(saved)
@@ -389,7 +400,7 @@ func _saved_medic_migration() -> void:
 	verify(game.sim.formations[0].size()==2 and game.sim.formations[0][0].member_positions==saved[0].member_positions and game.sim.formations[0][1].member_positions==saved[2].member_positions,"retained member positions are not reset")
 	# 显式读取历史特工预设并恢复到本局，新兵种仍占原来的格位和单兵坐标。
 	game.sim.submit_formation(0,[])
-	var old_preset: Array = [{"kind":"agent","cell":4,"member_positions":[[-1,0]]}]
+	var old_preset: Array = [{"kind":"agent","cell":4,"member_positions":[[-1.0,0.0]]}]
 	var previous_preset: Array = game.saved_formation_preset
 	game.saved_formation_preset = old_preset
 	verify(game._load_formation_preset()=="","restore a legacy Ghost preset")
@@ -417,7 +428,7 @@ func _empty_starts_all_races() -> void:
 		verify(game.sim.minerals==[int(game.sim.rules.start_minerals),int(game.sim.rules.start_minerals)],race+" starts without purchases")
 	game.race_choices=choices
 	game._new_match()
-	var saved: Array=[{"kind":"hellbat","cell":2,"member_positions":[[-4,0]]}]
+	var saved: Array=[{"kind":"hellbat","cell":2,"member_positions":[[-4.0,0.0]]}]
 	game.saved_formation_preset=saved
 	game.sim.minerals[0]=0
 	verify(game._load_formation_preset()!="" and game.sim.formations[0].is_empty(),"insufficient resources leave preset unloaded")
