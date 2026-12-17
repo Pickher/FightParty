@@ -203,6 +203,12 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 - [战场显示层](../../scripts/visuals/piercer_layer.gd)按行进距离驱动步足，按部署状态播放埋地与出土。主刺和副刺都是原始尺寸的 35%。同一条地刺波仅创建一次，按原有发射时间与方向推进，施放者死亡后仍可播完。显示地刺时隐藏对应的二维攻击线。
 - 导入资源后可运行 `godot --headless --script res://tests/piercer_animation_smoke.gd` 和 `godot --headless --script res://tests/piercer_layer_smoke.gd`。检查使用手动时钟，不启动战斗。核对每根尖刺的实际缩放时，请在支持 OpenGL 的环境下去掉 `--headless`。
 
+## 蟑螂、破坏者、腐化者、感染虫与飞蛇（虫族）
+
+[蟑螂](roach/roach.glb)、[破坏者](ravager/ravager.glb)、[腐化者](corruptor/corruptor.glb)、[感染虫](infestor/infestor.glb)和[飞蛇](viper/viper.glb)均为静态 PBR 源模型，每个模型有 8,000 个三角面，内嵌三张 2048 × 2048 的 PNG 贴图。基础色和法线各用一张，粗糙度和金属度共用一张。模型不含骨骼或动画。
+
+感染虫的正面与其余四个模型相反，统一朝向时需要绕 Y 轴旋转 180°。腐化者与飞蛇各有一部分网格与主体分离，绑定骨骼时需检查这些部件是否跟随主体运动。
+
 ## 单位表面贴图
 
 飓风、女妖、幽灵、巨像、先锋与追猎者各使用三张 1024 × 1024 纹理。底色与发光图使用 sRGB，表面参数图的绿色、蓝色通道分别存储线性粗糙度和金属度。纹理内嵌在展示或战场 GLB 中，先锋的两份模型共用同一套图像。装甲分色与灯光位置按上传模型的外形绘制。[六个兵种的涂装对照](../../docs/media/unit-surface-paint.jpg) · [《星际争霸 II》兵种配色参考](https://github.com/MatthewMarinets/ap_sc2_icons/tree/main/icons/blizzard)
