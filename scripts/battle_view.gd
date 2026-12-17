@@ -183,6 +183,7 @@ func _draw() -> void:
 		if projectile.kind == "viking" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.vikings.owns_projectile(projectile):continue
 		if game.medivac_visual != null and game.medivac_visual.terran_bunkers.owns_projectile(projectile):continue
 		if game.medivac_visual != null and game.medivac_visual.zerg_towers.owns_projectile(projectile):continue
+		if projectile.kind == "mutalisk" and game.medivac_visual != null and game.medivac_visual.swarm_units.owns_projectile(projectile):continue
 		if projectile.kind == "brood_lord" and game.medivac_visual != null and game.medivac_visual.brood_lords.owns_projectile(projectile):continue
 		if projectile.kind == "marauder" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.marauders.owns_projectile(projectile):continue
 		var tint: Color = game.MINT if int(projectile.team)==0 else game.CORAL

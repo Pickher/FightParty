@@ -18,6 +18,7 @@ const TerranBunkerLayer = preload("res://scripts/visuals/terran_bunker_layer.gd"
 const ZergTowerLayer = preload("res://scripts/visuals/zerg_tower_layer.gd")
 const BroodLordLayer = preload("res://scripts/visuals/brood_lord_layer.gd")
 const PiercerLayer = preload("res://scripts/visuals/piercer_layer.gd")
+const SwarmLayer = preload("res://scripts/visuals/swarm_layer.gd")
 const PhotonCannonLayer = preload("res://scripts/visuals/photon_cannon_layer.gd")
 const ProtossLayer = preload("res://scripts/visuals/protoss_support_layer.gd")
 const ENABLED := true # Source-level fallback/performance comparison switch.
@@ -44,6 +45,7 @@ var terran_bunkers := TerranBunkerLayer.new()
 var zerg_towers := ZergTowerLayer.new()
 var brood_lords := BroodLordLayer.new()
 var piercers := PiercerLayer.new()
+var swarm_units := SwarmLayer.new()
 var photon_cannons := PhotonCannonLayer.new()
 var dark_templars = DarkTemplarLayer.new()
 var vanguards = WalkerLayer.new("vanguard")
@@ -155,6 +157,7 @@ func _ready() -> void:
 	zerg_towers.scene = scene
 	brood_lords.scene = scene
 	piercers.scene = scene
+	swarm_units.scene = scene
 	vanguards.scene = scene
 	stalkers.scene = scene
 	cyclones.configure(scene, cyclones.model, cyclones.bounds)
@@ -183,6 +186,7 @@ func reset() -> void:
 	zerg_towers.reset()
 	brood_lords.reset()
 	piercers.reset()
+	swarm_units.reset()
 	adepts.reset()
 	tempests.reset()
 	ghosts.reset()
@@ -236,7 +240,7 @@ func _create(unit: Dictionary) -> Dictionary:
 func before_tick() -> Dictionary:
 	var result: Dictionary = {}
 	for unit in game.sim.units:
-		if (unit.kind == PiercerLayer.KIND and ready_model) or (
+		if ((unit.kind == PiercerLayer.KIND or unit.kind in SwarmLayer.KINDS) and ready_model) or (
 				unit.kind == "brood_lord" and brood_lords.model != null) or (
 				unit.kind == TerranBunkerLayer.KIND and terran_bunkers.model != null) or (
 				unit.kind == ZergTowerLayer.KIND and zerg_towers.model != null):
@@ -304,6 +308,7 @@ func events(tick_events: Array, before: Dictionary) -> Dictionary:
 	zerg_towers.observe(tick_events, before, game)
 	brood_lords.observe(tick_events, before, game, clock)
 	piercers.observe(tick_events, before, game)
+	swarm_units.observe(tick_events, before, game)
 	for event in tick_events:
 		photon_cannons.event(event, game)
 		if event.type == "cone_attack" and event.kind == "hellbat_mech":
@@ -357,6 +362,7 @@ func sync(view, delta: float) -> void:
 	var bunker_units: Array = []
 	var zerg_tower_units: Array = []
 	var piercer_units: Array = []
+	var insects: Array = []
 	for unit in game.sim.units:
 		if unit.kind == PhotonCannonLayer.KIND:
 			cannon_units.append(unit)
@@ -366,6 +372,8 @@ func sync(view, delta: float) -> void:
 			zerg_tower_units.append(unit)
 		elif unit.kind == PiercerLayer.KIND:
 			piercer_units.append(unit)
+		elif unit.kind in SwarmLayer.KINDS:
+			insects.append(unit)
 		if packed == null or unit.kind!="medivac" or not game._unit_visible(unit):continue
 		var position: Vector2 = unit.prev.lerp(unit.pos,alpha)
 		if not game._camera_rect().grow(2).has_point(position) or count>=MAX_LIVE:continue
@@ -429,6 +437,7 @@ func sync(view, delta: float) -> void:
 	zerg_towers.sync(zerg_tower_units, game, view, dt, alpha)
 	brood_lords.sync(game, view, dt, clock, alpha)
 	piercers.sync(piercer_units, game, view, dt, alpha)
+	swarm_units.sync(insects, game, view, dt, alpha)
 	hellbat_mechs.sync(game, view, dt, alpha)
 	tanks.sync(game, view, dt, clock, alpha)
 	vikings.sync(game, view, dt, clock, alpha)
@@ -436,10 +445,10 @@ func sync(view, delta: float) -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _has_actors() else SubViewport.UPDATE_DISABLED
 
 func _has_actors() -> bool:
-	return not entries.is_empty() or not battlecruisers.entries.is_empty() or not thors.entries.is_empty() or not marauders.entries.is_empty() or not hellbat_mechs.entries.is_empty() or not tanks.entries.is_empty() or not liberators.entries.is_empty() or not vikings.entries.is_empty() or not assault_vikings.entries.is_empty() or not protoss.entries.is_empty() or not photon_cannons.entries.is_empty() or not terran_bunkers.entries.is_empty() or not zerg_towers.entries.is_empty() or brood_lords.active() or piercers.active() or not adepts.entries.is_empty() or not adepts.projection.entries.is_empty() or not tempests.entries.is_empty() or not ghosts.entries.is_empty() or not cyclones.entries.is_empty() or not banshees.entries.is_empty() or not dark_templars.entries.is_empty() or not vanguards.entries.is_empty() or not stalkers.entries.is_empty()
+	return not entries.is_empty() or not battlecruisers.entries.is_empty() or not thors.entries.is_empty() or not marauders.entries.is_empty() or not hellbat_mechs.entries.is_empty() or not tanks.entries.is_empty() or not liberators.entries.is_empty() or not vikings.entries.is_empty() or not assault_vikings.entries.is_empty() or not protoss.entries.is_empty() or not photon_cannons.entries.is_empty() or not terran_bunkers.entries.is_empty() or not zerg_towers.entries.is_empty() or brood_lords.active() or piercers.active() or swarm_units.active() or not adepts.entries.is_empty() or not adepts.projection.entries.is_empty() or not tempests.entries.is_empty() or not ghosts.entries.is_empty() or not cyclones.entries.is_empty() or not banshees.entries.is_empty() or not dark_templars.entries.is_empty() or not vanguards.entries.is_empty() or not stalkers.entries.is_empty()
 
 func has_model(id: int) -> bool:
-	return ready_model and ((entries.has(id) and not bool(entries[id].dead)) or battlecruisers.has_model(id) or thors.has_model(id) or marauders.has_model(id) or hellbat_mechs.has_model(id) or tanks.has_model(id) or liberators.has_model(id) or vikings.has_model(id) or assault_vikings.has_model(id) or protoss.entries.has(id) or adepts.has_model(id) or tempests.has_model(id) or brood_lords.has_model(id) or piercers.has_model(id) or ghosts.has_model(id) or cyclones.has_model(id) or banshees.has_model(id) or dark_templars.has_model(id) or vanguards.has_model(id) or stalkers.has_model(id))
+	return ready_model and ((entries.has(id) and not bool(entries[id].dead)) or battlecruisers.has_model(id) or thors.has_model(id) or marauders.has_model(id) or hellbat_mechs.has_model(id) or tanks.has_model(id) or liberators.has_model(id) or vikings.has_model(id) or assault_vikings.has_model(id) or protoss.entries.has(id) or adepts.has_model(id) or tempests.has_model(id) or brood_lords.has_model(id) or piercers.has_model(id) or swarm_units.has_model(id) or ghosts.has_model(id) or cyclones.has_model(id) or banshees.has_model(id) or dark_templars.has_model(id) or vanguards.has_model(id) or stalkers.has_model(id))
 
 func draw_layer(canvas: CanvasItem, view) -> void:
 	if not ready_model:return

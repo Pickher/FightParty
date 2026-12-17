@@ -291,3 +291,30 @@ godot --headless --script res://tests/dark_templar_visual_smoke.gd
 战场按 `tower_level` 更新器官，按 `skill_states.independent_weapons.mounts` 的锁定目标和攻击序号区分同一时刻的多次发射。模型朝向随阵营旋转，发射后按 `projectile_id` 跟踪各自的飞行时间和目标位置。拦截单独移除对应弹体，只有收到命中事件才播放撞击效果。塔被毁后已发射的弹体仍可飞完。
 
 导入资源后运行 `godot --headless --script res://tests/zerg_tower_layer_smoke.gd` 可用手写的单位快照和事件检查显示层，无需启动对局。
+
+## 跳虫、毒爆虫与飞龙
+
+三份上传的源模型保持原样。战场加载各自的 `_rig.glb`，沿用原网格和 UV，内嵌的颜色、法线、金属与粗糙度贴图最长边为 1024 像素。动作由 Godot 脚本按位移和时间采样，单独打开 GLB 可以检查骨架和材质。
+
+| 战场模型 | 三角面 | 骨骼 | 动作 |
+| --- | ---: | ---: | --- |
+| [跳虫](zergling/zergling_rig.glb) | 6,841 | 26 | 奔跑时主翼扑动，翼尖与下翼延迟跟进。攻击有左右镰击、低身扑咬、侧甩撕扯，死亡有爆裂和火焰碳化 |
+| [毒爆虫](baneling/baneling_rig.glb) | 7,403 | 13 | 收头、收爪、卷腹后向前翻滚，停下回正展开，接敌时保持卷曲并充压，死亡时裂成 18 块 |
+| [飞龙](mutalisk/mutalisk_rig.glb) | 8,038 | 19 | 悬停拍翼，侧倾转向，腹尾前甩发射刃虫，阵亡时在空中炸开，躯干、尾部、甲片和两翼分别坠落 |
+
+[显示层](../../scripts/visuals/swarm_layer.gd)通过 `sample` 驱动三种单位。位置按格计，XZ 为地面，朝向从 +X 向 +Z 计弧度。攻击计时在扑击接触或弹体离开发射口时为零。
+
+- 跳虫每四次出手穿插一次啃咬。单位 ID 和出手序号决定啃咬的时机，连续两次啃咬分别用不同动作，其余出手交替使用左右镰爪。动画不消耗战斗的随机数。死亡与恶火或恶蝠造成正伤害的命中事件在同一结算步时，使用 1.61 秒的[火焰碳化](../../scripts/visuals/zergling_remains.gd)。其他死亡在 1.16 秒内完成 20 块甲壳的[炸裂和消退](../../scripts/visuals/zergling_break.gdshader)。
+- 毒爆虫用约 0.24 秒收展。翻滚半径为 0.34 格，按实际行程驱动，停止时沿较短方向回正。按接敌距离预充，只有收到 `area_impact` 才按事件半径喷酸。
+- 飞龙从尾端骨骼的 `muzzle()` 发射，按实际命中和后续 `chain` 事件依次播放弹射。拦截或目标提前消失时取消该弹体。[空中解体](../../scripts/visuals/mutalisk_break.gdshader)时，躯干在 0.70 秒触地，两翼在 0.82 秒和 0.96 秒先后落地。
+
+镜头附近同时最多显示 48 只跳虫、24 只毒爆虫和 24 只飞龙的完整模型，其余单位沿用原有绘制。
+
+在项目根目录用安装了 NumPy、SciPy 和 Pillow 的 Python 3 运行对应的 `tools/art/build_zergling_rig.py`、`tools/art/build_baneling_rig.py` 或 `tools/art/build_mutalisk_rig.py` 即可重建。骨骼位置、权重和碎片边界按本次源网格标定，换造型时需要重新校准。
+
+导入资源后，以下两项检查使用手动时钟、单位快照和事件，独立验证姿态与显示层。
+
+```sh
+godot --headless --script res://tests/swarm_animation_smoke.gd
+godot --headless --script res://tests/swarm_layer_smoke.gd
+```
