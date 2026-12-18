@@ -290,13 +290,16 @@ func _draw_buy_button(kind: String, balance: Dictionary) -> void:
 	var price: Dictionary=game.sim.unit_price(kind)
 	var full: bool=game.sim.formations[0].size()>=int(game.sim.rules.columns)*int(game.sim.rules.rows)
 	var limit_error: String=game.sim.recruit_limit_error(0,kind)
-	var can_buy: bool=not full and limit_error.is_empty() and game.sim.resource_error(price,balance).is_empty()
+	var purchase_error: String=game.troop_purchase_error()
+	var can_buy: bool=purchase_error.is_empty() and not full and limit_error.is_empty() and game.sim.resource_error(price,balance).is_empty()
 	var rect:=Rect2(56,774,352,50)
 	game._panel(rect,Color("204b43") if can_buy else Color("17293c"),game.MINT if can_buy else game.MUTED)
 	game._text(rect.position+Vector2(14,22),"招募%s ×%d" % [stats.name,maxi(1,int(stats.get("spawn_count",1)))],19,game.MINT if can_buy else game.MUTED)
 	game._text(rect.position+Vector2(14,44),"每组 %s" % _resource_text(price),16,game.INK if can_buy else game.MUTED)
 	if can_buy:
 		game.buttons.append({"rect":rect,"action":"formation:buy:"+kind})
+	elif not purchase_error.is_empty():
+		game._text(Vector2(56,848),purchase_error,16,game.CORAL)
 	elif not limit_error.is_empty():
 		game._text(Vector2(56,848),limit_error,16,game.CORAL)
 	elif full:
@@ -578,6 +581,10 @@ func handle_action(action: String) -> void:
 func _buy_group(kind: String) -> void:
 	# 旧点击区域可能在翻页后一帧仍存活。拒绝非当前选中、非当前页、非招募标签的动作。
 	if tab!="recruit" or kind!=recruit_kind or not _visible_recruits(_recruit_kinds()).has(kind):return
+	var purchase_error: String=game.troop_purchase_error()
+	if not purchase_error.is_empty():
+		_message(purchase_error,true)
+		return
 	var budget_error: String=game.sim.resource_error(game.sim.unit_price(kind),game.sim.wallet(0))
 	if not budget_error.is_empty():
 		_message(budget_error,true)

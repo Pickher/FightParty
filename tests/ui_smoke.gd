@@ -201,6 +201,30 @@ func run() -> void:
 	var destination := _capture_path()
 	if DisplayServer.get_name() != "headless":
 		root.get_texture().get_image().save_png(destination)
+	# 末波已经出场但战斗仍在继续：普通购买入口不能再扣费。
+	while game.sim.wave < int(game.sim.rules.wave_limit) and not game.sim.finished:
+		game.advance_tick()
+	verify(not game.sim.finished and game.sim.wave==int(game.sim.rules.wave_limit),"match stays live after final deployment")
+	game.handle_action("battle_layout")
+	game.handle_action("formation:tab:recruit")
+	game.formation_panel.recruit_page=0
+	game.handle_action("formation:recruit_kind:rifle")
+	verify(game.formation_panel.recruit_kind=="rifle","final-phase recruit selection exercised")
+	await process_frame
+	await process_frame
+	verify(not game.buttons.any(func(button):return button.action=="formation:buy:rifle"),"recruit button disabled after final deployment")
+	var final_wallet: Dictionary = game.sim.wallet(0).duplicate()
+	var final_formation: Array = game.sim.formations[0].duplicate(true)
+	verify(game.sim.resource_error(game.sim.unit_price("rifle"),final_wallet).is_empty(),"final-phase test can afford a rifle group")
+	game.handle_action("formation:buy:rifle")
+	verify(game.sim.wallet(0)==final_wallet and game.sim.formations[0]==final_formation,"modern recruit cannot charge after final deployment")
+	verify(game.formation_panel.notice.contains("不会再出兵"),"modern recruit explains final deployment")
+	game.handle_action("legacy_editor")
+	game.handle_action("select:rifle")
+	game._note("检查格阵管理入口")
+	game.handle_action("cell:22")
+	verify(str(game.messages[0]).contains("不会再出兵"),"legacy grid explains final deployment")
+	verify(game.sim.wallet(0)==final_wallet and game.sim.formations[0]==final_formation,"legacy grid cannot charge after final deployment")
 	while not game.sim.finished:game.advance_tick()
 	verify(game.sim.journal.has("result"),"full match reaches recorded result")
 	# 后续预设检查会写入未开打的战报；保留真实结算时写出的文件供 replay.gd 使用。

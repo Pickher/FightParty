@@ -1534,6 +1534,15 @@ func _commit(formation: Array, confirmed: bool = false) -> void:
 	var wanted: Dictionary = {}
 	for slot in formation:
 		wanted[int(slot.cell)] = slot.kind
+	var purchase_error := troop_purchase_error()
+	if not purchase_error.is_empty():
+		var existing: Dictionary = {}
+		for slot in sim.formations[0]:
+			existing[int(slot.cell)]=slot.kind
+		for cell in wanted:
+			if existing.get(cell) != wanted[cell]:
+				_note(purchase_error)
+				return
 	var lost: Array = []
 	for slot in sim.formations[0]:
 		if bool(slot.deployed) and wanted.get(int(slot.cell), "") != slot.kind:
@@ -1545,6 +1554,10 @@ func _commit(formation: Array, confirmed: bool = false) -> void:
 	var error: String = sim.submit_formation(0, formation)
 	if error != "":
 		_note(error)
+
+## 只限制对局界面中新购兵力，不改变战报回放或塔的购买规则。
+func troop_purchase_error() -> String:
+	return "已出满，本局不会再出兵。" if sim.wave >= int(sim.rules.wave_limit) else ""
 
 ## 在阵容副本上执行放置、替换、删除或移动，再提交校验。
 ## 移动分两次点击：第一次记住来源格，第二次移到空格或与已有单位交换。
