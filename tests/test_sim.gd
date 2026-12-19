@@ -3841,7 +3841,7 @@ func _swarm_evolution() -> void:
 	sim.minerals[0]=1249
 	check(not sim.evolve_recruit(0,63).is_empty() and slot.kind=="corruptor" and sim.minerals[0]==1249,"failed evolution leaves the unit and wallet intact")
 	sim.minerals[0]=1250
-	check(sim.evolve_recruit(0,63)=="" and slot.member_positions==[[0.0,0.0]] and sim.minerals[0]==0,"new group evolves at its original coordinates")
+	check(sim.evolve_recruit(0,63)=="" and slot.member_positions==[[0,0]] and sim.minerals[0]==0,"new group evolves at its original coordinates")
 	check(sim.refund_value(0,63)==1450,"both payments refundable before the group's first wave")
 	var replay = bare(42,{"races":["zerg","terran"]})
 	replay.minerals[0]=1450
