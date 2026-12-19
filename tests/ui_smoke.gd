@@ -297,6 +297,7 @@ func run() -> void:
 	game.handle_action("restart")
 	game.handle_action("setup_reset")
 	game.handle_action("setup_confirm")
+	await _final_wave_evolution_flow()
 	if completed_record is Dictionary and completed_record.has("result"):
 		var replay_file := FileAccess.open(JOURNAL_PATH, FileAccess.WRITE)
 		verify(replay_file != null,"restore completed journal for replay")
@@ -309,6 +310,60 @@ func run() -> void:
 	game.queue_free()
 	await process_frame
 	quit(1 if failed else 0)
+
+## 用真实自有部队页验证按钮和已发出的进化动作，模拟推进由测试控制。
+func _final_wave_evolution_flow() -> void:
+	const CELL := 63
+	const ACTION := "formation:evolve:63"
+	for after_final in [false,true]:
+		game.handle_action("formation:close")
+		game.handle_action("restart")
+		game.handle_action("setup_race:0:zerg")
+		game.handle_action("setup_race:1:terran")
+		game.handle_action("setup_pick:start_minerals:1800")
+		game.match_settings.wave_limit=3
+		game.handle_action("setup_confirm")
+		verify(game.sim.buy(0,"corruptor",CELL).is_empty(),"evolution fixture buys one isolated Corruptor")
+		verify(game.sim.buy(1,"viking",CELL).is_empty(),"evolution fixture fields an opposing aircraft")
+		game.handle_action("start")
+		for _wave in range(2):
+			game.sim.next_wave_tick=game.sim.tick+1
+			game.advance_tick()
+		verify(game.sim.wave==2 and not game.sim.finished,"second deployment leaves the final wave available")
+		var fielded: Array=game.sim.units.filter(func(unit):return unit.team==0 and unit.kind=="corruptor")
+		verify(not fielded.is_empty(),"an original Corruptor is already in battle")
+		verify(game.sim.evolution_cost("corruptor").minerals==1250 and game.sim.minerals[0]>=1250,"the fixture can afford evolution")
+		game.handle_action("battle_layout")
+		game.handle_action("formation:tab:owned")
+		game.handle_action("formation:kind:corruptor")
+		await process_frame
+		await process_frame
+		verify(game.buttons.any(func(button):return button.action==ACTION),"owned tab shows the evolution button before the final wave")
+		if after_final:
+			game.sim.next_wave_tick=game.sim.tick+1
+			game.advance_tick()
+			game.queue_redraw()
+			await process_frame
+			await process_frame
+			verify(game.sim.wave==3 and not game.sim.finished and game.formation_panel.opened,"formation remains open during live final combat")
+			verify(not game.buttons.any(func(button):return button.action==ACTION),"evolution button disabled after final deployment")
+			var wallet: Dictionary=game.sim.wallet(0).duplicate()
+			var formation: Array=game.sim.formations[0].duplicate(true)
+			var actions: Array=game.sim.journal.actions.duplicate(true)
+			game.handle_action(ACTION)
+			verify(game.sim.wallet(0)==wallet and game.sim.formations[0]==formation,"stale evolution cannot charge or change the final roster")
+			verify(game.sim.journal.actions==actions,"rejected evolution adds no journal action")
+			verify(game.formation_panel.notice.contains("不会再出兵"),"evolution explains the final deployment cutoff")
+		else:
+			var minerals: int=game.sim.minerals[0]
+			var action_count: int=game.sim.journal.actions.size()
+			game.handle_action(ACTION)
+			verify(game.sim.minerals[0]==minerals-1250 and game.sim.formations[0][0].kind=="brood_lord","before the cutoff evolution charges the right difference")
+			verify(game.sim.journal.actions.size()==action_count+1 and game.sim.journal.actions.back().type=="evolve_recruit","valid evolution is still journaled")
+			verify(not fielded.is_empty() and fielded[0].kind=="corruptor","evolution leaves the fielded aircraft unchanged")
+			game.sim.next_wave_tick=game.sim.tick+1
+			game.advance_tick()
+			verify(game.sim.wave==3 and game.sim.units.any(func(unit):return unit.team==0 and unit.kind=="brood_lord"),"valid evolution deploys a Brood Lord on the next wave")
 
 ## 发送原生单指触屏事件，位置使用实际窗口坐标，包括宽屏留边。
 func _tower_touch(pressed: bool, screen_point: Vector2) -> void:

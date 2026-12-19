@@ -272,7 +272,11 @@ func _draw_list() -> void:
 			var kind: String = selected[0].kind
 			var next: String = game.sim.catalog[kind].evolution
 			var label := "进化为%s · %s" % [game.sim.catalog[next].name,_resource_text(game.sim.evolution_cost(kind))]
-			game._button(Rect2(56,770,352,52),label,"formation:evolve:%d" % int(selected[0].cell))
+			var cutoff: String = game.troop_purchase_error()
+			if cutoff.is_empty():
+				game._button(Rect2(56,770,352,52),label,"formation:evolve:%d" % int(selected[0].cell))
+			else:
+				game._text(Vector2(56,807),cutoff,16,game.CORAL)
 		else:
 			game._text(Vector2(56,797),"组数与人数按当前兵种配置显示。",16,game.MUTED)
 			game._text(Vector2(56,823),"删除/退款请进入「格阵管理」。",16,game.MUTED)
@@ -517,7 +521,10 @@ func handle_action(action: String) -> void:
 	elif verb=="recruit_kind" and parts.size()==3 and tab=="recruit":
 		if _visible_recruits(_recruit_kinds()).has(parts[2]):recruit_kind=parts[2]
 	elif verb=="evolve" and parts.size()==3 and tab=="owned":
-		var error: String = game.sim.evolve_recruit(0,int(parts[2]))
+		# 按下时重查波次，避免跨过最后一波后旧按钮仍扣款。
+		var error: String = game.troop_purchase_error()
+		if error.is_empty():
+			error=game.sim.evolve_recruit(0,int(parts[2]))
 		if error.is_empty():
 			clear_explicit_selection()
 			game._save_journal()
