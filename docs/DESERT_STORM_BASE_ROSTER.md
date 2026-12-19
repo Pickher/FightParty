@@ -2,7 +2,7 @@
 
 原始缺口清单以 `f27ab5d`（0.13.11）为基线，当前可购名册更新至 0.14.2。本页是[项目待办](PROJECT_BACKLOG.md)中 X01 的缺兵清单和 R04、R05、R11 的机制核对清单。勾选框供排期和验收使用。
 
-| 种族 | 当前可购 | 当前商店中用来对照的单位 |
+| 种族 | 当前可用 | 用于对照的单位（含进化形态） |
 | --- | ---: | --- |
 | 人族 | 17 | 特战队员、恶火、恶蝠、劫掠者、医疗运输机、幽灵、寡妇雷、坦克、维京、维京机甲、解放者、雷神、大和舰、飓风、铁鸦、女妖、赫克 |
 | 虫族 | 16 | 跳虫、毒爆虫、蟑螂、刺蛇、破坏者、穿刺者、虫群宿主、飞龙、感染虫、雷兽、巢虫领主、爆蚊、腐化者、虫后、飞蛇、眼虫 |
@@ -50,7 +50,7 @@
 
 ### 虫族待补单位
 
-尚缺 5 个普通单位家族及飞蛇的两条付费进化。其中王虫由主巢加购。眼虫的两种生产配置、跳虫和爆虫的战术变体各归本体。运行时共有 16 种可购虫族兵种，另有巢虫和蝗虫两种召唤物。[建造条件](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L10164) · [生产索引](../reference/desert-storm/Base.SC2Data/GameData/UpgradeData.xml#L2591) · [Galaxy 单位映射](../reference/desert-storm/MapScript.galaxy#L35436) · [当前名册](../data/units.json#L1537)
+尚缺 5 个普通单位家族及飞蛇的两条付费进化。其中王虫由主巢加购。眼虫的两种生产配置、跳虫和爆虫的战术变体各归本体。现有 12 种直接招募的虫族兵种和 4 种[进化形态](DESIGN.md#虫族进化)，另有巢虫和蝗虫两种召唤物。[建造条件](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L10164) · [生产索引](../reference/desert-storm/Base.SC2Data/GameData/UpgradeData.xml#L2591) · [Galaxy 单位映射](../reference/desert-storm/MapScript.galaxy#L35436) · [当前名册](../data/units.json#L1537)
 
 - [ ] **幼雷兽** `Pygalisk`。补轻甲近战前排，保留角质层外壳和对重型单位的优势。[部署](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3174) · [生产建筑被动](../reference/desert-storm/Base.SC2Data/GameData/UnitData.xml#L45340)
 - [ ] **王虫** `Overlord`。由主巢付费追加部署，提供无武装空中掩护。[主巢说明](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3233) · [购买能力](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L1079) · [王虫用途](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3825)

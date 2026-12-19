@@ -105,26 +105,25 @@ func _to_local(position: Vector2) -> Vector2:
 func _key(member: Dictionary) -> String:
 	return "%d:%d" % [int(member.cell),int(member.member)]
 
-func _counts() -> Dictionary:
+## 部分成员进化后，同一购买组可以包含不同兵种。列表与点选均按下波的实际成员统计。
+func _counts(members: Array = game.sim.deployment_members(0)) -> Dictionary:
 	var result: Dictionary = {}
-	for slot in game.sim.formations[0]:
-		var kind: String = str(slot.kind)
+	for member in members:
+		var kind: String = str(member.kind)
 		result[kind]=int(result.get(kind,0))+1
 	return result
 
 func _recruit_kinds() -> Array:
-	return Catalog.race_units(game.sim.catalog,str(game.sim.races[0]))
+	return Catalog.recruitable_units(game.sim.catalog,str(game.sim.races[0]))
 
-func _kinds() -> Array:
-	var available: Array = _recruit_kinds()
-	var counts: Dictionary = _counts()
+func _kinds(counts: Dictionary = _counts()) -> Array:
+	var available: Array = Catalog.race_units(game.sim.catalog,str(game.sim.races[0]))
 	var result: Array = []
 	for kind in available:
 		if counts.has(kind):result.append(kind)
 	return result
 
-func _ensure_selection() -> void:
-	var kinds: Array = _kinds()
+func _ensure_selection(kinds: Array = _kinds()) -> void:
 	list_page=clampi(list_page,0,maxi(0,ceili(float(kinds.size())/ROWS_PER_PAGE)-1))
 	if not kinds.has(selected_kind):
 		selected_kind=str(kinds[0]) if not kinds.is_empty() else ""
@@ -193,9 +192,13 @@ func _adept_tactic_visible() -> bool:
 
 func draw() -> void:
 	if not opened:return
-	_ensure_selection()
-	if tab=="recruit":_ensure_recruit_selection(_recruit_kinds(),game.sim.wallet(0))
 	var members: Array = game.sim.deployment_members(0)
+	var counts := _counts(members)
+	var kinds := _kinds(counts)
+	_ensure_selection(kinds)
+	if tab=="recruit":
+		kinds=_recruit_kinds()
+		_ensure_recruit_selection(kinds,game.sim.wallet(0))
 	var selected: Array = drag_selection if dragging else _selection(members)
 	game.draw_rect(Rect2(0,98,1440,762),Color("091321"))
 	game._panel(PANEL,game.PANEL,game.MINT)
@@ -217,10 +220,10 @@ func draw() -> void:
 	game._button(Rect2(1190,109,186,42),"收起，返回战场","formation:close",true)
 	game._button(Rect2(56,166,170,46),"现有部队","formation:tab:owned",tab=="owned")
 	game._button(Rect2(238,166,170,46),"招募部队","formation:tab:recruit",tab=="recruit")
-	_draw_list()
+	_draw_list(kinds,counts,selected)
 	_draw_tools(selected,members)
 	_draw_board(members,selected)
-	_draw_recruit_summary()
+	_draw_recruit_summary(counts)
 	desktop_input.draw(self)
 	var info: String = str(preview.get("error","")) if dragging and not str(preview.get("error","")).is_empty() else notice
 	var bad: bool = not str(preview.get("error","")).is_empty() if dragging else notice_bad
@@ -229,10 +232,8 @@ func draw() -> void:
 	game._text(Vector2(446,846),"电脑：左键单选/双击同类/框选，右键点放或长按拖线；触屏沿用点放/拖线",16,game.MUTED)
 	game._draw_tower_button(Rect2(1174,802,202,44))
 
-func _draw_list() -> void:
+func _draw_list(kinds: Array, counts: Dictionary, selected: Array) -> void:
 	var recruiting: bool=tab=="recruit"
-	var kinds: Array = _recruit_kinds() if recruiting else _kinds()
-	var counts: Dictionary = _counts()
 	var balance: Dictionary=game.sim.wallet(0) if recruiting else {}
 	var active_kind: String=recruit_kind if recruiting else selected_kind
 	var page: int=recruit_page if recruiting else list_page
@@ -242,14 +243,21 @@ func _draw_list() -> void:
 		if index>=kinds.size():break
 		var kind: String = str(kinds[index])
 		var stats: Dictionary = game.sim.catalog[kind]
-		var groups: int = int(counts.get(kind,0))
-		var count: int = groups*maxi(1,int(stats.get("spawn_count",1)))
+		var count: int = int(counts.get(kind,0))
 		var rect := Rect2(56,226+row*60,352,54)
 		game._panel(rect,Color("204b43") if active_kind==kind else Color("17293c"),game.MINT if active_kind==kind else Color("304358"),6)
 		Portrait.draw(game,Rect2(rect.position + Vector2(2,1),Vector2(52,52)),kind,active_kind==kind)
 		var secondary: Color = Portrait.SELECTED_SECONDARY if active_kind == kind else game.MUTED
 		game._text(rect.position+Vector2(68,23),str(stats.name),19,game.INK)
-		game._text(rect.position+Vector2(68,44),"已有 %d 组 · %d 名" % [groups,count],15,secondary)
+		var detail := "已有 %d 名" % count
+		if stats.has("evolution"):
+			var next: String = game.sim.catalog[stats.evolution].name
+			game._text(rect.position+Vector2(221,44),"可进化为%s" % next,15,secondary)
+			if not recruiting:
+				game._text(rect.position+Vector2(221,23),"%d矿 / 只" % int(stats.evolution_cost),15,game.MINT)
+		elif int(stats.get("spawn_count",1))>1:
+			detail="已有 %d 组 · %d 名" % [count/int(stats.spawn_count),count]
+		game._text(rect.position+Vector2(68,44),detail,15,secondary)
 		if recruiting:
 			var price: Dictionary=game.sim.unit_price(kind)
 			var affordable: bool=game.sim.resource_error(price,balance).is_empty()
@@ -266,16 +274,36 @@ func _draw_list() -> void:
 	game._button(Rect2(312,718,96,40),"下一页","formation:page:1")
 	if recruiting:
 		if not recruit_kind.is_empty():_draw_buy_button(recruit_kind,balance)
+	elif not _evolution_kind(selected).is_empty():
+		_draw_evolution_button(selected)
 	else:
-		var selected := _selection(game.sim.deployment_members(0))
-		if selected.size()==1 and game.sim.catalog[selected[0].kind].has("evolution"):
-			var kind: String = selected[0].kind
-			var next: String = game.sim.catalog[kind].evolution
-			var label := "进化为%s · %s" % [game.sim.catalog[next].name,_resource_text(game.sim.evolution_cost(kind))]
-			game._button(Rect2(56,770,352,52),label,"formation:evolve:%d" % int(selected[0].cell))
-		else:
-			game._text(Vector2(56,797),"组数与人数按当前兵种配置显示。",16,game.MUTED)
-			game._text(Vector2(56,823),"删除/退款请进入「格阵管理」。",16,game.MUTED)
+		if selected.any(func(m): return game.sim.catalog[m.kind].has("evolution")):
+			game._text(Vector2(56,797),"进化时请只选同一个兵种。",16,game.MUTED)
+		game._text(Vector2(56,823),"整组删除或退款请进入「格阵管理」。",16,game.MUTED)
+
+func _evolution_kind(selected: Array) -> String:
+	if selected.is_empty():return ""
+	var kind: String = selected[0].kind
+	if not game.sim.catalog[kind].has("evolution"):return ""
+	return kind if selected.all(func(m):return m.kind==kind) else ""
+
+func _draw_evolution_button(selected: Array) -> void:
+	var kind: String = selected[0].kind
+	var next: String = game.sim.catalog[kind].evolution
+	var price: int = game.sim.evolution_cost(kind).minerals
+	var total := price*selected.size()
+	var missing := total-int(game.sim.wallet(0).minerals)
+	var label := "进化为%s ×%d · %d矿" % [game.sim.catalog[next].name,selected.size(),total]
+	var rect := Rect2(56,774,352,50)
+	if missing>0:
+		game._panel(rect,Color("17293c"),game.MUTED)
+		game._text(rect.position+Vector2(14,32),label,19,game.MUTED)
+		var hint := "还缺 %d 矿" % missing
+		if selected.size()>1:hint+="，可减少选中数量"
+		game._text(Vector2(56,848),hint,16,game.CORAL)
+	else:
+		game._button(rect,label,"formation:evolve:%s:%d" % [kind,selected.size()],true)
+		game._text(Vector2(56,848),"每只 %d 矿，下波生效" % price,16,game.MUTED)
 
 func _resource_text(price: Dictionary, balance: Dictionary = {}) -> String:
 	var names := {"minerals":"矿","gas":"气","cores":"灵核"}
@@ -321,7 +349,7 @@ func _target_label(stats: Dictionary) -> String:
 	if air:return "仅对空"
 	return str(stats.get("role","支援"))
 
-func _draw_recruit_summary() -> void:
+func _draw_recruit_summary(counts: Dictionary) -> void:
 	if tab != "recruit" or not game.sim.catalog.has(recruit_kind):
 		return
 	var field := _field()
@@ -330,10 +358,10 @@ func _draw_recruit_summary() -> void:
 	game._panel(card, Color("121b2b"), Color("384252"), 6)
 	var width := card.size.x - 32.0
 	var left := card.position.x + 16.0
-	var side := minf(224.0, width)
+	var stats: Dictionary = game.sim.catalog[recruit_kind]
+	var side := minf(190.0 if stats.has("evolution") else 224.0, width)
 	var image := Rect2(roundf(card.get_center().x - side * 0.5), card.position.y + 16.0, side, side)
 	Portrait.draw(game, image, recruit_kind)
-	var stats: Dictionary = game.sim.catalog[recruit_kind]
 	var title_y := image.end.y + 36.0
 	game._text(Vector2(left, title_y), str(stats.name), 25, game.INK)
 	var role := str(stats.get("role", ""))
@@ -344,6 +372,14 @@ func _draw_recruit_summary() -> void:
 	game.draw_line(Vector2(left, title_y+44.0), Vector2(left+width, title_y+44.0), Color("364353"))
 	game.draw_multiline_string(game.FONT, Vector2(left, title_y+70.0), UnitSummary.text(stats),
 		HORIZONTAL_ALIGNMENT_LEFT, width, 17, -1, game.INK)
+	if stats.has("evolution"):
+		var next: String = game.sim.catalog[stats.evolution].name
+		var label := "进化为%s · %d矿/只" % [next,int(stats.evolution_cost)]
+		game._text(Vector2(left,card.end.y-76.0),label,17,game.MINT)
+		if int(counts.get(recruit_kind,0))>0:
+			game._button(Rect2(left,card.end.y-60.0,width,44),"选择要进化的%s" % stats.name,"formation:choose_evolution:"+recruit_kind)
+		else:
+			game._text(Vector2(left,card.end.y-38.0),"招募后可在现有部队中进化",16,game.MUTED)
 
 func _draw_tools(selected: Array, members: Array) -> void:
 	var pool: Array = _pool(members)
@@ -513,13 +549,15 @@ func handle_action(action: String) -> void:
 		_select_kind(parts[2])
 	elif verb=="recruit_kind" and parts.size()==3 and tab=="recruit":
 		if _visible_recruits(_recruit_kinds()).has(parts[2]):recruit_kind=parts[2]
-	elif verb=="evolve" and parts.size()==3 and tab=="owned":
-		var error: String = game.sim.evolve_recruit(0,int(parts[2]))
-		if error.is_empty():
-			clear_explicit_selection()
-			game._save_journal()
-			_message("进化完成，下波起按新兵种出战。")
-		else:_message(error,true)
+	elif verb=="choose_evolution" and parts.size()==3 and tab=="recruit":
+		if parts[2]!=recruit_kind or not _visible_recruits(_recruit_kinds()).has(recruit_kind):return
+		if not _kinds().has(recruit_kind) or not game.sim.catalog[recruit_kind].has("evolution"):return
+		tab="owned"
+		_select_kind(recruit_kind)
+		batch_count=1
+		_message("选择要进化的数量，再点左下方的进化按钮。")
+	elif verb=="evolve" and parts.size()==4 and tab=="owned":
+		_evolve_selection(parts[2],int(parts[3]))
 	elif verb=="adept_tactic" and parts.size()==3 and _adept_tactic_visible():
 		var error: String = game.sim.set_adept_tactic(0,parts[2])
 		if not error.is_empty():_message(error,true)
@@ -574,6 +612,22 @@ func handle_action(action: String) -> void:
 		_message("已保存本种族布阵；新局仍从空兵营开始。" if error.is_empty() else error,not error.is_empty())
 	elif verb=="buy" and parts.size()==3:_buy_group(parts[2])
 	game.queue_redraw()
+
+func _evolve_selection(kind: String, count: int) -> void:
+	var selected := _selection(game.sim.deployment_members(0))
+	# 防止选择刚改变时，上一帧的点击区域以旧价格提示提交新批次。
+	if kind.is_empty() or _evolution_kind(selected)!=kind or selected.size()!=count:return
+	var error: String = game.sim.evolve_members(0,selected)
+	if not error.is_empty():
+		_message(error,true)
+		return
+	# 保持刚进化的成员被选中，方便重新排布，也不让连点误扣下一批的费用。
+	var next: String = game.sim.catalog[kind].evolution
+	_select_kind(next)
+	explicit_selection=true
+	for member in selected:selection_keys[_key(member)]=true
+	game._save_journal()
+	_message("已进化 %d 只%s，下波出战。" % [count,game.sim.catalog[next].name])
 
 func _buy_group(kind: String) -> void:
 	# 旧点击区域可能在翻页后一帧仍存活。拒绝非当前选中、非当前页、非招募标签的动作。

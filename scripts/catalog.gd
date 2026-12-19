@@ -42,7 +42,7 @@ static func saved_unit_kind(kind: Variant) -> String:
 		return ""
 	return "ghost" if kind == "agent" else kind
 
-## 已实装（status 为 ready）的兵种才能购买和被电脑选择；stub 只是预留数据。
+## 已实装的单位包含只能通过进化获得的兵种。
 static func is_ready(stats: Dictionary) -> bool:
 	return str(stats.get("status", "")) == "ready" and bool(stats.get("available", true)) and not bool(stats.get("structure", false))
 
@@ -53,7 +53,31 @@ static func roster_limit_error(stats: Dictionary, owned_groups: int) -> String:
 		return "%s每方限购 %d 组" % [stats.name, limit]
 	return ""
 
-## 某种族的兵种 ID，顺序与 units.json 一致；include_stubs 为 true 时包含未实装兵种。
+## 营位保留原购买组，进化过的组另存每只实际出战的兵种。
+static func member_kind(slot: Dictionary, member: int) -> String:
+	return slot.member_kinds[member] if slot.has("member_kinds") else slot.kind
+
+static func evolved_count(slot: Dictionary) -> int:
+	if not slot.has("member_kinds"):return 0
+	return slot.member_kinds.size() - slot.member_kinds.count(slot.kind)
+
+static func group_minerals(catalog: Dictionary, slot: Dictionary) -> int:
+	var stats: Dictionary = catalog[saved_unit_kind(slot.kind)]
+	return int(stats.cost) + evolved_count(slot) * int(stats.get("evolution_cost", 0))
+
+static func evolution_sources(catalog: Dictionary) -> Dictionary:
+	var sources := {}
+	for kind in catalog:
+		var target := str(catalog[kind].get("evolution", ""))
+		if not target.is_empty():
+			sources[target] = kind
+	return sources
+
+static func recruitable_units(catalog: Dictionary, race: String, include_stubs: bool = false) -> Array:
+	var sources := evolution_sources(catalog)
+	return race_units(catalog, race, include_stubs).filter(func(kind): return not sources.has(kind))
+
+## 全部兵种 ID，含进化形态。招募入口使用 recruitable_units。
 static func race_units(catalog: Dictionary, race: String, include_stubs: bool = false) -> Array:
 	return catalog.keys().filter(func(kind): return bool(catalog[kind].get("available", true)) and str(catalog[kind].get("race", "")) == race and not bool(catalog[kind].get("structure", false)) and str(catalog[kind].get("status","")) != "summoned" and (include_stubs or is_ready(catalog[kind])))
 

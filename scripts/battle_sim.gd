@@ -9,6 +9,7 @@ const WaveMarch = preload("res://scripts/skills/services/wave_march.gd")
 const GroundContact = preload("res://scripts/units/ground_contact.gd")
 const AirContact = preload("res://scripts/units/air_contact.gd")
 const FormationLayout = preload("res://scripts/formation_layout.gd")
+const RecruitEvolution = preload("res://scripts/recruit_evolution.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Unit = preload("res://scripts/units/unit.gd")
 const WeaponDefinition = preload("res://scripts/units/weapon_definition.gd")
@@ -34,6 +35,7 @@ var self_destruct: Dictionary = {}
 
 var rules: Dictionary = Catalog.rules()
 var catalog: Dictionary = Catalog.units()
+var evolution_sources: Dictionary = Catalog.evolution_sources(catalog)
 var definitions: Dictionary = {}
 # id → Unit 实例。units/by_id/技能持有 Unit.state 的同一引用，只有一份可变状态。
 var unit_instances: Dictionary = {}
@@ -42,7 +44,7 @@ var races: Array = ["terran", "terran"]
 # 第一次交战（任何单位、结构体或基地首次受到敌方伤害）之后才公开双方种族与上一波阵容。
 var revealed: bool = false
 var revealed_tick: int = -1
-# 双方的永久兵营：每格 {kind, cell, deployed, member_positions?}；每波整份生成一次。
+# 双方的永久兵营。kind 始终为购买组，member_kinds 按成员记录进化后的出战形态。
 # deployed 表示已出场；member_positions 为组内各成员相对出兵中心的坐标，不改变购买归属。
 var formations: Array = [[], []]
 # 每方分别选择下一波使徒战术，原图开局用后撤传送。
@@ -233,16 +235,16 @@ func formation_cost(formation: Array) -> int:
 		if not slot is Dictionary:
 			return -1
 		var kind := Catalog.saved_unit_kind(slot.get("kind"))
-		if not _buyable(kind):
+		if not _buyable(kind) or evolution_sources.has(kind) or not RecruitEvolution.valid_group(catalog[kind], slot):
 			return -1
-		total += int(catalog[kind].cost)
+		total += Catalog.group_minerals(catalog, slot)
 	return total
 
 func _buyable(kind) -> bool:
 	return kind is String and catalog.has(kind) and not bool(catalog[kind].get("structure", false))
 
 ## 某方能否购买该兵种：未知兵种、结构体、未实装（stub）或不属于本方种族都会被拒绝。
-func kind_error(team: int, kind) -> String:
+func kind_error(team: int, kind, evolving: bool = false) -> String:
 	if not _buyable(kind):
 		return "未知兵种"
 	if not bool(catalog[kind].get("available",true)):
@@ -251,6 +253,8 @@ func kind_error(team: int, kind) -> String:
 		return "该兵种尚未实装"
 	if str(catalog[kind].get("race", "")) != str(races[team]):
 		return "不属于本方种族"
+	if not evolving and evolution_sources.has(kind):
+		return "%s只能由%s进化获得" % [catalog[kind].name, catalog[evolution_sources[kind]].name]
 	return ""
 
 func _cell_error(cell) -> String:
@@ -273,6 +277,11 @@ func validate_formation(formation: Array, allowed_budget: int, team: int = 0) ->
 		var kind_problem := kind_error(team, kind)
 		if not kind_problem.is_empty():
 			return kind_problem
+		if not RecruitEvolution.valid_group(catalog[kind], slot):
+			return "进化成员与原购买组不匹配"
+		if Catalog.evolved_count(slot) > 0:
+			var target_problem := kind_error(team, catalog[kind].evolution, true)
+			if not target_problem.is_empty():return target_problem
 		var owned := int(counts.get(kind, 0))
 		var limit_error := Catalog.roster_limit_error(catalog[kind], owned)
 		if not limit_error.is_empty():
@@ -343,48 +352,33 @@ func refund_resources(team: int, cell: int) -> Dictionary:
 	var index := _slot_index(team,cell)
 	if index<0:return {"minerals":0,"gas":0,"cores":0}
 	var slot: Dictionary = formations[team][index]
-	if slot.deployed:return slot.get("pending_evolution_price",{"minerals":0,"gas":0,"cores":0})
-	return unit_price(str(slot.kind))
+	if slot.deployed:return {"minerals":int(slot.get("pending_evolution_price",0)),"gas":0,"cores":0}
+	return _group_price(slot)
+
+func _group_price(slot: Dictionary) -> Dictionary:
+	var price := unit_price(slot.kind)
+	price.minerals = Catalog.group_minerals(catalog, slot)
+	return price
 
 func evolution_cost(kind: String) -> Dictionary:
-	var target_kind := str(catalog.get(kind,{}).get("evolution",""))
-	if not catalog.has(target_kind):return {}
-	var difference := unit_price(target_kind)
-	var original := unit_price(kind)
-	for resource in difference:
-		difference[resource]=maxi(0,int(difference[resource])-int(original[resource]))
-	return difference
+	var stats: Dictionary = catalog.get(kind,{})
+	if not catalog.has(stats.get("evolution","")) or int(stats.get("evolution_cost",0)) <= 0:return {}
+	return {"minerals":int(stats.evolution_cost),"gas":0,"cores":0}
 
-## 永久升级一个营位，已在战场的单位继续用原形态；从下一波起部署进化形态。
-func evolve_recruit(team: int, cell: int) -> String:
+func evolve_recruit(team: int, cell: int, member: int = 0) -> String:
+	return evolve_members(team, [{"cell":cell, "member":member}])
+
+## 只改变下一波的出战形态。整批成员、费用和新体型的落点都通过校验后一次提交。
+func evolve_members(team: int, selected: Array) -> String:
 	var error := _editable(team)
 	if not error.is_empty():return error
-	var index := _slot_index(team,cell)
-	if index<0:return "该格没有单位"
-	var slot: Dictionary = formations[team][index]
-	var price := evolution_cost(slot.kind)
-	if price.is_empty():return "该部队没有可用的进化"
-	var target_kind: String = catalog[slot.kind].evolution
-	error=kind_error(team,target_kind)
-	if error.is_empty():error=recruit_limit_error(team,target_kind)
-	if error.is_empty():error=resource_error(price,wallet(team))
-	if not error.is_empty():return error
-	var placements := []
-	for member in deployment_members(team):
-		if int(member.cell)==cell:
-			placements.append({"cell":cell,"member":member.member,"position":[member.position.x,member.position.y]})
-	var upgraded: Array = formations[team].duplicate(true)
-	upgraded[index].kind=target_kind
-	if placements.size()!=int(catalog[target_kind].spawn_count):return "两种形态的每组人数不匹配"
-	error=FormationLayout.placement_error(_formation_members(upgraded),placements,deployment_bounds(),true,false)
-	if not error.is_empty():return "进化后需要更多空间，请先调整该组位置"
-	change_wallet(team,price,-1)
-	slot.kind=target_kind
-	slot.member_positions=[]
-	for placement in placements:slot.member_positions.append(placement.position)
-	# 原组已经出过场时，只退还尚未出场的进化差价。
-	if slot.deployed:slot.pending_evolution_price=price
-	_log(team,{"type":"evolve_recruit","cell":cell})
+	var plan := RecruitEvolution.plan(self, team, selected)
+	if not plan.error.is_empty():return plan.error
+	change_wallet(team, plan.price, -1)
+	for slot in formations[team]:
+		if plan.updates.has(slot.cell):
+			slot.merge(plan.updates[slot.cell], true)
+	_log(team, {"type":"evolve_members","members":plan.members})
 	return ""
 
 func recruit_limit_error(team: int, kind: String) -> String:
@@ -510,14 +504,15 @@ func _formation_members(formation: Array) -> Array:
 	var origin := Vector2(float(layout.spawn_x),float(layout.spawn_y))
 	var span := FormationLayout.occupied_columns(formation, int(rules.columns))
 	for slot in formation:
-		var stats: Dictionary = catalog[slot.kind]
-		var body: Array = stats.get("size",[1.0,1.0])
-		var radius := maxf(float(stats.collision_radius), maxf(float(body[0]), float(body[1])) * 0.5)
-		var positions := FormationLayout.spawn_positions(slot, stats, rules, span)
+		var positions := FormationLayout.spawn_positions(slot, catalog[slot.kind], rules, span)
 		for member in range(positions.size()):
-			result.append({"cell":int(slot.cell),"member":member,"kind":str(slot.kind),"position":positions[member]-origin,
+			var kind := Catalog.member_kind(slot, member)
+			var stats: Dictionary = catalog[kind]
+			var body: Array = stats.get("size",[1.0,1.0])
+			var radius := maxf(float(stats.collision_radius), maxf(float(body[0]), float(body[1])) * 0.5)
+			result.append({"cell":int(slot.cell),"member":member,"kind":kind,"position":positions[member]-origin,
 				"radius":radius,"layer":str(stats.get("layer","ground")),
-				"massive":definitions[slot.kind].has_tag("massive")})
+				"massive":definitions[kind].has_tag("massive")})
 	return result
 
 ## 免费重排已有成员；全部合法才写入，不通过购买/出售，不改其他组或当前战场部队。
@@ -569,6 +564,14 @@ func _write_member_positions(team: int, members: Array, placements: Array, actio
 		if updates.has(int(slot.cell)):slot.member_positions=updates[int(slot.cell)]
 	_log(team,{"type":action_type,"placements":normalized})
 
+## 电脑可将购买原组和进化合成一笔订单。与玩家载入预设共用计价和校验。
+func buy_group(team: int, order: Dictionary) -> String:
+	if not order.has("member_kinds"):
+		return buy(team, order.kind, order.cell)
+	var error := _editable(team)
+	if not error.is_empty():return error
+	return submit_formation(team, formations[team] + [order])
+
 ## 便捷入口：把兵营改成指定阵容。按格比较，同格同兵种保留，其余先卖后买；
 ## 只有整份合法且矿物足够才执行，否则原兵营不变。UI 移动单位请用 move() 以保留出场状态。
 func submit_formation(team: int, formation: Array) -> String:
@@ -579,28 +582,53 @@ func submit_formation(team: int, formation: Array) -> String:
 		return error
 	var wanted: Dictionary = {}
 	for slot in formation:
-		wanted[int(slot.cell)] = Catalog.saved_unit_kind(slot.kind)
+		var group := {"kind":Catalog.saved_unit_kind(slot.kind), "cell":int(slot.cell)}
+		if slot.has("member_kinds"):group.member_kinds = slot.member_kinds
+		wanted[group.cell] = group
 	var sells: Array = []
 	var available: Dictionary = wallet(team)
 	for slot in formations[team]:
-		if wanted.get(int(slot.cell), "") != slot.kind:
+		if wanted.get(int(slot.cell), {}).get("kind") != slot.kind:
 			sells.append(int(slot.cell))
 			var refund := refund_resources(team,int(slot.cell))
 			for key in available:available[key]+=int(refund[key])
 	var buys: Array = []
+	var evolutions: Array = []
 	var cost := {"minerals":0,"gas":0,"cores":0}
 	for cell in wanted:
+		var group: Dictionary = wanted[cell]
 		var index := _slot_index(team, cell)
-		if index < 0 or formations[team][index].kind != wanted[cell]:
-			buys.append(cell)
-			var price := unit_price(str(wanted[cell]))
-			for key in cost:cost[key]+=int(price[key])
+		if index >= 0 and formations[team][index].kind == group.kind:
+			if group.has("member_kinds") and group.member_kinds != formations[team][index].get("member_kinds", []):
+				return "请在现有部队中选择成员进化"
+			continue
+		buys.append(group)
+		var price := _group_price(group)
+		for key in cost:cost[key]+=int(price[key])
+		var selected := []
+		for member in range(group.get("member_kinds", []).size()):
+			if group.member_kinds[member] != group.kind:
+				selected.append({"cell":cell, "member":member})
+		if not selected.is_empty():evolutions.append(selected)
 	var budget_error := resource_error(cost,available)
 	if not budget_error.is_empty():return budget_error
+	# 仅新买的组会进化。若新体型无法放入，恢复整笔交易前的营位、余额与战报。
+	var before: Array = formations[team].duplicate()
+	var balance := wallet(team)
+	var action_count: int = journal.actions.size()
 	for cell in sells:
 		sell(team, cell)
-	for cell in buys:
-		buy(team, wanted[cell], cell)
+	for group in buys:
+		_commit_buy(team, group.kind, group.cell)
+	for selected in evolutions:
+		error = evolve_members(team, selected)
+		if not error.is_empty():
+			formations[team].assign(before)
+			minerals[team] = balance.minerals
+			economy.gas[team] = balance.gas
+			economy.cores[team] = balance.cores
+			journal.actions.resize(action_count)
+			return error
 	return ""
 
 ## 重放战报中的一个操作；返回值与原操作相同。
@@ -611,7 +639,10 @@ func apply_action(action: Dictionary) -> String:
 		"buy":
 			return buy(int(action.team), Catalog.saved_unit_kind(action.kind), int(action.cell))
 		"evolve_recruit":
-			return evolve_recruit(int(action.get("team",-1)),int(action.get("cell",-1)))
+			return evolve_recruit(int(action.get("team",-1)),int(action.get("cell",-1)),int(action.get("member",0)))
+		"evolve_members":
+			if not action.get("members") is Array:return "进化成员无效"
+			return evolve_members(int(action.get("team",-1)),action.members)
 		"sell":
 			return sell(int(action.team), int(action.cell))
 		"move":
@@ -742,6 +773,7 @@ func _spawn_wave() -> void:
 			slot.deployed = true
 			slot.erase("pending_evolution_price")
 			var deployed_slot := {"kind":slot.kind,"cell":slot.cell}
+			if slot.has("member_kinds"):deployed_slot.member_kinds=slot.member_kinds.duplicate()
 			if slot.kind == "adept":deployed_slot.adept_tactic = adept_tactics[team]
 			if slot.has("member_positions"):deployed_slot.member_positions=slot.member_positions.duplicate(true)
 			last_formations[team].append(deployed_slot)
@@ -749,8 +781,9 @@ func _spawn_wave() -> void:
 	for team in range(2):
 		var span := FormationLayout.occupied_columns(last_formations[team], int(rules.columns))
 		for slot in last_formations[team]:
-			for point in FormationLayout.spawn_positions(slot, catalog[slot.kind], rules, span):
-				spawn_unit(team,slot.kind,mirror_point(team,point))
+			var positions := FormationLayout.spawn_positions(slot, catalog[slot.kind], rules, span)
+			for member in range(positions.size()):
+				spawn_unit(team,Catalog.member_kind(slot,member),mirror_point(team,positions[member]))
 	events.append({"type":"wave","wave":wave})
 
 ## rules.layout 使用我方坐标，参考图采用绕场地中心旋转180度的点对称。

@@ -58,7 +58,8 @@ func _efficiency(kind: String, enemy_kind: String) -> float:
 				best = maxf(best, calculator.expected_damage(weapon, victim) / float(weapon.interval))
 			else:
 				best = maxf(best, AttackTypes.for_weapon(weapon).expected_dps(calculator, weapon, victim))
-	scores[kind] = best * float(stats.get("spawn_count", 1)) / maxf(1.0, float(stats.cost))
+	var profile: Dictionary = intel.profiles[kind]
+	scores[kind] = best * float(profile.pack_size) / maxf(1.0, float(profile.cost))
 	return scores[kind]
 
 ## 先找能补齐缺失层的常规火力。自爆兵、限时开火的辅助和纯侦测不充当唯一主力。
@@ -70,14 +71,14 @@ func _minimum_firepower(layers: Dictionary, plan: PurchasePlan) -> String:
 	var coverage := 0
 	var price := INF
 	for kind in pool:
-		var stats: Dictionary = catalog[kind]
-		if not intel.profiles[kind].sustained:
+		var profile: Dictionary = intel.profiles[kind]
+		if not profile.sustained:
 			continue
 		var hits := 0
 		for layer in missing:
-			if intel.profiles[kind].layers.has(layer):
+			if profile.layers.has(layer):
 				hits += 1
-		var cost := float(stats.cost) + float(stats.get("gas_cost", 0))
+		var cost := float(profile.cost) + float(catalog[profile.order.kind].get("gas_cost", 0))
 		if hits == 0 or hits < coverage or (hits == coverage and cost >= price) or not plan.reachable(kind):
 			continue
 		best = kind
@@ -139,7 +140,7 @@ func _reinforcement_score(kind: String, threat: Dictionary, plan: PurchasePlan) 
 		if not profile.combat or not attacker.layers.has(profile.layer):
 			continue
 		has_target = true
-		var value := int(threat.counts[enemy]) * int(profile.cost)
+		var value := CombatProfile.mineral_value(profile, threat.counts[enemy])
 		var reach := float(attacker.ranges.get(profile.layer, 0))
 		var advantage := 1.0 + minf(reach, 12.0) / 24.0
 		if attacker.area_layers.has(profile.layer) and threat.population[profile.layer] >= 6:
@@ -171,7 +172,7 @@ func _ordinary_goal(threat: Dictionary, plan: PurchasePlan, wait_budget: int) ->
 		var profile: Dictionary = intel.profiles[kind]
 		if kind == support or profile.detector or not profile.combat or not plan.reachable(kind):
 			continue
-		if int(catalog[kind].cost) > plan.minerals + wait_budget:
+		if int(profile.cost) > plan.minerals + wait_budget:
 			continue
 		var weight := _reinforcement_score(kind, threat, plan)
 		if weight > 0.0:
@@ -272,14 +273,15 @@ func choose(last_enemy: Array, budget: int) -> Array:
 	return buy_list(last_enemy, [], budget)
 
 func _affordable(kind: String, minerals: int, gas: int, cores: int, counts: Dictionary = {}) -> bool:
-	var stats: Dictionary = catalog[kind]
-	return Catalog.roster_limit_error(stats, int(counts.get(kind,0))).is_empty() and int(stats.cost)<=minerals and int(stats.get("gas_cost",0))<=gas and int(stats.get("core_cost",0))<=cores
+	var profile: Dictionary = intel.profiles[kind]
+	var stats: Dictionary = catalog[profile.order.kind]
+	return Catalog.roster_limit_error(catalog[kind], int(counts.get(kind,0))).is_empty() and int(profile.cost)<=minerals and int(stats.get("gas_cost",0))<=gas and int(stats.get("core_cost",0))<=cores
 
 func _roster_value(roster: Array) -> int:
 	var total := 0
 	for slot in roster:
 		if catalog.has(slot.kind):
-			total += int(catalog[slot.kind].cost)
+			total += Catalog.group_minerals(catalog,slot)
 	return total
 
 ## 前排单位从最右（最靠前）一列找空格，后排单位从最左一列找；同列内从中间行向两侧。

@@ -3831,27 +3831,104 @@ func _brood_reserve() -> void:
 	check(_brood_launches_until(interrupted, source, 0.8).is_empty() and source.ammo_count == 1,
 		"lost target cancels the unlaunched second shot and preserves exactly one reserve")
 
-## 原位进化与退款走购买、重放和出兵入口；腐化增伤在每次实际扣血时结算。
+## 单格兵营也能按成员进化。原购买组决定人数，单只进化费独立于目标的历史售价。
+func _swarm_pack_evolution(base: String, evolved: String, fee: int) -> void:
+	var settings := {"races":["zerg","terran"], "columns":1, "rows":1, "start_minerals":5000}
+	var sim = bare(42, settings)
+	var shop := Catalog.recruitable_units(sim.catalog, "zerg")
+	check(shop.has(base) and not shop.has(evolved) and Catalog.race_units(sim.catalog,"zerg").has(evolved),
+		"%s is available only through evolution" % evolved)
+	check(not sim.buy(0,evolved,0).is_empty() and not sim.recruit(0,evolved,0).is_empty()
+		and not sim.submit_formation(0,formation(evolved,1)).is_empty()
+		and sim.formations[0].is_empty() and sim.minerals[0]==5000, "%s cannot be bought directly" % evolved)
+	var count := int(sim.catalog[base].spawn_count)
+	var total := int(sim.catalog[base].cost) + fee
+	check(sim.evolution_cost(base)=={"minerals":fee,"gas":0,"cores":0}, "%s per-member fee" % base)
+	sim.minerals[0] = total - 1
+	check(sim.recruit(0,base,0)=="", "recruit %s pack" % base)
+	var before: Array = sim.deployment_members(0)
+	check(not sim.evolve_recruit(0,0,count-1).is_empty() and sim.minerals[0]==fee-1
+		and sim.deployment_members(0)==before, "%s failed evolution preserves formation and wallet" % base)
+	sim.minerals[0] += 1
+	check(sim.evolve_recruit(0,0,count-1)=="" and sim.minerals[0]==0 and sim.formations[0].size()==1,
+		"%s last member evolves in a full barracks" % base)
+	var slot: Dictionary = sim.formations[0][0]
+	var members: Array = sim.deployment_members(0)
+	check(slot.kind==base and members.size()==count and Catalog.member_kind(slot,count-1)==evolved
+		and members.back().kind==evolved and members.slice(0,count-1)==before.slice(0,count-1),
+		"%s evolves only the selected individual" % base)
+	var point: Vector2 = members.back().position
+	var changed := [{"cell":0,"member":count-1,"position":[point.x,point.y]}]
+	check(FormationLayout.placement_error(members,changed,sim.deployment_bounds(),true,false)=="",
+		"%s fits the formation after evolution" % evolved)
+	if count==1:
+		check(members[0].position==before[0].position, "unobstructed brood lord keeps its original position")
+	check(sim.formation_cost(sim.formations[0])==total and sim.refund_value(0,0)==total,
+		"%s pack value includes exactly one evolution" % base)
+	var preset := [{"cell":0,"kind":base,"member_kinds":slot.member_kinds.duplicate()}]
+	check(sim.sell(0,0)=="" and sim.minerals[0]==total, "%s full refund before deployment" % base)
+	sim.minerals[0] -= 1
+	check(not sim.submit_formation(0,preset).is_empty() and sim.formations[0].is_empty() and sim.minerals[0]==total-1,
+		"%s preset includes the evolution fee before purchase" % base)
+	sim.minerals[0] += 1
+	check(sim.submit_formation(0,preset)=="" and sim.minerals[0]==0, "load mixed %s preset at exact cost" % base)
+	var ai = AI.new(42, "zerg")
+	ai.config = {}
+	ai.pool = [evolved]
+	var pack_price := int(sim.catalog[base].cost) + count * fee
+	var public: Dictionary = ai.intel.analyze(preset)
+	check(public.counts[evolved]==1 and public.combat_value==total, "public mixed pack reflects the actual %s count and cost" % evolved)
+	check(ai.buy_list([],[],pack_price-1).is_empty(), "save for the full %s evolution order" % evolved)
+	var orders: Array = ai.buy_list([],[],pack_price)
+	check(orders.size()==1 and orders[0].kind==base and Catalog.evolved_count(orders[0])==count
+		and sim.formation_cost(orders)==pack_price, "AI budgets for the original pack and every %s" % evolved)
+	sim._spawn_wave()
+	check(sim.units.size()==count and sim.units.filter(func(u):return u.kind==evolved).size()==1
+		and sim.units.filter(func(u):return u.kind==base).size()==count-1 and sim.refund_value(0,0)==0,
+		"%s preset deploys the mixed pack and consumes its refund" % base)
+
+## 多次进化按单只累计。重放只修改兵营，保留场上的前一波。
 func _swarm_evolution() -> void:
-	var sim = bare(42,{"races":["zerg","terran"]})
-	sim.minerals[0]=1450
-	check(sim.buy(0,"corruptor",63)=="" and sim.evolution_cost("corruptor").minerals==1250,"spire morph cost is the catalog price difference")
-	var slot: Dictionary=sim.formations[0][0]
-	slot.member_positions=[[0,0]]
-	sim.minerals[0]=1249
-	check(not sim.evolve_recruit(0,63).is_empty() and slot.kind=="corruptor" and sim.minerals[0]==1249,"failed evolution leaves the unit and wallet intact")
-	sim.minerals[0]=1250
-	check(sim.evolve_recruit(0,63)=="" and slot.member_positions==[[0,0]] and sim.minerals[0]==0,"new group evolves at its original coordinates")
-	check(sim.refund_value(0,63)==1450,"both payments refundable before the group's first wave")
-	var replay = bare(42,{"races":["zerg","terran"]})
-	replay.minerals[0]=1450
-	check(replay.buy(0,"corruptor",63)=="","prepare deployed corruptor")
+	_swarm_pack_evolution("zergling","baneling",50)
+	_swarm_pack_evolution("roach","ravager",180)
+	_swarm_pack_evolution("hydralisk","piercer",650)
+	_swarm_pack_evolution("corruptor","brood_lord",850)
+
+	var settings := {"races":["zerg","terran"], "start_minerals":800}
+	var sim = bare(42,settings)
+	var invalid := [{"kind":"zergling","cell":63,"member_kinds":["zergling","zergling","zergling","brood_lord"]}]
+	check(not sim.submit_formation(0,invalid).is_empty() and sim.formations[0].is_empty() and sim.minerals[0]==800,
+		"a preset cannot evolve a zergling along another species' path")
+	check(sim.buy(0,"zergling",63)=="" and sim.buy(0,"zergling",64)=="", "buy two packs")
+	sim._spawn_wave()
+	var selected := [{"cell":63,"member":1},{"cell":63,"member":3},{"cell":64,"member":2}]
+	var actions_before: int = sim.journal.actions.size()
+	sim.minerals[0] = 149
+	check(not sim.evolve_members(0,selected).is_empty() and sim.minerals[0]==149
+		and sim.deployment_members(0).all(func(m):return m.kind=="zergling"), "short budget rejects the whole batch")
+	sim.minerals[0] = 200
+	check(not sim.evolve_members(0,[selected[0],selected[0]]).is_empty()
+		and not sim.evolve_members(0,[selected[0],{"cell":63,"member":4}]).is_empty()
+		and sim.minerals[0]==200 and sim.journal.actions.size()==actions_before, "invalid members never partially evolve")
+	check(sim.evolve_members(0,selected)=="" and sim.minerals[0]==50
+		and sim.refund_value(0,63)==100 and sim.refund_value(0,64)==50, "batch costs and refunds are per selected member")
+	check(not sim.evolve_recruit(0,63,1).is_empty() and sim.minerals[0]==50, "cannot pay twice for an evolved member")
+	check(sim.evolve_recruit(0,63)=="" and sim.minerals[0]==0 and sim.refund_value(0,63)==150,
+		"second evolution accumulates only the pending fees")
+	check(sim.units.size()==8 and sim.units.all(func(u):return u.kind=="zergling")
+		and sim.last_formations[0].all(func(slot):return Catalog.evolved_count(slot)==0),
+		"previous wave and public snapshot stay unchanged")
+	var replay = bare(42,settings)
+	for index in range(sim.journal.actions.size()):
+		if index==actions_before:replay._spawn_wave()
+		check(replay.apply_action(sim.journal.actions[index])=="", "replay evolution action %d" % index)
+	check(replay.deployment_members(0)==sim.deployment_members(0) and replay.wallet(0)==sim.wallet(0),
+		"replay preserves the selected individuals and resolved positions")
 	replay._spawn_wave()
-	var fielded: Dictionary=replay.units.filter(func(unit):return unit.kind=="corruptor")[0]
-	check(replay.apply_action(sim.journal.actions.back())=="" and fielded.kind=="corruptor","replaying evolution affects the barracks and preserves the fielded aircraft")
-	check(replay.refund_value(0,63)==1250,"only unpaid-in-combat upgrade is refundable after the original unit fielded")
-	replay._spawn_wave()
-	check(replay.refund_value(0,63)==0 and replay.units.any(func(unit):return unit.kind=="brood_lord"),"evolved group fields brood lords and consumes the evolution refund")
+	check(replay.units.size()==16 and replay.units.filter(func(u):return u.kind=="baneling").size()==4
+		and Catalog.evolved_count(replay.last_formations[0][0])==3 and Catalog.evolved_count(replay.last_formations[0][1])==1
+		and replay.refund_value(0,63)==0 and replay.refund_value(0,64)==0, "next wave fields four banelings and clears both refunds")
+	check(sim.sell(0,63)=="" and sim.minerals[0]==150, "selling a fielded pack refunds only unfielded changes")
 
 	var fight=bare()
 	tune(fight,"rifle",{"hp":500,"speed":0,"damage":0,"food":2,"armor":0,"health_regen":0,"skills":{}})

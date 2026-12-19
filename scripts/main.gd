@@ -260,6 +260,14 @@ func _migrate_saved_formation(formation: Array) -> Array:
 	for slot in migrated:
 		if slot is Dictionary and slot.get("kind") is String:
 			slot.kind = Catalog.saved_unit_kind(slot.kind)
+			# 旧预设中独立购买的进化单位占一格。恢复为原购买组，首只进化，其余成员沿用补位规则。
+			if sim.evolution_sources.has(slot.kind) and not slot.has("member_kinds"):
+				var target: String = slot.kind
+				slot.kind = sim.evolution_sources[target]
+				slot.member_kinds = []
+				slot.member_kinds.resize(int(sim.catalog[slot.kind].spawn_count))
+				slot.member_kinds.fill(slot.kind)
+				slot.member_kinds[0] = target
 	if str(sim.races[0])!="terran" or not sim.catalog.has("medic") or bool(sim.catalog.medic.get("available",true)):
 		return migrated
 	return migrated.filter(func(slot):return not (slot is Dictionary and slot.get("kind","")=="medic"))
@@ -342,6 +350,7 @@ func _save_formation_preset() -> String:
 	var preset: Array=[]
 	for slot in sim.formations[0]:
 		var entry: Dictionary={"kind":slot.kind,"cell":slot.cell}
+		if slot.has("member_kinds"):entry.member_kinds=slot.member_kinds.duplicate()
 		if slot.has("member_positions"):entry.member_positions=slot.member_positions.duplicate(true)
 		preset.append(entry)
 	config.set_value("player","manual_formation_"+str(sim.races[0]),preset)
@@ -576,8 +585,8 @@ func _execute_ai_plan(plan: Dictionary, ctx: Dictionary) -> bool:
 				return false
 		if index < plan.purchases.size():
 			var slot: Dictionary = plan.purchases[index]
-			if not sim.buy(1, slot.kind, slot.cell).is_empty():
-				ctx.blocked.append(slot.kind)
+			if not sim.buy_group(1, slot).is_empty():
+				ctx.blocked.append(Catalog.member_kind(slot, 0))
 				return false
 	return true
 
@@ -874,7 +883,14 @@ func _draw_editor() -> void:
 			border = Color("e6c28e")
 		_panel(rect,Color("1c3445") if occupied.has(cell) else Color("102335"),border,4)
 		if occupied.has(cell):
-			_draw_unit(rect.get_center(),occupied[cell].kind,Color(sim.catalog[occupied[cell].kind].color),minf(rect.size.y*0.4,11))
+			var slot: Dictionary = occupied[cell]
+			var evolved := Catalog.evolved_count(slot)
+			var kind: String = slot.kind
+			if evolved > 0 and evolved == slot.member_kinds.size():
+				kind = slot.member_kinds[0]
+			_draw_unit(rect.get_center(),kind,Color(sim.catalog[kind].color),minf(rect.size.y*0.4,11))
+			if evolved > 0 and kind == slot.kind:
+				_text(rect.position+Vector2(1,12),"进%d" % evolved,11,MINT)
 		buttons.append({"rect":rect,"action":"cell:%d" % cell})
 	_button(Rect2(52,816,110,32),"移除单位","erase",selected=="erase")
 	_button(Rect2(174,816,110,32),"移动位置","move",selected=="move")
@@ -906,12 +922,14 @@ func _draw_editor() -> void:
 			font_size-=1
 		draw_multiline_string(FONT,Vector2(836,785+FONT.get_ascent(font_size)),summary,HORIZONTAL_ALIGNMENT_LEFT,352,font_size,-1,MUTED)
 	else:
-		_text(Vector2(764,806),"点击要取消的单位；已出场过的不退款" if selected=="erase" else "先点单位，再点目标格；占用格会交换，免费。",17,MINT)
+		_text(Vector2(764,806),"按组移除，退还未出场的购买和进化费用" if selected=="erase" else "先点单位，再点目标格；占用格会交换，免费。",17,MINT)
 	_panel(Rect2(1212,573,196,287))
 	_text(Vector2(1226,604),"敌情 / 上一波",20,CORAL)
 	var counts: Dictionary = {}
 	for slot in sim.visible_enemy_formation(0):
-		counts[slot.kind] = int(counts.get(slot.kind,0))+int(sim.catalog[slot.kind].get("spawn_count",1))
+		for index in range(int(sim.catalog[slot.kind].get("spawn_count",1))):
+			var kind := Catalog.member_kind(slot, index)
+			counts[kind] = int(counts.get(kind,0)) + 1
 	if not sim.revealed:
 		_text(Vector2(1226,636),"尚未交战",16,MUTED)
 		_text(Vector2(1226,658),"种族与阵容未知",14,MUTED)
@@ -966,7 +984,7 @@ func _draw_recruit_card(rect: Rect2, kind: String, balance: Dictionary) -> void:
 
 ## 本方种族的兵种卡片（含未实装的预留兵种，显示为灰色、不可选），顺序与 units.json 一致。
 func _shop_kinds() -> Array:
-	return Catalog.race_units(sim.catalog, str(sim.races[0]), true)
+	return Catalog.recruitable_units(sim.catalog, str(sim.races[0]), true)
 
 ## 经济面板暂停计时，所有资源修改仍经过模拟器并写入战报动作。
 func _draw_economy() -> void:
@@ -1004,7 +1022,7 @@ func _draw_help() -> void:
 	var lines := ["1. 打开「部队配置」招募；选人数后点放、拖线或一键自动排布。",
 		"2. 买下的单位永久留在兵营，每 %d 秒全部出场一次。" % int(sim.rules.wave_seconds),
 		"3. 开局 %d 矿；每3秒获得30/60/120矿，第11/41波提升。" % int(sim.rules.start_minerals),
-		"4. 本轮新买、未出场的单位取消可全额退回；出场过的取消不退款。",
+		"4. 移除整组时退还尚未出场的招募费和进化费。",
 		"5. 排布免费，只影响下一波；删除/退款进入配置中的「格阵管理」。",
 		"6. 观察敌方上一波，选择克制组合。AI 不偷看你的新阵容。",
 		"   宝库被摧毁奖励对方1灵核；中央井第10波开放，控制方每3秒+3矿。",
@@ -1117,7 +1135,7 @@ func _draw_confirm() -> void:
 	_panel(Rect2(420,300,600,220),PANEL,CORAL)
 	buttons.clear()
 	_text(Vector2(460,360),pending_message,22,INK)
-	_text(Vector2(460,398),"该单位从下一波起不再出场；战场上已有的不受影响。",17,MUTED)
+	_text(Vector2(460,398),"整组从下波起不再出场，已在战场上的部队不受影响。",17,MUTED)
 	_button(Rect2(460,430,200,56),"确定取消","confirm_yes",true)
 	_button(Rect2(690,430,200,56),"保留单位","confirm_no")
 
@@ -1514,9 +1532,10 @@ func handle_action(action: String) -> void:
 			var page_count := ceili(float(_shop_kinds().size()) / UNITS_PER_PAGE)
 			unit_page = posmod(unit_page + (1 if action == "units_next" else -1),page_count)
 		elif action.begins_with("select:"):
-			selected = action.get_slice(":",1)
-			var index: int = _shop_kinds().find(selected)
+			var kind := action.get_slice(":",1)
+			var index: int = _shop_kinds().find(kind)
 			if index >= 0:
+				selected = kind
 				unit_page = index / UNITS_PER_PAGE
 			move_source = -1
 		elif action == "erase" or action == "move":
@@ -1529,18 +1548,26 @@ func handle_action(action: String) -> void:
 	queue_redraw()
 
 ## 将编辑后的阵容送入统一校验入口。合法才保存，不合法则保留旧阵容并提示。
-## 会丢弃已出场过的单位时（不退款），先弹出确认，confirmed 为 true 才真正执行。
+## 移除出过场的组需确认，只有尚未出场的进化费可退。
 func _commit(formation: Array, confirmed: bool = false) -> void:
 	var wanted: Dictionary = {}
 	for slot in formation:
 		wanted[int(slot.cell)] = slot.kind
 	var lost: Array = []
+	var pending_refund := 0
 	for slot in sim.formations[0]:
 		if bool(slot.deployed) and wanted.get(int(slot.cell), "") != slot.kind:
-			lost.append(sim.catalog[slot.kind].name)
+			var label: String = sim.catalog[slot.kind].name
+			if slot.has("member_kinds"):
+				var target: String = sim.catalog[sim.catalog[slot.kind].evolution].name
+				label = target if Catalog.evolved_count(slot)==slot.member_kinds.size() else label+"和"+target
+			lost.append(label)
+			pending_refund += sim.refund_value(0,slot.cell)
 	if not lost.is_empty() and not confirmed:
 		pending_formation = formation
-		pending_message = "取消 %d 个已出场的单位不退款，确定吗？" % lost.size() if lost.size() > 1 else "取消已出场的%s不退款，确定吗？" % lost[0]
+		var subject: String = str(lost[0]) if lost.size()==1 else "%d 组部队" % lost.size()
+		var refund := "退进化费 %d 矿" % pending_refund if pending_refund > 0 else "不退款"
+		pending_message = "移除已出场的%s，%s？" % [subject, refund]
 		return
 	var error: String = sim.submit_formation(0, formation)
 	if error != "":

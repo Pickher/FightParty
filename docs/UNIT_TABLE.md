@@ -2,6 +2,7 @@
 
 > 由 `python tools/unit_table.py` 从 `data/units.json`（规则 0.14.4）生成，请勿手改；改数值后重新生成。
 > 价格按组（每组 `spawn_count` 名），生命、护盾、伤害按个体。间隔单位秒，射程与速度单位格、格/秒。
+> 仅可进化的兵种按单只列出追加矿费，原兵种的招募费另计。
 > 攻击模式列：伤害（类型/标签加成）×每轮段数 / 轮后间隔 / 射程（可打的层，投送类型）。
 
 ## 人族 `terran`
@@ -34,16 +35,16 @@
 | ID | 名称 | 状态 | 价格 矿/气/核 | 每组 | 生命/护盾 | 护甲 | 层 | 速度 | 攻击模式 | 技能组件 |
 |---|---|---|---|---:|---|---|---|---:|---|---|
 | `zergling` | 跳虫 | 可用 | 300/0/0 | 4 | 50 | 轻 3 | 地 | 3.5 | 利爪撕咬 13 / 0.497 / 0（地，projectile） | `combat_mobility` |
-| `baneling` | 毒爆虫 | 可用 | 110/0/0 | 1 | 35 | 无 3 | 地 | 3.5 | 酸液自爆 52 / 1 / 0（地，projectile） | `suicide` |
+| `baneling` | 毒爆虫 | 仅由跳虫进化 | +50 矿/只 | 1 | 35 | 无 3 | 地 | 3.5 | 酸液自爆 52 / 1 / 0（地，projectile） | `suicide` |
 | `roach` | 蟑螂 | 可用 | 380/0/0 | 2 | 150 | 重 4 | 地 | 3 | 酸液喷吐 22 / 1.43 / 4（地，projectile） | — |
 | `hydralisk` | 刺蛇 | 可用 | 540/0/0 | 3 | 100 | 轻 3 | 地 | 3.15 | 骨针射击 15 / 0.59 / 5（地、空，projectile） | `mobility_burst` |
-| `ravager` | 破坏者 | 可用 | 260/0/0 | 1 | 160 | 无 4 | 地 | 3.85 | 等离子喷吐 22 / 1.4 / 6（地，projectile） | `delayed_area` |
-| `piercer` | 穿刺者 | 可用 | 850/0/0 | 1 | 190 | 重 4 | 地 | 4.13 | 地刺穿透 26（+13重） / 1.75 / 12（地，line） | `deployment`、`line_attack` |
+| `ravager` | 破坏者 | 仅由蟑螂进化 | +180 矿/只 | 1 | 160 | 无 4 | 地 | 3.85 | 等离子喷吐 22 / 1.4 / 6（地，projectile） | `delayed_area` |
+| `piercer` | 穿刺者 | 仅由刺蛇进化 | +650 矿/只 | 1 | 190 | 重 4 | 地 | 4.13 | 地刺穿透 26（+13重） / 1.75 / 12（地，line） | `deployment`、`line_attack` |
 | `tunneler` | 虫群宿主 | 可用 | 800/0/0 | 1 | 160 | 重 4 | 地 | 2.9531 | 孵化支援（无普通攻击） 0 / 1 / 7（地，projectile） | `summon` |
 | `mutalisk` | 飞龙 | 可用 | 120/0/0 | 1 | 120 | 轻 3 | 空 | 5.6 | 刃虫弹射 12 / 1.09 / 3（地、空，projectile） | `chain_attack` |
 | `infestor` | 感染虫 | 可用 | 400/0/0 | 1 | 90 | 重 3 | 地 | 3.15 | 感染支援（无普通攻击） 0 / 1 / 10（地、空，projectile） | `delayed_area` |
 | `ultralisk` | 雷兽 | 可用 | 700/0/0 | 1 | 500 | 重 6 | 地 | 4.13 | 巨刃横扫 44 / 0.61 / 1（地，cone） | `combat_mobility` |
-| `brood_lord` | 巢虫领主 | 可用 | 1450/0/0 | 1 | 225 | 重 4 | 空 | 2.5 | 巢虫轰击 26 / 每1.5秒补1只 / 10，满仓2只在0.3秒内连发，持续交战时补1只发1只（地，projectile） | `ammo_reserve`、`summon` |
+| `brood_lord` | 巢虫领主 | 仅由腐化者进化 | +850 矿/只 | 1 | 225 | 重 4 | 空 | 2.5 | 巢虫轰击 26 / 每1.5秒补1只 / 10，满仓2只在0.3秒内连发，持续交战时补1只发1只（地，projectile） | `ammo_reserve`、`summon` |
 | `scourge` | 爆蚊 | 可用 | 1080/0/0 | 9 | 35 | 轻 3 | 空 | 3.5 | 自毁撞击 190（-80 structure） / 0.594 / 0.25（空，projectile） | `contact_self_destruct` |
 | `corruptor` | 腐化者 | 可用 | 200/0/0 | 1 | 200 | 重 5 | 空 | 3.375 | 寄生孢子 17（+9 massive） / 1.15714 / 6（空，projectile） | `corruption`、`combat_mobility` |
 | `queen` | 虫后 | 可用 | 420/0/0 | 1 | 175 | 无 4 | 地 | 2.5 | 双刃虫爪 7×2 / 0.380714 / 5（地，projectile）<br>酸性脊刺 12 / 0.595 / 8（空，projectile） | `weapon_switch`、`transfusion`、`creep_source` |

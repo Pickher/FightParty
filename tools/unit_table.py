@@ -44,9 +44,11 @@ def weapon(mode, reserve_id=None):
 
 def render(data):
     units = data['units']
+    evolution_sources = {u['evolution']: u for u in units.values() if 'evolution' in u}
     lines = ['# 兵种数值总表', '',
              '> 由 `python tools/unit_table.py` 从 `data/units.json`（规则 %s）生成，请勿手改；改数值后重新生成。' % data.get('version', ''),
              '> 价格按组（每组 `spawn_count` 名），生命、护盾、伤害按个体。间隔单位秒，射程与速度单位格、格/秒。',
+             '> 仅可进化的兵种按单只列出追加矿费，原兵种的招募费另计。',
              '> 攻击模式列：伤害（类型/标签加成）×每轮段数 / 轮后间隔 / 射程（可打的层，投送类型）。', '']
     for race, label in RACES:
         lines += ['## %s `%s`' % (label, race), '',
@@ -55,8 +57,12 @@ def render(data):
         for uid, unit in units.items():
             if unit.get('race') != race: continue
             status = STATUS.get(unit.get('status'), '结构体' if unit.get('structure') else '—')
-            if not unit.get('available', True): status = '暂时停用'
             cost = '%d/%d/%d' % (unit['cost'], unit.get('gas_cost', 0), unit.get('core_cost', 0))
+            if uid in evolution_sources:
+                source = evolution_sources[uid]
+                status = '仅由%s进化' % source['name']
+                cost = '+%d 矿/只' % source['evolution_cost']
+            if not unit.get('available', True): status = '暂时停用'
             health = number(unit['hp']) + ('/' + number(unit['shield']) if unit.get('shield') else '')
             armor = '%s %s' % (ARMOR[unit['armor_type']], number(unit['armor']))
             reserve_id = unit.get('skills', {}).get('ammo_reserve', {}).get('mode_id')

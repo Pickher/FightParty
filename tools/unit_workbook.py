@@ -19,7 +19,7 @@ LABELS['available']='可进入游戏（false暂时停用）'
 LABELS['hit_count']='每轮命中次数'
 LABELS['damage']='每段基础伤害'
 LABELS['primary_mode']='默认攻击模式ID'
-LABELS.update(food='补给占用（每名）',roster_limit='每方限购组数',evolution='可进化为（兵种ID）')
+LABELS.update(food='补给占用（每名）',roster_limit='每方限购组数',evolution='可进化为（兵种ID）',evolution_cost='单只进化费用（矿）')
 LABELS['collision_radius']='碰撞半径（最终值）'
 LABELS.update(portrait='复用招募肖像',gas_cost='每组瓦斯价格',core_cost='每组灵核价格',source_profile='参考配置来源')
 LABELS.update(splash_inner_ratio='溅射内圈半径比例',splash_inner_multiplier='溅射内圈伤害倍率')
@@ -150,6 +150,14 @@ def allows_negative(path):
 def validate(units):
     for uid, unit in units.items():
         where = uid + '：'
+        if 'evolution' in unit or 'evolution_cost' in unit:
+            target = unit.get('evolution')
+            if not isinstance(target,str) or target not in units or target == uid:
+                raise ValueError(where+'进化目标须为另一个已存在的兵种 ID。')
+            if units[target].get('race') != unit.get('race') or units[target].get('structure') or units[target].get('status') == 'summoned':
+                raise ValueError(where+'进化目标须为同族作战或支援兵种。')
+            if type(unit.get('evolution_cost')) is not int or unit['evolution_cost'] <= 0:
+                raise ValueError(where+'单只进化费用须为正整数。')
         if 'roster_limit' in unit and (type(unit['roster_limit']) is not int or unit['roster_limit'] < 1):
             raise ValueError(where+'每方限购组数须为正整数。')
         for key in ('hp',):
@@ -365,6 +373,7 @@ def export_workbook(source=ROOT/'data/units.json', destination=DEFAULT_WORKBOOK)
         ['数据口径','0.11.0起按沙漠风暴明确配置覆盖旧数值。价格按组填写；采用原图定价时为单价×每组人数。恶火、恶蝠、特战队员、跳虫、蟑螂、刺蛇按项目指定组价。未覆盖项保留项目回退值，不代表已还原原版继承。详见沙漠风暴来源/待确认页。'],
         ['技能核对','该页保留旧原版原型资料；本版实际覆盖和未齐效果链见沙漠风暴来源/待确认。填数字不会自动实现技能。'],
         ['兵种属性','一行一个单位；价格按组，生命/伤害按单体；间隔单位秒，射程单位格。'],
+        ['虫族进化','在原兵种行填写目标 ID（evolution）和单只进化费用（evolution_cost）。每进化 1 只扣一次费用。目标兵种只能通过进化获得，目标行的每组价格不参与扣费。'],
         ['武器模式','每个兵种均显式列出攻击模式；伤害、加成、目标层、射程、每轮段数、出手持续时间、轮后间隔和弹道属于模式，单位属性不再重复保存武器值。技能通过mode_id引用。'],
         ['技能参数','一行一个参数；布尔填 true/false；倍率 1.3 表示增加30%，0.5 表示一半。'],
         ['编辑范围','只改属性数据格或参数页 F 列“数值”；保留英文列名、ID、路径、全部数据行及源数据页。支持筛选和整行排序。'],
@@ -398,8 +407,13 @@ def export_workbook(source=ROOT/'data/units.json', destination=DEFAULT_WORKBOOK)
     fields += sorted({k for u in units.values() for k in u}-set(fields)-{'skills','attack_modes','damage_type'})
     basic=wb.create_sheet('兵种属性')
     basic.append([LABELS.get(k,k) for k in fields]);basic.append(fields)
+    evolution_sources = {u['evolution']:u['name'] for u in units.values() if 'evolution' in u}
     for uid,u in units.items():
         basic.append([uid if k=='id' else encode(u[k]) if k in u else None for k in fields])
+        if uid in evolution_sources:
+            source_name = evolution_sources[uid]
+            basic.cell(basic.max_row,fields.index('cost')+1).comment = Comment(
+                f'仅由{source_name}进化获得。单只费用在{source_name}行的 evolution_cost 列中调整。','FightParty')
     tabs={}
     for name in ('武器模式','技能参数'):
         ws=wb.create_sheet(name);ws.append(['兵种ID','名称','参数说明','参数路径（勿改）','类型（勿改）','数值（编辑此列）']);ws.append(['id','name','label','path','type','value']);tabs[name]=ws
