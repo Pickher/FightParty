@@ -299,8 +299,8 @@ def apply():
    reserve=mid==unit.get('skills',{}).get('ammo_reserve',{}).get('mode_id')
    for native,key in [('Range','range'),('DamagePoint','windup'),('Backswing','backswing'),('DisplayAttackCount','hit_count')]:
     if reserve and key in RESERVE_FIELDS:continue
-    # Preserve project-approved melee/contact ranges when refreshing the source map.
-    if mid in CONTACT_MODE_IDS and key=='range':continue
+    # Keep independently tuned contact and spine ranges when refreshing the map.
+    if key=='range' and (mid in CONTACT_MODE_IDS or mid=='lurker_spines'):continue
     val=cat.scalar('WeaponData',wid,native)
     if isinstance(val,(int,float)):write(uid,prefix+key,int(val) if key=='hit_count' else val,f'WeaponData/{wid}/{native}')
    effect=cat.node('EffectData',eid)
@@ -440,17 +440,18 @@ def apply():
  write('high_templar','skills/delayed_area/cooldown',5,'AbilData/PsiStorm/Cost/Cooldown@TimeUse')
  write('high_templar','skills/delayed_area/range',9,'AbilData/PsiStorm/AutoCastRange（只用于自动施法触发）')
  write('ravager','skills/delayed_area/range',10,'AbilData/RavagerCorrosiveBile/AutoCastRange（自动施法范围）')
- # Use the explicit burrow stat section delay, without guessing engine-only unburrow timing.
- duration=cat.scalar('AbilData','BurrowLurkerMPDown','InfoArray/SectionArray/DurationArray','Delay')
- if duration is not None:write('piercer','skills/deployment/deploy_seconds',duration,'AbilData/BurrowLurkerMPDown/InfoArray/SectionArray/DurationArray[Delay]')
- # Lurker's local persistent contains an explicit 0.125s period, but its other offsets/effects inherit.
- write('piercer','attack_modes/0/delivery/length',12,'WeaponData/Lurker/Range（固定地刺总长）')
+ # Retain player-tuned timing and geometry instead of importing the original 12-cell line.
+ audit['units']['piercer']['fields']['skills/deployment/deploy_seconds']='FightParty 埋地耗时沿用兵种配置，原图 AbilData/BurrowLurkerMPDown/InfoArray/SectionArray/DurationArray[Delay] 为 2.5 秒'
  for uid,entry in audit['units'].items():
   covered={mid for mid,_,_ in MODES.get(uid,[])}
   for i,mode in enumerate(units[uid]['attack_modes']):
    prefix=f'attack_modes/{i}/'
    if mode['id'] in CONTACT_MODE_IDS:
     for key in ('range','range_from_edge'):entry['fields'][prefix+key]=EDGE_RANGE_SOURCE
+   if mode['id']=='lurker_spines':
+    for key in ('range','delivery/length'):
+     entry['fields'][prefix+key]='FightParty 射程和地刺总长沿用兵种配置，原图 WeaponData/Lurker/Range 为 12 格'
+    entry['fields'][prefix+'delivery/speed']='FightParty 地刺推进速度按原项目值 9.2857 格/秒翻倍，后续沿用兵种配置'
    if mode['id']=='volatile_burst':
     write(uid,prefix+'strike_offsets',mode.get('strike_offsets',[0.0]),'FightParty 毒爆虫在贴边攻击开始时立即引爆')
     entry['fields']['skills/suicide/blast_edge_padding']=BLAST_SOURCE

@@ -2488,7 +2488,7 @@
    "counter": "克制纵列敌军；怕分散与远程炮击",
    "skills": {
     "deployment": {
-     "deploy_seconds": 2.5,
+     "deploy_seconds": 1.5,
      "pack_seconds": 0.75,
      "deploy_enemy_threshold": 2,
      "scan_seconds": 0.5,
@@ -2519,7 +2519,7 @@
    ],
    "collision_radius": 0.5,
    "pending": [
-    "埋地攻击 / 直线地刺：简化实现；隐身/探测尚未接入，几何与传播速度需确认"
+    "埋地攻击 / 直线地刺：隐身尚未接入，地刺宽度待确认"
    ],
    "primary_mode": "lurker_spines",
    "attack_modes": [
@@ -2533,7 +2533,7 @@
      "damage_type": "physical",
      "shield_bonus": 0,
      "range_from_edge": false,
-     "range": 12,
+     "range": 9,
      "interval": 1.75,
      "windup": 0,
      "backswing": 0,
@@ -2552,12 +2552,12 @@
      "continue_on_target_death": false,
      "delivery": {
       "pattern": "forward",
-      "speed": 9.2857,
+      "speed": 18.5714,
       "half_width": 0.5,
       "effect": "spike",
       "type": "line",
       "tracking": false,
-      "length": 12
+      "length": 9
      }
     }
    ],

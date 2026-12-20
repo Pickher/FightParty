@@ -152,7 +152,7 @@ func _batch(mesh: Mesh, custom: bool = false) -> MultiMesh:
 	add_child(node)
 	return bank
 
-func setup(length: float = 12.0, speed: float = 9.2857, half_width: float = 0.5, seed_value: int = 0) -> void:
+func setup(length: float = 9.0, speed: float = 18.5714, half_width: float = 0.5, seed_value: int = 0) -> void:
 	_length = maxf(.001,length)
 	_speed = maxf(.001,speed)
 	_width = maxf(.01,half_width)

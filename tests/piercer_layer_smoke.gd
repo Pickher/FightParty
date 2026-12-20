@@ -9,7 +9,7 @@ class Display:
 	var sim := {"tick":0, "rules":{"tick_rate":20}, "finished":false, "revealed":true,
 		"units":[], "by_id":{}, "attack_waves":[], "attack_sequences":[],
 		"catalog":{"piercer":{"size":[1, 1], "layer":"ground",
-			"skills":{"deployment":{"deploy_seconds":2.5, "pack_seconds":0.75}}}}}
+			"skills":{"deployment":{"deploy_seconds":1.5, "pack_seconds":0.75}}}}}
 	func _hidden_team(team: int) -> bool:
 		return team != 0 and not sim.revealed
 	func _unit_visible(unit: Dictionary, _require_revealed: bool = true) -> bool:
@@ -54,21 +54,21 @@ func _walk_and_dig() -> void:
 	_check(entry.distance == distance, "Paused frame does not advance the stride")
 	unit.prev = unit.pos
 	unit.siege_state = "deploying"
-	unit.siege_until_tick = 53
+	unit.siege_until_tick = 33
 	_frame(3)
-	_frame(23)
+	_frame(15)
 	_check(is_equal_approx(entry.depth, 0.4), "Deployment follows the native clock")
 	unit.siege_state = "packing"
-	unit.siege_until_tick = 39
-	_frame(24)
-	_frame(30)
+	unit.siege_until_tick = 31
+	_frame(16)
+	_frame(22)
 	_check(entry.depth > 0.0 and entry.depth < 0.4, "Interrupted dig emerges from partial depth")
 	unit.siege_state = "mobile"
-	_frame(39)
+	_frame(31)
 	_check(entry.depth == 0.0, "Return to the surface")
 	unit.siege_state = "deploying"
 	unit.siege_until_tick = 90
-	_frame(40)
+	_frame(60)
 	unit.siege_state = "deployed"
 	unit.attack_phase = "firing"
 	unit.attack_phase_left = 0.21
@@ -80,7 +80,8 @@ func _strike() -> void:
 	unit.attack_phase_left = 0.0
 	var wave := {"source_id":1, "team":0, "kind":"piercer", "effect":"spike", "born":95, "strike":0,
 		"origin":unit.pos, "source":unit.pos, "direction":Vector2.RIGHT, "launch_offset":0.01,
-		"length":12.0, "speed":9.2857, "half_width":0.5, "distance":0.04 * 9.2857}
+		"length":9.0, "speed":18.5714, "half_width":0.5}
+	wave.distance = 0.04 * wave.speed
 	var segment := {"type":"line_attack", "kind":"piercer", "team":0, "effect":"spike", "half_width":0.5,
 		"source":unit.pos, "from":unit.pos, "to":unit.pos + Vector2.RIGHT * wave.distance}
 	display.sim.attack_waves.append(wave)
@@ -103,14 +104,15 @@ func _strike() -> void:
 	_frame(97)
 	_check(not layer.active() and not layer.owns_segment(segment), "Cull the trail outside the camera")
 	display.area.position = Vector2(10, 0)
-	_frame(108)
+	wave.distance = 0.44 * wave.speed
+	_frame(103)
 	node = layer.shots[KEY].node
 	_check(node != null and node.visible and not layer.has_model(1), "A trail can enter the camera without its launcher")
-	segment.from = unit.pos + Vector2.RIGHT * (1.29 * wave.speed)
+	segment.from = unit.pos + Vector2.RIGHT * wave.distance
 	wave.distance = wave.length
 	segment.to = unit.pos + Vector2.RIGHT * wave.length
 	display.sim.attack_waves.clear()
-	_frame(121, [segment])
+	_frame(104, [segment])
 	_check(node.visible and layer.owns_segment(segment), "Keep the last segment covered during the dust tail")
 	segment.kind = "colossus"
 	_check(not layer.owns_segment(segment), "Leave unrelated attacks alone")

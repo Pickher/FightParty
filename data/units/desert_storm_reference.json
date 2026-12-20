@@ -417,13 +417,14 @@
         "armor": "UnitData/LurkerMP/LifeArmor",
         "cost": "UnitData/LurkerMP/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/LurkerMP/CostResource[Vespene] × spawn_count",
-        "attack_modes/0/range": "WeaponData/Lurker/Range",
+        "attack_modes/0/range": "FightParty 射程和地刺总长沿用兵种配置，原图 WeaponData/Lurker/Range 为 12 格",
         "attack_modes/0/damage": "EffectData/LurkerMPDamage/Amount",
         "attack_modes/0/bonus/heavy": "EffectData/LurkerMPDamage/AttributeBonus[Armored]",
         "attack_modes/0/interval": "WeaponData/Lurker/Period（完整周期减出手与前后摇）",
-        "skills/deployment/deploy_seconds": "AbilData/BurrowLurkerMPDown/InfoArray/SectionArray/DurationArray[Delay]",
-        "attack_modes/0/delivery/length": "WeaponData/Lurker/Range（固定地刺总长）",
-        "food": "UnitData/LurkerMP/Food（补给占用）"
+        "skills/deployment/deploy_seconds": "FightParty 埋地耗时沿用兵种配置，原图 AbilData/BurrowLurkerMPDown/InfoArray/SectionArray/DurationArray[Delay] 为 2.5 秒",
+        "attack_modes/0/delivery/length": "FightParty 射程和地刺总长沿用兵种配置，原图 WeaponData/Lurker/Range 为 12 格",
+        "food": "UnitData/LurkerMP/Food（补给占用）",
+        "attack_modes/0/delivery/speed": "FightParty 地刺推进速度按原项目值 9.2857 格/秒翻倍，后续沿用兵种配置"
       },
       "abilities": [
         "attack",
@@ -2395,8 +2396,8 @@
       "id": "piercer",
       "path": "attack_modes/0/range",
       "before": 8,
-      "after": 12,
-      "source": "WeaponData/Lurker/Range"
+      "after": 9,
+      "source": "FightParty 射程和地刺总长沿用兵种配置，原图 WeaponData/Lurker/Range 为 12 格"
     },
     {
       "id": "piercer",
@@ -2559,15 +2560,15 @@
       "id": "piercer",
       "path": "skills/deployment/deploy_seconds",
       "before": 1.0,
-      "after": 2.5,
-      "source": "AbilData/BurrowLurkerMPDown/InfoArray/SectionArray/DurationArray[Delay]"
+      "after": 1.5,
+      "source": "FightParty 埋地耗时沿用兵种配置，原图 AbilData/BurrowLurkerMPDown/InfoArray/SectionArray/DurationArray[Delay] 为 2.5 秒"
     },
     {
       "id": "piercer",
       "path": "attack_modes/0/delivery/length",
       "before": null,
-      "after": 12,
-      "source": "WeaponData/Lurker/Range（固定地刺总长）"
+      "after": 9,
+      "source": "FightParty 射程和地刺总长沿用兵种配置，原图 WeaponData/Lurker/Range 为 12 格"
     },
     {
       "id": "stalker",
@@ -3561,6 +3562,13 @@
         1.125
       ],
       "source": "FightParty 恶蝠尺寸 1.125×1.125 格，碰撞半径 0.5 格，后续保留兵种表数值。原图参考：Swarm/UnitData/HellionTank/Radius=0.625"
+    },
+    {
+      "id": "piercer",
+      "path": "attack_modes/0/delivery/speed",
+      "before": 9.2857,
+      "after": 18.5714,
+      "source": "FightParty 地刺推进速度按原项目值 9.2857 格/秒翻倍，后续沿用兵种配置"
     }
   ],
   "unresolved": [

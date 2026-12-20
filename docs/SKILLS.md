@@ -70,22 +70,38 @@
 
 ## 穿刺者的组合
 
+穿刺者与坦克共用展开判断。穿刺者会发现 13.5 格内的敌人，只有 9 格射程内的可攻击目标才会触发埋地。中央井和已被摧毁的宝库只作为行军路点。射程内有至少 3 个有效目标，或能打到敌方基地时，立即开始埋地。只有 1 至 2 个目标时，间隔 0.5 秒的两次扫描必须看到同一个目标。等待确认期间丢失全部目标会清空记录并继续行进。
+
+埋地耗时 1.5 秒。埋地过程中和完成后，只要射程内还有目标，或 10.8 格内有可攻击的敌人正在靠近，就会保持埋地。否则用 0.75 秒出土。地刺从自身出发，沿发射方向固定推进 9 格，约 0.485 秒走完全程。宽度仍为 1 格，沿途每个敌人最多命中一次。
+
+以下摘录展示技能与武器参数的配置位置。
+
 ```json
-"skills": {
-  "deployment": {
-    "deploy_seconds": 1.0,
-    "pack_seconds": 0.75,
-    "deploy_enemy_threshold": 2,
-    "scan_seconds": 0.5,
-    "hold_range_multiplier": 1.2,
-    "mode": "burrow"
+{
+  "skills": {
+    "deployment": {
+      "deploy_seconds": 1.5,
+      "pack_seconds": 0.75,
+      "deploy_enemy_threshold": 2,
+      "scan_seconds": 0.5,
+      "hold_range_multiplier": 1.2,
+      "mode": "burrow"
+    },
+    "line_attack": {}
   },
-  "line_attack": {
-    "pattern": "forward",
-    "speed": 260,
-    "half_width": 14,
-    "effect": "spike"
-  }
+  "attack_modes": [{
+    "id": "lurker_spines",
+    "range": 9,
+    "delivery": {
+      "type": "line",
+      "pattern": "forward",
+      "length": 9,
+      "speed": 18.5714,
+      "half_width": 0.5,
+      "effect": "spike",
+      "tracking": false
+    }
+  }]
 }
 ```
 

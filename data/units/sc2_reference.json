@@ -136,7 +136,7 @@
             "damage": 26,
             "bonus_heavy": 13
           },
-          "note": "隐身/探测尚未接入，几何与传播速度需确认"
+          "note": "隐身尚未接入，地刺宽度待确认"
         }
       ]
     },
@@ -657,15 +657,8 @@
     },
     {
       "id": "piercer",
-      "path": "attack_modes/0/delivery/speed",
-      "reason": "原版地刺/双束横扫几何与传播数据尚未可靠核对，保留现有项目参数待确认",
-      "kind": "待确认",
-      "runtime_value": 9.2857
-    },
-    {
-      "id": "piercer",
       "path": "attack_modes/0/delivery/half_width",
-      "reason": "原版地刺/双束横扫几何与传播数据尚未可靠核对，保留现有项目参数待确认",
+      "reason": "原版地刺宽度尚未可靠核对，保留现有项目参数待确认",
       "kind": "待确认",
       "runtime_value": 0.5
     },

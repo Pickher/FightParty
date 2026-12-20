@@ -86,7 +86,7 @@ func _wave() -> void:
 	var wave := Wave.new()
 	root.add_child(wave)
 	wave.setup()
-	_check(is_equal_approx(wave.duration(), 12.0/9.2857 + Wave.LINGER), "Travel across the configured twelve cells")
+	_check(is_equal_approx(wave.duration(), 9.0/18.5714 + Wave.LINGER), "Travel across the configured nine cells")
 	wave.sample(-0.01)
 	_check(not wave.visible, "No spikes before release")
 	_spine_scale(wave)
