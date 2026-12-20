@@ -689,7 +689,7 @@
    "speed": 2.8125,
    "color": "e8e27a",
    "role": "埋地伏击 · 一发大范围",
-   "counter": "埋地后单发重伤一片；冷却很长，怕分散与先手清除",
+   "counter": "埋地后隐形伏击，发射后在冷却期间显形，怕分散与先手清除",
    "skills": {
     "deployment": {
      "deploy_seconds": 0.71,
@@ -697,7 +697,8 @@
      "deploy_enemy_threshold": 1,
      "scan_seconds": 0.5,
      "hold_range_multiplier": 1.2,
-     "mode": "burrow"
+     "mode": "burrow",
+     "cloak_when_ready": true
     },
     "combat_mobility": {
      "modifiers": [
@@ -2199,9 +2200,23 @@
    "armor": 4,
    "speed": 3,
    "color": "c98a5e",
-   "role": "耐打前排 · 脱战回血",
-   "counter": "自然回血；埋地加速回血与埋地移动待实现",
-   "skills": {},
+   "role": "耐打前排 · 潜地恢复",
+   "counter": "潜地随队行军，低血量埋地恢复，怕侦测与爆发伤害",
+   "skills": {
+    "burrow_movement": {
+     "display_name": "潜地移动与再生",
+     "transition_seconds": 0.8,
+     "retreat_ratio": 0.15,
+     "rejoin_ratio": 0.8,
+     "burrow_regen": 25,
+     "disengage_seconds": 1
+    },
+    "formation_pace": {
+     "radius": 12,
+     "burrowed_only": true,
+     "hidden_in_summary": true
+    }
+   },
    "layer": "ground",
    "size": [
     1,
@@ -2223,9 +2238,6 @@
     "biological"
    ],
    "collision_radius": 0.5,
-   "pending": [
-    "埋地回血 / 地下移动：待实现；移除旧的脱战20HP/秒假回血；只保留基础自然回血"
-   ],
    "primary_mode": "acid_spit",
    "attack_modes": [
     {
@@ -2519,7 +2531,7 @@
    ],
    "collision_radius": 0.5,
    "pending": [
-    "埋地攻击 / 直线地刺：隐身尚未接入，地刺宽度待确认"
+    "埋地攻击 / 直线地刺：地刺宽度待确认"
    ],
    "primary_mode": "lurker_spines",
    "attack_modes": [

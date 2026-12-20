@@ -55,7 +55,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_oracle_beam","_raven_support","_swarm_evolution","_brood_reserve","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_tower_levels","_tower_scan","_setup_options","_armor_and_shields","_roster_data","_races","_ai_planning","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour","_air_contact"]
+const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_oracle_beam","_raven_support","_swarm_evolution","_brood_reserve","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_burrow_movement","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_tower_levels","_tower_scan","_setup_options","_armor_and_shields","_roster_data","_races","_ai_planning","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour","_air_contact"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -212,6 +212,7 @@ func _counter(a: String, b: String, budget: int, label: String) -> void:
 
 ## 发现边界、追击重选、实际开火锁定、冷却保持及失效后的重新索敌。
 func _targeting() -> void:
+	_low_threat_targeting()
 	for kind in Catalog.units():
 		var boundary = bare()
 		var observer = boundary.spawn_unit(0, kind, field(0,0))
@@ -467,8 +468,35 @@ func _medics() -> void:
 	check(not support_formation.any(func(s):return s.kind=="medic"),"AI never buys dormant medic")
 	check(lethal.validate_formation(support_formation,2000)=="","AI support formation within budget")
 
+## 寡妇雷只在实际发射后显形；按武器攻击时钟重新隐形。
+func _mine_cloak() -> void:
+	var sim = bare()
+	tune(sim,"dummy",{"speed":0,"damage":0,"hp":1000})
+	var mine = sim.spawn_unit(0,"widow_mine",field(0,0))
+	var target = sim.spawn_unit(1,"dummy",field(3,0))
+	check(not sim.is_cloaked(mine),"surface mine is visible")
+	wait_until(sim,func(): return mine.siege_state=="deploying",20)
+	check(mine.siege_state=="deploying" and not sim.is_cloaked(mine),"unfinished burrow grants no mine cloak")
+	wait_until(sim,func(): return mine.siege_state=="deployed",20)
+	check(mine.attack_phase=="firing" and not sim.is_visible_to(1,mine),"aiming mine stays hidden until launch")
+	mine.interference_until_tick=sim.tick+2
+	sim.step()
+	check(not mine.attack_emitted and sim.projectiles.is_empty() and sim.is_cloaked(mine),"cancel before launch keeps the mine hidden")
+	wait_until(sim,func(): return not sim.projectiles.is_empty(),20)
+	check(not sim.projectiles.is_empty() and sim.projectiles[0].cloaked,"mine projectile retains the cloaked shot for bunker radar")
+	check(mine.cooldown>0 and not sim.is_cloaked(mine) and sim.is_visible_to(1,mine),"actual launch reveals the mine before impact")
+	mine.cooldown=2.0/float(sim.rules.tick_rate)
+	sim.step()
+	check(sim.is_visible_to(1,mine),"mine remains visible on the last tick of cooldown")
+	sim.step()
+	check(not sim.is_visible_to(1,mine),"mine cloaks as soon as the next attack is ready")
+	sim.units.erase(target)
+	sim.step()
+	check(mine.siege_state=="packing" and not sim.is_cloaked(mine),"a ready mine loses cloak when emerging")
+
 ## 架设与收起按模拟时间推进；未确认前保持移动形态（可用移动炮），架设后换攻城炮与架设护甲。
 func _siege() -> void:
+	_mine_cloak()
 	for team in range(2):
 		var sim=bare()
 		tune(sim,"dummy",{"speed":0,"damage":0,"hp":1000})
@@ -704,6 +732,53 @@ func set_skill_state(sim, unit: Dictionary, skill: String, key: String, value) -
 	sim.skill_system.get_component(unit,skill).state[key]=value
 	sim.skill_system.publish(unit)
 
+## 蟑螂只在地表出手。养伤与随队行军的埋地条件独立。
+func _burrow_movement() -> void:
+	var sim = bare()
+	tune(sim, "dummy", {"speed":0, "damage":0, "hp":1000})
+	var roach = sim.spawn_unit(0,"roach",field(0,0))
+	var target = sim.spawn_unit(1,"dummy",field(3,0))
+	var full: float = sim.definitions.roach.max_hp
+	var rate: int = sim.rules.tick_rate
+	var duration: int = ceili(0.8*rate)
+	roach.hp = full*0.15
+	sim.step()
+	check(roach.burrow_phase=="surface","15 percent exactly does not force a retreat")
+	roach.hp = full*0.15-1
+	sim.step()
+	check(roach.burrow_phase=="digging" and roach.locked_target_id==0,"critical health cancels the current attack")
+	ticks(sim,duration-1)
+	check(not roach.burrowed and sim.is_visible_to(1,roach),"the roach is visible until the dig is complete")
+	sim.step()
+	check(roach.burrowed and not sim.is_visible_to(1,roach) and sim.low_threat(roach),"completed dig conceals and lowers threat")
+	roach.hp = full*0.8-25
+	ticks(sim,rate)
+	check(is_equal_approx(roach.hp,full*0.8) and roach.burrowed,"25 HP per second replaces natural recovery")
+	sim.step()
+	check(roach.burrowed and roach.hp>full*0.8 and target.hp==1000,"80 percent exactly does not start emergence before regeneration")
+	sim.step()
+	check(roach.burrow_phase=="emerging" and sim.is_visible_to(1,roach) and not sim.low_threat(roach),"healthy roach emerges into nearby combat")
+	ticks(sim,duration-1)
+	check(roach.attack_phase=="idle" and sim.projectiles.is_empty(),"no underground shots while healing or emerging")
+	check(wait_until(sim,func(): return target.hp<1000,rate)>0,"healed roach resumes attacking")
+	sim.units.erase(target)
+	sim.step()
+	check(roach.burrow_phase=="surface","brief gaps between enemies do not restart a dig")
+	check(wait_until(sim,func(): return roach.burrowed,rate+duration+2)>0,"disengaged roach returns underground")
+
+	for team in range(2):
+		var march = bare()
+		var forward := Vector2.RIGHT if team==0 else Vector2.LEFT
+		var start := field(0,0)-forward*20
+		var traveler = march.spawn_unit(team,"roach",start)
+		march.spawn_unit(team,"dummy",start+Vector2(0,4))
+		ticks(march,duration+2)
+		check(traveler.burrowed and (traveler.pos-start).dot(forward)>0,"the underground unit marches on either side")
+		check(is_equal_approx(march._march_speed(traveler),march.definitions.dummy.speed),"underground march matches slower nearby allies")
+		march.spawn_unit(1-team,"dummy",traveler.pos+forward*5.9)
+		march.step()
+		check(traveler.burrow_phase=="emerging","a visible ground contact prompts emergence before weapon range")
+
 ## 地刺沿开火方向传播到固定长度，每波对每个敌人最多命中一次；出手时长结束才发出。
 func _piercers() -> void:
 	for team in range(2):
@@ -789,21 +864,42 @@ func _piercers() -> void:
 	var spot: Vector2=burrower.pos
 	ticks(setup,ceili(float(config.deploy_seconds)*rate)-1)
 	check(setup.attack_waves.is_empty() and burrower.pos==spot,"burrowing forbids early attack and movement")
+	check(not setup.is_cloaked(burrower) and setup.is_visible_to(1,burrower),"digging does not hide the piercer early")
 	setup.step()
 	check(burrower.siege_state=="deployed","burrow completes after deploy_seconds")
+	check(setup.is_cloaked(burrower) and setup.is_visible_to(0,burrower) and not setup.is_visible_to(1,burrower),"burrow cloak hides the unit only from enemies")
+	var enemy_view: Dictionary=setup.get_snapshot(1)
+	check(not enemy_view.units.any(func(u): return u.id==burrower.id),"enemy snapshot omits an undetected burrower")
+	check(not enemy_view.attack_sequences.any(func(seq): return seq.source_id==burrower.id),"hidden attack preparations cannot reveal its position")
 	check(wait_until(setup,func(): return setup.attack_waves.size()==1,20)>0,"burrowed piercer launches attack")
-	var hunter=setup.spawn_unit(1,"rifle",burrower.pos+Vector2(4,0))
+	check(not setup.attack_waves.is_empty() and setup.attack_waves[0].cloaked and not setup.is_visible_to(1,burrower),"a spine wave carries cloak for bunker radar without breaking concealment")
+	var hunter=setup.spawn_unit(1,"rifle",spot+Vector2(0,4))
+	ticks(setup,5)
+	check(hunter.locked_target_id==0 and burrower.hp==setup.catalog.piercer.hp,"a nearby rifle cannot fire without detection")
+	var scout=setup.spawn_unit(1,"overseer",spot+Vector2(0,6))
+	check(setup.is_visible_to(1,burrower),"an overseer shares detection with nearby allies")
 	wait_until(setup,func(): return burrower.hp<float(setup.catalog.piercer.hp),20)
-	check(hunter.locked_target_id==burrower.id and burrower.hp<float(setup.catalog.piercer.hp),"burrowed unit remains visible and attackable")
+	check(hunter.locked_target_id==burrower.id and burrower.hp<float(setup.catalog.piercer.hp),"detection allows an ally to lock and damage the piercer")
+	setup.units.erase(scout)
+	setup.step()
+	check(hunter.locked_target_id==0 and not setup.is_visible_to(1,burrower),"losing detection drops the attack lock")
+	setup.reveal_unit(burrower,0.1)
+	check(setup.is_visible_to(1,burrower) and setup.is_cloaked(burrower),"temporary reveal does not remove burrow cloak")
+	ticks(setup,ceili(0.1*rate))
+	check(not setup.is_visible_to(1,burrower),"burrow cloak resumes when reveal expires")
 	setup.units.erase(enemy)
 	setup.units.erase(hunter)
 	setup.step()
-	check(burrower.siege_state=="packing","piercer emerges when no enemies remain")
+	check(burrower.siege_state=="packing" and setup.is_visible_to(1,burrower),"starting to emerge removes burrow cloak")
 	ticks(setup,ceili(float(config.pack_seconds)*rate)-1)
 	check(burrower.pos==spot and burrower.siege_state=="packing","cannot move during emergence")
 	setup.step()
 	setup.step()
 	check(burrower.siege_state=="mobile" and burrower.pos.x>spot.x,"movement resumes only after emerging")
+	var other_forms=bare()
+	var tank=other_forms.spawn_unit(1,"mortar",field(0,0))
+	set_skill_state(other_forms,tank,"deployment","siege_state","deployed")
+	check(not other_forms.is_cloaked(tank),"ordinary siege deployment keeps its normal visibility")
 	var crowd=bare()
 	tune(crowd,"dummy",{"speed":0,"damage":0})
 	var ambusher=crowd.spawn_unit(0,"piercer",field(0,0))
@@ -928,6 +1024,7 @@ func _colossi_and_skills() -> void:
 		reuse.step()
 		for wave in reuse.attack_waves:launched["%d:%d" % [int(wave.born),int(wave.strike)]]=true
 	check(custom.siege_state=="deployed" and launched.size()==3,"copied line and multi-attack skills compose")
+	check(not reuse.is_visible_to(1,custom),"burrow cloak follows the Zerg skill configuration across unit IDs")
 	check(victim.hp==1000-3*reuse.expected_damage(reuse.definitions.piercer.primary_weapon_data,victim),"three independent line hits apply to borrowed unit")
 	# 普通单体攻击也能复用多段，不依赖波形攻击。
 	var instant=bare()
@@ -1525,20 +1622,17 @@ func _brute_target(sim, unit: Dictionary) -> Dictionary:
 			continue
 		var score: float = unit.pos.distance_to(other.pos)
 		var weight: int = sim.skill_system.target_priority(sim,unit,other) if prioritized else 0
-		if prioritized and weight <= 0:
-			continue
+		# 低威胁最后选择。其他单位先比较专属技能，再比较吸引火力和普通距离。
+		if sim.low_threat(other):
+			weight = 0
+		elif weight > 0:
+			weight += 2
+		else:
+			weight = 2 if other.get("draw_fire",false) else 1
 		if weight > best_weight or (weight == best_weight and (score < best_score or (is_equal_approx(score, best_score) and int(other.id) < int(best.get("id", 2147483647))))):
 			best = other
 			best_score = score
 			best_weight = weight
-	if prioritized and best.is_empty():
-		for other in sim.units:
-			if other.team == unit.team or other.hp <= 0 or unit.pos.distance_to(other.pos) > radius or not sim._can_hit_unit(unit, other, weapon):
-				continue
-			var score: float = unit.pos.distance_to(other.pos)
-			if score < best_score or (is_equal_approx(score, best_score) and int(other.id) < int(best.get("id", 2147483647))):
-				best = other
-				best_score = score
 	return best
 
 func _brute_ground(sim, unit: Dictionary, radius: float) -> Dictionary:
@@ -1550,10 +1644,42 @@ func _brute_ground(sim, unit: Dictionary, radius: float) -> Dictionary:
 		var distance: float = unit.pos.distance_to(other.pos)
 		if distance > radius:
 			continue
+		if sim.low_threat(other):distance += radius+1.0
 		if distance < best_distance or (is_equal_approx(distance, best_distance) and int(other.id) < int(best.get("id", 2147483647))):
 			best = other
 			best_distance = distance
 	return best
+
+## 蟑螂已埋地且能被侦测时，验证低威胁的选敌、失锁和恢复。直接摆位置，避免受行军计时影响。
+func _low_threat_targeting() -> void:
+	var sim=bare()
+	var rifle=sim.spawn_unit(0,"rifle",field(0,0))
+	var roach=sim.spawn_unit(1,"roach",field(1,0))
+	var fighter=sim.spawn_unit(1,"dummy",field(4,0))
+	sim.spawn_unit(0,"raven",field(-1,0))
+	sim._build_buckets()
+	check(sim._target(rifle).get("id")==roach.id,"above-ground roach follows normal distance priority")
+	rifle.locked_target_id=roach.id
+	roach.burrowed=true
+	check(sim.is_visible_to(0,roach) and sim.low_threat(roach),"a detected underground roach remains a low threat")
+	check(sim._target(rifle).get("id")==fighter.id and rifle.locked_target_id==0,"burrowing yields the old lock to an in-range fighter")
+	var escort=sim.spawn_unit(1,"overseer",field(2,0))
+	var bunker=sim.spawn_unit(0,"terran_bunker",field(0,0))
+	var battery=sim.skill_system.get_component(bunker,"independent_weapons")
+	sim._build_buckets()
+	check(sim.low_threat(escort) and sim._target(rifle).get("id")==fighter.id,"escort detectors and underground roaches share low threat")
+	check(sim.nearest_ground_enemy(rifle,8).get("id")==fighter.id,"defender zones prefer an exposed fighter")
+	check(battery.pick_target(sim,battery.config.weapons[0].weapon,{fighter.id:2}).get("id")==fighter.id,"a loaded target still outranks a low-threat target for a bunker")
+	fighter.pos=field(6,0)
+	rifle.locked_target_id=roach.id
+	sim._build_buckets()
+	check(sim._target(rifle).get("id")==roach.id and rifle.locked_target_id==roach.id,"discovery outside gun range cannot interrupt a low-threat lock")
+	fighter.pos=field(10,0)
+	rifle.locked_target_id=0
+	sim._build_buckets()
+	check(sim._target(rifle).get("id")==roach.id,"the nearer low-threat target is still attackable when no fighter qualifies")
+	roach.burrowed=false
+	check(not sim.low_threat(roach),"surfacing restores normal threat")
 
 ## 基地防御层、宝库与可建造防御塔：中心对称、静止、攻击、灵核奖励、选址与建造上限、AI 规则。
 func _structures() -> void:
@@ -2084,9 +2210,16 @@ func _ai_planning() -> void:
 	check(order.kinds == ["observer"], "one observer answers multiple dark templars")
 	order = _ai_order(protoss, {"stalker":1, "oracle":1}, {"oracle":1}, 400)
 	check(order.kinds == ["observer"], "a secondary weapon makes an oracle a threat and one-shot revelation does not replace detection")
-	for enemy in [{"observer":1}, {"mothership":1}, {"widow_mine":2}, {"piercer":2}]:
+	var mixed_wave := [{"kind":"hydralisk", "cell":0, "member_kinds":["hydralisk","piercer","hydralisk"]}]
+	order = _ai_order(protoss, army, {}, 400, {"last_enemy":mixed_wave, "enemy_public":false})
+	check(not order.kinds.has("observer") and order.saving_for != "observer", "unrevealed burrowers cannot trigger detection")
+	order = _ai_order(protoss, army, {}, 400, {"last_enemy":mixed_wave})
+	check(order.kinds == ["observer"], "one public piercer in a partially evolved pack prompts detection")
+	order = _ai_order(protoss, army, {"widow_mine":2}, 400)
+	check(order.kinds == ["observer"], "a public mine warrants detection even though its shot breaks cloak")
+	for enemy in [{"observer":1}, {"mothership":1}, {"roach":2}, {"mortar":2}, {"hydralisk":1}]:
 		order = _ai_order(protoss, army, enemy, 400)
-		check(not order.kinds.has("observer") and order.saving_for != "observer", "support cloak, lone field provider and burrow alone do not trigger detection")
+		check(not order.kinds.has("observer") and order.saving_for != "observer", "no detector needed against %s" % [enemy])
 	var covered := {"vanguard":4, "stalker":6, "immortal":1, "observer":1}
 	var field_army := {"mothership":1, "stalker":1, "observer":1}
 	order = _ai_order(protoss, {"vanguard":4, "stalker":6, "observer":1}, field_army, 400)

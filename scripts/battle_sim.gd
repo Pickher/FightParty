@@ -17,6 +17,7 @@ const BaseDefense = preload("res://scripts/units/base_defense.gd")
 const AttackSequences = preload("res://scripts/skills/services/attack_sequence_service.gd")
 const AttackTypes = preload("res://scripts/attacks/attack_registry.gd")
 const SkillSystem = preload("res://scripts/skills/skill_system.gd")
+const DeploymentSkill = preload("res://scripts/skills/deployment.gd")
 const Shield = preload("res://scripts/skills/services/shield_service.gd")
 const StatusService = preload("res://scripts/skills/services/status_service.gd")
 const SlowService = preload("res://scripts/skills/services/slow_service.gd")
@@ -719,10 +720,16 @@ func is_interfered(unit: Dictionary) -> bool:
 		return tick < int(carrier.get("interference_until_tick", 0))
 	return false
 
-## 本队总能看见友军。永久隐形只阻止敌人直接选中，已经发出的攻击和范围命中独立结算。
+## 虫族完成埋地后持续隐形，寡妇雷在实弹发射到下次就绪之间显形。其他来源独立生效。
 func is_cloaked(unit: Dictionary) -> bool:
-	return bool(unit.get("cloaked",false)) or tick < int(unit.get("cloak_field_until_tick",0))
+	if bool(unit.get("cloaked",false)) or tick < int(unit.get("cloak_field_until_tick",0)):
+		return true
+	# 已发射的弹体和技能快照只携带发射时的 cloaked，不依赖发射者是否仍在场。
+	if unit.get("burrowed", false):
+		return definitions[unit.kind].burrow_cloak
+	return unit.get("siege_state", "") == "deployed" and (definitions[unit.kind].burrow_cloak or DeploymentSkill.cloaked_when_ready(unit))
 
+## 本队总能看见友军。隐形阻止敌人直接选中，已经发出的攻击和范围命中独立结算。
 func is_visible_to(team: int, target: Dictionary) -> bool:
 	if int(target.team) == team or not is_cloaked(target):
 		return true
@@ -986,6 +993,15 @@ func discovery_range(unit: Dictionary, weapon: Dictionary) -> float:
 		reach += body_radius(unit) + max_body_radius
 	return skill_system.discovery_radius(self,unit,reach * 1.5)
 
+## 随队侦测者和埋地行军/恢复的单位最后才选。侦测建筑与仍能埋地攻击的单位保持正常威胁。
+func low_threat(target: Dictionary) -> bool:
+	return (target.get("burrowed", false) and definitions[target.kind].skills.has("burrow_movement")) or (
+			detectors[target.team].has(target.id) and not is_structure(target))
+
+## 低威胁目标排到整个搜索半径之后，仍按距离和 ID 排序，且不会提前剪掉更远的普通目标。
+func _target_distance(target: Dictionary, distance: float, radius: float) -> float:
+	return distance + radius + 1.0 if low_threat(target) else distance
+
 ## 发现范围是自身射程的 150%；尚未开火时，每步重新选择追击目标。
 ## 开火后保持射程内的锁定；显式允许重新评估优先级的单位可被更高优先级抢占。
 func _target(unit: Dictionary) -> Dictionary:
@@ -995,7 +1011,8 @@ func _target(unit: Dictionary) -> Dictionary:
 	var keep_lock: bool = (locked != null and locked.team != unit.team and locked.hp > 0
 			and _can_hit_unit(unit, locked, weapon)
 			and unit.pos.distance_to(locked.pos) <= attack_reach(unit, locked, _weapon_stats(unit)))
-	if keep_lock and not skill_system.has_priority(unit, true):
+	var low_lock := keep_lock and low_threat(locked)
+	if keep_lock and not low_lock and not skill_system.has_priority(unit, true):
 		return locked
 	if not keep_lock:
 		unit.locked_target_id=0
@@ -1003,13 +1020,18 @@ func _target(unit: Dictionary) -> Dictionary:
 		# 已开火且仍在射程内的目标赢得同级比较；只有更高优先级才能抢占锁定。
 		var priority: Dictionary = locked if keep_lock else {}
 		var priority_distance := -INF if keep_lock else INF
-		var priority_weight := skill_system.target_priority(self,unit,locked) if keep_lock else -1
+		var priority_weight := skill_system.target_priority(self,unit,locked) if keep_lock and not low_lock else -1
+		var current_weapon := _weapon_stats(unit) if low_lock else weapon
 		for other in nearby_team(unit.pos,radius,1-int(unit.team)):
-			if other.hp <= 0 or not _can_hit_unit(unit,other,weapon):
+			if other.hp <= 0 or not _can_hit_unit(unit,other,weapon) or low_threat(other):
 				continue
-			var weight: int = skill_system.target_priority(self,unit,other)
-			if weight <= 0: continue
 			var candidate_distance: float = unit.pos.distance_to(other.pos)
+			var weight: int = skill_system.target_priority(self,unit,other)
+			if low_lock:
+				# 已经能打到的低威胁目标，只让位给射程内的普通目标。
+				if candidate_distance > attack_reach(unit,other,current_weapon):continue
+				if weight == 0 and other.get("draw_fire",false):weight = 1
+			elif weight <= 0:continue
 			if weight>priority_weight or (weight==priority_weight and (candidate_distance<priority_distance or (is_equal_approx(candidate_distance,priority_distance) and int(other.id)<int(priority.get("id",2147483647))))):
 				priority=other
 				priority_distance=candidate_distance
@@ -1023,6 +1045,9 @@ func _target(unit: Dictionary) -> Dictionary:
 		var threat := _nearest_attackable(unit, weapon, radius, area, high_threat_buckets[enemy])
 		if not threat.is_empty():return threat
 	return _nearest_attackable(unit, weapon, radius, area, team_buckets[enemy])
+
+func nearest_attackable(unit: Dictionary, weapon: Dictionary, radius: float) -> Dictionary:
+	return _nearest_attackable(unit, weapon, radius, _search_area(unit.pos, radius), team_buckets[1-int(unit.team)])
 
 func _nearest_attackable(unit: Dictionary, weapon: Dictionary, radius: float, area: Dictionary, enemies: Dictionary) -> Dictionary:
 	var best: Dictionary = {}
@@ -1042,7 +1067,7 @@ func _nearest_attackable(unit: Dictionary, weapon: Dictionary, radius: float, ar
 				var distance: float = unit.pos.distance_to(other.pos)
 				if distance > radius or not _can_hit_unit(unit,other,weapon):
 					continue
-				var score := distance
+				var score := _target_distance(other, distance, radius)
 				if score < best_score or (is_equal_approx(score, best_score) and int(other.id) < int(best.get("id", 2147483647))):
 					best = other
 					best_score = score
@@ -1071,31 +1096,11 @@ func engage_target(unit: Dictionary) -> Dictionary:
 		if cached!=null and cached.hp>0 and is_visible_to(unit.team,cached) and unit.pos.distance_to(cached.pos)<=radius:return cached
 	unit.engage_id = 0
 	if is_structure(unit) or (float(catalog[unit.kind].damage)<=0.0 and not skill_system.contributes_damage(unit)):return {}
-	var weapon := _search_stats(unit)
-	var best: Dictionary = {}
-	var best_distance := INF
-	var enemies: Dictionary = team_buckets[1 - int(unit.team)]
-	var area := _search_area(unit.pos, radius)
-	for ring in range(int(area.rings)):
-		if best_distance < float(ring - 1) * BUCKET:
-			break
-		for key in _ring_cells(area, ring):
-			var bucket = enemies.get(key)
-			if bucket == null or _cell_distance(unit.pos, key) > minf(best_distance, radius):
-				continue
-			for other in bucket:
-				if other.hp <= 0:
-					continue
-				var distance: float = unit.pos.distance_to(other.pos)
-				if distance > radius or not _can_hit_unit(unit,other,weapon):
-					continue
-				if distance < best_distance or (is_equal_approx(distance,best_distance) and int(other.id) < int(best.get("id",2147483647))):
-					best = other
-					best_distance = distance
+	var best := nearest_attackable(unit, _search_stats(unit), radius)
 	unit.engage_id = int(best.get("id",0))
 	return best
 
-## 距离最近（同距按 ID）的存活敌方地面单位（不含结构体），供防卫圈选择圈地方向。
+## 同一威胁等级优先最近（同距按 ID）的敌方地面单位（不含结构体），供防卫圈选择圈地方向。
 func nearest_ground_enemy(unit: Dictionary, radius: float) -> Dictionary:
 	var best: Dictionary = {}
 	var best_distance := INF
@@ -1114,6 +1119,7 @@ func nearest_ground_enemy(unit: Dictionary, radius: float) -> Dictionary:
 				var distance: float = unit.pos.distance_to(other.pos)
 				if distance > radius:
 					continue
+				distance = _target_distance(other, distance, radius)
 				if distance < best_distance or (is_equal_approx(distance,best_distance) and int(other.id) < int(best.get("id",2147483647))):
 					best = other
 					best_distance = distance
@@ -1593,7 +1599,9 @@ func get_snapshot(viewer: int = 0) -> Dictionary:
 	return {"tick":tick,"wave":wave,"minerals":minerals[viewer],"economy":economy.snapshot(viewer,wave),"next_wave_tick":next_wave_tick,"bases":bases.duplicate(),
 		"own_tower":{"alive":tower_alive(viewer),"level":tower_level(viewer),"max_level":tower_max_level(viewer),"upgrade_cost":tower_upgrade_cost(viewer),"cooldown_left":tower_cooldown_left(viewer),"builds":tower_builds[viewer]},
 		"active_beams":active_beams.filter(func(beam): return beam_endpoint_visible(viewer, beam.source_id) and beam_endpoint_visible(viewer, beam.target_id)).duplicate(true),"radar_scans":radar_scans.filter(func(area): return area.team == viewer).duplicate(true),
-		"attack_sequences":attack_sequences.duplicate(true),"projectiles":projectiles.duplicate(true),"next_projectile_id":next_projectile_id,
+		# 未发射的出手序列含有攻击者的精确坐标。已发射的弹体与地刺继续独立显示。
+		"attack_sequences":attack_sequences.filter(func(seq): return seq.team==viewer or beam_endpoint_visible(viewer,seq.source_id)).duplicate(true),
+		"projectiles":projectiles.duplicate(true),"next_projectile_id":next_projectile_id,
 		"base_max_hp":[base_max_hp(0),base_max_hp(1)],"base_defenses":base_defenses.duplicate(true),
 		"units":units.filter(func(unit): return is_visible_to(viewer, unit)).map(func(unit): return unit_model(unit).snapshot()),"attack_waves":attack_waves.duplicate(true),"skill_areas":skill_areas.duplicate(true),"last_formations":public_formations,
 		"races":[visible_race(viewer, 0), visible_race(viewer, 1)],"revealed":revealed,

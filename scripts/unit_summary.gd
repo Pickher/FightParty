@@ -1,5 +1,6 @@
 extends RefCounted
 const AttackTypes = preload("res://scripts/attacks/attack_registry.gd")
+const UnitDefinition = preload("res://scripts/units/unit_definition.gd")
 ## 选中卡片下的紧凑资料；只展示现有配置，不在简介中解释技能效果。
 const ARMOR_NAMES := {"light":"轻甲","heavy":"重甲","none":"无分类","special":"特殊甲"}
 const SKILL_NAMES := {
@@ -52,7 +53,9 @@ static func skill_names(stats: Dictionary, modes: Array) -> Array:
 				hidden_weapons[config.mode_id] = true
 			continue
 		var name: String = str(config.get("display_name",SKILL_NAMES.get(key,"特殊技能")))
-		if key=="deployment" and config.get("mode","")=="burrow":name="埋地"
+		if key=="deployment" and config.get("mode","")=="burrow":
+			name="埋地隐形" if UnitDefinition.has_burrow_cloak(stats) else "埋地"
+			if config.get("cloak_when_ready",false):name="伏击隐形"
 		elif key in ["line_attack","delayed_area"]:name=str(EFFECT_NAMES.get(str(config.get("effect","")),name))
 		elif key=="aura" and float(config.get("ranged_damage_reduction",0))>0:name="守护者之盾"
 		elif key=="summon":name=str({"locust":"孵化蝗虫","broodling":"孵化巢虫","interceptor":"拦截机"}.get(str(config.get("kind","")),name))

@@ -30,7 +30,7 @@ func _init(kind: String, mode: String, target_layer: String, actor_script: GDScr
 	_weapons[mode] = ordnance
 
 static func is_undetected(sim, unit: Dictionary) -> bool:
-	return (unit.get("cloaked", false) or int(sim.tick) < int(unit.get("cloak_field_until_tick", 0))) and not sim.is_visible_to(0, unit)
+	return not sim.is_visible_to(0, unit)
 
 # Units with a timed entry animation can sample it at simulation time, even on reentry.
 func _sample_form(_entry: Dictionary, _unit: Dictionary, _sim, _time: float) -> void:

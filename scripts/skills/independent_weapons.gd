@@ -44,6 +44,8 @@ func pick_target(sim, weapon: Dictionary, assigned: Dictionary) -> Dictionary:
 	for enemy in sim.nearby_team(owner.pos,float(weapon.range),1-int(owner.team)):
 		if not valid_target(sim,enemy,weapon):continue
 		var target_load: int = int(assigned.get(enemy.id,0))
+		# 全部炮位同时指向普通目标时，其优先级仍高于未分配的低威胁目标。
+		if sim.low_threat(enemy):target_load += state.mounts.size()+1
 		var distance: float = owner.pos.distance_squared_to(enemy.pos)
 		if target_load<best_load or (target_load==best_load and (distance<best_distance or (is_equal_approx(distance,best_distance) and int(enemy.id)<int(best.get("id",2147483647))))):
 			best=enemy
@@ -55,7 +57,7 @@ func before_target(ctx: Dictionary) -> bool:
 	var sim = ctx.sim
 	var structure_rate: float = sim.skill_system.attack_rate(sim, owner)
 	var assigned: Dictionary = {}
-	# 先统计仍有效的锁定，避免新索敌挤占其他炮位的目标；一旦开火不主动换人。
+	# 先统计仍有效的锁定。低威胁锁定仅在出现普通目标时让位。
 	for mount in state.mounts:
 		var weapon: Dictionary = config.weapons[int(mount.group_index)].weapon
 		var locked = sim.by_id.get(int(mount.locked_target_id))
@@ -66,9 +68,14 @@ func before_target(ctx: Dictionary) -> bool:
 		var group: Dictionary = config.weapons[int(mount.group_index)]
 		var weapon: Dictionary = group.weapon
 		var target = sim.by_id.get(int(mount.locked_target_id))
-		if target==null:
-			target=pick_target(sim,weapon,assigned)
-			if not target.is_empty():assigned[target.id]=int(assigned.get(target.id,0))+1
+		if target==null or sim.low_threat(target):
+			var next := pick_target(sim,weapon,assigned)
+			if target==null or (not next.is_empty() and not sim.low_threat(next)):
+				if target!=null:
+					assigned[target.id]-=1
+					mount.locked_target_id=0
+				target=next
+				if not target.is_empty():assigned[target.id]=int(assigned.get(target.id,0))+1
 		var eligible: bool = target!=null and not target.is_empty() and float(weapon.damage)>0
 		var rate := structure_rate * float(group.get("attack_speed_multiplier", 1.0))
 		AttackCycle.tick_attack(mount, float(ctx.dt), rate)

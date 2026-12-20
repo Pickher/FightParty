@@ -36,7 +36,7 @@
 |---|---|---|---|---:|---|---|---|---:|---|---|
 | `zergling` | 跳虫 | 可用 | 300/0/0 | 4 | 50 | 轻 3 | 地 | 3.5 | 利爪撕咬 13 / 0.497 / 0（地，projectile） | `combat_mobility` |
 | `baneling` | 毒爆虫 | 仅由跳虫进化 | +50 矿/只 | 1 | 35 | 无 3 | 地 | 3.5 | 酸液自爆 52 / 1 / 0（地，projectile） | `suicide` |
-| `roach` | 蟑螂 | 可用 | 380/0/0 | 2 | 150 | 重 4 | 地 | 3 | 酸液喷吐 22 / 1.43 / 4（地，projectile） | — |
+| `roach` | 蟑螂 | 可用 | 380/0/0 | 2 | 150 | 重 4 | 地 | 3 | 酸液喷吐 22 / 1.43 / 4（地，projectile） | `burrow_movement`、`formation_pace` |
 | `hydralisk` | 刺蛇 | 可用 | 540/0/0 | 3 | 100 | 轻 3 | 地 | 3.15 | 骨针射击 15 / 0.59 / 5（地、空，projectile） | `mobility_burst` |
 | `ravager` | 破坏者 | 仅由蟑螂进化 | +180 矿/只 | 1 | 160 | 无 4 | 地 | 3.85 | 等离子喷吐 22 / 1.4 / 6（地，projectile） | `delayed_area` |
 | `piercer` | 穿刺者 | 仅由刺蛇进化 | +650 矿/只 | 1 | 190 | 重 4 | 地 | 4.13 | 地刺穿透 26（+13重） / 1.75 / 9（地，line） | `deployment`、`line_attack` |

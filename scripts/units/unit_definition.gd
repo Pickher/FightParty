@@ -17,6 +17,7 @@ var tags: Array = []
 var size: Vector2
 var collision_radius: float
 var separate_when_stopped: bool
+var burrow_cloak: bool
 var health_regen: float
 var health_regen_delay: float
 var shield_regen: float
@@ -28,6 +29,11 @@ var weapons: Dictionary = {}
 var primary_weapon: WeaponDefinition
 var primary_weapon_data: Dictionary
 var _data: Dictionary = {}
+
+## 虫族的埋地能力自带隐形。其他种族可复用埋地动作，不会自动获得隐形。
+static func has_burrow_cloak(data: Dictionary) -> bool:
+	var abilities: Dictionary = data.get("skills", {})
+	return data.get("race", "") == "zerg" and (abilities.has("burrow_movement") or abilities.get("deployment", {}).get("mode", "") == "burrow")
 
 func _init(unit_kind: String, parameters: Dictionary, rules: Dictionary = {}) -> void:
 	kind = unit_kind
@@ -52,6 +58,7 @@ func _init(unit_kind: String, parameters: Dictionary, rules: Dictionary = {}) ->
 	var default_radius := maxf(size.x, size.y) * (0.4 if layer == "air" else 0.5)
 	collision_radius = maxf(0.01, float(parameters.get("collision_radius", default_radius)))
 	separate_when_stopped = bool(parameters.get("separate_when_stopped",false))
+	burrow_cloak = has_burrow_cloak(parameters)
 	health_regen = maxf(0.0, float(parameters.get("health_regen", 0)))
 	health_regen_delay = maxf(0.0, float(parameters.get("health_regen_delay", 0)))
 	shield_regen = maxf(0.0, float(parameters.get("shield_regen", rules.get("shield_regen_per_second", 7.5))))

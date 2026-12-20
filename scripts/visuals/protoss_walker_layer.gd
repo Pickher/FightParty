@@ -361,8 +361,7 @@ func _charge_target_id(game, unit: Dictionary, mode: Dictionary) -> int:
 	return found
 
 func _concealed(unit: Dictionary, game, observer: int) -> bool:
-	var cloaked: bool = unit.get("cloaked", false) or int(unit.get("cloak_field_until_tick", 0)) > int(game.sim.tick)
-	return cloaked and not game.sim.is_visible_to(observer, unit)
+	return game.sim is Object and not game.sim.is_visible_to(observer, unit)
 
 func _preparation_target(game, unit: Dictionary, id: int) -> Dictionary:
 	if id == 0 or game._hidden_team(1 - int(unit.team)):

@@ -4,7 +4,19 @@ const Deployment = preload("res://scripts/skills/services/deployment_service.gd"
 func _init() -> void:
 	priority=30
 	view_fields=["siege_state","siege_until_tick","siege_scan_tick","siege_scan_ids"]
-func on_spawn(_sim) -> void: Deployment.initialize(state)
+
+func on_spawn(_sim) -> void:
+	Deployment.initialize(state)
+	if config.get("mode","") == "burrow" and config.get("cloak_when_ready",false):
+		state.cloak_when_ready = true
+		view_fields.append("cloak_when_ready")
+
+## 仅在已部署时查询。发射器先保存弹体的隐形快照，再置 attack_emitted。
+## 因此瞄准和取消出手不破隐，发射后用实际攻击时钟等待下一轮就绪。
+static func cloaked_when_ready(unit: Dictionary) -> bool:
+	if not unit.get("cloak_when_ready", false):
+		return false
+	return not unit.attack_emitted or (unit.attack_phase == "idle" and float(unit.cooldown) <= 0.00001)
 
 ## 配有架设武器的单位在选定本步武器前推进变形，避免刚架好仍用移动炮开火。
 func before_target(ctx: Dictionary) -> bool:

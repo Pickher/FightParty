@@ -5,6 +5,14 @@ const Hydra = preload("res://scripts/visuals/hydralisk_actor.gd")
 const Shot = preload("res://scripts/visuals/spine_shot.gd")
 
 
+class BurrowDisplay extends Display:
+	var detected := false
+
+	func _unit_visible(unit: Dictionary, require_revealed: bool = true) -> bool:
+		return super._unit_visible(unit, require_revealed) and (
+				unit.team == 0 or not unit.get("burrowed", false) or detected)
+
+
 func _pose(rig: Skeleton3D) -> Dictionary:
 	var pose := {"root":rig.global_transform}
 	for i in rig.get_bone_count():
@@ -84,7 +92,7 @@ func _burrow() -> void:
 	var unit: Dictionary = display.sim.by_id[1]
 	var entry: Dictionary = layer.entries[1]
 	_check(entry.burrow == 0 and not entry.soil, "No burrow without a display request")
-	# Optional presentation input only. The current roster has no roach deployment skill.
+	# Older snapshots only specify the final pose.
 	unit.burrowed = true
 	for tick in range(2, 10):
 		_frame(tick)
@@ -98,6 +106,50 @@ func _burrow() -> void:
 	for tick in range(19, 36):
 		_frame(tick)
 	_check(entry.burrow == 0 and not entry.soil, "Resurfacing releases the dirt effect")
+
+
+func _timed_burrow() -> void:
+	var viewer := BurrowDisplay.new()
+	display = viewer
+	_spawn(3, "roach", GOAL, 1)
+	var unit: Dictionary = display.sim.by_id[3]
+	unit.burrowed = false
+	unit.burrow_phase = "digging"
+	unit.burrow_until_tick = 17
+	unit.burrow_duration_ticks = 16
+	_frame(1)
+	_frame(9)
+	_check(is_equal_approx(layer.entries[3].burrow, 0.5), "Start digging before the cloak takes effect")
+	layer.sync(display.sim.units, display, display, 0.0, 0.5)
+	_check(is_equal_approx(layer.entries[3].burrow, 7.5 / 16.0), "Dig depth follows sub-tick interpolation")
+	unit.pos = Vector2(-4, 8)
+	_frame(10)
+	_check(not layer.has_model(3), "Cull a digging roach outside the camera")
+	unit.pos = GOAL
+	_frame(13)
+	_check(is_equal_approx(layer.entries[3].burrow, 0.75), "Re-entry resumes the current depth")
+	unit.burrowed = true
+	unit.burrow_phase = "buried"
+	_frame(17)
+	_check(not layer.has_model(3), "Conceal a buried enemy without detection")
+	viewer.detected = true
+	_frame(18)
+	var entry: Dictionary = layer.entries[3]
+	_check(entry.burrow == 1.0 and entry.soil != null, "Detection restores a fully buried roach")
+	unit.pos += Vector2.RIGHT * 0.1
+	_frame(19)
+	_check(entry.soil.position.is_equal_approx(Vector3(unit.pos.x, 0, unit.pos.y)), "Soil follows underground travel")
+	viewer.detected = false
+	_frame(20)
+	_check(not layer.has_model(3) and not entry.soil.visible, "Loss of detection removes the actor and soil")
+	unit.burrowed = false
+	unit.burrow_phase = "emerging"
+	unit.burrow_until_tick = 37
+	_frame(29)
+	_check(is_equal_approx(layer.entries[3].burrow, 0.5), "An emerging enemy returns at its current depth")
+	unit.burrow_phase = "surface"
+	_frame(37)
+	_check(layer.entries[3].burrow == 0.0 and not layer.entries[3].soil, "Surface phase immediately releases soil")
 
 
 func _release(tick: int, source: int, target: int, id: int) -> void:
@@ -180,6 +232,8 @@ func _run() -> void:
 	if _check(layer.has_model(1) and layer.has_model(2), "Both ground species are present"):
 		_burrow()
 		_shots()
+		layer.reset()
+		_timed_burrow()
 	layer.reset()
 	layer.scene.free()
 	print("Acid and spine animation failures: ", failures)

@@ -25,6 +25,10 @@ LABELS.update(portrait='复用招募肖像',gas_cost='每组瓦斯价格',core_c
 LABELS.update(splash_inner_ratio='溅射内圈半径比例',splash_inner_multiplier='溅射内圈伤害倍率')
 LABELS.update(bonus_tags='按单位标签额外伤害',shield_bonus='仅对护盾额外伤害',range_from_edge='按双方碰撞边缘量射程',pending='未研究或待实现项目')
 PARAM_LABELS = {
+    'cloak_when_ready':'埋地时武器就绪隐形，发射后冷却期间显形',
+    'retreat_ratio':'避战埋地生命比例（严格低于）','rejoin_ratio':'恢复参战生命比例（严格高于）',
+    'burrow_regen':'地下每秒总回血','disengage_seconds':'脱战等待（秒）',
+    'transition_seconds':'埋地或出土耗时（秒）','burrowed_only':'仅在地下跟随部队限速',
     'activation_energy':'开启所需能量（须超过此值）','ally_range':'寻找交战友军的半径（格）','charges':'每个单位可施放次数',
     'upgrade_cost':'每级升级费用（矿）','max_level':'最高等级','max_level_health_regen':'满级每秒回血',
     'min_level':'解锁所需等级','range_bonus':'侦测半径超过主武器射程的距离（格）','linger':'离开扫描区域后继续显形（秒）',
@@ -234,6 +238,15 @@ def validate(units):
                     raise ValueError(where+'每个独立炮位都须有一个解锁等级。')
                 if any(type(level) is not int or not 1 <= level <= max_level for level in levels):
                     raise ValueError(where+'炮位解锁等级须在1至最高等级之间。')
+        burrow = unit.get('skills', {}).get('burrow_movement')
+        if burrow is not None:
+            for key in ('retreat_ratio', 'rejoin_ratio', 'burrow_regen', 'transition_seconds', 'disengage_seconds'):
+                if kind(burrow.get(key)) != 'number':
+                    raise ValueError(where + '潜地参数 ' + key + ' 必须填写数字。')
+            if not 0 < burrow['retreat_ratio'] < burrow['rejoin_ratio'] < 1:
+                raise ValueError(where + '埋地和参战生命比例须满足 0 < 埋地比例 < 参战比例 < 1。')
+            if burrow['transition_seconds'] <= 0 or burrow['burrow_regen'] <= 0:
+                raise ValueError(where + '埋地时间和地下每秒回血必须大于 0。')
         morph = unit.get('skills', {}).get('proximity_morph')
         if morph is not None:
             target = morph.get('target_kind')

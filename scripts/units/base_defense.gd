@@ -44,13 +44,11 @@ static func fire(sim, frame: Dictionary) -> void:
 		if not valid_target(sim, source, target, weapon):
 			state.locked_target_id = 0
 			target = {}
-			var best_distance := INF
-			for candidate in sim.nearby_team(source.pos, float(weapon.range), 1-team):
-				if not valid_target(sim, source, candidate, weapon): continue
-				var distance: float = source.pos.distance_squared_to(candidate.pos)
-				if distance < best_distance or (is_equal_approx(distance, best_distance) and int(candidate.id) < int(target.get("id",2147483647))):
-					target = candidate
-					best_distance = distance
+		if target.is_empty() or sim.low_threat(target):
+			var next: Dictionary = sim.nearest_attackable(source, weapon, weapon.range)
+			if target.is_empty() or (not next.is_empty() and not sim.low_threat(next)):
+				state.locked_target_id = 0
+				target = next
 		var eligible: bool = not target.is_empty()
 		var target_id: int = int(target.id) if eligible else 0
 		if attack_behavior.is_continuous():

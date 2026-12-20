@@ -121,6 +121,14 @@ class ImportTests(unittest.TestCase):
                 self.assertEqual(self.destination.read_bytes(), self.original)
                 self.assertFalse((self.folder / 'backups').exists())
 
+    def test_burrow_thresholds(self):
+        prefix = 'skills/burrow_movement/'
+        for key, value in [('retreat_ratio', 0.8), ('rejoin_ratio', 1), ('transition_seconds', 0), ('burrow_regen', 0)]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                importer.parse_units(self.workbook({('roach', prefix + key): value}), self.current)
+        units = importer.parse_units(self.workbook({('roach', prefix + 'retreat_ratio'): 0.2}), self.current)
+        self.assertEqual(units['roach']['skills']['burrow_movement']['retreat_ratio'], 0.2)
+
     def test_signed_speed_bonus(self):
         """交战机动的 speed_bonus 是加减量，允许为负；其他数值仍须非负。"""
         path = 'skills/combat_mobility/modifiers/0/speed_bonus'

@@ -396,11 +396,23 @@ static func _target(unit: Dictionary, game, firing: bool) -> Dictionary:
 		return {}
 	return target
 
-# Burrowing is presentation-only. Without a state supplied by the unit,
-# a roach never sinks automatically when it stops to attack.
-func _burrow(entry: Dictionary, unit: Dictionary, dt: float) -> void:
-	var goal := 1.0 if unit.get("burrowed", false) else 0.0
-	entry.burrow = move_toward(entry.burrow, goal, dt / BURROW_SECONDS)
+# Resume the native pose even if the actor was culled or detection was lost.
+func _burrow(entry: Dictionary, unit: Dictionary, tick: float, dt: float) -> void:
+	var phase: String = unit.get("burrow_phase", "")
+	var emerging := phase == "emerging"
+	match phase:
+		"digging", "emerging":
+			var duration := maxi(1, int(unit.burrow_duration_ticks))
+			var remaining := clampf((float(unit.burrow_until_tick) - tick) / duration, 0.0, 1.0)
+			entry.burrow = remaining if emerging else 1.0 - remaining
+		"buried":
+			entry.burrow = 1.0
+		"surface":
+			entry.burrow = 0.0
+		_:
+			# Legacy display snapshots carry only the end pose.
+			emerging = not unit.get("burrowed", false)
+			entry.burrow = move_toward(entry.burrow, 0.0 if emerging else 1.0, dt / BURROW_SECONDS)
 	if entry.burrow <= 0.0:
 		if entry.soil:
 			_retire(entry.soil)
@@ -411,7 +423,7 @@ func _burrow(entry: Dictionary, unit: Dictionary, dt: float) -> void:
 		_field.add_child(entry.soil)
 		entry.soil.setup(unit.id)
 	entry.soil.position = _cells(entry.pos)
-	entry.soil.sample(_time, entry.heading, entry.burrow, goal == 0.0)
+	entry.soil.sample(_time, entry.heading, entry.burrow, emerging)
 
 func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, game, dt: float, alpha: float) -> void:
 	var motion: Vector2 = unit.pos - unit.prev
@@ -453,7 +465,7 @@ func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, game, dt: float, a
 	entry.heading = rotate_toward(entry.heading, facing, dt * (24.0 if attacking else rate))
 	if unit.kind in ["roach", "hydralisk"]:
 		if unit.kind == "roach":
-			_burrow(entry, unit, dt)
+			_burrow(entry, unit, float(game.sim.tick) - 1.0 + alpha, dt)
 		elif firing or age > .22:
 			var air: bool = game.sim.catalog.get(target.get("kind"), {}).get("layer") == "air"
 			entry.elevation = move_toward(entry.elevation, 1.0 if air else 0.0, dt * 10.0)

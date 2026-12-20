@@ -8,7 +8,7 @@
 
 | 配置键 | 用途 | 参数 |
 | --- | --- | --- |
-| `deployment` | 展开后攻击，收起后移动 | `deploy_seconds`、`pack_seconds`：转换秒数；`deploy_enemy_threshold`：立即展开人数阈值 X，需严格大于 X；`scan_seconds`：少量敌人连续两次确认间隔；`hold_range_multiplier`：检查外围接近敌人的射程倍率；`mode`：`siege`/`burrow` 外观 |
+| `deployment` | 展开后攻击，收起后移动 | `deploy_seconds`、`pack_seconds`：转换秒数；`deploy_enemy_threshold`：立即展开人数阈值 X，需严格大于 X；`scan_seconds`：少量敌人连续两次确认间隔；`hold_range_multiplier`：检查外围接近敌人的射程倍率；`mode` 可选 `siege` 架设或 `burrow` 埋地，虫族完成埋地后自动隐形 |
 | `line_attack` | 沿固定路径逐步推进，到达才伤害 | `pattern`：`forward`/`transverse`；`length`：路径长度，默认兵种 range；`speed`：传播速度；`half_width`：路径半宽；`effect`：`spike`/`beam` 外观 |
 | `multi_attack` | 一次攻击分别打击多次，共享一次冷却 | `count`：次数，默认 1，巨像为 2 |
 | `healing` | 跟随后排、躲避敌军、治疗友军 | `heal`：单次治疗；`follow_distance`：前排后方距离；`danger_distance`：敌军后方安全距离；使用兵种 range/interval 作为治疗距离/间隔 |
@@ -105,7 +105,19 @@
 }
 ```
 
-给其他攻击兵种挂载 `deployment` 即可使用相同展开限制；给穿刺者增加 `multi_attack` 则可产生多条独立地刺。`burrow` 当前只改变展开外观，不提供隐身。
+给其他攻击兵种挂载 `deployment` 即可使用相同展开限制；给穿刺者增加 `multi_attack` 则可产生多条独立地刺。所有虫族兵种配置 `skills.deployment.mode = "burrow"` 后，完成埋地时自动隐形。埋地攻击保持隐形，开始出土时解除这项隐形。详见[随队侦测](DESIGN.md#随队侦测)。
+
+### 寡妇雷的伏击隐形
+
+给 `deployment` 的埋地模式设置 `cloak_when_ready = true`。埋地就绪和瞄准期间保持隐形。取消未发射的攻击不会显形。发射时记录隐形来源供地堡扫描判断，然后解除隐形，直至武器冷却结束。出土期间不享受这项隐形。
+
+### 蟑螂的潜地移动与再生
+
+`burrow_movement` 复用现有索敌和行军路线。入地、出土用时均为 0.8 秒，与动画共用进度。地表自然回复每秒 0.38 点。完全埋地后进入隐形和低仇恨状态，地下总回复每秒 25 点，不能攻击。
+
+- 生命严格低于 15% 时，即使正在交战也尝试埋地。附近有可攻击目标时原地养伤，生命严格高于 80% 后才出土参战。
+- 索敌范围内无可攻击目标且最近 1 秒没有交火或受伤时潜地行军。无敌人时养好伤也继续随队前进。通过 `formation_pace.burrowed_only` 仅在地下跟随 12 格内慢速友军，最高为自身基础速度 3 格/秒。
+- 正常行军时，发现可攻击的敌人或敌方基地进入索敌距离就出土，当前距离为 6 格。养伤状态优先于接敌。
 
 ## 调度与扩展约束
 

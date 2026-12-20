@@ -219,7 +219,7 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 
 - [蟑螂](../../scripts/visuals/roach_actor.gd)和[刺蛇](../../scripts/visuals/hydralisk_actor.gd)调用一次 `setup(seed_value)`，再用 `sample(time, heading, distance, moving, attack_age, death_age, turn, burrow, elevation)` 设置姿态。原点为脚下地面，朝向 0 指向 +X，正角度转向 +Z。时间以秒计，朝向用弧度，累计移动距离以格计。行走强度和仰射幅度均为 0 到 1，转弯强度为 −1 到 1。
 - [战场显示层](../../scripts/visuals/swarm_layer.gd)用位移驱动蟑螂的交替步态和刺蛇的六节尾波。未攻击或未死亡时，对应的时间参数为 `INF`。攻击前摇使用负值，蟑螂从 −0.22 秒撑起前身，刺蛇从 −0.15 秒展开颈甲。发射时刻为 0，按此刻的 `muzzle()` 位置生成[酸液或骨针](../../scripts/visuals/spine_shot.gd)。弹体跟随游戏的目标和命中时间，被拦截或丢失目标时不播放飞溅。
-- 蟑螂的 `burrow` 从 0 到 1 用时 0.8 秒，出土反向播放，另由[土层节点](../../scripts/visuals/roach_soil.gd)模拟碎土回填和掀开。战场显示层读取可选的 `unit.burrowed`。目前单位规则未提供这一状态，停下和攻击均不会自行触发埋地。
+- 蟑螂的埋地与出土各用 0.8 秒。[战场显示层](../../scripts/visuals/swarm_layer.gd)根据 `burrow_phase`、`burrow_until_tick` 和 `burrow_duration_ticks` 计算当前深度，回到镜头内或重新被侦测时直接恢复对应姿态。[土层节点](../../scripts/visuals/roach_soil.gd)随地下移动更新位置，敌方失去侦测时连同模型一起隐藏。只提供 `burrowed` 的旧显示快照仍可按默认时长播放。
 - 蟑螂的甲壳和步足按第二套 UV 中的分片数据飞散，1.32 秒后回收。刺蛇在死亡后 0.41 秒倒地，收卷长尾，1.46 秒后回收。
 - 导入资源后运行 `godot --headless --script res://tests/acid_spines_smoke.gd`，用手工设置的姿态和事件检查骨架、埋地、弹道和回收，无需启动战斗。
 

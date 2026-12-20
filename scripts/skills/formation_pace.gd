@@ -1,6 +1,8 @@
 extends "res://scripts/skills/skill.gd"
 ## 混编行军只向下限速。参考邻居模板基础速度，不读取其瞬时动作或递归查询限速。
 func march_multiplier(sim) -> float:
+	if config.get("burrowed_only", false) and not owner.get("burrowed", false):
+		return 1.0
 	var base: float = float(sim.definitions[owner.kind].speed)
 	if base<=0.0:return 1.0
 	var pace: float = base

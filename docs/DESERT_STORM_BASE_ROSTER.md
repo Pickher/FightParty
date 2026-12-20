@@ -97,7 +97,7 @@
 
 - [ ] **感染虫（原图名感染者）**。现有真菌减速和持续伤害。补神经寄生的选敌、持续控制与解除，接入“感染孵化／微生物环绕云”二选一。孵出的被感染人类归召唤物。[原图技能](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3591) · [寄生限制](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3788) · [战术开关](../reference/desert-storm/Base.SC2Data/GameData/UpgradeData.xml#L2459) · [当前技能](../data/units.json#L2297)
 - [ ] **虫群宿主**。当前在宿主身边直接产生地面蝗虫。补潜地隐形孵化、冷却完成出虫。蝗虫出生时为无法攻击的飞行单位，接近地面敌人后俯冲，落地转为可对地攻击。[宿主潜地](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3036) · [蝗虫生命周期](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4157) · [当前召唤](../data/units.json#L2116) · [当前蝗虫](../data/units.json#L5188)
-- [ ] **蟑螂、穿刺者（潜伏者）**。给蟑螂补地下全速移动和潜地快速回血。给已有埋地和地刺的穿刺者补隐形。和眼虫的探测一起验收埋地、可选中、现身三个环节。[蟑螂](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3966) · [普通潜伏者](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3032) · [蟑螂现状](../data/units.json#L1754) · [穿刺者现状](../data/units.json#L2042)
+- [ ] **蟑螂、穿刺者（潜伏者）**。蟑螂已接入潜地移动、低血量避战和地下再生，穿刺者已接入埋地隐形。待配合眼虫验收侦测、失锁、低仇恨与出土。[蟑螂](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3966) · [普通潜伏者](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3032) · [蟑螂现状](../data/units.json#L1754) · [穿刺者现状](../data/units.json#L2042)
 - [ ] **跳虫、毒爆虫**。跳虫现在只在交战时改变移速，补随队接战和出场扣血全速支援两种战术。毒爆虫已有贴边主动引爆和阵亡爆炸，补允许其贴敌等待被击杀的战术，共用现有碰撞半径加 0.5 格的爆炸结算。[原图战术](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4359) · [跳虫配置](../data/units.json#L1609) · [毒爆虫结算](../scripts/skills/suicide.gd#L11)
 - [ ] **飞龙（原图名异龙）**。三目标弹射已接通。补重甲优先和三段各自对重甲伤害翻倍、脱战后撤、脱战 5 秒后 10 生命/秒的再生。当前没有重甲加成，回血恒定 1.4/秒。[对重甲翻倍](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3409) · [三段伤害](../reference/desert-storm/Base.SC2Data/GameData/EffectData.xml#L18969) · [索敌](../reference/desert-storm/Base.SC2Data/GameData/WeaponData.xml#L2668) · [后撤](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3198) · [再生](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3769) · [当前配置](../data/units.json#L2223)
 - [ ] **雷兽**。补狂暴对精神控制及指定减速、束缚、禁锢、恐惧和昏迷效果的免疫，并校对跨越矮小友军的行为。验收沿用项目指定的前缘 1 格、90°、主次目标 100%/30% 扫击。[原图被动](../reference/desert-storm/Base.SC2Data/GameData/UnitData.xml#L41183) · [控制免疫边界](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3431) · [当前缺口](../data/units.json#L2425)
@@ -121,7 +121,7 @@
 - [ ] **0.14.0 新兵种实战验收。** 混编验证飓风两种弹舱、风暴战舰对空转火、爆蚊单目标自毁，观察女妖与黑暗圣堂武士在先知揭隐范围内外的索敌。飞蛇需覆盖寄生弹宿主阵亡、绑架后持续拖拽，以及毒云内特战队员原地防守、跳虫仍能移动。虫后需覆盖即刻及后续治疗。观察飞蛇缺能时的吞噬对象，并核对圣母舰每方兵营限购、隐形力场、远距交火和落单后撤。
 - [ ] **普通依赖与表现。** 复核圣母舰武器的实际分段弹道、飞蛇寄生弹的私有依赖伤害，以及人族导弹速度。新增单位的专属模型、动画与技能反馈按 V04/V06 排期。[来源待确认项](../data/units/base_roster_reference.json)
 
-- [ ] **R05 / X04 · 验收三族探测与临时揭隐。** 用女妖、黑暗圣堂武士和母舰覆盖下的友军，核对侦测进出、天启标记持续时间、失锁和战场反馈。用混编铁鸦核对一次性技能与多标靶覆盖。穿刺者的潜地隐形仍待接入。[随队侦测规则](DESIGN.md#随队侦测)
+- [ ] **R05 / X04 · 验收三族探测与临时揭隐。** 用女妖、黑暗圣堂武士和母舰覆盖下的友军，核对侦测进出、天启标记持续时间、失锁和战场反馈。用混编铁鸦核对一次性技能与多标靶覆盖。核对穿刺者开火时保持隐形、出土时解除隐形，寡妇雷发射后显形，以及地刺触发地堡扫描的时机。[随队侦测规则](DESIGN.md#随队侦测)
 - [ ] **R11 · 复用按波选择战术的入口。** 跳虫随队或全速支援、大和舰支援或后撤、折跃棱镜增援哪种兵，均需记录玩家下波的选择。参考使徒的下波传送选择入口，验收时分别检查场上旧单位与下一波新单位。[现有使徒选择](../scripts/formation_panel.gd#L205) · [普通战术指令](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4347) · [棱镜增援](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4284)
 - [ ] **R04 / R11 · 按能改变交战结果的场景验收。** 优先核对幽灵对带盾施法者、虫群宿主隔前排放蝗虫、高阶圣堂武士耗能后合体。对每项记录触发条件、作用对象、反制手段和采用的简化。地图导出只包含覆盖值时，先补依赖数据，再填写未知参数。[原图数据继承说明](DESERT_STORM_UNITS.md#明确覆盖与继承边界)
 
