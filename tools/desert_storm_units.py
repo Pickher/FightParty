@@ -216,6 +216,7 @@ def apply():
  cat=Catalog();path=ROOT/'data/units.json';data=json.loads(path.read_text(encoding='utf-8'));units=data['units']
  radius_sources=dict.fromkeys(PROJECT_CONTACT_RADII,CONTACT_BALANCE_SOURCE)
  radius_sources['zergling']='FightParty 跳虫模型从 1×1 缩到 0.75×0.75，碰撞半径从 0.375 缩到 0.28125，后续保留兵种表数值。'
+ radius_sources['hellbat_mech']='FightParty 恶蝠模型宽高和碰撞半径同步缩小 10%，后续保留兵种表数值。'
  radius_sources.update({uid:AIR_CONTACT_SOURCE for uid,unit in units.items() if unit.get('layer')=='air'})
  profile_version=data['version']
  previous_path=ROOT/'data/units/desert_storm_reference.json'
@@ -227,7 +228,7 @@ def apply():
   try:
    for part in path.split('/'):old=old[int(part)] if isinstance(old,list) else old[part]
   except (KeyError,IndexError):old=None
-  if (uid in PROJECT_PACKS and path=='cost') or (uid=='zergling' and path=='hp'):
+  if (uid in PROJECT_PACKS and path=='cost') or (uid in ('zergling','hellbat_mech') and path=='hp'):
    value=old
    source=PACK_BALANCE_SOURCE+source
   if uid in radius_sources and path == 'collision_radius' and old is not None:
@@ -394,7 +395,7 @@ def apply():
   'spawn_count':PACK_COUNT_SOURCE+'；原图参考 MapScript/Upgrade_BZZDB=8 → Hellbat；GameStrings/Button/Tooltip/DSSupplyDepot1 部署1台',
   'speed':'Swarm/UnitData/HellionTank/Speed=2.25（游戏秒）',
   'energy':'Hellbat、HellionTank 及 Core/CUnit 均未设置能量池，使用 SC2 单位缺省值 0',
-  'size':'Swarm/UnitData/HellionTank/Radius=0.625，模型宽高按直径填写',
+  'size':radius_sources['hellbat_mech']+'原图参考：Swarm/UnitData/HellionTank/Radius=0.625',
   'collision_radius':'Swarm/UnitData/HellionTank/SeparationRadius=0.75',
   'armor_type':'GameStrings/Button/Tooltip/DSSupplyDepot1 轻甲',
   'tags':'Swarm/UnitData/HellionTank 的 Mechanical 及 Void/UnitData/HellionTank 的 Biological；GameStrings/DSSupplyDepot1 及 TechAliasArray[4]=1 表示冲击性',

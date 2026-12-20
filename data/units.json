@@ -190,7 +190,7 @@
    "status": "ready",
    "sc2": "恶蝠 Hellbat",
    "cost": 380,
-   "hp": 235,
+   "hp": 117.5,
    "armor_type": "light",
    "armor": 5,
    "speed": 2.25,
@@ -200,8 +200,8 @@
    "skills": {},
    "layer": "ground",
    "size": [
-    1.25,
-    1.25
+    1.125,
+    1.125
    ],
    "spawn_count": 1,
    "shield": 0,
@@ -220,7 +220,7 @@
     "mechanical",
     "impact"
    ],
-   "collision_radius": 0.5625,
+   "collision_radius": 0.50625,
    "separate_when_stopped": true,
    "primary_mode": "napalm_spray",
    "attack_modes": [

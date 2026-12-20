@@ -2280,8 +2280,7 @@ func _yamato_fallback() -> void:
 	check(config.min_target_hp==300 and config.fallback_min_target_hp==150 and config.fallback_delay_seconds==0.5,"yamato uses both configured thresholds and the half-second wait")
 	var delay := ceili(float(config.fallback_delay_seconds)*float(sim.rules.tick_rate))
 	var channel := ceili(float(config.channel_seconds)*float(sim.rules.tick_rate))
-	var target := sim.spawn_unit(1,"hellbat_mech",field(8,0))
-	target.hp=149
+	sim.spawn_unit(1,"hellbat_mech",field(8,0))
 	sim.spawn_unit(1,"dummy",field(float(config.range)+1,0))
 	sim._build_buckets()
 	for i in range(delay+1):
@@ -2289,8 +2288,10 @@ func _yamato_fallback() -> void:
 		cannon.step(sim,ship,{})
 	check(not cannon.state.has("yamato_target"),"ineligible and out-of-range enemies do not charge the cannon")
 	sim.tick+=1
-	target.hp=235
-	check(not cannon.step(sim,ship,{}),"a full-health hellbat starts a fresh wait after idle time")
+	var target := sim.spawn_unit(1,"dummy",field(8,2))
+	target.hp=200
+	sim._build_buckets()
+	check(not cannon.step(sim,ship,{}),"a newly eligible target starts a fresh wait after idle time")
 	sim.tick+=delay-1
 	target.hp=149
 	check(not cannon.step(sim,ship,{}),"losing the last eligible target cancels the pending wait")
@@ -2355,12 +2356,13 @@ const PLAYTEST_ARTILLERY := {"name":"测试远程炮","symbol":"?","race":"zerg"
 
 func _hellion_data() -> void:
 	var hellbat: Dictionary = Catalog.units().hellbat
-	var expected := {"rifle":0.30,"hellbat":0.5625,"hellbat_mech":0.5625,"zergling":0.28125,
+	var expected := {"rifle":0.30,"hellbat":0.5625,"hellbat_mech":0.50625,"zergling":0.28125,
 		"baneling":0.375,"hydralisk":0.375,"vanguard":0.375,"adept":0.375}
 	var catalog := Catalog.units()
+	check(catalog.hellbat_mech["size"] == [1.125, 1.125] and catalog.hellbat_mech.hp == 117.5, "Hellbat size and health match the balance settings")
 	check(catalog.zergling["size"] == [0.75, 0.75], "zergling model measures 0.75 cells on both axes")
 	for kind in expected:
-		check(is_equal_approx(float(catalog[kind].collision_radius), float(expected[kind])), "collision trial uses 75% of previous radius: "+kind)
+		check(is_equal_approx(float(catalog[kind].collision_radius), float(expected[kind])), "configured ground collision radius: "+kind)
 	check(bool(hellbat.separate_when_stopped), "hellion spreads out during attack cooldown like marines")
 
 ## 六辆恶火从紧密方阵冲向一排靶子；身后的远程炮持续溅射。返回 {splash 暴露度, 恶火实际损失生命}。
