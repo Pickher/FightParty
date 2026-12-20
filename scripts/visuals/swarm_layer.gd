@@ -1,14 +1,21 @@
 extends RefCounted
-## Three rigs share a cell-space stage. Visual contacts follow native events,
+## Swarm rigs share a cell-space stage. Visual contacts follow native events,
 ## including the ones delivered between two rendered frames.
 const Zergling = preload("res://scripts/visuals/zergling_actor.gd")
 const Baneling = preload("res://scripts/visuals/baneling_actor.gd")
 const Mutalisk = preload("res://scripts/visuals/mutalisk_actor.gd")
+const Roach = preload("res://scripts/visuals/roach_actor.gd")
+const Hydralisk = preload("res://scripts/visuals/hydralisk_actor.gd")
+const SpineShot = preload("res://scripts/visuals/spine_shot.gd")
+const Soil = preload("res://scripts/visuals/roach_soil.gd")
 const FX = preload("res://scripts/visuals/swarm_effect.gd")
 const Flight = preload("res://scripts/skills/services/projectile_service.gd")
-const KINDS := ["zergling", "baneling", "mutalisk"]
-const ACTORS := {"zergling": Zergling, "baneling": Baneling, "mutalisk": Mutalisk}
-const MAX_LIVE := {"zergling": 48, "baneling": 24, "mutalisk": 24}
+const KINDS := ["zergling", "baneling", "mutalisk", "roach", "hydralisk"]
+const ACTORS := {"zergling": Zergling, "baneling": Baneling, "mutalisk": Mutalisk,
+		"roach": Roach, "hydralisk": Hydralisk}
+const SHOT_MODES := {"mutalisk": "glaive_wurm", "roach": "acid_spit", "hydralisk": "needle_spines"}
+const MAX_LIVE := {"zergling": 48, "baneling": 24, "mutalisk": 24, "roach": 32, "hydralisk": 32}
+const BURROW_SECONDS := Roach.BURROW_TIME
 const MAX_DYING := 24
 const MAX_SHOTS := 48
 const MAX_BURSTS := 32
@@ -47,7 +54,7 @@ func has_model(id: int) -> bool:
 	return entries.has(id) and entries[id].death_time == INF
 
 func owns_projectile(projectile: Dictionary) -> bool:
-	return projectile.kind == "mutalisk" and shots.has(projectile.id)
+	return projectile.kind in SHOT_MODES and shots.has(projectile.id) and shots[projectile.id].kind == projectile.kind
 
 func owns_effect(event: Dictionary) -> bool:
 	return event.get("kind") in KINDS and _claimed.has(event)
@@ -79,6 +86,10 @@ func _ensure(unit: Dictionary, pos: Vector2) -> Dictionary:
 	entries[id] = {"actor":actor, "kind":kind, "team":unit.team, "pos":pos, "heading":heading,
 			"moving":0.0, "distance":0.0, "turn":0.0, "side":0, "attack_time":-INF,
 			"attack_goal":pos, "death_time":INF, "burn":false}
+	if kind == "roach" or kind == "hydralisk":
+		entries[id].burrow = 1.0 if kind == "roach" and unit.get("burrowed", false) else 0.0
+		entries[id].soil = null
+		entries[id].elevation = 0.0
 	_live[kind] = count + 1
 	return entries[id]
 
@@ -88,6 +99,7 @@ func _remove(id: int) -> void:
 		_dying.erase(id)
 	else:
 		_live[entry.kind] -= 1
+	_retire(entry.get("soil"))
 	_retire(entry.actor)
 	entries.erase(id)
 
@@ -131,6 +143,10 @@ func _death(event: Dictionary, before: Dictionary, game, at: float, burned: bool
 		"mutalisk":
 			_burst("mutalisk_air", event.pos, entry.team, .71, at, id)
 			_burst(entry.kind, event.pos, entry.team, .40, at + Mutalisk.FALL_TIME, id)
+		"roach":
+			_burst(entry.kind, event.pos, entry.team, .70, at, id)
+		"hydralisk":
+			_burst(entry.kind, event.pos, entry.team, .58, at + Hydralisk.IMPACT_TIME, id)
 		"baneling":
 			# The acid is a separate area_impact, delayed one tick on an external kill.
 			entry.attack_time = at if game.sim.self_destruct.has(id) else -INF
@@ -148,7 +164,7 @@ func observe(events: Array, before: Dictionary, game) -> void:
 	for event in events:
 		match event.type:
 			"attack":
-				if event.kind not in ["zergling", "mutalisk"] or game._hidden_team(event.team):
+				if (event.kind != "zergling" and event.kind not in SHOT_MODES) or game._hidden_team(event.team):
 					continue
 				var source: Dictionary = sim.by_id.get(event.source_id, before.get(event.source_id, {}))
 				if source.is_empty() or not game._unit_visible(source):
@@ -161,13 +177,13 @@ func observe(events: Array, before: Dictionary, game) -> void:
 						if event.kind == "zergling":
 							entry.side = _attack_variant(event.source_id, source.get("attack_serial", 1))
 							_claimed[event] = true
-				if event.kind == "mutalisk" and event.mode == "glaive_wurm" and shots.size() < MAX_SHOTS:
+				if event.kind in SHOT_MODES and event.mode == SHOT_MODES[event.kind] and shots.size() < MAX_SHOTS:
 					if native == null:
 						native = {}
 						for p in sim.projectiles:
-							if p.kind == "mutalisk":
+							if p.kind in SHOT_MODES:
 								native[p.id] = p
-					_launch(event, native.get(event.projectile_id, {}), sim)
+					_launch(event, native.get(event.projectile_id, {}), sim, before)
 					_claimed[event] = true
 			"attack_hit":
 				# Damage is applied together. Only a positive flame hit in
@@ -176,9 +192,9 @@ func observe(events: Array, before: Dictionary, game) -> void:
 					fire_hits[event.id] = true
 				# chain_attack emits zero, one or two consecutive hops after
 				# each hit. A new contact always ends the previous group.
-				contact = _hit(event, sim) if event.kind == "mutalisk" else {}
+				contact = _hit(event, sim) if event.kind in SHOT_MODES else {}
 			"chain":
-				if contact.is_empty() or event.kind != "mutalisk" or event.team != contact.team:
+				if contact.get("kind") != "mutalisk" or event.kind != "mutalisk" or event.team != contact.team:
 					continue
 				# chain carries coordinates only, sampled BEFORE movement.
 				if air_positions.is_empty():
@@ -189,7 +205,7 @@ func observe(events: Array, before: Dictionary, game) -> void:
 				_bounce(contact, event.to, air_positions[1-event.team].has(event.to))
 				_claimed[event] = true
 			"point_defense_intercept":
-				if event.projectile_kind == "mutalisk" and shots.has(event.projectile_id):
+				if event.projectile_kind in SHOT_MODES and shots.has(event.projectile_id):
 					_drop_shot(event.projectile_id)
 			"area_impact":
 				if event.kind == "baneling" and not game._hidden_team(event.team) and area.has_point(event.to):
@@ -207,7 +223,7 @@ func observe(events: Array, before: Dictionary, game) -> void:
 				# The base takes native damage without an attack_hit event.
 				shot.hit = true
 
-func _launch(event: Dictionary, native: Dictionary, sim) -> void:
+func _launch(event: Dictionary, native: Dictionary, sim, before: Dictionary) -> void:
 	var start: float = event.time
 	var pos: Vector2 = event.from
 	var due := start
@@ -216,28 +232,41 @@ func _launch(event: Dictionary, native: Dictionary, sim) -> void:
 		due = native.impact_time
 	elif event.projectile:
 		# A short flight can already have left the native list in the launch tick.
-		for mode in sim.catalog.mutalisk.attack_modes:
+		for mode in sim.catalog[event.kind].attack_modes:
 			if mode.id == event.mode:
 				due += Flight.flight_seconds(mode.delivery, pos.distance_to(event.to))
 				break
-	var origin := _cells(pos, 1.1)
+	var aerial: bool = event.kind == "mutalisk"
+	var origin := _cells(pos, Mutalisk.AIR_HEIGHT if aerial else .27)
+	var target: Dictionary = sim.by_id.get(event.target_id, before.get(event.target_id, {}))
+	var stats: Dictionary = sim.catalog.get(target.get("kind"), {})
+	var air: bool = stats.get("layer") == "air"
 	if has_model(event.source_id):
 		var entry: Dictionary = entries[event.source_id]
 		# Sample the release socket at its exact clock, even if the next display
-		# frame is already in recoil or if this flyer dies in the same step.
-		var actor: Mutalisk = entry.actor
-		actor.sample(start, pos.angle_to_point(event.to), entry.distance, entry.moving, 0.0, INF, entry.turn)
-		origin = _cells(pos) + actor.muzzle()
-	var target: Dictionary = sim.by_id.get(event.target_id, {})
-	var air: bool = sim.catalog.get(target.get("kind"), {}).get("layer") == "air"
+		# frame is already in recoil or if the source dies in the same step.
+		var heading := pos.angle_to_point(event.to)
+		if aerial:
+			entry.actor.sample(start, heading, entry.distance, entry.moving, 0.0, INF, entry.turn)
+		else:
+			# Both ground weapons brace before firing. Clear residual banking
+			# from the approach so the release and its first frame agree.
+			entry.heading = heading
+			entry.turn = 0.0
+			entry.moving = 0.0
+			entry.elevation = 1.0 if air else 0.0
+			entry.actor.sample(start, heading, entry.distance, 0.0, 0.0, INF,
+					0.0, entry.burrow, entry.elevation)
+		origin = _cells(pos) + entry.actor.muzzle()
 	shots[event.projectile_id] = {"source_id":event.source_id, "target_id":event.target_id,
 			"team":event.team, "start":start, "impact_time":due, "origin":origin, "goal":event.to,
-			"from_air":true, "to_air":air, "node":null, "native":native,
+			"kind":event.kind, "from_air":aerial, "to_air":air, "node":null, "native":native,
+			"radius":float(stats.get("collision_radius", 0.0)),
 			"hit":false, "lost":false, "chain":[]}
 
 func _hit(event: Dictionary, sim) -> Dictionary:
 	for shot in shots.values():
-		if shot.hit or shot.lost or event.source_id != shot.source_id or event.id != shot.target_id:
+		if shot.hit or shot.lost or shot.kind != event.kind or event.source_id != shot.source_id or event.id != shot.target_id:
 			continue
 		if absf(event.time - shot.impact_time) > .00001:
 			continue
@@ -251,12 +280,19 @@ func _hit(event: Dictionary, sim) -> Dictionary:
 	return {}
 
 static func _destination(leg: Dictionary) -> Vector3:
-	return _cells(leg.goal, 1.1 if leg.to_air else .22)
+	if leg.kind == "mutalisk":
+		return _cells(leg.goal, 1.1 if leg.to_air else .22)
+	# Show the splash on the near surface, not inside the target mesh.
+	# Preserve the native goal and flight clock, even at contact range.
+	var origin: Vector2 = Vector2(leg.origin.x, leg.origin.z)
+	var reach := minf(leg.radius * .65, origin.distance_to(leg.goal) * .4)
+	var point: Vector2 = leg.goal.move_toward(origin, reach)
+	return _cells(point, 1.2 if leg.to_air else .32 + .25 * leg.radius)
 
 func _bounce(shot: Dictionary, goal: Vector2, air: bool) -> void:
 	var last: Dictionary = shot if shot.chain.is_empty() else shot.chain.back()
 	var duration := clampf(last.goal.distance_to(goal) / 23.0, .06, .115)
-	shot.chain.append({"start":last.impact_time, "impact_time":last.impact_time + duration,
+	shot.chain.append({"kind":shot.kind, "start":last.impact_time, "impact_time":last.impact_time + duration,
 			"origin":_destination(last), "goal":goal, "from_air":last.to_air, "to_air":air, "node":null})
 
 func _drop_shot(id: int) -> void:
@@ -284,11 +320,16 @@ func _leg(leg: Dictionary, area: Rect2, id: int, hop: int, hit: bool) -> bool:
 		start.y -= FLOOR_Y / _field.scale.y
 	if leg.to_air:
 		goal.y -= FLOOR_Y / _field.scale.y
-	var effect: FX = leg.node
+	var effect = leg.node
 	if not effect:
-		effect = FX.new()
-		_field.add_child(effect)
-		effect.setup_glaive(start, goal, span, hop, id)
+		if leg.kind == "mutalisk":
+			effect = FX.new()
+			_field.add_child(effect)
+			effect.setup_glaive(start, goal, span, hop, id)
+		else:
+			effect = SpineShot.new()
+			_field.add_child(effect)
+			effect.setup_shot(leg.kind, start, goal, span, id)
 		leg.node = effect
 	effect.position = start
 	effect.sample(age, goal, hit)
@@ -355,6 +396,23 @@ static func _target(unit: Dictionary, game, firing: bool) -> Dictionary:
 		return {}
 	return target
 
+# Burrowing is presentation-only. Without a state supplied by the unit,
+# a roach never sinks automatically when it stops to attack.
+func _burrow(entry: Dictionary, unit: Dictionary, dt: float) -> void:
+	var goal := 1.0 if unit.get("burrowed", false) else 0.0
+	entry.burrow = move_toward(entry.burrow, goal, dt / BURROW_SECONDS)
+	if entry.burrow <= 0.0:
+		if entry.soil:
+			_retire(entry.soil)
+			entry.soil = null
+		return
+	if not entry.soil:
+		entry.soil = Soil.new()
+		_field.add_child(entry.soil)
+		entry.soil.setup(unit.id)
+	entry.soil.position = _cells(entry.pos)
+	entry.soil.sample(_time, entry.heading, entry.burrow, goal == 0.0)
+
 func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, game, dt: float, alpha: float) -> void:
 	var motion: Vector2 = unit.pos - unit.prev
 	var walking := motion.length_squared() > .000001
@@ -393,7 +451,16 @@ func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, game, dt: float, a
 	entry.turn = move_toward(entry.turn, clampf(difference * 1.25, -1, 1), dt * 8.0)
 	var rate := 9.0 if unit.kind == "mutalisk" else 16.0
 	entry.heading = rotate_toward(entry.heading, facing, dt * (24.0 if attacking else rate))
-	entry.actor.sample(_time, entry.heading, entry.distance, entry.moving, age, INF, entry.turn, entry.side)
+	if unit.kind in ["roach", "hydralisk"]:
+		if unit.kind == "roach":
+			_burrow(entry, unit, dt)
+		elif firing or age > .22:
+			var air: bool = game.sim.catalog.get(target.get("kind"), {}).get("layer") == "air"
+			entry.elevation = move_toward(entry.elevation, 1.0 if air else 0.0, dt * 10.0)
+		entry.actor.sample(_time, entry.heading, entry.distance, entry.moving, age, INF,
+				entry.turn, entry.burrow, entry.elevation)
+	else:
+		entry.actor.sample(_time, entry.heading, entry.distance, entry.moving, age, INF, entry.turn, entry.side)
 
 func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 	if units.is_empty() and not active():
@@ -431,6 +498,9 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 			if entry.kind == "zergling":
 				entry.actor.sample(_time, entry.heading, entry.distance, entry.moving,
 						INF, age, entry.turn, entry.side, entry.burn)
+			elif entry.kind in ["roach", "hydralisk"]:
+				entry.actor.sample(_time, entry.heading, entry.distance, entry.moving,
+						_time - entry.attack_time, age, entry.turn, entry.burrow, entry.elevation)
 			else:
 				entry.actor.sample(_time, entry.heading, entry.distance, entry.moving,
 						_time - entry.attack_time, age, entry.turn, entry.side)
