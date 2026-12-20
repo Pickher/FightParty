@@ -209,6 +209,10 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 
 感染虫的正面与其余四个模型相反，统一朝向时需要绕 Y 轴旋转 180°。腐化者与飞蛇各有一部分网格与主体分离，绑定骨骼时需检查这些部件是否跟随主体运动。
 
+## 刺蛇（虫族）
+
+[刺蛇源模型](hydralisk/hydralisk.glb)对应单位 `hydralisk`，有 8,096 个三角面。模型内嵌三张 2048 × 2048 的 PNG 贴图，分别用于基础色、法线以及金属度与粗糙度。源模型不含骨骼和动画。
+
 ## 单位表面贴图
 
 飓风、女妖、幽灵、巨像、先锋与追猎者各使用三张 1024 × 1024 纹理。底色与发光图使用 sRGB，表面参数图的绿色、蓝色通道分别存储线性粗糙度和金属度。纹理内嵌在展示或战场 GLB 中，先锋的两份模型共用同一套图像。装甲分色与灯光位置按上传模型的外形绘制。[六个兵种的涂装对照](../../docs/media/unit-surface-paint.jpg) · [《星际争霸 II》兵种配色参考](https://github.com/MatthewMarinets/ap_sc2_icons/tree/main/icons/blizzard)
