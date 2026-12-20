@@ -110,7 +110,8 @@ class ImportTests(unittest.TestCase):
     def test_invalid_input_never_writes(self):
         # 武器数值只保存在 attack_modes 内；特战队员第 0 个模式是 projectile，间隔必须大于 0。
         weapon = 'attack_modes/0/'
-        for field, value in [(weapon + 'interval', 0), ('cost', 1.5), ('hp', -1), (weapon + 'interval', 'NaN'),
+        for field, value in [(weapon + 'interval', 0), ('cost', 1.5), ('hp', -1), ('hp', 0), ('hp', 117.5),
+                             (weapon + 'interval', 'NaN'),
                              (weapon + 'damage', 'inf'), ('armor_type', 'medium'), ('color', 'zzz'),
                              ('id', 'move'), (weapon + 'damage', '=2*8'), ('hp', ''), (weapon + 'hit_count', 0),
                              (weapon + 'damage', -1), (weapon + 'range', -2)]:

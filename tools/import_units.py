@@ -130,6 +130,8 @@ def parse_units(path, current):
                     raise ValueError(where + '：必须是有限的非负数。')
                 if field in ('hp', 'interval') and value <= 0:
                     raise ValueError(where + '：必须大于 0。')
+                if field == 'hp' and not value.is_integer():
+                    raise ValueError(where + '：生命上限必须为正整数。')
                 if field == 'cost' and not value.is_integer():
                     raise ValueError(where + '：价格必须是正整数。')
                 unit[field] = int(value) if value.is_integer() else value

@@ -160,8 +160,8 @@ def validate(units):
                 raise ValueError(where+'单只进化费用须为正整数。')
         if 'roster_limit' in unit and (type(unit['roster_limit']) is not int or unit['roster_limit'] < 1):
             raise ValueError(where+'每方限购组数须为正整数。')
-        for key in ('hp',):
-            if not isinstance(unit.get(key), (int, float)) or unit[key] <= 0: raise ValueError(where + key + ' 必须大于 0。')
+        if type(unit.get('hp')) is not int or unit['hp'] <= 0:
+            raise ValueError(where + '生命上限 hp 必须为正整数。')
         for key in ('cost', 'spawn_count', 'gas_cost', 'core_cost'):
             val = unit.get(key, 0 if key in ('gas_cost','core_cost') else 1)
             if not isinstance(val, (int, float)) or isinstance(val, bool) or int(val) != val or val < (0 if key in ('gas_cost','core_cost') or (key == 'cost' and (unit.get('structure') or unit.get('status')=='summoned')) else 1):
@@ -372,7 +372,7 @@ def export_workbook(source=ROOT/'data/units.json', destination=DEFAULT_WORKBOOK)
         ['审核标记','黄色空白=待确认，灰色空白=不适用。批注记录当前游戏兼容值，空白导入不会写0。可在原页或待确认清单D列填写，勿填两个不同值。'],
         ['数据口径','0.11.0起按沙漠风暴明确配置覆盖旧数值。价格按组填写；采用原图定价时为单价×每组人数。恶火、恶蝠、特战队员、跳虫、蟑螂、刺蛇按项目指定组价。未覆盖项保留项目回退值，不代表已还原原版继承。详见沙漠风暴来源/待确认页。'],
         ['技能核对','该页保留旧原版原型资料；本版实际覆盖和未齐效果链见沙漠风暴来源/待确认。填数字不会自动实现技能。'],
-        ['兵种属性','一行一个单位；价格按组，生命/伤害按单体；间隔单位秒，射程单位格。'],
+        ['兵种属性','一行一个单位。价格按组，生命上限按单体填写正整数，伤害按单体填写。间隔单位秒，射程单位格。'],
         ['虫族进化','在原兵种行填写目标 ID（evolution）和单只进化费用（evolution_cost）。每进化 1 只扣一次费用。目标兵种只能通过进化获得，目标行的每组价格不参与扣费。'],
         ['武器模式','每个兵种均显式列出攻击模式；伤害、加成、目标层、射程、每轮段数、出手持续时间、轮后间隔和弹道属于模式，单位属性不再重复保存武器值。技能通过mode_id引用。'],
         ['技能参数','一行一个参数；布尔填 true/false；倍率 1.3 表示增加30%，0.5 表示一半。'],

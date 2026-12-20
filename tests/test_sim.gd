@@ -2356,10 +2356,10 @@ const PLAYTEST_ARTILLERY := {"name":"测试远程炮","symbol":"?","race":"zerg"
 
 func _hellion_data() -> void:
 	var hellbat: Dictionary = Catalog.units().hellbat
-	var expected := {"rifle":0.30,"hellbat":0.5625,"hellbat_mech":0.50625,"zergling":0.28125,
+	var expected := {"rifle":0.30,"hellbat":0.5625,"hellbat_mech":0.5,"zergling":0.28125,
 		"baneling":0.375,"hydralisk":0.375,"vanguard":0.375,"adept":0.375}
 	var catalog := Catalog.units()
-	check(catalog.hellbat_mech["size"] == [1.125, 1.125] and catalog.hellbat_mech.hp == 117.5, "Hellbat size and health match the balance settings")
+	check(catalog.hellbat_mech["size"] == [1.125, 1.125] and catalog.hellbat_mech.hp == 135, "Hellbat size and health match the balance settings")
 	check(catalog.zergling["size"] == [0.75, 0.75], "zergling model measures 0.75 cells on both axes")
 	for kind in expected:
 		check(is_equal_approx(float(catalog[kind].collision_radius), float(expected[kind])), "configured ground collision radius: "+kind)
