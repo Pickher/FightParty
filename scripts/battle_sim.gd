@@ -119,7 +119,7 @@ func _init(seed_value: int = 42, overrides: Dictionary = {}) -> void:
 	base_defenses = [BaseDefense.create(bool(rules.get("structures", true))), BaseDefense.create(bool(rules.get("structures", true)))]
 	bases = [base_max_hp(0), base_max_hp(1)]
 	minerals = [int(rules.start_minerals), int(rules.start_minerals)]
-	journal = {"rules_version":rules.version,"seed":seed_value,"settings":overrides.duplicate(true),"actions":[],"waves":[],"economy_events":[],"economy_config":rules.economy.duplicate(true),"initial_minerals":minerals.duplicate()}
+	journal = {"rules_version":rules.version,"seed":seed_value,"settings":overrides.duplicate(true),"actions":[],"waves":[],"economy_events":[],"economy_config":rules.economy.duplicate(true),"initial_minerals":minerals.duplicate(),"separate_evolution_refund":true}
 	if bool(rules.get("structures", true)):
 		for team in range(2):
 			_place_structure(team, "treasury", "treasury")
@@ -353,8 +353,16 @@ func refund_resources(team: int, cell: int) -> Dictionary:
 	var index := _slot_index(team,cell)
 	if index<0:return {"minerals":0,"gas":0,"cores":0}
 	var slot: Dictionary = formations[team][index]
-	if slot.deployed:return {"minerals":int(slot.get("pending_evolution_price",0)),"gas":0,"cores":0}
-	return _group_price(slot)
+	if slot.deployed:return {"minerals":0,"gas":0,"cores":0}
+	var price := unit_price(slot.kind)
+	for amount in slot.get("pending_evolutions", {}).values():
+		price.minerals += int(amount)
+	return price
+
+func pending_evolution_fee(team: int, cell: int, member: int) -> int:
+	var index := _slot_index(team, cell)
+	if index < 0:return 0
+	return int(formations[team][index].get("pending_evolutions", {}).get(member, 0))
 
 func _group_price(slot: Dictionary) -> Dictionary:
 	var price := unit_price(slot.kind)
@@ -371,15 +379,21 @@ func evolve_recruit(team: int, cell: int, member: int = 0) -> String:
 
 ## 只改变下一波的出战形态。整批成员、费用和新体型的落点都通过校验后一次提交。
 func evolve_members(team: int, selected: Array) -> String:
+	return _change_evolution(team, selected, false)
+
+func cancel_evolution(team: int, selected: Array) -> String:
+	return _change_evolution(team, selected, true)
+
+func _change_evolution(team: int, selected: Array, undo: bool) -> String:
 	var error := _editable(team)
 	if not error.is_empty():return error
-	var plan := RecruitEvolution.plan(self, team, selected)
+	var plan := RecruitEvolution.plan(self, team, selected, undo)
 	if not plan.error.is_empty():return plan.error
-	change_wallet(team, plan.price, -1)
+	change_wallet(team, plan.price, 1 if undo else -1)
 	for slot in formations[team]:
 		if plan.updates.has(slot.cell):
 			slot.merge(plan.updates[slot.cell], true)
-	_log(team, {"type":"evolve_members","members":plan.members})
+	_log(team, {"type":"cancel_evolution" if undo else "evolve_members","members":plan.members})
 	return ""
 
 func recruit_limit_error(team: int, kind: String) -> String:
@@ -633,7 +647,7 @@ func submit_formation(team: int, formation: Array) -> String:
 	return ""
 
 ## 重放战报中的一个操作；返回值与原操作相同。
-func apply_action(action: Dictionary) -> String:
+func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> String:
 	match str(action.get("type", "")):
 		"adept_tactic":
 			return set_adept_tactic(int(action.get("team",-1)), str(action.get("tactic","")))
@@ -644,8 +658,20 @@ func apply_action(action: Dictionary) -> String:
 		"evolve_members":
 			if not action.get("members") is Array:return "进化成员无效"
 			return evolve_members(int(action.get("team",-1)),action.members)
+		"cancel_evolution":
+			if not action.get("members") is Array:return "进化成员无效"
+			return cancel_evolution(int(action.get("team",-1)),action.members)
 		"sell":
-			return sell(int(action.team), int(action.cell))
+			var team := int(action.team)
+			var cell := int(action.cell)
+			if not legacy_evolution_refund or not _editable(team).is_empty() or not is_deployed(team,cell):
+				return sell(team,cell)
+			# 旧战报曾在出售已出场组时返还待出场的进化费，仅重放旧动作时兼容。
+			var pending: Dictionary = formations[team][_slot_index(team,cell)].get("pending_evolutions", {})
+			var error := sell(team,cell)
+			if error.is_empty():
+				for amount in pending.values():minerals[team]+=int(amount)
+			return error
 		"move":
 			return move(int(action.team), int(action.from), int(action.to))
 		"arrange_members":
@@ -778,7 +804,7 @@ func _spawn_wave() -> void:
 		last_formations[team] = []
 		for slot in formations[team]:
 			slot.deployed = true
-			slot.erase("pending_evolution_price")
+			slot.erase("pending_evolutions")
 			var deployed_slot := {"kind":slot.kind,"cell":slot.cell}
 			if slot.has("member_kinds"):deployed_slot.member_kinds=slot.member_kinds.duplicate()
 			if slot.kind == "adept":deployed_slot.adept_tactic = adept_tactics[team]

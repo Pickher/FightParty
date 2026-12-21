@@ -12,8 +12,8 @@ static func valid_group(stats: Dictionary, slot: Dictionary) -> bool:
 			return false
 	return true
 
-static func plan(sim, team: int, selected: Array) -> Dictionary:
-	if selected.is_empty():return {"error":"请先选择要进化的部队"}
+static func plan(sim, team: int, selected: Array, undo: bool = false) -> Dictionary:
+	if selected.is_empty():return {"error":"请先选择部队"}
 	var proposed: Array = sim.formations[team].duplicate()
 	var indices := {}
 	for i in range(proposed.size()):
@@ -22,7 +22,7 @@ static func plan(sim, team: int, selected: Array) -> Dictionary:
 	var requests := {}
 	var source := ""
 	var target := ""
-	var price := {}
+	var price := {"minerals":0,"gas":0,"cores":0}
 	for item in selected:
 		if not item is Dictionary or not Layout._integer(item.get("cell")) or not Layout._integer(item.get("member")):
 			return {"error":"进化成员编号无效"}
@@ -34,15 +34,20 @@ static func plan(sim, team: int, selected: Array) -> Dictionary:
 		var slot: Dictionary = proposed[indices[cell]]
 		var count := int(sim.catalog[slot.kind].get("spawn_count", 1))
 		if member < 0 or member >= count:return {"error":"进化成员编号无效"}
-		if Catalog.member_kind(slot, member) != slot.kind or item.get("kind", slot.kind) != slot.kind:
+		var current := Catalog.member_kind(slot, member)
+		if item.get("kind", current) != current:
 			return {"error":"所选成员已变化，请重新选择"}
+		var paid := int(slot.get("pending_evolutions", {}).get(member, 0))
+		if undo and (paid <= 0 or current == slot.kind):
+			return {"error":"只能取消本轮尚未出场的进化"}
+		if not undo and current != slot.kind:
+			return {"error":"所选成员已经进化"}
 		if source.is_empty():
 			source = slot.kind
-			price = sim.evolution_cost(source)
-			if price.is_empty():return {"error":"该部队没有可用的进化"}
+			if sim.evolution_cost(source).is_empty():return {"error":"该部队没有可用的进化"}
 			target = sim.catalog[source].evolution
 			var error: String = sim.kind_error(team, target, true)
-			if not error.is_empty():return {"error":error}
+			if not undo and not error.is_empty():return {"error":error}
 		elif source != slot.kind:
 			return {"error":"请一次选择同一种部队进化"}
 		if not updates.has(cell):
@@ -53,20 +58,27 @@ static func plan(sim, team: int, selected: Array) -> Dictionary:
 				slot.member_kinds.fill(source)
 			updates[cell] = slot
 			proposed[indices[cell]] = slot
-		slot.member_kinds[member] = target
-		if slot.deployed:
-			slot.pending_evolution_price = int(slot.get("pending_evolution_price", 0)) + int(price.minerals)
+		if not slot.has("pending_evolutions"):slot.pending_evolutions = {}
+		if undo:
+			slot.member_kinds[member] = source
+			slot.pending_evolutions.erase(member)
+			price.minerals += paid
+		else:
+			var fee: int = sim.evolution_cost(source).minerals
+			slot.member_kinds[member] = target
+			slot.pending_evolutions[member] = fee
+			price.minerals += fee
 		requests[key] = {"cell":cell, "member":member}
 
-	price.minerals *= requests.size()
-	var error: String = sim.resource_error(price, sim.wallet(team))
-	if not error.is_empty():return {"error":error}
-	var limit := int(sim.catalog[target].get("roster_limit", 0))
-	if limit > 0:
-		var total := 0
-		for slot in proposed:
-			total += slot.get("member_kinds", []).count(target)
-		if total > limit:return {"error":Catalog.roster_limit_error(sim.catalog[target], total)}
+	if not undo:
+		var error: String = sim.resource_error(price, sim.wallet(team))
+		if not error.is_empty():return {"error":error}
+		var limit := int(sim.catalog[target].get("roster_limit", 0))
+		if limit > 0:
+			var total := 0
+			for slot in proposed:
+				total += slot.get("member_kinds", []).count(target)
+			if total > limit:return {"error":Catalog.roster_limit_error(sim.catalog[target], total)}
 
 	# 保留未选成员。新体型原位放不下时复用预设补位算法，在附近按固定顺序找空位。
 	var members: Array = sim._formation_members(proposed)
@@ -79,7 +91,7 @@ static func plan(sim, team: int, selected: Array) -> Dictionary:
 			slot.member_positions.append([unit.position.x, unit.position.y])
 		if requests.has(Layout.key(unit.cell, unit.member)):changed.append(unit)
 	var placement := Layout.added_preset_members(members, [], changed, sim.deployment_bounds())
-	if not placement.error.is_empty():return {"error":"进化后空间不足，请先调整队形"}
+	if not placement.error.is_empty():return {"error":"恢复原形态需要空位，请先调整队形" if undo else "进化后空间不足，请先调整队形"}
 	for point in placement.placements:
 		updates[point.cell].member_positions[point.member] = point.position
 	return {"error":"", "updates":updates, "members":requests.values(), "price":price}

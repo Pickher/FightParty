@@ -22,7 +22,7 @@ func _initialize() -> void:
 	while not sim.finished:
 		# 原对局的操作发生在第 tick 步结束之后、下一步开始之前。
 		while index<record.actions.size() and int(record.actions[index].tick)==sim.tick:
-			if sim.apply_action(record.actions[index])!="":
+			if sim.apply_action(record.actions[index], not bool(record.get("separate_evolution_refund",false)))!="":
 				printerr("Invalid recorded action at index %d" % index)
 				quit(1)
 				return

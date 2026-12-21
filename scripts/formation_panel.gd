@@ -228,8 +228,9 @@ func draw() -> void:
 	var info: String = str(preview.get("error","")) if dragging and not str(preview.get("error","")).is_empty() else notice
 	var bad: bool = not str(preview.get("error","")).is_empty() if dragging else notice_bad
 	if dragging and str(preview.get("error","")).is_empty():info="松手布置 %d 名；拖出方框或 Esc 取消。" % drag_selection.size()
-	game.draw_multiline_string(game.FONT,Vector2(446,803),info,HORIZONTAL_ALIGNMENT_LEFT,710,18,2,game.CORAL if bad else game.MINT)
+	game.draw_multiline_string(game.FONT,Vector2(446,803),info,HORIZONTAL_ALIGNMENT_LEFT,510,18,2,game.CORAL if bad else game.MINT)
 	game._text(Vector2(446,846),"电脑：左键单选/双击同类/框选，右键点放或长按拖线；触屏沿用点放/拖线",16,game.MUTED)
+	if tab=="owned" and not dragging:_draw_group_action(selected)
 	game._draw_tower_button(Rect2(1174,802,202,44))
 
 func _draw_list(kinds: Array, counts: Dictionary, selected: Array) -> void:
@@ -274,12 +275,46 @@ func _draw_list(kinds: Array, counts: Dictionary, selected: Array) -> void:
 	game._button(Rect2(312,718,96,40),"下一页","formation:page:1")
 	if recruiting:
 		if not recruit_kind.is_empty():_draw_buy_button(recruit_kind,balance)
+	elif _evolution_refund(selected)>0:
+		var price := _evolution_refund(selected)
+		game._button(Rect2(56,774,352,50),"取消进化 ×%d · 退 %d 矿" % [selected.size(),price],
+			"formation:cancel_evolution:%s" % _selection_token(selected),true)
+		game._text(Vector2(56,848),"只恢复选中的成员，不影响战场。",16,game.MUTED)
 	elif not _evolution_kind(selected).is_empty():
 		_draw_evolution_button(selected)
-	else:
-		if selected.any(func(m): return game.sim.catalog[m.kind].has("evolution")):
-			game._text(Vector2(56,797),"进化时请只选同一个兵种。",16,game.MUTED)
-		game._text(Vector2(56,823),"整组删除或退款请进入「格阵管理」。",16,game.MUTED)
+	elif selected.any(func(m): return game.sim.catalog[m.kind].has("evolution") or game.sim.pending_evolution_fee(0,m.cell,m.member)>0):
+		game._text(Vector2(56,797),"请只选同一种、可进化或可取消进化的部队。",15,game.MUTED)
+
+func _evolution_refund(selected: Array) -> int:
+	if selected.is_empty():return 0
+	var kind: String = selected[0].kind
+	var total := 0
+	for member in selected:
+		var fee: int = game.sim.pending_evolution_fee(0,member.cell,member.member)
+		if member.kind!=kind or fee<=0:return 0
+		total+=fee
+	return total
+
+func _selection_token(selected: Array) -> String:
+	var keys := PackedStringArray()
+	for member in selected:keys.append("%d-%d-%s" % [member.cell,member.member,member.kind])
+	return ",".join(keys)
+
+func _selected_group(selected: Array) -> int:
+	if selected.is_empty():return -1
+	var cell: int = selected[0].cell
+	return cell if selected.all(func(member):return int(member.cell)==cell) else -1
+
+func _draw_group_action(selected: Array) -> void:
+	var cell := _selected_group(selected)
+	if cell < 0:
+		if not selected.is_empty():game._text(Vector2(960,829),"整组操作请只选一组",16,game.MUTED)
+		return
+	var deployed: bool = game.sim.is_deployed(0,cell)
+	var label := "移除整组" if deployed else "整组退款"
+	if not deployed:
+		label += " · " + _resource_text(game.sim.refund_resources(0,cell))
+	game._button(Rect2(950,802,214,44),label,"formation:%s:%d" % ["remove" if deployed else "refund",cell])
 
 func _evolution_kind(selected: Array) -> String:
 	if selected.is_empty():return ""
@@ -558,6 +593,10 @@ func handle_action(action: String) -> void:
 		_message("选择要进化的数量，再点左下方的进化按钮。")
 	elif verb=="evolve" and parts.size()==4 and tab=="owned":
 		_evolve_selection(parts[2],int(parts[3]))
+	elif verb=="cancel_evolution" and parts.size()==3 and tab=="owned":
+		_cancel_evolution_selection(parts[2])
+	elif verb in ["refund","remove"] and parts.size()==3 and tab=="owned":
+		_handle_group_action(verb,int(parts[2]))
 	elif verb=="adept_tactic" and parts.size()==3 and _adept_tactic_visible():
 		var error: String = game.sim.set_adept_tactic(0,parts[2])
 		if not error.is_empty():_message(error,true)
@@ -628,6 +667,44 @@ func _evolve_selection(kind: String, count: int) -> void:
 	for member in selected:selection_keys[_key(member)]=true
 	game._save_journal()
 	_message("已进化 %d 只%s，下波出战。" % [count,game.sim.catalog[next].name])
+
+func _cancel_evolution_selection(token: String) -> void:
+	var selected := _selection(game.sim.deployment_members(0))
+	if _selection_token(selected)!=token:return
+	var refund := _evolution_refund(selected)
+	if refund<=0:
+		_message("该进化已出场，不能取消。",true)
+		return
+	var source: String = game.sim.evolution_sources[selected[0].kind]
+	var error: String = game.sim.cancel_evolution(0,selected)
+	if not error.is_empty():
+		_message(error,true)
+		return
+	_select_kind(source)
+	explicit_selection=true
+	for member in selected:selection_keys[_key(member)]=true
+	game._save_journal()
+	_message("已取消 %d 只的进化，退回 %d 矿。" % [selected.size(),refund])
+
+func _handle_group_action(verb: String, cell: int) -> void:
+	if cell<0 or _selected_group(_selection(game.sim.deployment_members(0)))!=cell:return
+	var deployed: bool = game.sim.is_deployed(0,cell)
+	if (verb=="remove")!=deployed:
+		_message("该组已出场，不能退款，可以选择移除。",true)
+		return
+	if deployed:
+		var formation: Array = game.sim.formations[0].filter(func(slot):return int(slot.cell)!=cell)
+		game._commit(formation)
+		return
+	var price := _resource_text(game.sim.refund_resources(0,cell))
+	var error: String = game.sim.sell(0,cell)
+	if not error.is_empty():
+		_message(error,true)
+		return
+	clear_explicit_selection()
+	_ensure_selection()
+	game._save_journal()
+	_message("整组已退款：" + price)
 
 func _buy_group(kind: String) -> void:
 	# 旧点击区域可能在翻页后一帧仍存活。拒绝非当前选中、非当前页、非招募标签的动作。

@@ -1135,9 +1135,10 @@ func _draw_confirm() -> void:
 	_panel(Rect2(420,300,600,220),PANEL,CORAL)
 	buttons.clear()
 	_text(Vector2(460,360),pending_message,22,INK)
-	_text(Vector2(460,398),"整组从下波起不再出场，已在战场上的部队不受影响。",17,MUTED)
-	_button(Rect2(460,430,200,56),"确定取消","confirm_yes",true)
-	_button(Rect2(690,430,200,56),"保留单位","confirm_no")
+	_text(Vector2(460,390),"已出场的组不会退款，且此操作不可撤销。",17,MUTED)
+	_text(Vector2(460,416),"整组从下波起不再出场，战场上的部队不受影响。",17,MUTED)
+	_button(Rect2(460,445,200,56),"确认移除","confirm_yes",true)
+	_button(Rect2(690,445,200,56),"保留单位","confirm_no")
 
 func _draw_tower_button(rect: Rect2) -> void:
 	var kind: String = sim.tower_kind(0)
@@ -1395,7 +1396,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if event.keycode==KEY_ESCAPE:handle_action("tower_reselect")
 			get_viewport().set_input_as_handled()
 			return
-		if formation_panel.opened and not help_open and not economy_open and pending_message=="":
+		if pending_message!="":
+			if event.keycode==KEY_ESCAPE:handle_action("confirm_no")
+			get_viewport().set_input_as_handled()
+			return
+		if formation_panel.opened and not help_open and not economy_open:
 			if event.keycode==KEY_ESCAPE:
 				if formation_panel.dragging or formation_panel.desktop_input.button!=0:
 					_reset_pointer()
@@ -1415,7 +1420,14 @@ func handle_action(action: String) -> void:
 	_invalidate_interaction()
 	queue_redraw()
 	if help_open and action!="help":return
-	if pending_message!="" and action not in ["confirm_yes","confirm_no"]:return
+	if not pending_message.is_empty():
+		if action in ["confirm_yes","confirm_no"]:
+			var formation: Array = pending_formation
+			var acknowledged_quote: String = pending_message
+			pending_formation = []
+			pending_message = ""
+			if action=="confirm_yes":_commit(formation,acknowledged_quote)
+		return
 	if sim.finished and action not in ["restart","help"]:return
 	if tower_preview_visible:
 		if action=="tower_confirm":
@@ -1521,13 +1533,6 @@ func handle_action(action: String) -> void:
 	elif action == "restart":
 		_new_match()
 		setup_open = true
-	elif action == "confirm_yes" or action == "confirm_no":
-		var formation: Array = pending_formation
-		var acknowledged_quote: String = pending_message
-		pending_formation = []
-		pending_message = ""
-		if action == "confirm_yes" and not acknowledged_quote.is_empty():
-			_commit(formation, acknowledged_quote)
 	elif not sim.finished:
 		if action == "units_prev" or action == "units_next":
 			var page_count := ceili(float(_shop_kinds().size()) / UNITS_PER_PAGE)
@@ -1554,21 +1559,21 @@ func _commit(formation: Array, acknowledged_quote: String = "") -> void:
 	var wanted: Dictionary = {}
 	for slot in formation:
 		wanted[int(slot.cell)] = slot.kind
-	var lost: Array = []
-	var pending_refund := 0
+	var removed := 0
+	var deployed_removed := 0
+	var refund_parts := {"minerals":0,"gas":0,"cores":0}
 	for slot in sim.formations[0]:
-		if bool(slot.deployed) and wanted.get(int(slot.cell), "") != slot.kind:
-			var label: String = sim.catalog[slot.kind].name
-			if slot.has("member_kinds"):
-				var target: String = sim.catalog[sim.catalog[slot.kind].evolution].name
-				label = target if Catalog.evolved_count(slot)==slot.member_kinds.size() else label+"和"+target
-			lost.append(label)
-			pending_refund += sim.refund_value(0,slot.cell)
-	if not lost.is_empty():
-		var subject: String = str(lost[0]) if lost.size()==1 else "%d 组部队" % lost.size()
-		var refund := "退进化费 %d 矿" % pending_refund if pending_refund > 0 else "不退款"
-		var current_quote := "移除已出场的%s，%s？" % [subject, refund]
-		# 战斗继续计时；出兵后退款可能失效。金额有变时必须重新确认。
+		if wanted.get(int(slot.cell), "") == slot.kind:continue
+		removed+=1
+		if bool(slot.deployed):
+			deployed_removed+=1
+		else:
+			var price: Dictionary = sim.refund_resources(0,slot.cell)
+			for key in refund_parts:refund_parts[key]+=int(price[key])
+	if deployed_removed > 0:
+		var refund := formation_panel._resource_text(refund_parts)
+		var current_quote := "是否确认移除 %d 组部队？" % removed
+		if refund_parts.values().any(func(amount):return int(amount)>0):current_quote += " 未出场组退 " + refund
 		if current_quote != acknowledged_quote:
 			pending_formation = formation
 			pending_message = current_quote
@@ -1576,6 +1581,9 @@ func _commit(formation: Array, acknowledged_quote: String = "") -> void:
 	var error: String = sim.submit_formation(0, formation)
 	if error != "":
 		_note(error)
+	elif removed > 0:
+		formation_panel.clear_explicit_selection()
+		_save_journal()
 
 ## 在阵容副本上执行放置、替换、删除或移动，再提交校验。
 ## 移动分两次点击：第一次记住来源格，第二次移到空格或与已有单位交换。

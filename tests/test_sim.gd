@@ -4078,9 +4078,10 @@ func _swarm_evolution() -> void:
 		and not sim.evolve_members(0,[selected[0],{"cell":63,"member":4}]).is_empty()
 		and sim.minerals[0]==200 and sim.journal.actions.size()==actions_before, "invalid members never partially evolve")
 	check(sim.evolve_members(0,selected)=="" and sim.minerals[0]==50
-		and sim.refund_value(0,63)==100 and sim.refund_value(0,64)==50, "batch costs and refunds are per selected member")
+		and sim.pending_evolution_fee(0,63,1)==50 and sim.pending_evolution_fee(0,63,3)==50
+		and sim.pending_evolution_fee(0,64,2)==50 and sim.refund_value(0,63)==0, "batch cost and cancellable fee are per member, not a deployed-group refund")
 	check(not sim.evolve_recruit(0,63,1).is_empty() and sim.minerals[0]==50, "cannot pay twice for an evolved member")
-	check(sim.evolve_recruit(0,63)=="" and sim.minerals[0]==0 and sim.refund_value(0,63)==150,
+	check(sim.evolve_recruit(0,63)=="" and sim.minerals[0]==0 and sim.pending_evolution_fee(0,63,0)==50,
 		"second evolution accumulates only the pending fees")
 	check(sim.units.size()==8 and sim.units.all(func(u):return u.kind=="zergling")
 		and sim.last_formations[0].all(func(slot):return Catalog.evolved_count(slot)==0),
@@ -4095,7 +4096,11 @@ func _swarm_evolution() -> void:
 	check(replay.units.size()==16 and replay.units.filter(func(u):return u.kind=="baneling").size()==4
 		and Catalog.evolved_count(replay.last_formations[0][0])==3 and Catalog.evolved_count(replay.last_formations[0][1])==1
 		and replay.refund_value(0,63)==0 and replay.refund_value(0,64)==0, "next wave fields four banelings and clears both refunds")
-	check(sim.sell(0,63)=="" and sim.minerals[0]==150, "selling a fielded pack refunds only unfielded changes")
+	check(sim.cancel_evolution(0,[selected[0]])=="" and sim.minerals[0]==50
+		and sim.pending_evolution_fee(0,63,3)==50 and sim.refund_value(0,63)==0,
+		"undo returns only the selected evolution fee")
+	check(sim.sell(0,63)=="" and sim.minerals[0]==50, "removing a fielded pack does not refund pending changes")
+	_evolution_refund_policy()
 
 	var fight=bare()
 	tune(fight,"rifle",{"hp":500,"speed":0,"damage":0,"food":2,"armor":0,"health_regen":0,"skills":{}})
@@ -4122,3 +4127,46 @@ func _swarm_evolution() -> void:
 	var neighbor: Dictionary=impact.spawn_unit(1,"mutalisk",field(0.9,0))
 	impact.step()
 	check(not impact.units.has(bomber) and first.hp==310 and neighbor.hp==500,"ordinary scourge pays its life for a single air hit, with no splash to the second aircraft")
+
+
+func _evolution_refund_policy() -> void:
+	var settings := {"races":["zerg","terran"], "start_minerals":1000}
+	var pair := [{"cell":0,"member":1},{"cell":0,"member":2}]
+	var first := [{"cell":0,"member":1}]
+	for undo in [false,true]:
+		var sim = bare(42,settings)
+		check(sim.recruit(0,"zergling",0)=="" and sim.evolve_members(0,pair)=="" and sim.refund_value(0,0)==400,
+			"mixed fresh pack refund includes two paid evolutions")
+		if undo:
+			check(sim.cancel_evolution(0,first)=="" and sim.minerals[0]==650 and sim.refund_value(0,0)==350,
+				"undo one returns 50 and remaining pack refund is 350")
+		check(sim.sell(0,0)=="" and sim.minerals[0]==1000 and sim.formations[0].is_empty(),
+			"refund removes all group members without double paying")
+		var replay = bare(42,settings)
+		for action in sim.journal.actions:
+			check(replay.apply_action(action)=="","replay cancel/refund action")
+		check(replay.wallet(0)==sim.wallet(0) and replay.formations[0].is_empty(),"replay preserves wallet and roster")
+	var sim = bare(42,settings)
+	check(sim.recruit(0,"zergling",0)=="" and sim.evolve_recruit(0,0,0)=="","buy with one initial Baneling")
+	sim._spawn_wave()
+	check(sim.evolve_members(0,pair)=="" and sim.refund_value(0,0)==0,"fielded group remains nonrefundable with pending evolutions")
+	var balance: Dictionary = sim.wallet(0)
+	check(not sim.cancel_evolution(0,[first[0],{"cell":0,"member":0}]).is_empty() and sim.wallet(0)==balance,
+		"mixed old and new evolutions cannot be cancelled partially")
+	check(sim.cancel_evolution(0,first)=="" and sim.minerals[0]==balance.minerals+50
+		and sim.pending_evolution_fee(0,0,2)==50,"only the chosen currently pending member can be restored")
+	check(sim.units.size()==4 and sim.units.filter(func(u):return u.kind=="baneling").size()==1,
+		"past wave units never change")
+	sim._spawn_wave()
+	balance=sim.wallet(0)
+	check(not sim.cancel_evolution(0,[pair[1]]).is_empty() and sim.wallet(0)==balance,
+		"wave spawn expires pending undo with no wallet changes")
+	check(sim.sell(0,0)=="" and sim.wallet(0)==balance and sim.units.size()==8,
+		"removal keeps all fielded members and returns nothing")
+	var old = bare(42,settings)
+	old.recruit(0,"zergling",0)
+	old._spawn_wave()
+	old.evolve_recruit(0,0,1)
+	var old_wallet: int = old.minerals[0]
+	check(old.apply_action({"type":"sell","team":0,"cell":0},true)=="" and old.minerals[0]==old_wallet+50,
+		"old journals replay the previous deployed sale refund explicitly")
