@@ -22,7 +22,9 @@ func _init(catalog: Dictionary, definitions: Dictionary) -> void:
 				ranges[layer] = maxf(float(ranges.get(layer, 0)), weapon.range)
 				if weapon.splash > 0 or weapon.delivery.type in ["line", "cone"]:
 					area_layers[layer] = true
-		var summon: String = skills.get("summon", {}).get("kind", "")
+		var summon: String = skills.get("summon", skills.get("infested_hatch", {})).get("kind", "")
+		for layer in skills.get("fungal_growth", {}).get("target_layers", []):
+			area_layers[layer] = true
 		var raised: String = skills.get("corpse_raise", {}).get("summon", "")
 		for layer in ["ground", "air"]:
 			# can_damage_layer 已覆盖所有武器模式、延迟伤害和伤害光环。
@@ -31,7 +33,7 @@ func _init(catalog: Dictionary, definitions: Dictionary) -> void:
 					or (definitions.has(raised) and definitions[raised].can_damage_layer(layer))):
 				layers[layer] = true
 		# 限时开火的辅助和自爆兵计入作战威胁，不能单独承担一层的持续火力。
-		var sustained := not (skills.has("support_escort") or skills.has("suicide") or skills.has("contact_self_destruct"))
+		var sustained := not ((skills.has("fungal_growth") and ranges.is_empty()) or skills.has("support_escort") or skills.has("suicide") or skills.has("contact_self_destruct"))
 		# 穿刺者和就绪的寡妇雷会从隐身中攻击。蟑螂的潜地移动不具备这个能力。
 		var deployment: Dictionary = skills.get("deployment", {})
 		var cloaked_ambush: bool = deployment.get("mode", "") == "burrow" and (definition.burrow_cloak or deployment.get("cloak_when_ready", false))
@@ -49,7 +51,7 @@ func _init(catalog: Dictionary, definitions: Dictionary) -> void:
 			"layer": definition.layer, "cost": Catalog.group_minerals(catalog, order), "pack_size": pack_size, "order": order,
 			"spawn_count": int(stats.get("spawn_count", 1)),
 			"detector": skills.has("detector"),
-			"reveal": skills.has("detector") or skills.has("revelation") or float(skills.get("emp", {}).get("reveal_seconds", 0)) > 0,
+			"reveal": skills.has("fungal_growth") or skills.has("detector") or skills.has("revelation") or float(skills.get("emp", {}).get("reveal_seconds", 0)) > 0,
 			"cloak": skills.has("permanent_cloak") or skills.has("reactive_cloak") or cloaked_ambush,
 			"field": skills.has("cloaking_field")
 		}

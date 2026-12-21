@@ -2786,25 +2786,49 @@
    "armor": 3,
    "speed": 3.15,
    "color": "9fd07a",
-   "role": "真菌增生 · 区域减速",
-   "counter": "真菌增生减速并持续伤害；神经寄生与微生物护罩待实现",
+   "role": "控场施法 · 感染支援",
+   "counter": "真菌增生定身并揭隐，神经寄生暂时控制敌军。按上波公开敌情选择感染孵化或微生物环绕云。",
    "skills": {
-    "delayed_area": {
-     "damage": 25,
-     "delay": 0,
-     "radius": 2.25,
-     "cooldown": 0,
-     "effect": "fungal",
+    "fungal_growth": {
+     "display_name": "真菌增生",
      "range": 10,
+     "energy_cost": 75,
+     "damage": 25,
+     "radius": 2.25,
+     "search_radius": 2,
+     "min_targets": 5,
      "duration": 2.85,
      "target_layers": [
       "ground",
       "air"
-     ],
-     "attacks_structures": false,
-     "energy_cost": 75,
-     "dot_on_impact": true,
-     "slow_multiplier": 0.25
+     ]
+    },
+    "neural_parasite": {
+     "display_name": "神经寄生",
+     "energy_cost": 100,
+     "range": 7,
+     "search_range": 9.5,
+     "min_hp": 150,
+     "duration": 11
+    },
+    "infested_hatch": {
+     "display_name": "感染孵化",
+     "range": 9,
+     "energy_cost": 25,
+     "initial_cooldown": 5,
+     "cooldown": 1,
+     "hatch_delay": 1,
+     "lifetime": 21,
+     "kind": "infested_terran"
+    },
+    "microbial_shroud": {
+     "display_name": "微生物环绕云",
+     "range": 11,
+     "energy_cost": 3,
+     "cooldown": 1,
+     "duration": 15,
+     "damage_reduction": 0.5,
+     "air_share_threshold": 0.3
     }
    },
    "layer": "ground",
@@ -2831,8 +2855,7 @@
    ],
    "collision_radius": 0.5,
    "pending": [
-    "真菌增生：简化实现；随目标持续伤害与减速已接入；弹道、揭隐及禁传送未完整实现",
-    "神经寄生 / 微生物护罩：待实现"
+    "原图部分数值继承自依赖。真菌伤害、效果半径、持续时间、寄生时长、孵化延时与召唤物寿命暂用项目配置。"
    ],
    "primary_mode": "infestation_support",
    "attack_modes": [
@@ -7399,6 +7422,132 @@
     ],
     "source": "desert-storm",
     "status": "upgradeable_composite"
+   }
+  },
+  "infested_terran": {
+   "cost": 0,
+   "status": "summoned",
+   "armor_type": "light",
+   "armor": 3,
+   "size": [
+    0.8,
+    0.8
+   ],
+   "spawn_count": 1,
+   "color": "a1ca79",
+   "role": "限时召唤 · 对空火力",
+   "counter": "感染虫孵化，步枪对地，酸刺对空。",
+   "name": "被感染的人类",
+   "symbol": "i",
+   "race": "zerg",
+   "hp": 50,
+   "speed": 2.25,
+   "layer": "ground",
+   "shield": 0,
+   "shield_armor": 0,
+   "energy": 0,
+   "initial_energy": 0,
+   "health_regen": 0.38,
+   "health_regen_delay": 0,
+   "shield_regen": 0,
+   "shield_regen_delay": 0,
+   "energy_regen": 0,
+   "energy_regen_delay": 0,
+   "unit_type": "summon",
+   "tags": [
+    "biological",
+    "summoned"
+   ],
+   "collision_radius": 0.3,
+   "pending": [
+    "生命、移速、尺寸、自然恢复和对地武器射程及频率未在主包显式覆盖，沿用项目暂定值。"
+   ],
+   "primary_mode": "infested_gauss_rifle",
+   "attack_modes": [
+    {
+     "damage": 9,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 5,
+     "interval": 0.86,
+     "windup": 0,
+     "backswing": 0,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "ground"
+     ],
+     "attacks_base": true,
+     "attacks_structures": true,
+     "id": "infested_gauss_rifle",
+     "label": "感染电磁步枪",
+     "attack_duration": 0.1,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "seconds": 0,
+      "tracking": true,
+      "flight": "fixed"
+     }
+    },
+    {
+     "damage": 23,
+     "hit_count": 1,
+     "bonus": {},
+     "bonus_tags": {},
+     "damage_type": "physical",
+     "shield_bonus": 0,
+     "range_from_edge": false,
+     "range": 6,
+     "interval": 0.796,
+     "windup": 0,
+     "backswing": 0.75,
+     "splash": 0.0,
+     "splash_multiplier": 1,
+     "splash_inner_ratio": 0,
+     "splash_inner_multiplier": 1,
+     "target_layers": [
+      "air"
+     ],
+     "attacks_base": false,
+     "attacks_structures": false,
+     "id": "infested_acid_spines",
+     "label": "感染酸刺",
+     "attack_duration": 0.05,
+     "continue_on_target_death": false,
+     "delivery": {
+      "type": "projectile",
+      "tracking": true,
+      "flight": "distance",
+      "speed": 30
+     },
+     "strike_offsets": [
+      0.05
+     ]
+    }
+   ],
+   "source_profile": {
+    "map_unit": "InfestorTerran",
+    "source": "desert-storm",
+    "status": "explicit_overrides"
+   },
+   "gas_cost": 0,
+   "core_cost": 0,
+   "sc2": "被感染的人类 InfestorTerran",
+   "skills": {
+    "weapon_switch": {
+     "switch_seconds": 0,
+     "mode_ids": [
+      "infested_gauss_rifle",
+      "infested_acid_spines"
+     ]
+    }
    }
   }
  }

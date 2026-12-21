@@ -42,7 +42,7 @@
 | `piercer` | 穿刺者 | 仅由刺蛇进化 | +650 矿/只 | 1 | 190 | 重 4 | 地 | 4.13 | 地刺穿透 26（+13重） / 1.75 / 9（地，line） | `deployment`、`line_attack` |
 | `tunneler` | 虫群宿主 | 可用 | 800/0/0 | 1 | 160 | 重 4 | 地 | 2.9531 | 孵化支援（无普通攻击） 0 / 1 / 7（地，projectile） | `summon` |
 | `mutalisk` | 飞龙 | 可用 | 120/0/0 | 1 | 120 | 轻 3 | 空 | 5.6 | 刃虫弹射 12 / 1.09 / 3（地、空，projectile） | `chain_attack` |
-| `infestor` | 感染虫 | 可用 | 400/0/0 | 1 | 90 | 重 3 | 地 | 3.15 | 感染支援（无普通攻击） 0 / 1 / 10（地、空，projectile） | `delayed_area` |
+| `infestor` | 感染虫 | 可用 | 400/0/0 | 1 | 90 | 重 3 | 地 | 3.15 | 感染支援（无普通攻击） 0 / 1 / 10（地、空，projectile） | `fungal_growth`、`neural_parasite`、`infested_hatch`、`microbial_shroud` |
 | `ultralisk` | 雷兽 | 可用 | 700/0/0 | 1 | 500 | 重 6 | 地 | 4.13 | 巨刃横扫 44 / 0.61 / 1（地，cone） | `combat_mobility` |
 | `brood_lord` | 巢虫领主 | 仅由腐化者进化 | +850 矿/只 | 1 | 225 | 重 4 | 空 | 2.5 | 巢虫轰击 26 / 每1.5秒补1只 / 10，满仓2只在0.3秒内连发，持续交战时补1只发1只（地，projectile） | `ammo_reserve`、`summon` |
 | `scourge` | 爆蚊 | 可用 | 1080/0/0 | 9 | 35 | 轻 3 | 空 | 3.5 | 自毁撞击 190（-80 structure） / 0.594 / 0.25（空，projectile） | `contact_self_destruct` |
@@ -53,6 +53,7 @@
 | `broodling` | 巢虫 | 召唤物 | 0/0/0 | 1 | 20 | 轻 3 | 地 | 4.13 | 巢虫撕咬 7 / 0.57 / 0（地，projectile） | — |
 | `locust` | 蝗虫 | 召唤物 | 0/0/0 | 1 | 130 | 轻 3 | 地 | 2.62 | 蝗虫喷吐 13 / 0.5 / 3（地，projectile） | — |
 | `zerg_tower_cluster` | 爬虫防御群 | 结构体 | 200/0/0 | 1 | 2400 | 重 1 | 地 | 0 | 脊针爬虫 25（+5重） / 0.399 / 7（地，projectile）<br>孢子爬虫 15（+5 biological） / 0.249 / 7（空，projectile） | `independent_weapons`、`detector`、`tower_upgrades` |
+| `infested_terran` | 被感染的人类 | 召唤物 | 0/0/0 | 1 | 50 | 轻 3 | 地 | 2.25 | 感染电磁步枪 9 / 0.86 / 5（地，projectile）<br>感染酸刺 23 / 0.796 / 6（空，projectile） | `weapon_switch` |
 
 ## 神族 `protoss`
 

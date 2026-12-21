@@ -475,7 +475,25 @@
         "initial_energy": "UnitData/Infestor/EnergyStart",
         "cost": "UnitData/Infestor/CostResource[Minerals] × spawn_count",
         "gas_cost": "UnitData/Infestor/CostResource[Vespene] × spawn_count",
-        "food": "UnitData/Infestor/Food（补给占用）"
+        "food": "UnitData/Infestor/Food（补给占用）",
+        "skills/fungal_growth/energy_cost": "WeaponData/Weapon_118_2，单次充能",
+        "skills/fungal_growth/range": "WeaponData/Weapon_118_2，单次充能",
+        "skills/fungal_growth/search_radius": "ValidatorData/Validator_WQ_FungalGrowth_QY，触发人数与实际命中半径分别配置",
+        "skills/fungal_growth/min_targets": "ValidatorData/Validator_WQ_FungalGrowth_QY，触发人数与实际命中半径分别配置",
+        "skills/neural_parasite/search_range": "AbilData/NeuralParasite、ValidatorData/TargetLifeGE150",
+        "skills/neural_parasite/min_hp": "AbilData/NeuralParasite、ValidatorData/TargetLifeGE150",
+        "skills/neural_parasite/energy_cost": "GameStrings/Button/Tooltip/NeuralParasite2",
+        "skills/neural_parasite/range": "GameStrings/Button/Tooltip/NeuralParasite2",
+        "skills/infested_hatch/range": "WeaponData/Weapon_118_1",
+        "skills/infested_hatch/energy_cost": "WeaponData/Weapon_118_1",
+        "skills/infested_hatch/cooldown": "WeaponData/Weapon_118_1",
+        "skills/infested_hatch/initial_cooldown": "WeaponData/Weapon_118_1",
+        "skills/microbial_shroud/duration": "BehaviorData/AmorphousArmorcloud",
+        "skills/microbial_shroud/damage_reduction": "BehaviorData/AmorphousArmorcloud",
+        "skills/microbial_shroud/range": "EffectData/AmorphousArmorcloud_SS、MPDown_3 与 BehaviorData/AmorphousArmorcloud_CASTER",
+        "skills/microbial_shroud/energy_cost": "EffectData/AmorphousArmorcloud_SS、MPDown_3 与 BehaviorData/AmorphousArmorcloud_CASTER",
+        "skills/microbial_shroud/cooldown": "EffectData/AmorphousArmorcloud_SS、MPDown_3 与 BehaviorData/AmorphousArmorcloud_CASTER",
+        "skills/microbial_shroud/air_share_threshold": "FightParty 自动战术，仅按上一波已公开阵容判断"
       },
       "abilities": [
         "attack",
@@ -1500,6 +1518,19 @@
       "behaviors": [
         "PointDefenseDroneTimedLife"
       ]
+    },
+    "infested_terran": {
+      "source_unit": "InfestorTerran",
+      "abilities": [],
+      "behaviors": [],
+      "fields": {
+        "armor": "UnitData/InfestorTerran/LifeArmor",
+        "attack_modes/0/damage": "EffectData/InfestedGuassRifle/Amount",
+        "attack_modes/1/damage": "EffectData/InfestedAcidSpines/Amount",
+        "attack_modes/1/range": "WeaponData/InfestedAcidSpines/Range",
+        "attack_modes/1/interval": "WeaponData/InfestedAcidSpines/Period 减出手和后摇",
+        "attack_modes/1/delivery/speed": "MoverData/InfestedAcidSpinesWeapon"
+      }
     }
   },
   "changes": [
@@ -4510,11 +4541,6 @@
       "reason": "已识别挂载，但效果链/原版继承/施法条件未全部还原；不将参数登记冒充完整实装"
     },
     {
-      "id": "infestor",
-      "path": "ability:NeuralParasite",
-      "reason": "已识别挂载，但效果链/原版继承/施法条件未全部还原；不将参数登记冒充完整实装"
-    },
-    {
       "id": "stalker",
       "path": "ability:Blink",
       "reason": "已识别挂载，但效果链/原版继承/施法条件未全部还原；不将参数登记冒充完整实装"
@@ -4573,11 +4599,6 @@
       "id": "interceptor",
       "path": "ability:InterceptorAutoAttack",
       "reason": "已识别挂载，但效果链/原版继承/施法条件未全部还原；不将参数登记冒充完整实装"
-    },
-    {
-      "id": "infestor",
-      "path": "skill_semantics",
-      "reason": "保留现有原型技能；原图的额外技能和未齐效果链须合并原版/依赖后继续移植"
     },
     {
       "id": "carrier",
@@ -4693,6 +4714,71 @@
       "id": "observer",
       "path": "speed",
       "reason": "本图未覆盖默认 Observer 的基础速度。暂取原版 Liberty 的1.875加开局重力推进器1.3515；独立地图依赖是否改了基础速度，仍待核对。"
+    },
+    {
+      "id": "infestor",
+      "path": "skills/fungal_growth/radius",
+      "reason": "霉菌滋生实际命中半径、总伤与时长依赖原版，保留项目配置。"
+    },
+    {
+      "id": "infestor",
+      "path": "skills/fungal_growth/damage",
+      "reason": "霉菌滋生实际命中半径、总伤与时长依赖原版，保留项目配置。"
+    },
+    {
+      "id": "infestor",
+      "path": "skills/fungal_growth/duration",
+      "reason": "霉菌滋生实际命中半径、总伤与时长依赖原版，保留项目配置。"
+    },
+    {
+      "id": "infestor",
+      "path": "skills/neural_parasite/duration",
+      "reason": "控制时长继承未齐，暂按 11 秒。"
+    },
+    {
+      "id": "infestor",
+      "path": "skills/infested_hatch/hatch_delay",
+      "reason": "卵孵化延迟与孵化后寿命继承未齐，暂按 1 秒、21 秒。"
+    },
+    {
+      "id": "infestor",
+      "path": "skills/infested_hatch/lifetime",
+      "reason": "卵孵化延迟与孵化后寿命继承未齐，暂按 1 秒、21 秒。"
+    },
+    {
+      "id": "infested_terran",
+      "path": "hp",
+      "reason": "原图继承未齐，使用项目暂定值。"
+    },
+    {
+      "id": "infested_terran",
+      "path": "speed",
+      "reason": "原图继承未齐，使用项目暂定值。"
+    },
+    {
+      "id": "infested_terran",
+      "path": "size",
+      "reason": "原图继承未齐，使用项目暂定值。"
+    },
+    {
+      "id": "infested_terran",
+      "path": "collision_radius",
+      "reason": "原图继承未齐，使用项目暂定值。"
+    },
+    {
+      "id": "infested_terran",
+      "path": "health_regen",
+      "reason": "原图继承未齐，使用项目暂定值。"
+    },
+    {
+      "id": "infested_terran",
+      "path": "attack_modes/0/range",
+      "reason": "原图继承未齐，使用项目暂定值。"
+    },
+    {
+      "id": "infested_terran",
+      "path": "attack_modes/0/interval",
+      "reason": "原图继承未齐，使用项目暂定值。"
     }
   ]
 }

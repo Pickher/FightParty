@@ -204,18 +204,18 @@
       "abilities": [
         {
           "name": "真菌增生",
-          "status": "简化实现",
+          "status": "已按沙漠风暴重做",
           "parameters": {
             "damage": 25,
             "range": 10,
             "energy": 75,
             "slow": 0.75
           },
-          "note": "随目标持续伤害与减速已接入；弹道、揭隐及禁传送未完整实现"
+          "note": "旧版减速参数仅供参考。现行技能为一次性定身、揭隐和持续伤害。"
         },
         {
           "name": "神经寄生 / 微生物护罩",
-          "status": "待实现",
+          "status": "已按沙漠风暴接入",
           "parameters": {
             "neural_energy": 100,
             "neural_range": 8,
@@ -226,7 +226,7 @@
             "shroud_radius": 3.5,
             "shroud_reduction": 0.5
           },
-          "note": ""
+          "note": "现行神经寄生射程为 7 格。微生物环绕云与感染孵化按波次自动二选一。"
         }
       ]
     },
@@ -682,20 +682,6 @@
       "reason": "资料存在2秒与2.5秒/弹道时间口径差异，未确认",
       "kind": "待确认",
       "runtime_value": 2.5
-    },
-    {
-      "id": "infestor",
-      "path": "skills/delayed_area/duration",
-      "reason": "资料存在3秒与Faster2.86秒口径差异，待确认",
-      "kind": "待确认",
-      "runtime_value": 2.85
-    },
-    {
-      "id": "infestor",
-      "path": "skills/delayed_area/delay",
-      "reason": "当前即时自动落点尚未复刻真菌弹道时间",
-      "kind": "待确认",
-      "runtime_value": 0
     },
     {
       "id": "vanguard",

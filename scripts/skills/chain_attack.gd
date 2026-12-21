@@ -18,8 +18,8 @@ func chain(sim, unit: Dictionary, first: Dictionary, hits: Dictionary, weapon: D
 		struck[chosen.id]=true
 		var factor: float = multiplier*pow(float(config.falloff),hop+1)
 		var raw: float = sim.raw_damage(stats,chosen.kind)*factor
-		sim.queue_weapon_hit(hits,chosen,stats,raw,true,factor,0,unit)
-		sim.damage_done[int(unit.team)]+=raw
+		var protection: float = sim.queue_weapon_hit(hits,chosen,stats,raw,true,factor,0,unit)
+		sim.damage_done[int(unit.team)]+=raw*protection
 		var extras := effects.duplicate(true)
 		extras.erase("chain_attack")
 		if not extras.is_empty():sim.skill_system.wave_hit(sim,{"source_id":unit.id,"kind":unit.kind,"team":unit.team,"source":unit.pos,"cloaked":sim.is_cloaked(unit),"weapon":stats,"impact_skills":extras,"damage_multiplier":factor},chosen,hits,sim.skill_system.incoming_slows)

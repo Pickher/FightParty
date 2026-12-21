@@ -139,9 +139,10 @@ func can_damage_layer(target_layer: String) -> bool:
 	for weapon in weapons.values():
 		if weapon.damage > 0.0 and weapon.target_layers.has(target_layer):
 			return true
-	var area: Dictionary = skills.get("delayed_area", {})
-	if float(area.get("damage", 0)) > 0.0 and area.get("target_layers", primary_weapon.target_layers).has(target_layer):
-		return true
+	for key in ["delayed_area", "fungal_growth"]:
+		var area: Dictionary = skills.get(key, {})
+		if float(area.get("damage", 0)) > 0.0 and area.get("target_layers", primary_weapon.target_layers).has(target_layer):
+			return true
 	return float(skills.get("aura", {}).get("enemy_dot_per_second", 0)) > 0.0
 
 ## 与商店、AI、已有技能兼容的规范化配置视图；不是运行中的单位状态。

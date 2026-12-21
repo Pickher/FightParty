@@ -25,6 +25,9 @@ LABELS.update(portrait='复用招募肖像',gas_cost='每组瓦斯价格',core_c
 LABELS.update(splash_inner_ratio='溅射内圈半径比例',splash_inner_multiplier='溅射内圈伤害倍率')
 LABELS.update(bonus_tags='按单位标签额外伤害',shield_bonus='仅对护盾额外伤害',range_from_edge='按双方碰撞边缘量射程',pending='未研究或待实现项目')
 PARAM_LABELS = {
+    'air_share_threshold':'上波对地空军占作战矿值的比例门槛（0～1）','min_hp':'目标当前生命下限',
+    'damage_reduction':'空中武器减伤比例（0～1）','search_radius':'检查施法人数的半径（格）',
+    'hatch_delay':'产卵至孵化的时间（秒）',
     'cloak_when_ready':'埋地时武器就绪隐形，发射后冷却期间显形',
     'retreat_ratio':'避战埋地生命比例（严格低于）','rejoin_ratio':'恢复参战生命比例（严格高于）',
     'burrow_regen':'地下每秒总回血','disengage_seconds':'脱战等待（秒）',
@@ -238,7 +241,19 @@ def validate(units):
                     raise ValueError(where+'每个独立炮位都须有一个解锁等级。')
                 if any(type(level) is not int or not 1 <= level <= max_level for level in levels):
                     raise ValueError(where+'炮位解锁等级须在1至最高等级之间。')
-        burrow = unit.get('skills', {}).get('burrow_movement')
+        skills = unit.get('skills', {})
+        if 'infested_hatch' in skills:
+            egg = skills['infested_hatch']
+            if units.get(egg.get('kind'), {}).get('status') != 'summoned':
+                raise ValueError(where + '孵化目标必须为已配置的召唤物。')
+            if egg.get('lifetime', 0) <= 0:
+                raise ValueError(where + '孵化后的寿命必须大于 0。')
+        for skill in ('fungal_growth', 'neural_parasite', 'microbial_shroud'):
+            if skill in skills and skills[skill].get('duration', 0) <= 0:
+                raise ValueError(where + skill + ' 持续时间必须大于 0。')
+        if 'neural_parasite' in skills and skills['neural_parasite']['search_range'] < skills['neural_parasite']['range']:
+            raise ValueError(where + '神经寄生搜索距离不能小于施法距离。')
+        burrow = skills.get('burrow_movement')
         if burrow is not None:
             for key in ('retreat_ratio', 'rejoin_ratio', 'burrow_regen', 'transition_seconds', 'disengage_seconds'):
                 if kind(burrow.get(key)) != 'number':
@@ -265,7 +280,7 @@ def validate(units):
             if len(path)>1 and path[-2] in ('target_layers','targetable_layers') and value not in ('ground','air'): raise ValueError(where + '/'.join(path) + ' 只能填 ground/air。')
             if key in ('hit_count','max_targets','min_targets','charges','single_target_limit','count','max_count','bounces','max_stacks','deploy_enemy_threshold','light_air_threshold','default_index') and (not isinstance(value,(int,float)) or isinstance(value,bool) or int(value)!=value): raise ValueError(where + '/'.join(path) + ' 必须为整数。')
             if key in ('hit_count','max_targets','min_targets') and value<1: raise ValueError(where + '/'.join(path) + ' 必须至少为1。')
-            if key in ('splash_multiplier','splash_inner_ratio','splash_inner_multiplier','health_cost_ratio','max_health_ratio') and not 0 <= value <= 1: raise ValueError(where + '/'.join(path) + ' 应在 0～1 之间。')
+            if key in ('splash_multiplier','splash_inner_ratio','splash_inner_multiplier','health_cost_ratio','max_health_ratio','air_share_threshold','damage_reduction') and not 0 <= value <= 1: raise ValueError(where + '/'.join(path) + ' 应在 0～1 之间。')
         for key in ('size',):
             val = unit.get(key,[1,1])
             if not isinstance(val,list) or len(val)!=2 or any(not isinstance(x,(int,float)) or isinstance(x,bool) or x<=0 for x in val): raise ValueError(where + 'size 须为两个正数的 JSON 数组。')

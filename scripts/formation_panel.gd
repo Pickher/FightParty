@@ -371,7 +371,8 @@ func _target_label(stats: Dictionary) -> String:
 	var ground := false
 	var air := false
 	var modes: Array=UnitSummary.weapons(stats)
-	var summoned_kind: String=str(stats.get("skills",{}).get("summon",{}).get("kind",""))
+	var skills: Dictionary = stats.get("skills", {})
+	var summoned_kind: String=str(skills.get("summon",skills.get("infested_hatch",{})).get("kind",""))
 	if game.sim.catalog.has(summoned_kind):modes.append_array(UnitSummary.weapons(game.sim.catalog[summoned_kind]))
 	for mode in modes:
 		var weapon: Dictionary=mode.data

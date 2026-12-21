@@ -265,6 +265,18 @@ static func draw(canvas: CanvasItem, p: Vector2, kind: String, color: Color, rad
 			for side in [-1,1]:
 				canvas.draw_colored_polygon(PackedVector2Array([p,p+Vector2(side*radius*1.4,-radius),p+Vector2(side*radius,radius*.8)]),color)
 			canvas.draw_circle(p,radius*.35,INK)
+		"infested_terran":
+			# 面向右侧的持枪剪影，肩背上有绿色寄生囊。
+			var dark := Color(Color("30243c"), color.a)
+			var acid := Color(Color("d8fc77"), color.a)
+			canvas.draw_circle(p, radius, dark)
+			canvas.draw_circle(p + Vector2(-0.26, -0.65) * radius, radius * 0.53, color)
+			canvas.draw_circle(p + Vector2(-0.48, 0.59) * radius, radius * 0.56, color)
+			canvas.draw_circle(p + Vector2(-0.82, 0.18) * radius, radius * 0.38, acid)
+			canvas.draw_line(p + Vector2(0, 0.5) * radius, p + Vector2(1.41, 0.5) * radius, dark, maxf(1.5, radius * 0.55))
+			canvas.draw_line(p + Vector2(0, 0.4) * radius, p + Vector2(1.23, 0.4) * radius, color, maxf(1.0, radius * 0.18))
+			canvas.draw_circle(p + Vector2(0.32, -0.17) * radius, radius * 0.5, color)
+			canvas.draw_circle(p + Vector2(0.58, -0.16) * radius, radius * 0.2, acid)
 		"infestor", "tunneler":
 			canvas.draw_circle(p,radius,color)
 			for i in range(3):canvas.draw_circle(p+Vector2((i-1)*radius*.6,0),radius*.25,Color("395b30"))

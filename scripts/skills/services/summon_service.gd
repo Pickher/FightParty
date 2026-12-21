@@ -16,7 +16,11 @@ static func queue(sim, source: Dictionary, kind: String, count: int, position: V
 static func flush(sim) -> void:
 	var living: Dictionary = {}
 	for unit in sim.units:living[unit.id]=true
+	var pending: Array = []
 	for request in sim.spawn_queue:
+		if sim.tick < int(request.get("hatch_tick", 0)):
+			pending.append(request)
+			continue
 		if bool(request.dependent) and not living.has(request.owner_id):continue
 		var unit: Dictionary = sim.spawn_unit(int(request.team),str(request.kind),request.pos)
 		unit.owner_id=int(request.owner_id)
@@ -25,4 +29,4 @@ static func flush(sim) -> void:
 		unit.leash=float(request.leash)
 		if float(request.lifetime)>0:unit.expires_tick=sim.tick+ceili(float(request.lifetime)*float(sim.rules.tick_rate))
 	sim.units=sim.units.filter(func(u):return not bool(u.get("owner_dependent",false)) or living.has(int(u.get("owner_id",0))))
-	sim.spawn_queue=[]
+	sim.spawn_queue=pending

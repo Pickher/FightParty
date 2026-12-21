@@ -49,6 +49,7 @@ func _retreat_attacker(sim) -> Dictionary:
 
 func before_target(ctx: Dictionary) -> bool:
 	var sim = ctx.sim
+	if sim.tick < int(owner.get("root_until_tick", 0)):return false
 	var support: bool = owner.get("adept_tactic","retreat")=="support"
 	if not state.has("shade_position"):
 		if support:

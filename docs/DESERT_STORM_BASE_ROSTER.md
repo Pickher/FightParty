@@ -95,7 +95,7 @@
 
 ### 虫族已有单位
 
-- [ ] **感染虫（原图名感染者）**。现有真菌减速和持续伤害。补神经寄生的选敌、持续控制与解除，接入“感染孵化／微生物环绕云”二选一。孵出的被感染人类归召唤物。[原图技能](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3591) · [寄生限制](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3788) · [战术开关](../reference/desert-storm/Base.SC2Data/GameData/UpgradeData.xml#L2459) · [当前技能](../data/units.json#L2297)
+- [x] **感染虫（原图名感染者）**。已接入一次性真菌增生、神经寄生、感染孵化与微生物环绕云。按上波公开的空对地威胁自动切换后两种战术，召唤的被感染人类可以对地和对空。[当前规则与暂定数值](DESIGN.md#感染虫) · [原图技能](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3591) · [寄生限制](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3788) · [战术开关](../reference/desert-storm/Base.SC2Data/GameData/UpgradeData.xml#L2459) · [当前技能](../data/units.json#L2774)
 - [ ] **虫群宿主**。当前在宿主身边直接产生地面蝗虫。补潜地隐形孵化、冷却完成出虫。蝗虫出生时为无法攻击的飞行单位，接近地面敌人后俯冲，落地转为可对地攻击。[宿主潜地](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3036) · [蝗虫生命周期](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4157) · [当前召唤](../data/units.json#L2116) · [当前蝗虫](../data/units.json#L5188)
 - [ ] **蟑螂、穿刺者（潜伏者）**。蟑螂已接入潜地移动、低血量避战和地下再生，穿刺者已接入埋地隐形。待配合眼虫验收侦测、失锁、低仇恨与出土。[蟑螂](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3966) · [普通潜伏者](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3032) · [蟑螂现状](../data/units.json#L1754) · [穿刺者现状](../data/units.json#L2042)
 - [ ] **跳虫、毒爆虫**。跳虫现在只在交战时改变移速，补随队接战和出场扣血全速支援两种战术。毒爆虫已有贴边主动引爆和阵亡爆炸，补允许其贴敌等待被击杀的战术，共用现有碰撞半径加 0.5 格的爆炸结算。[原图战术](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4359) · [跳虫配置](../data/units.json#L1609) · [毒爆虫结算](../scripts/skills/suicide.gd#L11)

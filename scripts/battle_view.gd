@@ -9,7 +9,7 @@ const DarkTemplarLayer = preload("res://scripts/visuals/dark_templar_layer.gd")
 const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
-const NO_ATTACK_TRACER_KINDS := ["rifle","mortar","ghost","marauder","terran_bunker","viking_assault"]
+const NO_ATTACK_TRACER_KINDS := ["rifle","mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
 ## 独立的战场画布由 SubViewport 裁剪；缩放只影响显示，不改模拟单位。
 var game
 @onready var liberators: LiberatorLayer = game.medivac_visual.liberators if game != null and game.medivac_visual != null else LiberatorLayer.new()
@@ -85,6 +85,43 @@ func _draw_roach_burrow_marker(p: Vector2, dimensions: Vector2, color: Color, op
 	draw_arc(p,radius,3.05,5.23,8,Color(0.85,0.55,0.34,0.9*opacity),1.2,true)
 	draw_line(p+Vector2(-0.56,0.24)*radius,p+Vector2(-0.08,-0.25)*radius,Color(color,opacity),1.0,true)
 	draw_line(p+Vector2(-0.08,-0.25)*radius,p+Vector2(0.50,0.14)*radius,Color(color,opacity),1.0,true)
+
+## 卵没有单位实体。以落卵点画生长进度，不能通过卵反推出隐形施法者的位置。
+func _draw_infestor_eggs(sim, view: Rect2, alpha: float) -> void:
+	if sim.spawn_queue.is_empty() or pixels(1.0) < 12.0:
+		return
+	for egg in sim.spawn_queue:
+		if not egg.has("hatch_tick") or game._hidden_team(egg.team) or not view.has_point(egg.pos):
+			continue
+		var caster: Dictionary = sim.by_id.get(egg.owner_id, {})
+		if egg.team != 0 and (caster.is_empty() or not game._unit_visible(caster)):
+			continue
+		var fraction := clampf((float(sim.tick - egg.laid_tick) + alpha) / maxf(1.0, float(egg.hatch_tick - egg.laid_tick)), 0.0, 1.0)
+		var r := maxf(2.5, pixels(0.19)) * (0.78 + 0.22 * fraction + 0.06 * sin(3.0 * TAU * fraction))
+		var p := point(egg.pos) + Vector2.DOWN * pixels(0.27)
+		draw_circle(p, r, Color("3b2544"), true, -1, true)
+		draw_circle(p, r * 0.74, Color("8eb74a"), true, -1, true)
+		draw_circle(p + Vector2(-0.24,-0.24) * r, r * 0.24, Color("e7faa5"))
+		draw_arc(p, r, -PI/2, -PI/2 + TAU * fraction, 16, game.MINT if egg.team == 0 else game.CORAL, 1.25, true)
+
+## 寄生双方用同步脉动的紫色标记。近景且双方都可见时才显示传向受控者的孢子。
+func _draw_neural_link(sim, unit: Dictionary, p: Vector2, radius: float, alpha: float, view: Rect2) -> void:
+	var phase := fposmod((float(sim.tick) + alpha) / float(sim.rules.tick_rate), 1.0)
+	var pulse := 0.5 + 0.5 * sin(phase * TAU)
+	var tint := Color(Color("e59dff"), 0.62 + 0.35 * pulse)
+	for angle in [0.0, PI]:
+		draw_arc(p, radius + pulse, angle - 0.85, angle + 0.85, 10, tint, 1.75, true)
+	if not unit.has("neural_target_id") or pixels(1.0) < 22.0:
+		return
+	var target: Dictionary = sim.by_id.get(unit.neural_target_id, {})
+	if target.is_empty() or not game._unit_visible(target) or not view.has_point(target.pos):
+		return
+	var end := point(_unit_position(target, alpha, sim.tick))
+	var side := (end - p).normalized().orthogonal() * minf(pixels(0.38), p.distance_to(end) * 0.17)
+	for i in range(5):
+		var t := fposmod(phase - float(i) * 0.045, 1.0)
+		var mote := p.lerp(end,t) + side * sin(t * TAU)
+		draw_circle(mote, 2.4 - 0.35 * i, Color(tint, sin(PI * t) * (1.0 - 0.18 * i)), true, -1, true)
 
 func _draw() -> void:
 	if game==null:return
@@ -333,6 +370,16 @@ func _draw() -> void:
 					var motion: Vector2 = unit.pos - unit.prev
 					var heading := motion.angle() if not motion.is_zero_approx() else (0.0 if unit.team == 0 else PI)
 					CycloneBansheeSprites.draw_unit(self, unit.kind, p, diameter, heading, heading, 0.0, INF, 0, tint.a)
+			elif unit.kind == "infested_terran":
+				var facing: Vector2 = unit.pos - unit.prev
+				var victim: Dictionary = sim.by_id.get(unit.get("attack_target_id", 0), {})
+				if not victim.is_empty() and game._unit_visible(victim):
+					facing = victim.pos - position
+				if facing.is_zero_approx():
+					facing = Vector2.RIGHT if unit.team == 0 else Vector2.LEFT
+				draw_set_transform(p, facing.angle(), Vector2.ONE)
+				UnitArt.draw(self, Vector2.ZERO, unit.kind, tint, dimensions.x / 3.0)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			elif unit.kind == "interceptor":
 				UnitArt.draw_interceptor(self,p,tint,dimensions,unit.get("strafe_heading",Vector2.RIGHT if int(unit.team)==0 else Vector2.LEFT))
 			elif unit.kind == "dark_templar":
@@ -379,6 +426,7 @@ func _draw() -> void:
 			if effect.type == "cone_attack" and effect.kind == "hellbat_mech" and not game._hidden_team(int(effect.team)) and view.grow(float(effect.length)).has_point(effect.from):
 				game.medivac_visual.hellbat_mechs.draw_fallback_flame(self, self, effect)
 	_draw_oracle_beams(sim, alpha)
+	_draw_infestor_eggs(sim, view, alpha)
 	# 雷兽与恶蝠共用命中几何，不共用喷火画法。
 	for effect in game.effects:
 		if effect.type != "cone_attack" or effect.kind != "ultralisk" or game._hidden_team(int(effect.team)) or not view.grow(float(effect.length)).has_point(effect.from):
@@ -421,7 +469,26 @@ func _draw() -> void:
 			draw_arc(p, aim_radius, PI * 0.7, PI * 1.3, 10, Color("ffcd70"), 1.5)
 		if sim.tick<int(unit.get("barrier_until_tick",0)) and float(unit.get("barrier_hp",0))>0:
 			draw_arc(p,maxf(4,dimensions.x*.7),0,TAU,20,Color("b9a2ff"),2)
-		if sim.tick<int(unit.get("root_until_tick",0)):
+		if unit.has("neural_target_id") or unit.has("neural_controller_id"):
+			_draw_neural_link(sim, unit, p, dimensions.x * 0.57, alpha, view)
+		elif unit.has("infestor_tactic") and dimensions.x >= 22.0:
+			var badge := p + Vector2(0.37,0.32) * dimensions.x
+			var shroud: bool = unit.infestor_tactic == "shroud"
+			draw_circle(badge, 3.5, Color("162334"))
+			if shroud:
+				draw_arc(badge, 2.4, PI, TAU, 8, Color("79e6f9"), 1.5, true)
+			else:
+				draw_circle(badge, 2.1, Color("cdf675"))
+		if sim.tick < int(unit.get("microbial_until_tick", 0)):
+			var shield := dimensions.x * 0.53
+			draw_arc(p, shield, PI + 0.25, TAU - 0.25, 14, Color("79e6f9cc"), 1.5, true)
+			draw_circle(p + Vector2.UP * shield, maxf(1.5, shield * 0.16), Color("c9f8ff"))
+		if sim.tick < int(unit.get("fungal_until_tick", 0)):
+			var root_radius := dimensions.x * 0.51
+			draw_arc(p, root_radius, 0.38, PI - 0.38, 12, Color("acda43"), 1.7, true)
+			for angle in [0.58, PI / 2, PI - 0.58]:
+				draw_circle(p + Vector2.from_angle(angle) * root_radius, maxf(1.6, root_radius * 0.16), Color("d5fa64"))
+		elif sim.tick<int(unit.get("root_until_tick",0)):
 			draw_line(p-Vector2(dimensions.x*.5,0),p+Vector2(dimensions.x*.5,0),Color("9cba51"),2)
 		if stats.get("skills",{}).has("aura") and sim.tick<int(unit.get("aura_until_tick",0)):
 			ring(position,float(stats.skills.aura.radius),Color(game.SHIELD,0.25))

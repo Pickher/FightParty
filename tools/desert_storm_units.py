@@ -213,6 +213,36 @@ def apply_medivac(cat, write):
  write(uid, prefix+'sustain_energy', 1, 'Liberty Campaign/ValidatorData/HealPeriodicCombine → Liberty/ValidatorData/CasterHasEnergy')
  write(uid, prefix+'energy_cost', 0.33, 'Liberty Campaign/EffectData/MedivacHealModifyCasterEnergy/VitalArray[Energy]')
 
+def annotate_infestor(audit):
+ # 给可编辑的技能保留地图出处，重新核对地图时不覆盖项目平衡数值。
+ fields=audit['units']['infestor']['fields']
+ for skill,keys,origin in [
+  ('fungal_growth',('energy_cost','range'),'WeaponData/Weapon_118_2，单次充能'),
+  ('fungal_growth',('search_radius','min_targets'),'ValidatorData/Validator_WQ_FungalGrowth_QY，触发人数与实际命中半径分别配置'),
+  ('neural_parasite',('search_range','min_hp'),'AbilData/NeuralParasite、ValidatorData/TargetLifeGE150'),
+  ('neural_parasite',('energy_cost','range'),'GameStrings/Button/Tooltip/NeuralParasite2'),
+  ('infested_hatch',('range','energy_cost','cooldown','initial_cooldown'),'WeaponData/Weapon_118_1'),
+  ('microbial_shroud',('duration','damage_reduction'),'BehaviorData/AmorphousArmorcloud'),
+  ('microbial_shroud',('range','energy_cost','cooldown'),'EffectData/AmorphousArmorcloud_SS、MPDown_3 与 BehaviorData/AmorphousArmorcloud_CASTER'),
+  ('microbial_shroud',('air_share_threshold',),'FightParty 自动战术，仅按上一波已公开阵容判断'),
+ ]:
+  for key in keys:fields['skills/'+skill+'/'+key]=origin
+ audit['units']['infested_terran']={'source_unit':'InfestorTerran','abilities':[], 'behaviors':[], 'fields':{
+  'armor':'UnitData/InfestorTerran/LifeArmor',
+  'attack_modes/0/damage':'EffectData/InfestedGuassRifle/Amount',
+  'attack_modes/1/damage':'EffectData/InfestedAcidSpines/Amount',
+  'attack_modes/1/range':'WeaponData/InfestedAcidSpines/Range',
+  'attack_modes/1/interval':'WeaponData/InfestedAcidSpines/Period 减出手和后摇',
+  'attack_modes/1/delivery/speed':'MoverData/InfestedAcidSpinesWeapon',
+ }}
+ for uid,paths,reason in [
+  ('infestor',['skills/fungal_growth/'+key for key in ('radius','damage','duration')],'霉菌滋生实际命中半径、总伤与时长依赖原版，保留项目配置。'),
+  ('infestor',['skills/neural_parasite/duration'],'控制时长继承未齐，暂按 11 秒。'),
+  ('infestor',['skills/infested_hatch/hatch_delay','skills/infested_hatch/lifetime'],'卵孵化延迟与孵化后寿命继承未齐，暂按 1 秒、21 秒。'),
+  ('infested_terran',['hp','speed','size','collision_radius','health_regen','attack_modes/0/range','attack_modes/0/interval'],'原图继承未齐，使用项目暂定值。'),
+ ]:
+  for path in paths:audit['unresolved'].append({'id':uid,'path':path,'reason':reason})
+
 def apply():
  cat=Catalog();path=ROOT/'data/units.json';data=json.loads(path.read_text(encoding='utf-8'));units=data['units']
  radius_sources=dict.fromkeys(PROJECT_CONTACT_RADII,CONTACT_BALANCE_SOURCE)
@@ -464,10 +494,12 @@ def apply():
    if mode['id'] not in covered and mode['damage']>0:
     pending(uid,f'attack_modes/{i}','该模式未找到完整原图对应，保留项目回退；不宣称已按原图还原')
   for aid in entry.get('abilities',[]):
+   if uid=='infestor' and aid=='NeuralParasite':continue
    if uid=='ghost' and aid in ('EMP','ChannelSnipe'):continue
    if aid.startswith('wanttoattack') or aid in ['move','attack','DSStimpack','DSStimpackMarauder','HydraliskFrenzynormal','ImmortalBarrierArmor','heal','SiegeMode','BurrowLurkerMPDown','SpawnLocustsTargeted']:continue
    pending(uid,'ability:'+aid,'已识别挂载，但效果链/原版继承/施法条件未全部还原；不将参数登记冒充完整实装')
- for uid in ['infestor','carrier','disruptor','colossus','void_ray','stalker']:
+ annotate_infestor(audit)
+ for uid in ['carrier','disruptor','colossus','void_ray','stalker']:
   pending(uid,'skill_semantics','保留现有原型技能；原图的额外技能和未齐效果链须合并原版/依赖后继续移植')
  # Descriptions reflect confirmed replacements; no effect text is mistaken for a mechanic.
  write('hellbat','sc2','恶火 Hellion','UnitData/Hellion 对应关系（内部ID保留hellbat）')
