@@ -487,13 +487,7 @@
         "skills/infested_hatch/range": "WeaponData/Weapon_118_1",
         "skills/infested_hatch/energy_cost": "WeaponData/Weapon_118_1",
         "skills/infested_hatch/cooldown": "WeaponData/Weapon_118_1",
-        "skills/infested_hatch/initial_cooldown": "WeaponData/Weapon_118_1",
-        "skills/microbial_shroud/duration": "BehaviorData/AmorphousArmorcloud",
-        "skills/microbial_shroud/damage_reduction": "BehaviorData/AmorphousArmorcloud",
-        "skills/microbial_shroud/range": "EffectData/AmorphousArmorcloud_SS、MPDown_3 与 BehaviorData/AmorphousArmorcloud_CASTER",
-        "skills/microbial_shroud/energy_cost": "EffectData/AmorphousArmorcloud_SS、MPDown_3 与 BehaviorData/AmorphousArmorcloud_CASTER",
-        "skills/microbial_shroud/cooldown": "EffectData/AmorphousArmorcloud_SS、MPDown_3 与 BehaviorData/AmorphousArmorcloud_CASTER",
-        "skills/microbial_shroud/air_share_threshold": "FightParty 自动战术，仅按上一波已公开阵容判断"
+        "skills/infested_hatch/initial_cooldown": "WeaponData/Weapon_118_1"
       },
       "abilities": [
         "attack",

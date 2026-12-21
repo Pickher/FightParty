@@ -4,7 +4,6 @@ const TYPES := {
 	"fungal_growth":preload("res://scripts/skills/fungal_growth.gd"),
 	"neural_parasite":preload("res://scripts/skills/neural_parasite.gd"),
 	"infested_hatch":preload("res://scripts/skills/infested_hatch.gd"),
-	"microbial_shroud":preload("res://scripts/skills/microbial_shroud.gd"),
 	"burrow_movement":preload("res://scripts/skills/burrow_movement.gd"),
 	"radar_scan":preload("res://scripts/skills/radar_scan.gd"),
 	"anti_armor_missile":preload("res://scripts/skills/anti_armor_missile.gd"),

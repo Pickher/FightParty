@@ -222,9 +222,6 @@ def annotate_infestor(audit):
   ('neural_parasite',('search_range','min_hp'),'AbilData/NeuralParasite、ValidatorData/TargetLifeGE150'),
   ('neural_parasite',('energy_cost','range'),'GameStrings/Button/Tooltip/NeuralParasite2'),
   ('infested_hatch',('range','energy_cost','cooldown','initial_cooldown'),'WeaponData/Weapon_118_1'),
-  ('microbial_shroud',('duration','damage_reduction'),'BehaviorData/AmorphousArmorcloud'),
-  ('microbial_shroud',('range','energy_cost','cooldown'),'EffectData/AmorphousArmorcloud_SS、MPDown_3 与 BehaviorData/AmorphousArmorcloud_CASTER'),
-  ('microbial_shroud',('air_share_threshold',),'FightParty 自动战术，仅按上一波已公开阵容判断'),
  ]:
   for key in keys:fields['skills/'+skill+'/'+key]=origin
  audit['units']['infested_terran']={'source_unit':'InfestorTerran','abilities':[], 'behaviors':[], 'fields':{

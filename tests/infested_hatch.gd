@@ -21,23 +21,26 @@ func _check_hatch(team: int) -> void:
 	var center := Vector2(98, 59)
 	var forward := Vector2.RIGHT if team == 0 else Vector2.LEFT
 	sim.tick = 37
-	var caster: Dictionary = sim.spawn_unit(team, "infestor", center)
+	# 即使上波公开阵容全是航母，本波也应能孵化。
+	sim.revealed = true
+	sim.last_formations[1-team] = [{"kind":"carrier", "cell":0}]
+	sim.formations[team] = [{"kind":"infestor", "cell":0}]
+	sim._spawn_wave()
+	var caster: Dictionary = sim.units.front()
+	caster.pos = center
+	caster.prev = center
 	var skill = sim.skill_system.get_component(caster, "infested_hatch")
 	if skill == null:
 		check(false, "missing infested_hatch")
 		return
 	var ctx := {"sim":sim, "unit":caster}
 	var flyer: Dictionary = sim.spawn_unit(1-team, "viking", center + forward * 9.0)
-	caster.infestor_tactic = "hatch"
 	caster.energy = 50
 	sim._build_buckets()
 	check(sim._weapon_stats(caster).range == 9, "caster approaches within hatch range")
 	sim.tick = int(caster.born) + rate * 5 - 1
 	check(not skill.before_target(ctx), "initial cooldown starts at birth")
 	sim.tick += 1
-	caster.infestor_tactic = "shroud"
-	check(not skill.before_target(ctx), "the alternative tactic cannot hatch")
-	caster.infestor_tactic = "hatch"
 	caster.neural_target_id = flyer.id
 	check(not skill.before_target(ctx), "neural channel prevents egg laying")
 	caster.erase("neural_target_id")

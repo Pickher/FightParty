@@ -471,18 +471,6 @@ func _draw() -> void:
 			draw_arc(p,maxf(4,dimensions.x*.7),0,TAU,20,Color("b9a2ff"),2)
 		if unit.has("neural_target_id") or unit.has("neural_controller_id"):
 			_draw_neural_link(sim, unit, p, dimensions.x * 0.57, alpha, view)
-		elif unit.has("infestor_tactic") and dimensions.x >= 22.0:
-			var badge := p + Vector2(0.37,0.32) * dimensions.x
-			var shroud: bool = unit.infestor_tactic == "shroud"
-			draw_circle(badge, 3.5, Color("162334"))
-			if shroud:
-				draw_arc(badge, 2.4, PI, TAU, 8, Color("79e6f9"), 1.5, true)
-			else:
-				draw_circle(badge, 2.1, Color("cdf675"))
-		if sim.tick < int(unit.get("microbial_until_tick", 0)):
-			var shield := dimensions.x * 0.53
-			draw_arc(p, shield, PI + 0.25, TAU - 0.25, 14, Color("79e6f9cc"), 1.5, true)
-			draw_circle(p + Vector2.UP * shield, maxf(1.5, shield * 0.16), Color("c9f8ff"))
 		if sim.tick < int(unit.get("fungal_until_tick", 0)):
 			var root_radius := dimensions.x * 0.51
 			draw_arc(p, root_radius, 0.38, PI - 0.38, 12, Color("acda43"), 1.7, true)

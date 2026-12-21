@@ -2787,7 +2787,7 @@
    "speed": 3.15,
    "color": "9fd07a",
    "role": "控场施法 · 感染支援",
-   "counter": "真菌增生定身并揭隐，神经寄生暂时控制敌军。按上波公开敌情选择感染孵化或微生物环绕云。",
+   "counter": "真菌增生定身并揭隐，神经寄生暂时控制敌军，感染孵化召唤可对空对地的被感染人类。",
    "skills": {
     "fungal_growth": {
      "display_name": "真菌增生",
@@ -2820,15 +2820,6 @@
      "hatch_delay": 1,
      "lifetime": 21,
      "kind": "infested_terran"
-    },
-    "microbial_shroud": {
-     "display_name": "微生物环绕云",
-     "range": 11,
-     "energy_cost": 3,
-     "cooldown": 1,
-     "duration": 15,
-     "damage_reduction": 0.5,
-     "air_share_threshold": 0.3
     }
    },
    "layer": "ground",

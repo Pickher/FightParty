@@ -131,13 +131,14 @@ class ImportTests(unittest.TestCase):
 
     def test_infestor_configuration(self):
         for path, value in [('infested_hatch/kind', 'rifle'), ('infested_hatch/lifetime', 0),
-                            ('neural_parasite/search_range', 6), ('fungal_growth/min_targets', 0),
-                            ('microbial_shroud/damage_reduction', 1.1), ('microbial_shroud/air_share_threshold', 1.1)]:
+                            ('neural_parasite/search_range', 6), ('fungal_growth/min_targets', 0)]:
             with self.subTest(path=path), self.assertRaises(ValueError):
                 importer.parse_units(self.workbook({('infestor', 'skills/' + path): value}), self.current)
-        key = 'skills/microbial_shroud/air_share_threshold'
-        units = importer.parse_units(self.workbook({('infestor', key): 0.4}), self.current)
-        self.assertEqual(units['infestor']['skills']['microbial_shroud']['air_share_threshold'], 0.4)
+        key = 'skills/infested_hatch/cooldown'
+        units = importer.parse_units(self.workbook({('infestor', key): 1.25}), self.current)
+        skills = units['infestor']['skills']
+        self.assertEqual(set(skills), {'fungal_growth', 'neural_parasite', 'infested_hatch'})
+        self.assertEqual(skills['infested_hatch']['cooldown'], 1.25)
 
     def test_signed_speed_bonus(self):
         """交战机动的 speed_bonus 是加减量，允许为负；其他数值仍须非负。"""

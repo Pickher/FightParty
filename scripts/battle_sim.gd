@@ -25,9 +25,7 @@ const AreaService = preload("res://scripts/skills/services/area_service.gd")
 const SummonService = preload("res://scripts/skills/services/summon_service.gd")
 const ZergSupportEffects = preload("res://scripts/skills/services/zerg_support_effects.gd")
 const NeuralParasite = preload("res://scripts/skills/neural_parasite.gd")
-const MicrobialShroud = preload("res://scripts/skills/microbial_shroud.gd")
 var neural_links: Dictionary = {}
-var air_threat_share: Array[float] = [0.0, 0.0]
 var support_fields: Array = []
 var skill_system = SkillSystem.new()
 var wave_march := WaveMarch.new()
@@ -808,11 +806,6 @@ func _prune_unit_instances() -> void:
 ## 双方整份兵营同时出场，标记为已部署，再发放每轮收入；不清空已有的残兵。
 ## 此处没有随机偏置，双方出生点绕场地中心点对称。
 func _spawn_wave() -> void:
-	# 双方先读同一份公开快照，再覆盖 last_formations，避免后出兵方偷看本波。
-	for team in range(2):
-		air_threat_share[team] = 0.0
-		if revealed and formations[team].any(func(slot): return definitions[slot.kind].skills.has("microbial_shroud")):
-			air_threat_share[team] = MicrobialShroud.air_share(self, visible_enemy_formation(team))
 	wave += 1
 	next_wave_tick = tick + wave_ticks()
 	if wave >= int(rules.wave_limit):
@@ -1253,10 +1246,8 @@ func queue_shield_damage(hits: Dictionary, victim: Dictionary, amount: float, so
 	hits[victim.id].append({"shield_damage": amount, "source_team": source_team, "cloaked_attack":_triggers_radar(victim.team, source)})
 
 ## 普通、传播、弹射武器共用伤害属性。true 额外跳过远程光环减伤。
-func queue_weapon_hit(hits: Dictionary, victim: Dictionary, weapon: Dictionary, raw: float, ranged: bool = false, bonus_multiplier: float = 1.0, direct_source_id: int = 0, source: Dictionary = {}) -> float:
-	var factor := MicrobialShroud.weapon_multiplier(self, victim, weapon, source) if victim.has("microbial_until_tick") else 1.0
-	queue_hit(hits, victim, raw * factor, ranged and str(weapon.get("damage_type", "physical")) != "true", WeaponDefinition.ignores_armor(weapon),float(weapon.get("shield_bonus",0))*bonus_multiplier*factor,float(weapon.get("armor_multiplier",1)),direct_source_id,source)
-	return factor
+func queue_weapon_hit(hits: Dictionary, victim: Dictionary, weapon: Dictionary, raw: float, ranged: bool = false, bonus_multiplier: float = 1.0, direct_source_id: int = 0, source: Dictionary = {}) -> void:
+	queue_hit(hits, victim, raw, ranged and str(weapon.get("damage_type", "physical")) != "true", WeaponDefinition.ignores_armor(weapon),float(weapon.get("shield_bonus",0))*bonus_multiplier,float(weapon.get("armor_multiplier",1)),direct_source_id,source)
 
 static func splash_radius_for_target(weapon: Dictionary, target_radius: float) -> float:
 	var limit := float(weapon.get("splash_target_radius_limit", 0.0))
@@ -1298,8 +1289,8 @@ func queue_strike_hit(ctx: Dictionary, weapon: Dictionary, victim: Dictionary, s
 		return
 	# 无伤害的法术弹只投送命中效果，不生成普通伤害记录。
 	if raw > 0.0:
-		var factor := queue_weapon_hit(ctx.hits,victim,weapon,raw,float(weapon.range)>1.5,multiplier,int(unit.id) if direct else 0,unit)
-		var amount := expected_damage({"damage":raw*factor,"damage_type":weapon.damage_type,"shield_bonus":float(weapon.get("shield_bonus",0))*multiplier*factor},victim)
+		var amount := expected_damage({"damage":raw,"damage_type":weapon.damage_type,"shield_bonus":float(weapon.get("shield_bonus",0))*multiplier},victim)
+		queue_weapon_hit(ctx.hits,victim,weapon,raw,float(weapon.range)>1.5,multiplier,int(unit.id) if direct else 0,unit)
 		damage_done[int(unit.team)]+=amount
 		events.append({"type":"attack_hit","id":victim.id,"source_id":unit.id,"kind":unit.kind,"team":unit.team,"strike":strike,"amount":amount,"mode":weapon.get("id","primary"),"time":float(ctx.get("impact_time",float(tick)/float(rules.tick_rate)))})
 	if ctx.has("impact_skills"):

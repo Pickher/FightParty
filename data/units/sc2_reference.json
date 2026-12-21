@@ -214,19 +214,14 @@
           "note": "旧版减速参数仅供参考。现行技能为一次性定身、揭隐和持续伤害。"
         },
         {
-          "name": "神经寄生 / 微生物护罩",
+          "name": "神经寄生",
           "status": "已按沙漠风暴接入",
           "parameters": {
             "neural_energy": 100,
             "neural_range": 8,
-            "neural_duration": 11,
-            "shroud_energy": 100,
-            "shroud_range": 9,
-            "shroud_duration": 11,
-            "shroud_radius": 3.5,
-            "shroud_reduction": 0.5
+            "neural_duration": 11
           },
-          "note": "现行神经寄生射程为 7 格。微生物环绕云与感染孵化按波次自动二选一。"
+          "note": "现行神经寄生射程为 7 格。"
         }
       ]
     },

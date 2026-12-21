@@ -8,12 +8,9 @@ func _init() -> void:
 func on_spawn(sim) -> void:
 	state.ready_tick = sim.tick + ceili(float(config.initial_cooldown) * sim.rules.tick_rate)
 
-func _enabled() -> bool:
-	return owner.get("infestor_tactic", "hatch") == "hatch"
-
 func modify_weapon(_sim, weapon: Dictionary) -> Dictionary:
 	# 让无普攻的宿主走到产卵范围内，避免在更远的控场法术射程处停步。
-	if not _enabled() or float(weapon.damage) > 0.0 or float(weapon.range) <= float(config.range):
+	if float(weapon.damage) > 0.0 or float(weapon.range) <= float(config.range):
 		return weapon
 	var adjusted := weapon.duplicate()
 	adjusted.range = config.range
@@ -21,7 +18,7 @@ func modify_weapon(_sim, weapon: Dictionary) -> Dictionary:
 
 func before_target(ctx: Dictionary) -> bool:
 	var sim = ctx.sim
-	if not _enabled() or int(owner.get("neural_target_id", 0)) > 0:
+	if int(owner.get("neural_target_id", 0)) > 0:
 		return false
 	if sim.tick < int(state.ready_tick) or not can_pay_energy(sim):
 		return false
@@ -44,4 +41,4 @@ func before_target(ctx: Dictionary) -> bool:
 	return false
 
 func contributes_damage() -> bool:
-	return _enabled()
+	return true
