@@ -76,6 +76,16 @@ func _draw_structure(center: Vector2, dimensions: Vector2, kind: String, race: S
 	var batteries := UnitArt.tower_batteries(game.sim.catalog[kind], level) if kind == "zerg_tower_cluster" and race == "zerg" else Vector2i.ZERO
 	UnitArt.structure(self, center, kind, race, art_radius, Color(game._race_color(race), opacity), batteries)
 
+
+## 满载时用扰动土纹表示已埋地的蟑螂；不额外占用 3D 模型。
+func _draw_roach_burrow_marker(p: Vector2, dimensions: Vector2, color: Color, opacity: float) -> void:
+	var radius := maxf(2.5, minf(dimensions.x,dimensions.y)*0.48)
+	draw_circle(p,radius,Color(0.14,0.08,0.06,0.85*opacity),true,-1.0,true)
+	draw_arc(p,radius,0.12,2.25,8,Color(0.85,0.55,0.34,0.9*opacity),1.2,true)
+	draw_arc(p,radius,3.05,5.23,8,Color(0.85,0.55,0.34,0.9*opacity),1.2,true)
+	draw_line(p+Vector2(-0.56,0.24)*radius,p+Vector2(-0.08,-0.25)*radius,Color(color,opacity),1.0,true)
+	draw_line(p+Vector2(-0.08,-0.25)*radius,p+Vector2(0.50,0.14)*radius,Color(color,opacity),1.0,true)
+
 func _draw() -> void:
 	if game==null:return
 	var sim = game.sim
@@ -269,6 +279,10 @@ func _draw() -> void:
 		var tint: Color = Color("4a5a6c") if hidden else Color(stats.color)
 		if sim.is_cloaked(unit) and sim.tick >= int(unit.get("revealed_until_tick", 0)):
 			tint.a = 0.55
+		if (not hidden and unit.kind == "roach" and bool(unit.get("burrowed", false))
+				and (game.medivac_visual == null or not game.medivac_visual.has_model(int(unit.id)))):
+			_draw_roach_burrow_marker(p,dimensions,color,tint.a)
+			continue
 		# 模型的边界与配置的宽高一致；全图不额外放大，近景下才显示细节。
 		if sim.is_structure(unit):
 			var level := int(unit.get("tower_level", 1))
