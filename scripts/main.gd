@@ -1523,10 +1523,11 @@ func handle_action(action: String) -> void:
 		setup_open = true
 	elif action == "confirm_yes" or action == "confirm_no":
 		var formation: Array = pending_formation
+		var acknowledged_quote: String = pending_message
 		pending_formation = []
 		pending_message = ""
-		if action == "confirm_yes":
-			_commit(formation, true)
+		if action == "confirm_yes" and not acknowledged_quote.is_empty():
+			_commit(formation, acknowledged_quote)
 	elif not sim.finished:
 		if action == "units_prev" or action == "units_next":
 			var page_count := ceili(float(_shop_kinds().size()) / UNITS_PER_PAGE)
@@ -1549,7 +1550,7 @@ func handle_action(action: String) -> void:
 
 ## 将编辑后的阵容送入统一校验入口。合法才保存，不合法则保留旧阵容并提示。
 ## 移除出过场的组需确认，只有尚未出场的进化费可退。
-func _commit(formation: Array, confirmed: bool = false) -> void:
+func _commit(formation: Array, acknowledged_quote: String = "") -> void:
 	var wanted: Dictionary = {}
 	for slot in formation:
 		wanted[int(slot.cell)] = slot.kind
@@ -1563,12 +1564,15 @@ func _commit(formation: Array, confirmed: bool = false) -> void:
 				label = target if Catalog.evolved_count(slot)==slot.member_kinds.size() else label+"和"+target
 			lost.append(label)
 			pending_refund += sim.refund_value(0,slot.cell)
-	if not lost.is_empty() and not confirmed:
-		pending_formation = formation
+	if not lost.is_empty():
 		var subject: String = str(lost[0]) if lost.size()==1 else "%d 组部队" % lost.size()
 		var refund := "退进化费 %d 矿" % pending_refund if pending_refund > 0 else "不退款"
-		pending_message = "移除已出场的%s，%s？" % [subject, refund]
-		return
+		var current_quote := "移除已出场的%s，%s？" % [subject, refund]
+		# 战斗继续计时；出兵后退款可能失效。金额有变时必须重新确认。
+		if current_quote != acknowledged_quote:
+			pending_formation = formation
+			pending_message = current_quote
+			return
 	var error: String = sim.submit_formation(0, formation)
 	if error != "":
 		_note(error)
