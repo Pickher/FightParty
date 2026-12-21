@@ -2276,6 +2276,8 @@ func _races() -> void:
 	check(zerg.buy(0,"zergling",0)=="" and zerg.buy(0,"stub_probe",1)=="该兵种尚未实装" and zerg.buy(1,"vanguard",0)=="" and zerg.buy(1,"zergling",1)!="","each side validated against its own race")
 	check(zerg.journal.settings.races==["zerg","protoss"],"races are journaled for replay")
 	check(zerg.minerals[1]==2000-280 and zerg.formations[1].size()==1,"one vanguard pack costs 280 minerals and takes one slot")
+	var members: Array = zerg.deployment_members(1)
+	check(members.size()==2 and is_equal_approx(members[0].radius,0.45) and is_equal_approx(members[0].position.distance_to(members[1].position),0.9+FormationLayout.GAP),"vanguard deployment uses a 0.9-cell model and the standard gap")
 	zerg._spawn_wave()
 	var pair: Array = zerg.units.filter(func(unit): return unit.team==1 and unit.kind=="vanguard")
 	check(pair.size()==2 and pair.all(func(unit): return unit.hp==100 and unit.shield==50),"one pack spawns two vanguards with 100 health and 50 shields each")
@@ -2526,7 +2528,7 @@ const PLAYTEST_ARTILLERY := {"name":"测试远程炮","symbol":"?","race":"zerg"
 func _hellion_data() -> void:
 	var hellbat: Dictionary = Catalog.units().hellbat
 	var expected := {"rifle":0.30,"hellbat":0.5625,"hellbat_mech":0.5,"zergling":0.28125,
-		"baneling":0.375,"hydralisk":0.3375,"vanguard":0.375,"adept":0.375}
+		"baneling":0.375,"hydralisk":0.3375,"vanguard":0.3375,"adept":0.375}
 	var catalog := Catalog.units()
 	check(catalog.hellbat_mech["size"] == [1.125, 1.125] and catalog.hellbat_mech.hp == 135, "Hellbat size and health match the balance settings")
 	check(catalog.zergling["size"] == [0.75, 0.75], "zergling model measures 0.75 cells on both axes")

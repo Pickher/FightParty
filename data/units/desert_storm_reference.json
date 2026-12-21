@@ -546,9 +546,10 @@
         "attack_modes/0/interval": "WeaponData/Weapon_LNLR/Period=1.2 减0.28秒出手",
         "attack_modes/0/strike_offsets": "EffectData/Weapon_LNLR/PeriodicPeriodArray",
         "attack_modes/0/attack_duration": "EffectData/Weapon_LNLR/PeriodicPeriodArray",
-        "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。",
+        "collision_radius": "FightParty 先锋模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。",
         "food": "UnitData/Zealot/Food（补给占用）",
-        "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定"
+        "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定",
+        "size": "FightParty 先锋模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。"
       },
       "abilities": [
         "wanttoattackG",
@@ -3380,8 +3381,8 @@
       "id": "vanguard",
       "path": "collision_radius",
       "before": 0.5,
-      "after": 0.375,
-      "source": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。"
+      "after": 0.3375,
+      "source": "FightParty 先锋模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。"
     },
     {
       "id": "adept",
@@ -3577,6 +3578,19 @@
       "before": 1,
       "after": 2,
       "source": "FightParty 试玩平衡：每组数量由兵种配置指定"
+    },
+    {
+      "id": "vanguard",
+      "path": "size",
+      "before": [
+        1,
+        1
+      ],
+      "after": [
+        0.9,
+        0.9
+      ],
+      "source": "FightParty 先锋模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。"
     }
   ],
   "unresolved": [

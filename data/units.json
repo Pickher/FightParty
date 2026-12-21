@@ -3721,8 +3721,8 @@
    "counter": "参考狂热者；每轮两段伤害，具有冲锋",
    "layer": "ground",
    "size": [
-    1,
-    1
+    0.9,
+    0.9
    ],
    "spawn_count": 2,
    "skills": {
@@ -3755,7 +3755,7 @@
    "tags": [
     "biological"
    ],
-   "collision_radius": 0.375,
+   "collision_radius": 0.3375,
    "pending": [],
    "primary_mode": "psi_blades",
    "attack_modes": [
