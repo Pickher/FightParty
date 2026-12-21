@@ -77,7 +77,7 @@ func _draw_structure(center: Vector2, dimensions: Vector2, kind: String, race: S
 	UnitArt.structure(self, center, kind, race, art_radius, Color(game._race_color(race), opacity), batteries)
 
 
-## 满载时用扰动土纹表示已埋地的蟑螂；不额外占用 3D 模型。
+## 仅在 3D 模型不可用时，用二维土纹标记可见的埋地蟑螂。
 func _draw_roach_burrow_marker(p: Vector2, dimensions: Vector2, color: Color, opacity: float) -> void:
 	var radius := maxf(2.5, minf(dimensions.x,dimensions.y)*0.48)
 	draw_circle(p,radius,Color(0.14,0.08,0.06,0.85*opacity),true,-1.0,true)

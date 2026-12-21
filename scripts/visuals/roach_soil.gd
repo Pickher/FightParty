@@ -9,6 +9,7 @@ var _phase := 0.
 var _stones: MultiMesh
 var _dust: MultiMesh
 var _scar: ShaderMaterial
+var _settled := false
 
 
 func setup(seed_value: int) -> void:
@@ -110,8 +111,13 @@ void fragment() {
 func sample(time: float, heading: float, burrow: float, emerging: bool = false) -> void:
 	visible = burrow > .001
 	if not visible:
+		_settled = false
 		return
 	rotation.y = -heading
+	# At full depth only the fixed rim remains. The parent still moves and turns it.
+	if _settled and burrow == 1.0:
+		return
+	_settled = burrow == 1.0
 	var progress := 1.-burrow if emerging else burrow
 	var dig := smoothstep(0.,.39,burrow)
 	var closed := smoothstep(.72,1.,burrow)

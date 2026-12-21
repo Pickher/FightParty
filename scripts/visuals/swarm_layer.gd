@@ -14,7 +14,8 @@ const KINDS := ["zergling", "baneling", "mutalisk", "roach", "hydralisk"]
 const ACTORS := {"zergling": Zergling, "baneling": Baneling, "mutalisk": Mutalisk,
 		"roach": Roach, "hydralisk": Hydralisk}
 const SHOT_MODES := {"mutalisk": "glaive_wurm", "roach": "acid_spit", "hydralisk": "needle_spines"}
-const MAX_LIVE := {"zergling": 48, "baneling": 24, "mutalisk": 24, "roach": 32, "hydralisk": 32}
+# Kinds without a cap keep their 3D rig while visible, including burrow transitions.
+const MAX_LIVE := {"zergling": 48, "baneling": 24, "mutalisk": 24, "hydralisk": 32}
 const BURROW_SECONDS := Roach.BURROW_TIME
 const MAX_DYING := 24
 const MAX_SHOTS := 48
@@ -74,7 +75,7 @@ func _ensure(unit: Dictionary, pos: Vector2) -> Dictionary:
 		return entries[id]
 	var kind: String = unit.kind
 	var count := int(_live.get(kind, 0))
-	if count >= MAX_LIVE[kind]:
+	if MAX_LIVE.has(kind) and count >= MAX_LIVE[kind]:
 		return {}
 	var actor = ACTORS[kind].new()
 	_stage().add_child(actor)

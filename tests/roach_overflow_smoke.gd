@@ -1,5 +1,5 @@
 extends SceneTree
-## Exercises the real battle canvas and shared 3D pool with deterministic visual states.
+## Exercise the real battle canvas across the former 32-Roach boundary.
 const Sim = preload("res://scripts/battle_sim.gd")
 
 class ProbeCanvas extends "res://scripts/battle_view.gd":
@@ -71,17 +71,28 @@ func run() -> void:
 			"32 Roaches use the existing 3D rigs, including 3D soil")
 	check(canvas.markers.is_empty(), "no 2D soil with a 3D rig")
 
-	var overflow: Dictionary = sim.spawn_unit(0,"roach",anchor+Vector2(9,0))
+	var extra: Dictionary = sim.spawn_unit(0,"roach",anchor+Vector2(9,0))
 	await frame()
-	check(not layer.has_model(overflow.id) and canvas.markers.is_empty(), "surface overflow keeps the normal 2D fallback")
-	buried(overflow)
+	check(layer.has_model(extra.id) and layer.entries[extra.id].actor.shell.visible and canvas.markers.is_empty(),
+			"the 33rd surface Roach has a visible 3D shell")
+	buried(extra)
 	await frame()
-	check(layer.entries.size()==32 and canvas.markers==[canvas.point(overflow.pos)],
-			"friendly buried overflow shows exactly one 2D soil cue at the unit")
-	overflow.burrowed = false
-	overflow.burrow_phase = "emerging"
+	check(layer.has_model(extra.id) and not layer.entries[extra.id].actor.shell.visible
+			and layer.entries[extra.id].soil != null and canvas.markers.is_empty(),
+			"the 33rd buried Roach shows only 3D soil")
+	extra.burrowed = false
+	extra.burrow_phase = "emerging"
+	extra.burrow_duration_ticks = 16
+	extra.burrow_until_tick = sim.tick+7
 	await frame()
-	check(canvas.markers.is_empty(), "emerging overflow returns to the normal 2D fallback")
+	check(layer.has_model(extra.id) and layer.entries[extra.id].actor.shell.visible
+			and layer.entries[extra.id].soil != null and layer.entries[extra.id].soil._dust.visible_instance_count > 0
+			and canvas.markers.is_empty(),
+			"emergence reanimates the settled soil and reveals the shell")
+	extra.burrow_phase = "surface"
+	await frame()
+	check(layer.has_model(extra.id) and layer.entries[extra.id].soil == null,
+			"surfacing releases the soil")
 
 	var enemy: Dictionary = sim.spawn_unit(1,"roach",anchor+Vector2(11,0))
 	buried(enemy)
@@ -90,17 +101,44 @@ func run() -> void:
 			"no enemy soil or 3D actor without detection")
 	var detector: Dictionary = sim.spawn_unit(0,"observer",enemy.pos+Vector2(2,0))
 	await frame()
-	check(sim.is_visible_to(0,enemy) and not layer.has_model(enemy.id) and canvas.markers==[canvas.point(enemy.pos)],
-			"actual detector shows enemy soil even at the 32-rig cap")
+	check(sim.is_visible_to(0,enemy) and layer.has_model(enemy.id) and layer.entries[enemy.id].soil != null
+			and canvas.markers.is_empty(), "detection reveals enemy 3D soil past the old cap")
 	game.sim.revealed = false
 	await frame()
-	check(sim.is_visible_to(0,enemy) and canvas.markers.is_empty(), "keep unrevealed faction anonymous")
+	check(sim.is_visible_to(0,enemy) and not layer.has_model(enemy.id) and canvas.markers.is_empty(),
+			"keep unrevealed faction anonymous")
 	game.sim.revealed = true
+	await frame()
+	check(layer.has_model(enemy.id), "detected enemy regains its rig on reveal")
 	detector.pos = Vector2(30,30)
 	detector.prev = detector.pos
 	await frame()
 	check(not sim.is_visible_to(0,enemy) and not layer.has_model(enemy.id) and canvas.markers.is_empty(),
 			"no residual enemy soil after detector loss")
+
+	game.medivac_visual.ready_model = false
+	await frame()
+	check(canvas.markers == [canvas.point(covered.pos)], "2D fallback covers only visible buried units without 3D")
+	game.medivac_visual.ready_model = true
+	for i in range(63):
+		sim.spawn_unit(i%2,"roach",anchor+Vector2((i%9-4)*2,6+floori(i/9.0)*2))
+	await frame()
+	check(layer.entries.size()==96 and canvas.markers.is_empty(), "all 96 visible Roaches have 3D rigs")
+	covered.prev = Vector2(2,2)
+	covered.pos = covered.prev
+	await frame()
+	check(not layer.has_model(covered.id) and layer.entries.size()==95, "out-of-view Roach releases its rig")
+	covered.prev = anchor
+	covered.pos = anchor
+	await frame()
+	check(layer.has_model(covered.id) and layer.entries[covered.id].soil != null and canvas.markers.is_empty(),
+			"re-entering the view restores the buried 3D pose")
+	var last_hydralisk: Dictionary
+	for i in range(33):
+		last_hydralisk = sim.spawn_unit(i%2,"hydralisk",anchor+Vector2((i%9-4)*2,-6-floori(i/9.0)*2))
+	await frame()
+	check(layer.entries.size()==96+32 and not layer.has_model(last_hydralisk.id),
+			"Roaches do not change the independent Hydralisk limit")
 	game.queue_free()
 	await process_frame
 	if not failed:print("PASS: Roach overflow and visibility")
