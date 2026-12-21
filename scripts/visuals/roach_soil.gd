@@ -2,14 +2,22 @@ extends Node3D
 ## A broken rim of actual stones, fine thrown gravel and a moist, dark scar.
 ## Progress is independent of speed and has no bearing on targetability.
 const GOLDEN := 2.399963
+const RIM_STONES := 44
+const OVERVIEW_STONES := 8
+const TRAIL_STONES := 8
+const TRAIL_FRAMES := 6
 static var _chip: ArrayMesh
 static var _floor: PlaneMesh
 static var _haze: QuadMesh
+static var _trail_poses: Array[Transform3D] = []
 var _phase := 0.
 var _stones: MultiMesh
 var _dust: MultiMesh
 var _scar: ShaderMaterial
-var _settled := false
+var _settled_rim := 0
+var _trail_count := 0
+var _trail_frame := -1
+var _heading := INF
 
 
 func setup(seed_value: int) -> void:
@@ -63,6 +71,18 @@ static func _prepare() -> void:
 	mat.roughness = 1.
 	mat.metallic_specular = .08
 	_chip.surface_set_material(0,mat)
+	# Shared arcs in local space. The Roach moves along +X, throwing chips
+	# back and out on both sides. These poses use spare slots in the rim batch.
+	for frame in TRAIL_FRAMES:
+		for i in TRAIL_STONES:
+			var a := i*GOLDEN
+			var u := fposmod((frame+.5)/TRAIL_FRAMES + .618*i, 1.)
+			var side := 1. if i%2 == 0 else -1.
+			var p := Vector3(.34-.93*u, .02+4.*u*(1.-u)*(.11+.05*cos(a)),
+					side*(.12+u*(.33+.13*sin(a))))
+			var width := (.047+.014*cos(a))*sin(PI*u)
+			var spin := Basis.from_euler(Vector3(a+u*5.,a,.39*a)).scaled_local(Vector3(1.46,.58,.93)*width)
+			_trail_poses.append(Transform3D(spin,p))
 	_floor = PlaneMesh.new()
 	_floor.size = Vector2(1.5,1.39)
 	_floor.material = ShaderMaterial.new()
@@ -108,29 +128,55 @@ void fragment() {
 }"""
 
 
-func sample(time: float, heading: float, burrow: float, emerging: bool = false) -> void:
+func _trail(time: float, crawling: bool) -> void:
+	var frame := -1
+	if crawling and _trail_count > 0:
+		var close := _settled_rim == RIM_STONES
+		# Stagger uploads between units and freeze them with the simulation clock.
+		frame = floori(time*(12. if close else 6.) + _phase) % TRAIL_FRAMES
+	if frame == _trail_frame:
+		return
+	if frame == -1:
+		_stones.visible_instance_count = _settled_rim
+	else:
+		for i in _trail_count:
+			_stones.set_instance_transform(_settled_rim+i, _trail_poses[frame*TRAIL_STONES+i])
+		if _trail_frame == -1:
+			_stones.visible_instance_count = _settled_rim+_trail_count
+	_trail_frame = frame
+
+
+func sample(time: float, heading: float, burrow: float, emerging: bool = false,
+		crawling: bool = false, pixels_per_cell: float = 24.) -> void:
 	visible = burrow > .001
 	if not visible:
-		_settled = false
+		_settled_rim = 0
 		return
-	rotation.y = -heading
-	# At full depth only the fixed rim remains. The parent still moves and turns it.
-	if _settled and burrow == 1.0:
+	if heading != _heading:
+		rotation.y = -heading
+		_heading = heading
+	# At full depth rebuild the rim only when changing zoom tiers. Below
+	# eight pixels per cell the airborne gravel is smaller than a pixel.
+	var rim := RIM_STONES if pixels_per_cell >= 16. else (16 if pixels_per_cell >= 8. else OVERVIEW_STONES)
+	if burrow == 1.0 and _settled_rim == rim:
+		if (crawling and _trail_count > 0) or _trail_frame != -1:
+			_trail(time, crawling)
 		return
-	_settled = burrow == 1.0
+	_settled_rim = rim if burrow == 1.0 else 0
+	_trail_frame = -1
 	var progress := 1.-burrow if emerging else burrow
 	var dig := smoothstep(0.,.39,burrow)
 	var closed := smoothstep(.72,1.,burrow)
 	_scar.set_shader_parameter("depth",burrow)
 	var n := 0
-	for i in _stones.instance_count:
+	for i in (rim if _settled_rim else _stones.instance_count):
 		var a := i*GOLDEN+_phase
 		var ray := Vector3(cos(a),0,sin(a))
 		var tint := Color("17131b").lerp(Color("504138"),.49+.42*sin(16.7*a))
 		var p: Vector3
 		var spin: float
 		var width: float
-		if i < 44:
+		if i < RIM_STONES:
 			# The stones close above the carapace and part again on exit.
 			var cover := closed if i%2==0 else 0.
 			var distance := lerpf(.409+.107*cos(7.81*a),.17+.141*sin(8.1*a),cover)
@@ -146,11 +192,18 @@ func sample(time: float, heading: float, burrow: float, emerging: bool = false) 
 			p.y = .027+4.*u*(1.-u)*(.19+.159*sin(3.02*a))
 			width = (.028+.017*cos(16.1*a))*sin(PI*u)
 			spin = a+u*7.
-		var basis := Basis.from_euler(Vector3(spin,a,.39*a) if i >= 44 else Vector3(.35*cos(a),a,.34*sin(a*3.))).scaled_local(Vector3(1.46,.58,.93)*width)
+		var basis := Basis.from_euler(Vector3(spin,a,.39*a) if i >= RIM_STONES else Vector3(.35*cos(a),a,.34*sin(a*3.))).scaled_local(Vector3(1.46,.58,.93)*width)
 		_stones.set_instance_transform(n,Transform3D(basis,p))
 		_stones.set_instance_color(n,tint)
 		n += 1
 	_stones.visible_instance_count = n
+	if _settled_rim:
+		_dust.visible_instance_count = 0
+		_trail_count = TRAIL_STONES if rim == RIM_STONES else (3 if rim > OVERVIEW_STONES else 0)
+		for i in _trail_count:
+			_stones.set_instance_color(rim+i,Color("504138") if i%2 == 0 else Color("342b28"))
+		_trail(time, crawling)
+		return
 	n = 0
 	for i in _dust.instance_count:
 		var a := i*GOLDEN+_phase

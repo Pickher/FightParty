@@ -31,6 +31,7 @@ var _field: Node3D
 var _time := -INF
 var _live := {}
 var _dying := []
+var _culled_headings := {}
 
 func reset() -> void:
 	_retire(_field)
@@ -41,6 +42,7 @@ func reset() -> void:
 	_claimed.clear()
 	_live.clear()
 	_dying.clear()
+	_culled_headings.clear()
 	_time = -INF
 
 static func _retire(node: Node3D) -> void:
@@ -84,6 +86,8 @@ func _ensure(unit: Dictionary, pos: Vector2) -> Dictionary:
 	var heading := 0.0 if unit.team == 0 else PI
 	if motion.length_squared() > 0.000001:
 		heading = motion.angle()
+	elif kind == "roach" and _underground(unit):
+		heading = _culled_headings.get(id, heading)
 	entries[id] = {"actor":actor, "kind":kind, "team":unit.team, "pos":pos, "heading":heading,
 			"moving":0.0, "distance":0.0, "turn":0.0, "side":0, "attack_time":-INF,
 			"attack_goal":pos, "death_time":INF, "burn":false}
@@ -397,8 +401,11 @@ static func _target(unit: Dictionary, game, firing: bool) -> Dictionary:
 		return {}
 	return target
 
+static func _underground(unit: Dictionary) -> bool:
+	return unit.get("burrowed", false) or unit.get("burrow_phase", "surface") != "surface"
+
 # Resume the native pose even if the actor was culled or detection was lost.
-func _burrow(entry: Dictionary, unit: Dictionary, tick: float, dt: float) -> void:
+func _burrow(entry: Dictionary, unit: Dictionary, tick: float, dt: float, crawling: bool) -> void:
 	var phase: String = unit.get("burrow_phase", "")
 	var emerging := phase == "emerging"
 	match phase:
@@ -423,8 +430,10 @@ func _burrow(entry: Dictionary, unit: Dictionary, tick: float, dt: float) -> voi
 		entry.soil = Soil.new()
 		_field.add_child(entry.soil)
 		entry.soil.setup(unit.id)
-	entry.soil.position = _cells(entry.pos)
-	entry.soil.sample(_time, entry.heading, entry.burrow, emerging)
+	var position := _cells(entry.pos)
+	if entry.soil.position != position:
+		entry.soil.position = position
+	entry.soil.sample(_time, entry.heading, entry.burrow, emerging, crawling, _field.scale.x)
 
 func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, game, dt: float, alpha: float) -> void:
 	var motion: Vector2 = unit.pos - unit.prev
@@ -438,6 +447,16 @@ func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, game, dt: float, a
 	else:
 		entry.distance += travel
 		entry.moving = move_toward(entry.moving, 1.0 if walking else 0.0, dt * 12.0)
+	# Only travel can steer a buried Roach. Keep the last heading through
+	# emergence and its first surface pose before resuming target tracking.
+	if unit.kind == "roach" and (entry.burrow > 0.0 or _underground(unit)):
+		var crawling: bool = walking and unit.get("burrowed", false)
+		if crawling:
+			entry.heading = rotate_toward(entry.heading, motion.angle(), dt * 16.0)
+		entry.turn = 0.0
+		_burrow(entry, unit, float(game.sim.tick) - 1.0 + alpha, dt, crawling)
+		entry.actor.sample(_time, entry.heading, entry.distance, entry.moving, INF, INF, 0.0, entry.burrow)
+		return
 	var facing: float = motion.angle() if walking else entry.heading
 	var firing: bool = unit.get("attack_phase") == "firing" and unit.get("attack_rate", 1.0) > 0
 	var age: float = _time - entry.attack_time
@@ -465,9 +484,7 @@ func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, game, dt: float, a
 	var rate := 9.0 if unit.kind == "mutalisk" else 16.0
 	entry.heading = rotate_toward(entry.heading, facing, dt * (24.0 if attacking else rate))
 	if unit.kind in ["roach", "hydralisk"]:
-		if unit.kind == "roach":
-			_burrow(entry, unit, float(game.sim.tick) - 1.0 + alpha, dt)
-		elif firing or age > .22:
+		if unit.kind == "hydralisk" and (firing or age > .22):
 			var air: bool = game.sim.catalog.get(target.get("kind"), {}).get("layer") == "air"
 			entry.elevation = move_toward(entry.elevation, 1.0 if air else 0.0, dt * 10.0)
 		entry.actor.sample(_time, entry.heading, entry.distance, entry.moving, age, INF,
@@ -477,6 +494,7 @@ func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, game, dt: float, a
 
 func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 	if units.is_empty() and not active():
+		_culled_headings.clear()
 		return
 	var sim = game.sim
 	var now := maxf(0.0, (float(sim.tick) - 1.0 + alpha) / float(sim.rules.tick_rate))
@@ -489,15 +507,28 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 	_stage().position = _cells(origin, FLOOR_Y)
 	_field.scale = Vector3.ONE * view.pixels(1.0)
 	var retained := {}
+	var offscreen := {}
 	for unit in units:
 		var pos: Vector2 = unit.prev.lerp(unit.pos, alpha)
-		if not area.has_point(pos) or not game._unit_visible(unit):
+		if not area.has_point(pos):
+			# Retain only a heading, never a rig. Rebuild from live, detected
+			# Roaches so loss of vision or death also clears the remembered pose.
+			if unit.kind == "roach" and (entries.has(unit.id) or _culled_headings.has(unit.id)) and (
+					_underground(unit) and game._unit_visible(unit)):
+				var motion: Vector2 = unit.pos - unit.prev
+				if unit.get("burrowed", false) and motion.length_squared() > .000001:
+					offscreen[unit.id] = motion.angle()
+				else:
+					offscreen[unit.id] = entries[unit.id].heading if entries.has(unit.id) else _culled_headings[unit.id]
+			continue
+		if not game._unit_visible(unit):
 			continue
 		var entry := _ensure(unit, pos)
 		if entry.is_empty():
 			continue
 		retained[unit.id] = true
 		_move(entry, unit, pos, game, elapsed, alpha)
+	_culled_headings = offscreen
 	for id in entries.keys():
 		var entry: Dictionary = entries[id]
 		var plane := 1.0 if entry.kind == "mutalisk" else 0.0

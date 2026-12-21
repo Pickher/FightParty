@@ -7,6 +7,14 @@ const Shot = preload("res://scripts/visuals/spine_shot.gd")
 
 class BurrowDisplay extends Display:
 	var detected := false
+	var pixels_per_cell := 20.0
+	var camera := Rect2(0, 0, 40, 24)
+
+	func _camera_rect() -> Rect2:
+		return camera
+
+	func pixels(distance: float) -> float:
+		return distance * pixels_per_cell
 
 	func _unit_visible(unit: Dictionary, require_revealed: bool = true) -> bool:
 		return super._unit_visible(unit, require_revealed) and (
@@ -152,6 +160,100 @@ func _timed_burrow() -> void:
 	_check(layer.entries[3].burrow == 0.0 and not layer.entries[3].soil, "Surface phase immediately releases soil")
 
 
+func _travel_frames(unit: Dictionary, soil: Layer.Soil) -> int:
+	# One second of motion at 20 simulation ticks and 60 display frames.
+	var changes := 0
+	for tick in 20:
+		unit.prev = unit.pos
+		unit.pos += Vector2.DOWN * .06
+		display.sim.tick += 1
+		for substep in 3:
+			var last := soil._trail_frame
+			layer.sync(display.sim.units, display, display, 1./60., (substep+1)/3.)
+			if soil._trail_frame != last:
+				changes += 1
+	return changes
+
+
+func _burrow_travel() -> void:
+	var viewer := BurrowDisplay.new()
+	display = viewer
+	_spawn(4, "roach", GOAL)
+	_spawn(10, "rifle", GOAL + Vector2.LEFT * 3, 1)
+	var unit: Dictionary = display.sim.by_id[4]
+	unit.burrow_phase = "buried"
+	unit.burrowed = true
+	_frame(1)
+	_frame(2)
+	var entry: Dictionary = layer.entries[4]
+	var soil: Layer.Soil = entry.soil
+	var stones := soil._stones
+	var rim := stones.visible_instance_count
+	_check(entry.heading == 0.0 and soil._trail_frame == -1, "Buried idle Roach ignores enemies and throws no chips")
+	var near := _travel_frames(unit, soil)
+	_check(is_equal_approx(entry.heading, PI*.5) and is_equal_approx(soil.rotation.y, -entry.heading),
+			"Only the travel direction steers the buried Roach")
+	_check(near >= 11 and near <= 13 and stones.visible_instance_count > rim, "Moving close-up gravel runs at 12 Hz")
+	var frozen := soil._trail_frame
+	layer.sync(display.sim.units, display, display, .1, 1.)
+	_check(frozen == soil._trail_frame, "Pause freezes airborne chips")
+	unit.prev = unit.pos
+	_frame(display.sim.tick+1)
+	_check(stones.visible_instance_count == rim and soil._trail_frame == -1, "Stopping immediately leaves only the static rim")
+	viewer.pixels_per_cell = 12.
+	var mid := _travel_frames(unit, soil)
+	_check(mid >= 5 and mid <= 7 and stones.visible_instance_count < rim, "Medium zoom uses fewer stones at 6 Hz")
+	var mid_count := stones.visible_instance_count
+	viewer.pixels_per_cell = 5.
+	_frame(display.sim.tick+1)
+	_check(_travel_frames(unit, soil) == 0 and soil._trail_frame == -1
+			and stones.visible_instance_count < mid_count, "Overview keeps a small static rim while moving")
+	viewer.pixels_per_cell = 24.
+	unit.prev = unit.pos
+	_frame(display.sim.tick+1)
+	_check(stones == soil._stones and stones.visible_instance_count == rim, "Zoom restores detail in the same batch")
+	var heading: float = entry.heading
+	viewer.camera.position.x = 50
+	_frame(display.sim.tick+1)
+	_check(not layer.has_model(unit.id), "Offscreen buried actor releases its rig")
+	viewer.camera.position.x = 0
+	_frame(display.sim.tick+1)
+	entry = layer.entries[4]
+	soil = entry.soil
+	_check(entry.heading == heading, "Camera panning preserves the underground heading")
+	unit.burrow_phase = "emerging"
+	unit.burrowed = false
+	unit.burrow_duration_ticks = 16
+	unit.burrow_until_tick = display.sim.tick+16
+	_frame(display.sim.tick+8)
+	_check(entry.heading == heading and entry.actor.shell.visible and soil._dust.visible_instance_count > 0,
+			"Shell rises facing the travel direction with the normal emergence effect")
+	unit.burrow_phase = "surface"
+	_frame(unit.burrow_until_tick)
+	_check(entry.heading == heading and not entry.soil, "First surface pose retains the underground heading")
+	_frame(display.sim.tick+1)
+	_check(entry.heading != heading, "Resume tracking the enemy after surfacing")
+
+	# A cached offscreen heading is discarded on loss of detection or death.
+	unit.team = 1
+	unit.burrow_phase = "buried"
+	unit.burrowed = true
+	viewer.detected = true
+	_frame(display.sim.tick+1)
+	viewer.camera.position.x = 50
+	_frame(display.sim.tick+1)
+	viewer.detected = false
+	_frame(display.sim.tick+1)
+	_check(layer._culled_headings.is_empty(), "Lost detection forgets the offscreen heading")
+	viewer.detected = true
+	viewer.camera.position.x = 0
+	_frame(display.sim.tick+1)
+	viewer.camera.position.x = 50
+	_frame(display.sim.tick+1)
+	_frame(display.sim.tick+1, [_death(unit.id)])
+	_check(layer._culled_headings.is_empty(), "Death forgets the offscreen heading")
+
+
 func _release(tick: int, source: int, target: int, id: int) -> void:
 	var unit: Dictionary = display.sim.by_id[source]
 	var weapon: Dictionary = display.sim.catalog[unit.kind].attack_modes[0]
@@ -234,6 +336,8 @@ func _run() -> void:
 		_shots()
 		layer.reset()
 		_timed_burrow()
+		layer.reset()
+		_burrow_travel()
 	layer.reset()
 	layer.scene.free()
 	print("Acid and spine animation failures: ", failures)
