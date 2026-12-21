@@ -9,8 +9,29 @@ const DETOUR_PROBE := 2.5
 const DETOUR_SWITCH_AFTER := 4
 const DETOUR_ANGLES := [0.85, 1.22, PI * 0.5, 1.83, 2.09, 2.45, 2.70]
 
-var bodies: Dictionary = {}
-var buckets: Dictionary = {}
+class Body:
+	var id: int
+	var point: Vector2
+	var radius: float
+	var kind: String
+	var massive: bool
+	var structure: bool
+	var fixed: bool
+	var forward: int
+	var target := -1
+	var reach := INF
+
+	# 当这个实体是当前探测的候选时，缓存不随探测方向改变的两项。
+	var offset: Vector2
+	var contact_term: float
+
+var bodies: Dictionary[int, Body] = {}
+var buckets: Dictionary[Vector2i, Array] = {}
+var _candidates: Array[Body] = []
+var _probe_body: Body
+var _probe_start: Vector2
+var _probe_ignored := -1
+var _probe_length := 0.0
 var max_radius := 0.0
 
 static func passes_under(first_kind: String, first_massive: bool, first_fixed: bool,
@@ -22,63 +43,92 @@ static func passes_under(first_kind: String, first_massive: bool, first_fixed: b
 func _key(point: Vector2) -> Vector2i:
 	return Vector2i(floori(point.x / CELL), floori(point.y / CELL))
 
-func _add(id: int, point: Vector2) -> void:
-	var key := _key(point)
+func _add(body: Body, key: Vector2i) -> void:
 	if not buckets.has(key):
-		buckets[key] = {}
-	buckets[key][id] = true
+		buckets[key] = []
+	buckets[key].append(body)
 
 func _set_point(id: int, point: Vector2) -> void:
-	var old: Vector2 = bodies[id].point
-	var key := _key(old)
-	if key != _key(point):
-		buckets[key].erase(id)
+	var body := bodies[id]
+	var key := _key(body.point)
+	var next_key := _key(point)
+	if key != next_key:
+		buckets[key].erase(body)
 		if buckets[key].is_empty():
 			buckets.erase(key)
-		_add(id, point)
-	bodies[id].point = point
+		_add(body, next_key)
+	body.point = point
+	# 同格位移、推挤与回滚也会改变相对位置。
+	_probe_body = null
+
+# 只保留一个起点的候选。前进、滑动和多角度绕行共享以起点为圆心的搜索范围。
+func _prepare_probe(body: Body, start: Vector2, length: float, ignored: int) -> void:
+	_probe_body = body
+	_probe_start = start
+	_probe_ignored = ignored
+	# 预留归一化和浮点运算的微小误差，等长的相邻试探可以复用。
+	_probe_length = length + EPS
+	_candidates.clear()
+	var reach := body.radius + _probe_length
+	var margin := Vector2.ONE * (reach + max_radius)
+	var low := _key(start - margin)
+	var high := _key(start + margin)
+	for x in range(low.x, high.x + 1):
+		for y in range(low.y, high.y + 1):
+			var bucket = buckets.get(Vector2i(x, y))
+			if bucket == null:
+				continue
+			for other: Body in bucket:
+				if other == body or other.id == ignored:
+					continue
+				var offset := start - other.point
+				var distance_sq := offset.length_squared()
+				var limit := reach + other.radius
+				if distance_sq > limit * limit:
+					continue
+				if passes_under(body.kind, body.massive, body.structure, other.kind, other.massive, other.structure):
+					continue
+				var contact := body.radius + other.radius
+				# 兼容少数旧兵种按圆心配置、短于体积之和的近战距离；仅对其当前敌方目标。
+				if ignored < 0 and body.target == other.id:
+					contact = minf(contact, body.reach)
+				contact = maxf(0.0, contact - EPS)
+				other.offset = offset
+				other.contact_term = distance_sq - contact * contact
+				_candidates.append(other)
 
 # 返回沿本步路径最早接触的实体，用稳定编号破除等距平局。允许从既有重叠向外离开。
-func _first_block(id: int, start: Vector2, end: Vector2, ignored: int = -1) -> Dictionary:
+# 仅判断能否通过的绕行探测使用 any_hit，命中即停。
+func _first_block(id: int, start: Vector2, end: Vector2, ignored: int = -1, any_hit: bool = false) -> Dictionary:
 	var delta := end - start
 	var length_sq := delta.length_squared()
 	if length_sq <= EPS * EPS:
 		return {}
-	var body: Dictionary = bodies[id]
-	var margin := float(body.radius) + max_radius
-	var low := _key(Vector2(minf(start.x, end.x), minf(start.y, end.y)) - Vector2.ONE * margin)
-	var high := _key(Vector2(maxf(start.x, end.x), maxf(start.y, end.y)) + Vector2.ONE * margin)
+	var body := bodies[id]
+	if body != _probe_body or start != _probe_start or ignored != _probe_ignored or length_sq > _probe_length * _probe_length:
+		_prepare_probe(body, start, sqrt(length_sq), ignored)
 	var best := 1.0
 	var other_id := -1
-	for x in range(low.x, high.x + 1):
-		for y in range(low.y, high.y + 1):
-			for candidate in buckets.get(Vector2i(x, y), {}):
-				if candidate == id or candidate == ignored:
-					continue
-				var other: Dictionary = bodies[candidate]
-				if passes_under(body.kind, body.massive, body.structure, other.kind, other.massive, other.structure):
-					continue
-				var contact := float(body.radius) + float(other.radius)
-				# 兼容少数旧兵种按圆心配置、短于体积之和的近战距离；仅对其当前敌方目标。
-				if ignored < 0 and int(body.target) == int(candidate):
-					contact = minf(contact, float(body.reach))
-				contact = maxf(0.0, contact - EPS)
-				var offset: Vector2 = start - other.point
-				var toward := offset.dot(delta)
-				if toward >= 0.0:
-					continue
-				var c := offset.length_squared() - contact * contact
-				var discriminant := toward * toward - length_sq * c
-				if discriminant <= 0.0:
-					continue
-				var time := maxf(0.0, (-toward - sqrt(discriminant)) / length_sq)
-				if time < best or (time == best and other_id >= 0 and int(candidate) < other_id):
-					best = time
-					other_id = int(candidate)
+	for other in _candidates:
+		var toward := other.offset.dot(delta)
+		if toward >= 0.0:
+			continue
+		var discriminant := toward * toward - length_sq * other.contact_term
+		if discriminant <= 0.0:
+			continue
+		var time := maxf(0.0, (-toward - sqrt(discriminant)) / length_sq)
+		if time < best or (time == best and other_id >= 0 and other.id < other_id):
+			best = time
+			other_id = other.id
+			if any_hit:
+				break
 	return {"id":other_id, "time":best} if other_id >= 0 else {}
 
+func _blocked(id: int, start: Vector2, end: Vector2) -> bool:
+	return not _first_block(id, start, end, -1, true).is_empty()
+
 func _shove(sim, id: int, parent: int, center: Vector2, side: Vector2, originals: Dictionary, depth: int) -> bool:
-	var body: Dictionary = bodies[id]
+	var body := bodies[id]
 	if body.fixed or body.massive or originals.has(id) or depth >= MAX_PUSH_DEPTH:
 		return false
 	var point: Vector2 = body.point
@@ -157,7 +207,7 @@ func _follow_detour(sim, id: int, start: Vector2, budget: float, route: Dictiona
 		var direction := axis * cos(angle) + side * sin(angle)
 		var end: Vector2 = sim.clamp_to_field(start + direction * budget)
 		var advance: Vector2 = end - start
-		if advance.dot(side) < budget * 0.25 or not _first_block(id, start, end).is_empty():
+		if advance.dot(side) < budget * 0.25 or _blocked(id, start, end):
 			continue
 		_set_point(id, end)
 		route.blocked = 0
@@ -171,7 +221,7 @@ func _follow_detour(sim, id: int, start: Vector2, budget: float, route: Dictiona
 	return false
 
 func _walk(sim, id: int, delta: Vector2, spacing_only: bool, goal, detours: Dictionary) -> void:
-	var body: Dictionary = bodies[id]
+	var body := bodies[id]
 	var start: Vector2 = body.point
 	var end: Vector2 = sim.clamp_to_field(start + delta)
 	var block := _first_block(id, start, end)
@@ -224,7 +274,7 @@ func _walk(sim, id: int, delta: Vector2, spacing_only: bool, goal, detours: Dict
 		for normal in [side, -side]:
 			var direction: Vector2 = axis * cos(angle) + normal * sin(angle)
 			var detour: Vector2 = sim.clamp_to_field(start + direction * delta.length())
-			if start.distance_squared_to(detour) > EPS * EPS and _first_block(id, start, detour).is_empty():
+			if start.distance_squared_to(detour) > EPS * EPS and not _blocked(id, start, detour):
 				_set_point(id, detour)
 				return
 	_set_point(id, start.lerp(end, float(block.time)))
@@ -246,15 +296,21 @@ func resolve(sim, moves: Dictionary, contacts: Dictionary = {}, spacing: Diction
 		if unit.hp <= 0 or sim.catalog[unit.kind].layer != "ground":
 			continue
 		var id := int(unit.id)
-		var radius: float = sim.body_radius(unit)
-		max_radius = maxf(max_radius, radius)
-		var point: Vector2 = moves[id] if sim.teleports.has(id) and moves.has(id) else unit.pos
-		var contact: Array = contacts.get(id, [-1, INF])
-		var structure: bool = sim.is_structure(unit)
-		bodies[id] = {"point":point,"radius":radius,"kind":str(unit.kind),"massive":sim.has_tag(unit,"massive"),
-			"structure":structure, "fixed":structure or sim.teleports.has(id), "forward":1 if unit.team == 0 else -1,
-			"target":int(contact[0]),"reach":float(contact[1])}
-		_add(id, point)
+		var body := Body.new()
+		body.id = id
+		body.radius = sim.body_radius(unit)
+		max_radius = maxf(max_radius, body.radius)
+		body.point = moves[id] if sim.teleports.has(id) and moves.has(id) else unit.pos
+		body.kind = unit.kind
+		body.massive = sim.has_tag(unit,"massive")
+		body.structure = sim.is_structure(unit)
+		body.fixed = body.structure or sim.teleports.has(id)
+		body.forward = 1 if unit.team == 0 else -1
+		if contacts.has(id):
+			body.target = int(contacts[id][0])
+			body.reach = float(contacts[id][1])
+		bodies[id] = body
+		_add(body, _key(body.point))
 	walkers.sort()
 	for id in walkers:
 		var original: Vector2 = sim.by_id[id].pos

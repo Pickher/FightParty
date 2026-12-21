@@ -94,6 +94,9 @@ var buckets: Dictionary = {}
 # 按阵营分开的同尺寸空间桶，以及本步的 id → 单位索引；只用于索敌加速，不改变选择结果。
 var team_buckets: Array = [{}, {}]
 var high_threat_buckets: Array = [{}, {}]
+# 只缓存本步各队占用的桶，不缓存可见性、射程或目标选择。
+var _team_bounds: Array[Rect2i] = [Rect2i(), Rect2i()]
+var _occupied_rings: Array[Dictionary] = [{}, {}]
 var by_id: Dictionary = {}
 const RadarScan = preload("res://scripts/skills/radar_scan.gd")
 var radar_emitters: Array[Dictionary] = [{}, {}]
@@ -843,12 +846,15 @@ func layout_pos(team: int, slot: String) -> Vector2:
 func base_pos(team: int) -> Vector2:
 	return layout_pos(team,"base")
 
+func _march_route(enemy: int) -> Array:
+	return [economy.center_pos(), layout_pos(enemy, "treasury"), base_pos(enemy)]
+
 ## 点位不再共线：部队先穿越中央交战区，再经过敌方宝库，最后推进基地。
 ## 仅改变无锁定目标时的行军方向；发现/锁定/攻击范围仍由原战斗框架处理。
-func march_goal(unit: Dictionary) -> Vector2:
-	var enemy := 1-int(unit.team)
-	if is_structure(unit): return base_pos(enemy)
-	var route: Array = [economy.center_pos(),layout_pos(enemy,"treasury"),base_pos(enemy)]
+func march_goal(unit: Dictionary, route: Array = []) -> Vector2:
+	if route.is_empty():
+		route = _march_route(1 - int(unit.team))
+	if is_structure(unit): return route.back()
 	var stage: int = int(unit.get("march_stage",0))
 	var sign_x := 1.0 if int(unit.team)==0 else -1.0
 	while stage<route.size()-1:
@@ -877,6 +883,9 @@ func _build_buckets() -> void:
 	buckets.clear()
 	team_buckets = [{}, {}]
 	high_threat_buckets = [{}, {}]
+	for team in 2:
+		_team_bounds[team] = Rect2i()
+		_occupied_rings[team].clear()
 	fine_buckets.clear()
 	by_id.clear()
 	for unit in units:
@@ -886,8 +895,11 @@ func _build_buckets() -> void:
 		if not buckets.has(key):
 			buckets[key] = []
 		buckets[key].append(unit)
-		var side: Dictionary = team_buckets[int(unit.team)]
+		var team: int = unit.team
+		var side: Dictionary = team_buckets[team]
 		if not side.has(key):
+			var cell := Rect2i(key, Vector2i.ONE)
+			_team_bounds[team] = cell if side.is_empty() else _team_bounds[team].merge(cell)
 			side[key] = []
 		side[key].append(unit)
 		if unit.get("draw_fire",false):
@@ -920,43 +932,42 @@ func body_radius(unit: Dictionary) -> float:
 ## 行军与停步整理队形共用局部分离；只观察步初位置，避免处理顺序影响结果。
 func _separation(unit: Dictionary) -> Vector2:
 	var separation := Vector2.ZERO
-	for other in _neighbors(unit.pos,body_radius(unit)+max_body_radius):
-		if other.id == unit.id or catalog[other.kind].get("layer","ground") != catalog[unit.kind].get("layer","ground"):
-			continue
-		if str(catalog[unit.kind].get("layer","ground")) == "ground":
-			var massive := has_tag(unit,"massive")
-			var other_massive := has_tag(other,"massive")
-			var other_fixed := is_structure(other)
-			if GroundContact.passes_under(unit.kind, massive, is_structure(unit), other.kind, other_massive, other_fixed):
-				continue
-			# 巨型依靠占位结算挤开移动路线上的普通单位，不受其软分离力反推。
-			if massive and not other_massive and not other_fixed and unit.kind != "colossus":
-				continue
-		var offset: Vector2 = unit.pos-other.pos
-		var contact: float = body_radius(unit)+body_radius(other)
-		var distance: float = offset.length()
-		if distance >= contact:continue
-		if definitions[unit.kind].layer == "air" and not AirContact.can_collide(self, unit, other):
-			continue
-		# 完全重叠也能分开；用稳定 ID 决定上下方向，左右镜像局仍保持对称。
-		var direction := Vector2(0,1 if int(unit.id)>int(other.id) else -1) if distance<0.00001 else offset/distance
-		separation += direction*(contact-distance)/contact
-	return separation
-
-func _neighbors(pos: Vector2, radius: float = FINE) -> Array:
-	var found: Array = []
-	var fx := floori(pos.x / FINE)
-	var fy := floori(pos.y / FINE)
-	var cells := ceili(radius/FINE)
-	for x in range(fx - cells, fx + cells + 1):
-		for y in range(fy - cells, fy + cells + 1):
+	var pos: Vector2 = unit.pos
+	var kind: String = unit.kind
+	var radius := body_radius(unit)
+	var reach := radius + max_body_radius
+	var reach_sq := reach * reach
+	var layer: String = catalog[kind].layer
+	var massive := has_tag(unit, "massive")
+	var fixed := is_structure(unit)
+	# 直接按原先的 x、y、桶内顺序累加。先排除不接触的邻居，省去临时数组和标签查询。
+	for x in range(floori((pos.x - reach) / FINE), floori((pos.x + reach) / FINE) + 1):
+		for y in range(floori((pos.y - reach) / FINE), floori((pos.y + reach) / FINE) + 1):
 			var bucket = fine_buckets.get(Vector2i(x, y))
 			if bucket == null:
 				continue
-			for unit in bucket:
-				if pos.distance_squared_to(unit.pos) <= radius * radius:
-					found.append(unit)
-	return found
+			for other: Dictionary in bucket:
+				var offset: Vector2 = pos - other.pos
+				if offset.length_squared() > reach_sq or other.id == unit.id:
+					continue
+				var contact := radius + body_radius(other)
+				var distance := offset.length()
+				if distance >= contact or catalog[other.kind].layer != layer:
+					continue
+				if layer == "ground":
+					var other_massive := has_tag(other, "massive")
+					var other_fixed := is_structure(other)
+					if GroundContact.passes_under(kind, massive, fixed, other.kind, other_massive, other_fixed):
+						continue
+					# 巨型依靠占位结算挤开普通单位，不受其软分离力反推。
+					if massive and not other_massive and not other_fixed and kind != "colossus":
+						continue
+				elif layer == "air" and not AirContact.can_collide(self, unit, other):
+					continue
+				# 完全重叠时用稳定 ID 决定上下方向。
+				var direction := Vector2(0,1 if int(unit.id)>int(other.id) else -1) if distance<0.00001 else offset/distance
+				separation += direction*(contact-distance)/contact
+	return separation
 
 ## 当前开火用的武器数据：防卫模式与多武器单位会合并出专用数据，其他单位就是兵种本身。
 func _weapon_stats(unit: Dictionary) -> Dictionary:
@@ -1042,7 +1053,6 @@ func _target_distance(target: Dictionary, distance: float, radius: float) -> flo
 ## 开火后保持射程内的锁定；显式允许重新评估优先级的单位可被更高优先级抢占。
 func _target(unit: Dictionary) -> Dictionary:
 	var weapon := _search_stats(unit)
-	var radius := discovery_range(unit,weapon)
 	var locked = by_id.get(unit.locked_target_id)
 	var keep_lock: bool = (locked != null and locked.team != unit.team and locked.hp > 0
 			and _can_hit_unit(unit, locked, weapon)
@@ -1050,6 +1060,7 @@ func _target(unit: Dictionary) -> Dictionary:
 	var low_lock := keep_lock and low_threat(locked)
 	if keep_lock and not low_lock and not skill_system.has_priority(unit, true):
 		return locked
+	var radius := discovery_range(unit,weapon)
 	if not keep_lock:
 		unit.locked_target_id=0
 	if keep_lock or skill_system.has_priority(unit):
@@ -1076,14 +1087,15 @@ func _target(unit: Dictionary) -> Dictionary:
 			if int(priority.id) != int(unit.locked_target_id):unit.locked_target_id=0
 			return priority
 	var enemy := 1 - int(unit.team)
-	var area := _search_area(unit.pos, radius)
+	var area := _search_area(unit.pos, radius, enemy)
 	if not high_threat_buckets[enemy].is_empty():
 		var threat := _nearest_attackable(unit, weapon, radius, area, high_threat_buckets[enemy])
 		if not threat.is_empty():return threat
 	return _nearest_attackable(unit, weapon, radius, area, team_buckets[enemy])
 
 func nearest_attackable(unit: Dictionary, weapon: Dictionary, radius: float) -> Dictionary:
-	return _nearest_attackable(unit, weapon, radius, _search_area(unit.pos, radius), team_buckets[1-int(unit.team)])
+	var enemy := 1 - int(unit.team)
+	return _nearest_attackable(unit, weapon, radius, _search_area(unit.pos, radius, enemy), team_buckets[enemy])
 
 func _nearest_attackable(unit: Dictionary, weapon: Dictionary, radius: float, area: Dictionary, enemies: Dictionary) -> Dictionary:
 	var best: Dictionary = {}
@@ -1095,18 +1107,20 @@ func _nearest_attackable(unit: Dictionary, weapon: Dictionary, radius: float, ar
 			break
 		for key in _ring_cells(area, ring):
 			var bucket = enemies.get(key)
-			if bucket == null or _cell_distance(unit.pos, key) > minf(best_score, radius):
+			if bucket == null or not area.bounds.has_point(key) or _cell_distance(unit.pos, key) > minf(best_score, radius):
 				continue
 			for other in bucket:
 				if other.hp <= 0:
 					continue
 				var distance: float = unit.pos.distance_to(other.pos)
-				if distance > radius or not _can_hit_unit(unit,other,weapon):
+				# 低威胁只会增加分数。保留近似同距的 ID 决胜，只为可能胜出的候选查侦测和技能。
+				if distance > radius or (distance > best_score and not is_equal_approx(distance, best_score)):
 					continue
 				var score := _target_distance(other, distance, radius)
 				if score < best_score or (is_equal_approx(score, best_score) and int(other.id) < int(best.get("id", 2147483647))):
-					best = other
-					best_score = score
+					if _can_hit_unit(unit, other, weapon):
+						best = other
+						best_score = score
 	return best
 
 ## 沙漠风暴 wanttoattackG/GA：空闲单位对 AutoCastRange 30 内的敌人下攻击移动。
@@ -1140,14 +1154,15 @@ func engage_target(unit: Dictionary) -> Dictionary:
 func nearest_ground_enemy(unit: Dictionary, radius: float) -> Dictionary:
 	var best: Dictionary = {}
 	var best_distance := INF
-	var enemies: Dictionary = team_buckets[1 - int(unit.team)]
-	var area := _search_area(unit.pos, radius)
+	var enemy := 1 - int(unit.team)
+	var enemies: Dictionary = team_buckets[enemy]
+	var area := _search_area(unit.pos, radius, enemy)
 	for ring in range(int(area.rings)):
 		if best_distance < float(ring - 1) * BUCKET:
 			break
 		for key in _ring_cells(area, ring):
 			var bucket = enemies.get(key)
-			if bucket == null or _cell_distance(unit.pos, key) > minf(best_distance, radius):
+			if bucket == null or not area.bounds.has_point(key) or _cell_distance(unit.pos, key) > minf(best_distance, radius):
 				continue
 			for other in bucket:
 				if other.hp <= 0 or not is_visible_to(unit.team, other) or catalog[other.kind].get("layer","ground") != "ground" or catalog[other.kind].get("structure", false):
@@ -1167,31 +1182,37 @@ func _cell_distance(pos: Vector2, key: Vector2i) -> float:
 	var dy: float = maxf(maxf(float(key.y) * BUCKET - pos.y, pos.y - float(key.y + 1) * BUCKET), 0.0)
 	return sqrt(dx * dx + dy * dy)
 
-## 搜索圆的包围盒（按空间桶编号）与需要搜索的环数。
-func _search_area(pos: Vector2, radius: float) -> Dictionary:
-	var cx := floori(pos.x / BUCKET)
-	var cy := floori(pos.y / BUCKET)
+## 搜索圆的包围盒（按空间桶编号）。整队都在范围外时连第一环也不用扫。
+func _search_area(pos: Vector2, radius: float, enemy: int) -> Dictionary:
 	var low := Vector2i(floori((pos.x - radius) / BUCKET), floori((pos.y - radius) / BUCKET))
 	var high := Vector2i(floori((pos.x + radius) / BUCKET), floori((pos.y + radius) / BUCKET))
-	var rings: int = maxi(maxi(cx - low.x, high.x - cx), maxi(cy - low.y, high.y - cy)) + 1
-	return {"cx":cx,"cy":cy,"low":low,"high":high,"rings":rings}
+	var bounds := Rect2i(low, high - low + Vector2i.ONE)
+	if not bounds.intersects(_team_bounds[enemy]):
+		return {"rings":0}
+	var cx := floori(pos.x / BUCKET)
+	var cy := floori(pos.y / BUCKET)
+	var rings := maxi(maxi(cx - low.x, high.x - cx), maxi(cy - low.y, high.y - cy)) + 1
+	return {"cx":cx, "cy":cy, "bounds":bounds, "rings":rings, "enemy":enemy}
 
-## 以 (cx, cy) 为中心第 ring 环、且位于包围盒内的空间桶编号。
+## 同一中心桶内的单位共享每一环的非空敌方桶，仍按 x、y 排序。
+## 每个单位的实际包围盒不同，交给调用者裁剪，避免较短的射程截断后续搜索。
 func _ring_cells(area: Dictionary, ring: int) -> Array:
-	var cells: Array = []
 	var cx: int = area.cx
 	var cy: int = area.cy
-	var low: Vector2i = area.low
-	var high: Vector2i = area.high
-	for x in range(maxi(cx - ring, low.x), mini(cx + ring, high.x) + 1):
-		if x == cx - ring or x == cx + ring:
-			for y in range(maxi(cy - ring, low.y), mini(cy + ring, high.y) + 1):
-				cells.append(Vector2i(x, y))
-		else:
-			if cy - ring >= low.y:
-				cells.append(Vector2i(x, cy - ring))
-			if cy + ring <= high.y:
-				cells.append(Vector2i(x, cy + ring))
+	var key := Vector3i(cx, cy, ring)
+	var cache := _occupied_rings[area.enemy]
+	if cache.has(key):
+		return cache[key]
+	var side: Dictionary = team_buckets[area.enemy]
+	var cells: Array[Vector2i] = []
+	for x in range(cx - ring, cx + ring + 1):
+		# 左右边整列取，内部各列只取上、下两端。
+		var stride := 1 if absi(x - cx) == ring else 2 * ring
+		for y in range(cy - ring, cy + ring + 1, stride):
+			var cell := Vector2i(x, y)
+			if side.has(cell):
+				cells.append(cell)
+	cache[key] = cells
 	return cells
 
 ## 只返回指定阵营、位于半径内的单位；顺序与 _nearby 无关，调用处不得依赖顺序。
@@ -1370,6 +1391,8 @@ func step() -> Array:
 	StatusService.tick(self,dt,hits)
 	BaseDefense.fire(self, frame)
 	wave_march.prepare(self)
+	# 每步按目标阵营构造一次路线。每名单位仍独立推进自己的行军阶段。
+	var routes := [_march_route(0), _march_route(1)]
 	for unit in units:
 		if definitions[unit.kind].layer == "air":
 			flyers.append(unit)
@@ -1383,7 +1406,7 @@ func step() -> Array:
 			# 干扰只禁止开火和使用技能。架设、定身仍约束移动，已发射的弹体继续飞行。
 			unit_model(unit).cancel_attack()
 			_tick_attack_clock(unit, dt)
-			var destination := march_goal(unit)
+			var destination := march_goal(unit, routes[1 - int(unit.team)])
 			var target := _target(unit)
 			var stop := 0.0
 			if not target.is_empty():
@@ -1405,7 +1428,7 @@ func step() -> Array:
 		ctx.weapon=stats
 		# 因为只有 0 和 1 两队，所以 1-team 正好得到敌方阵营。
 		var enemy: int = 1 - int(unit.team)
-		var goal := march_goal(unit)
+		var goal := march_goal(unit, routes[enemy])
 		if bool(unit.get("owner_dependent",false)):
 			var parent = by_id.get(int(unit.get("owner_id",0)))
 			if parent!=null and (not bool(catalog[parent.kind].get("attacks_base",true)) or parent.pos.distance_to(base_pos(enemy))>float(catalog[parent.kind].range)+float(rules.layout.base_radius)):goal=parent.pos
@@ -1418,7 +1441,7 @@ func step() -> Array:
 			if not engaged.is_empty() and _route_misses(unit,goal,engaged.pos):goal = engaged.pos
 		var distance: float = unit.pos.distance_to(goal)
 		# 攻击基地时加上基地半径，相当于允许攻击到基地边缘。
-		var attacking_base: bool = target.is_empty() and not unit.has("defender_goal") and goal.is_equal_approx(base_pos(enemy))
+		var attacking_base: bool = target.is_empty() and not unit.has("defender_goal") and goal.is_equal_approx(routes[enemy].back())
 		var reach: float = attack_reach(unit,target,stats) + (float(rules.layout.base_radius) if attacking_base else 0.0)
 		ctx.goal=goal
 		ctx.distance=distance
@@ -1438,15 +1461,16 @@ func step() -> Array:
 		var eligible: bool = ctx.armed and ctx.weapon_engaged
 		# 基地用负编号，敌军用稳定正编号，未开火时不设置 locked_target_id。
 		var target_id: int = int(target.id) if not target.is_empty() else -enemy - 1
-		var attack_behavior := AttackTypes.for_weapon(stats)
-		if attack_behavior.is_continuous():
-			if eligible:
+		var fire := false
+		if eligible:
+			var attack_behavior := AttackTypes.for_weapon(stats)
+			if attack_behavior.is_continuous():
 				ctx.damage_multiplier=skill_system.damage_multiplier(ctx) if not target.is_empty() else 1.0
 				var beam_target: Dictionary = target if not target.is_empty() else {"id":target_id,"pos":goal}
 				attack_behavior.tick(ctx,unit,stats,beam_target,target_id)
 				skill_system.after_action(ctx)
 				continue
-		var fire: bool = unit_model(unit).ready_to_fire(stats, target_id, eligible)
+			fire = unit_model(unit).ready_to_fire(stats, target_id, eligible)
 		if distance <= reach and (not target.is_empty() or attacking_base):
 			if target.is_empty() and (not attacking_base or not bool(stats.get("attacks_base",true))):
 				continue

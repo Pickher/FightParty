@@ -1576,6 +1576,8 @@ func _final_phase() -> void:
 
 ## 加速后的索敌必须与逐个比较的暴力搜索结果完全一致（含多武器单位、空地层、防卫圈与同距 ID）。
 func _spatial_equivalence() -> void:
+	_shared_search_cells()
+	_contact_probes()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99
 	var kinds: Array = Catalog.units().keys()
@@ -1605,6 +1607,43 @@ func _spatial_equivalence() -> void:
 			if sim.nearest_ground_enemy(unit, 40.0).get("id", 0) != ground.get("id", 0):
 				mismatches += 1
 	check(mismatches == 0 and compared == 960, "spatial target search matches brute force (%d mismatches)" % mismatches)
+
+## 同一桶中的两名射手分别靠近两侧边界，不能互相借用射程、视野和锁定结果。
+func _shared_search_cells() -> void:
+	var sim = bare()
+	var left = sim.spawn_unit(0, "rifle", Vector2(96.125, 62))
+	var right = sim.spawn_unit(0, "rifle", Vector2(99.875, 62))
+	var first = sim.spawn_unit(1, "rifle", Vector2(95.875, 62))
+	var second = sim.spawn_unit(1, "rifle", Vector2(100.125, 62))
+	var weapon: Dictionary = sim._search_stats(left)
+	sim._build_buckets()
+	check(sim.nearest_attackable(left, weapon, 0.5).get("id") == first.id, "first search reaches the left bucket")
+	check(sim.nearest_attackable(right, weapon, 0.5).get("id") == second.id, "shared ring includes the right bucket")
+	second.cloaked = true
+	check(sim.nearest_attackable(right, weapon, 0.5).is_empty(), "shared ring rechecks visibility")
+	second.cloaked = false
+	second.pos = Vector2(99.875, 62.25)
+	sim._build_buckets()
+	check(sim.nearest_attackable(right, weapon, 0.5).get("id") == second.id, "rebuild invalidates cached empty bucket")
+
+## 同一起点的连续尝试可以换方向、加长或忽略推挤者。候选在同格移动后也要重新计算。
+func _contact_probes() -> void:
+	var sim = bare()
+	var start := Vector2(98, 59)
+	var walker = sim.spawn_unit(0, "rifle", start)
+	var side = sim.spawn_unit(0, "rifle", start + Vector2.UP * 0.7)
+	var ahead = sim.spawn_unit(1, "rifle", start + Vector2.RIGHT * 1.5)
+	sim._build_buckets()
+	var ground := GroundContact.new()
+	ground.resolve(sim, {walker.id:start + Vector2.RIGHT * 0.1})
+	var end := start + Vector2.RIGHT * 1.1
+	check(ground._first_block(walker.id, start, start + Vector2.RIGHT * 0.2).is_empty(), "short probe is clear")
+	check(ground._first_block(walker.id, start, start + Vector2.UP * 0.2).get("id") == side.id, "turn reuses the full probe area")
+	check(ground._first_block(walker.id, start, end).get("id") == ahead.id, "longer probe includes a new obstacle")
+	check(ground._first_block(walker.id, start, end, ahead.id).is_empty(), "ignored obstacle is excluded")
+	check(ground._first_block(walker.id, start, end).get("id") == ahead.id, "previously ignored obstacle returns")
+	ground._set_point(ahead.id, start + Vector2.RIGHT * 1.9)
+	check(ground._first_block(walker.id, start, end).is_empty(), "same-cell displacement invalidates the probe")
 
 ## 与 _target 相同的发现半径（贴边射程加体型）与优先级规则，但逐个遍历全部单位。
 func _brute_target(sim, unit: Dictionary) -> Dictionary:
