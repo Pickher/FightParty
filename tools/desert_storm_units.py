@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT/'reference/desert-storm/Base.SC2Data/GameData'
 FASTER_GAME_SPEED = 1.4  # MapScript sets the opening speed to c_gameSpeedFaster.
 # These packs have editable FightParty group prices. Map resources are per unit.
-PROJECT_PACKS = {'rifle', 'hellbat', 'hellbat_mech', 'zergling', 'roach', 'hydralisk'}
+PROJECT_PACKS = {'rifle', 'hellbat', 'hellbat_mech', 'zergling', 'roach', 'hydralisk', 'vanguard'}
+PROJECT_VITALS = {'zergling': {'hp'}, 'hellbat_mech': {'hp'}, 'vanguard': {'hp', 'shield'}}
 PACK_COUNT_SOURCE = 'FightParty 试玩平衡：每组数量由兵种配置指定'
 CONTACT_MODE_IDS = {'claw_strike', 'broodling_claws', 'volatile_burst', 'kaiser_blades'}
 RESERVE_FIELDS = {
@@ -221,14 +222,14 @@ def apply():
  profile_version=data['version']
  previous_path=ROOT/'data/units/desert_storm_reference.json'
  previous=json.loads(previous_path.read_text(encoding='utf-8')) if previous_path.exists() else {}
- audit={'version':profile_version,'source':'reference/desert-storm','policy':'仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。',
+ audit={'version':profile_version,'source':'reference/desert-storm','policy':'仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值、护盾值和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。',
         'units':{},'changes':[],'unresolved':[]}
  def write(uid,path,value,source):
   unit=units[uid];old=unit
   try:
    for part in path.split('/'):old=old[int(part)] if isinstance(old,list) else old[part]
   except (KeyError,IndexError):old=None
-  if (uid in PROJECT_PACKS and path=='cost') or (uid in ('zergling','hellbat_mech') and path=='hp'):
+  if (uid in PROJECT_PACKS and path=='cost') or path in PROJECT_VITALS.get(uid, ()):
    value=old
    source=PACK_BALANCE_SOURCE+source
   if uid in radius_sources and path == 'collision_radius' and old is not None:

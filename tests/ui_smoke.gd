@@ -261,15 +261,16 @@ func run() -> void:
 					verify(a.distance_to(b)>=min_spacing-2.0*FormationLayout.EPSILON,"generated zerglings clear same-layer occupants")
 	verify(game.saved_formation_preset==preserved,"loading does not rewrite the legacy preset")
 	await _zerg_tower_upgrade_ui()
-	game.handle_action("restart")
-	game.handle_action("setup_race:0:protoss")
-	game.handle_action("setup_confirm")
-	game.sim.minerals[0]=360
-	game.saved_formation_preset=[{"kind":"stalker","cell":63,"member_positions":[old_point]}]
-	verify(game._load_formation_preset()=="" and game.sim.formations[0].size()==1 and game.sim.minerals[0]==0,"legacy Stalker slot buys one pack for 360 minerals")
-	if game.sim.formations[0].size()==1:
-		var stalker_points: Array = game.sim.formations[0][0].get("member_positions",[])
-		verify(stalker_points.size()==2 and stalker_points[0]==old_point and stalker_points[1]!=old_point,"legacy Stalker stays in place and its partner receives a separate position")
+	for pack in [{"kind":"stalker","price":360},{"kind":"vanguard","price":280}]:
+		game.handle_action("restart")
+		game.handle_action("setup_race:0:protoss")
+		game.handle_action("setup_confirm")
+		game.sim.minerals[0]=pack.price
+		game.saved_formation_preset=[{"kind":pack.kind,"cell":63,"member_positions":[old_point]}]
+		verify(game._load_formation_preset()=="" and game.sim.formations[0].size()==1 and game.sim.minerals[0]==0,"legacy %s slot buys one pack for %d minerals" % [pack.kind,pack.price])
+		if game.sim.formations[0].size()==1:
+			var pair_points: Array = game.sim.formations[0][0].get("member_positions",[])
+			verify(pair_points.size()==2 and pair_points[0]==old_point and pair_points[1]!=old_point,"legacy %s stays in place and its partner receives a separate position" % pack.kind)
 	game.handle_action("restart")
 	game.handle_action("setup_reset")
 	game.handle_action("setup_confirm")

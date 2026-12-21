@@ -2318,7 +2318,7 @@
    "tags": [
     "biological"
    ],
-   "collision_radius": 0.375,
+   "collision_radius": 0.3375,
    "pending": [
     "肌肉强化 / 针刺射程 / 冲刺：未默认研究；射程当前为基础5格；专属科技另行确认"
    ],
@@ -3710,9 +3710,9 @@
    "race": "protoss",
    "status": "ready",
    "sc2": "狂热者 Zealot",
-   "cost": 250,
-   "hp": 200,
-   "shield": 100,
+   "cost": 280,
+   "hp": 100,
+   "shield": 50,
    "armor_type": "light",
    "armor": 4,
    "speed": 3.125,
@@ -3724,7 +3724,7 @@
     1,
     1
    ],
-   "spawn_count": 1,
+   "spawn_count": 2,
    "skills": {
     "charge": {
      "range": 4,

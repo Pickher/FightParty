@@ -2030,7 +2030,7 @@ func _armor_and_shields() -> void:
 	var shield_armor: float = float(sim.catalog.vanguard.shield_armor)
 	var hp_armor: float = float(sim.catalog.vanguard.armor)
 	check(max_shield>0 and zealot.shield==max_shield and zealot.hp==max_hp,"protoss units spawn with full shields")
-	check(Shield.absorb(sim,zealot,60)==0 and zealot.shield==max_shield-(60-shield_armor),"shield absorbs raw damage minus shield armor, ignoring hp armor")
+	check(Shield.absorb(sim,zealot,30)==0 and zealot.shield==max_shield-(30-shield_armor),"shield absorbs raw damage minus shield armor, ignoring hp armor")
 	zealot.shield = 10
 	check(Shield.absorb(sim,zealot,30)==30-shield_armor-10-hp_armor and zealot.shield==0,"overflow passes through and is reduced by hp armor")
 	check(Shield.absorb(sim,zealot,30)==30-hp_armor,"no shield: damage minus armor")
@@ -2204,7 +2204,7 @@ func _ai_planning() -> void:
 	var protoss = AI.new(42, "protoss")
 	var army := {"vanguard":2, "stalker":3}
 	var blades := {"dark_templar":6}
-	order = _ai_order(protoss, army, blades, 250)
+	order = _ai_order(protoss, army, blades, int(protoss.catalog.vanguard.cost))
 	check(order.kinds.is_empty() and order.saving_for == "observer", "save for an observer instead of buying another vanguard")
 	order = _ai_order(protoss, army, blades, 400)
 	check(order.kinds == ["observer"], "one observer answers multiple dark templars")
@@ -2222,7 +2222,7 @@ func _ai_planning() -> void:
 		check(not order.kinds.has("observer") and order.saving_for != "observer", "no detector needed against %s" % [enemy])
 	var covered := {"vanguard":4, "stalker":6, "immortal":1, "observer":1}
 	var field_army := {"mothership":1, "stalker":1, "observer":1}
-	order = _ai_order(protoss, {"vanguard":4, "stalker":6, "observer":1}, field_army, 400)
+	order = _ai_order(protoss, {"vanguard":10, "stalker":1, "observer":1}, field_army, 400)
 	check(not order.kinds.has("observer"), "3160 combat minerals fall short of the 3200 redundancy threshold")
 	order = _ai_order(protoss, covered, field_army, 350)
 	check(order.kinds.is_empty() and order.saving_for == "observer", "a large army facing cloak, detection and anti-air saves for redundancy")
@@ -2275,6 +2275,10 @@ func _races() -> void:
 	Catalog.extra_units = {"dummy": DUMMY}
 	check(zerg.buy(0,"zergling",0)=="" and zerg.buy(0,"stub_probe",1)=="该兵种尚未实装" and zerg.buy(1,"vanguard",0)=="" and zerg.buy(1,"zergling",1)!="","each side validated against its own race")
 	check(zerg.journal.settings.races==["zerg","protoss"],"races are journaled for replay")
+	check(zerg.minerals[1]==2000-280 and zerg.formations[1].size()==1,"one vanguard pack costs 280 minerals and takes one slot")
+	zerg._spawn_wave()
+	var pair: Array = zerg.units.filter(func(unit): return unit.team==1 and unit.kind=="vanguard")
+	check(pair.size()==2 and pair.all(func(unit): return unit.hp==100 and unit.shield==50),"one pack spawns two vanguards with 100 health and 50 shields each")
 	for race in Catalog.RACES:
 		var ai = AI.new(5,race)
 		var plan: Array = ai.choose(Catalog.starter("terran"),3000)
@@ -2522,7 +2526,7 @@ const PLAYTEST_ARTILLERY := {"name":"测试远程炮","symbol":"?","race":"zerg"
 func _hellion_data() -> void:
 	var hellbat: Dictionary = Catalog.units().hellbat
 	var expected := {"rifle":0.30,"hellbat":0.5625,"hellbat_mech":0.5,"zergling":0.28125,
-		"baneling":0.375,"hydralisk":0.375,"vanguard":0.375,"adept":0.375}
+		"baneling":0.375,"hydralisk":0.3375,"vanguard":0.375,"adept":0.375}
 	var catalog := Catalog.units()
 	check(catalog.hellbat_mech["size"] == [1.125, 1.125] and catalog.hellbat_mech.hp == 135, "Hellbat size and health match the balance settings")
 	check(catalog.zergling["size"] == [0.75, 0.75], "zergling model measures 0.75 cells on both axes")
@@ -2682,7 +2686,7 @@ func _sentry_restore_rules() -> void:
 	var pulse: int = ceili(float(sim.catalog.sentry.skills.shield_restore.pulse_seconds)*float(sim.rules.tick_rate))
 	var sentry = sim.spawn_unit(0, "sentry", field(0, 0))
 	sentry.energy=40
-	var shields: Array = [40.0, 60.0, 80.0]
+	var shields: Array = [10.0, 20.0, 30.0]
 	var allies: Array = []
 	for i in range(3):
 		var ally = sim.spawn_unit(0, "vanguard", field(-2.0-float(i), 0))
@@ -2691,9 +2695,9 @@ func _sentry_restore_rules() -> void:
 	var enemy = sim.spawn_unit(1, "dummy", field(4, 0))
 	var enemy_hp: float = enemy.hp
 	ticks(sim, pulse-1)
-	check(is_equal_approx(float(allies[0].shield), 40.0) and is_equal_approx(float(sentry.energy), 40.0) and is_equal_approx(enemy.hp, enemy_hp), "restore waits until the 0.5s settlement")
+	check(is_equal_approx(float(allies[0].shield), shields[0]) and is_equal_approx(float(sentry.energy), 40.0) and is_equal_approx(enemy.hp, enemy_hp), "restore waits until the 0.5s settlement")
 	sim.step()
-	check(is_equal_approx(float(allies[0].shield), 45.0) and is_equal_approx(float(allies[1].shield), 65.0) and is_equal_approx(float(allies[2].shield), 80.0), "one sentry restores its two lowest shields and leaves the third")
+	check(is_equal_approx(float(allies[0].shield), shields[0]+5.0) and is_equal_approx(float(allies[1].shield), shields[1]+5.0) and is_equal_approx(float(allies[2].shield), shields[2]), "one sentry restores its two lowest shields and leaves the third")
 	check(is_equal_approx(float(sentry.energy), 38.0), "two restores still spend 2 energy per 0.5s")
 	check(is_equal_approx(enemy.hp, enemy_hp), "restore takes priority over attacking")
 	var other = _sentry_quiet()
@@ -2702,10 +2706,10 @@ func _sentry_restore_rules() -> void:
 	first.energy=40
 	second.energy=40
 	var shared = other.spawn_unit(0, "vanguard", field(-1.5, 0))
-	shared.shield=50
+	shared.shield=25
 	other.spawn_unit(1, "dummy", field(4, 0))
 	ticks(other, pulse)
-	check(is_equal_approx(float(shared.shield), 55.0), "two sentries do not restore the same unit")
+	check(is_equal_approx(float(shared.shield), 30.0), "two sentries do not restore the same unit")
 	check(is_equal_approx(float(first.energy), 38.0) and is_equal_approx(float(second.energy), 40.0), "only the sentry that locked the target spends energy")
 
 func _sentry_attack_and_retreat() -> void:
