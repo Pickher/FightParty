@@ -3288,7 +3288,7 @@ func _zerg_contact_and_splash() -> void:
 		tune(blast,"viking",{"speed":0,"damage":0,"skills":{}})
 		var bomb: Dictionary = blast.spawn_unit(0,"baneling",center)
 		var contact := bomb_radius + float(DUMMY.collision_radius)
-		var rim := contact + 0.5
+		var rim := contact + (0.875 * 4.0 / 3.0 - 0.375)
 		var direct: Dictionary = blast.spawn_unit(1,"dummy",center + Vector2.RIGHT*(contact+0.05))
 		var clips_rim: Dictionary = blast.spawn_unit(1,"dummy",center + Vector2.UP*(rim-0.01))
 		var outside: Dictionary = blast.spawn_unit(1,"dummy",center + Vector2.DOWN*(rim+0.05))

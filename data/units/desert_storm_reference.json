@@ -3056,7 +3056,7 @@
       "id": "baneling",
       "path": "skills/suicide/blast_edge_padding",
       "before": null,
-      "after": 0.5,
+      "after": 0.7916666667,
       "source": "FightParty 毒爆虫自爆，从自身碰撞边缘向外扩展技能配置的距离"
     },
     {

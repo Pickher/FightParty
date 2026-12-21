@@ -2110,7 +2110,7 @@
    "speed": 3.5,
    "color": "a6e86b",
    "role": "近身自爆 · 反轻甲",
-   "counter": "贴边自爆，对自身碰撞边缘外 0.5 格内的敌方地面目标造成伤害。",
+   "counter": "贴边引爆或阵亡时自爆，对半径约 1.167 格内的敌方地面目标造成伤害。",
    "layer": "ground",
    "size": [
     1,
@@ -2121,7 +2121,7 @@
     "suicide": {
      "structure_damage": 95,
      "structure_ignore_armor": true,
-     "blast_edge_padding": 0.5
+     "blast_edge_padding": 0.7916666667
     }
    },
    "shield": 0,
