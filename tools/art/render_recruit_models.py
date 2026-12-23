@@ -8,6 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
@@ -25,7 +26,7 @@ PROTOSS_DISPLAY_MODELS = {"sentry", "disruptor", "vanguard", "colossus"}
 PORTRAIT_ROLL = {
     "carrier": 30., "sentry": -25.5, "ghost": 9., "dark_templar": 2., "tempest": 18.,
     "raven": 6., "viking": 8., "mutalisk": 13., "archon": 6., "overseer": 7.,
-    "oracle": 12., "viper": 6.,
+    "oracle": 12., "viper": 6., "rifle": -5.,
 }
 # Blender Z-up. Most scans face -Y after importing, the Infestor faces +Y.
 # Off-axis views separate the claws, antennae, wings and tails at menu size.
@@ -41,7 +42,7 @@ ZERG = {
 }
 EXPOSURE = {
     "battlecruiser": .68, "liberator": -.54, "vanguard": -.40,
-    "herc": -.60, "raven": -.45, "widow_mine": -.47, "viking": -.35,
+    "rifle": -1.10, "herc": -.60, "raven": -.45, "widow_mine": -.47, "viking": -.35,
     "adept": .52, "archon": -.37, "mothership": -.89, "observer": -.94,
     "void_ray": -.88, "oracle": -.60, "high_templar": -.18,
     "baneling": -.29, "brood_lord": -.65, "scourge": -.43, "corruptor": -.21,
@@ -49,7 +50,7 @@ EXPOSURE = {
 }
 
 VIEWS = {
-    "rifle": (ROOT / "assets/units/rifle/source/special_ops.blend", (-.88, -1.0, .40)),
+    "rifle": (MODELS / "rifle/rifle.glb", (.21, -.98, .45)),
     "hellbat": (MODELS / "hellbat/hellbat.glb", (.9, -1.05, .85)),
     "hellbat_mech": (MODELS / "hellbat_mech/hellbat_mech_rig.glb", (1.0, -.68, .46)),
     "marauder": (MODELS / "marauder/marauder_rig.glb", (1.0, -.55, .33)),
@@ -71,25 +72,19 @@ VIEWS = {
 
 
 def model_scene(unit, source):
-    if source.suffix == ".blend":
-        bpy.ops.wm.open_mainfile(filepath=str(source))
-        scene = bpy.context.scene
-        scene.frame_set(1)
-        # A waist-up portrait leaves the amber visor, pauldrons and carbine large
-        # enough to retain their individual silhouettes in the 52-pixel slot.
-        for side in ("Hip L", "Hip R"):
-            for obj in scene.objects[side].children_recursive:
-                obj.hide_render = True
-        anchor = scene.objects["Ground anchor"]
-        anchor.animation_data_clear()
-        anchor.rotation_euler.z = 0
-        for obj in list(scene.objects):
-            if obj.type in {"LIGHT", "CAMERA"}:
-                bpy.data.objects.remove(obj, do_unlink=True)
-    else:
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.ops.import_scene.gltf(filepath=str(source))
-        scene = bpy.context.scene
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=str(source))
+    scene = bpy.context.scene
+    if unit == "rifle":
+        # The armour and rifle share a single mesh. Trim just the studio copy
+        # below the magazine to frame the visor and both shoulders at 64 px.
+        mesh = next(obj.data for obj in scene.objects if obj.type == "MESH")
+        bm = bmesh.new()
+        bm.from_mesh(mesh)
+        bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces],
+                               plane_co=(0, 0, -.067), plane_no=(0, 0, 1), clear_inner=True)
+        bm.to_mesh(mesh)
+        bm.free()
     if unit in protoss_finishes.MODEL_UNITS and source.stem == unit:
         protoss_finishes.apply_finish(unit, source, scene)
     scan_finishes.apply(unit, scene)
@@ -229,6 +224,10 @@ def render(unit, temp, output=OUTPUT):
             .95, warm, warm_tint, span)
     softbox(scene, "Violet edge", center, -front*.68 - right*1.60 + up*.45,
             1.1, cool, cool_tint, span)
+    if unit == "rifle":
+        # Separate the dark receiver and magazine from the shop backdrop.
+        softbox(scene, "Rifle fill", center, front*.98 - up*1.2 + right*.12,
+                1.3, 48, (.56, .75, 1.), span)
     scene.world = bpy.data.worlds.new("Recruit studio")
     scene.world.use_nodes = True
     background = scene.world.node_tree.nodes["Background"]
@@ -251,8 +250,8 @@ def render(unit, temp, output=OUTPUT):
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.view_settings.exposure = EXPOSURE.get(unit, 0.0)
-    if unit in {"sentry", "disruptor", "dark_templar", "tempest", "archon", "raven"}:
-        # Preserve the saturated cores and the Templar's green blade edges.
+    if unit in {"sentry", "disruptor", "dark_templar", "tempest", "archon", "raven", "rifle"}:
+        # Preserve saturated colours in the visor, energy cores and blade edges.
         scene.view_settings.view_transform = "Khronos PBR Neutral"
         scene.view_settings.look = "None"
         scene.view_settings.exposure = EXPOSURE.get(unit, -.19 if unit == "dark_templar" else -.48)

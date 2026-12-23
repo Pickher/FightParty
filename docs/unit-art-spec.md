@@ -1,20 +1,19 @@
-# 特战队员美术规范 v4：三维建模、斜俯视预渲染
+# 特战队员美术规范 v5 · 八方向预渲染
 
-模型参考用户提供的五张陆战队员图片，采用厚重肩甲、封闭琥珀面罩、双背部动力组件和双手前托步枪的轮廓。重新设计青蓝装甲、胸前标识、肩甲边缘和枪械结构，没有使用原游戏模型或贴图。
+特战队员（`rifle`）使用[红白装甲枪兵](../assets/models/rifle/rifle.glb)。Hyper3D 输出的静态 GLB 有 8,000 个三角面，内嵌三张 2048 × 2048 贴图，分别提供基础颜色、法线和金属度与粗糙度。战场使用[八方向动画图集](../assets/units/rifle/preview.png)，招募界面使用[单独渲染的头像](../assets/ui/recruits/rifle.png)。
 
 ## 模型与视角
 
 `assets/units/rifle/source/special_ops.blend` 为可编辑 Blender 4.3 模型源文件。
 源文件时间轴包含 idle（1 起）、move（31 起）、fire（61 起）、death（91 起）的可编辑变换关键帧，24 FPS。
-采用真正的立体网格、分件关节、金属/陶瓷材质和固定世界光照。
+构建脚本给网格绑定骨架。移动时髋、膝、踝配合迈步，开火时髋部和肩部转动，把横持的步枪转向目标。枪口火光跟随步枪骨骼后坐。
 相机为约 49° 斜俯视正交投影，八方向通过旋转模型分别渲染，能看见前后遮挡及不同侧面的体积。
-胸甲、髋甲、背包、腿甲和靴子使用收口、渐变截面与细分曲面，消除立方体外形。新增圆形凹入排气口、涡轮叶片、肘部软连接、腰部管线、装甲分缝、鞋面活动片与枪械散热槽。
-金属涂层采用较高粗糙度与细微铸造表面，降低塑料高光；保留青蓝配色和原有比例。模型仍属于风格化样板，未采用高模雕刻或手绘磨损贴图。
+关节位置、蒙皮权重和枪口坐标按这份 GLB 的站姿标定。替换网格时请在 `tools/art/build_special_ops_3d.py` 中一并校准，检查开火方向和脚底位置。
 
 ## 实际显示与图集
 
 当前框架在独立 SubViewport/Node2D 中绘制战场，设计画布 1440×900；默认窗口 1152×720。
-当前逻辑战场 90×18（0.7.1），通过相机映射到 1300×352 的战场视口。特战队员逻辑体积为 0.8×0.8 格，角色和死亡表现随相机缩放。
+特战队员逻辑体积为 0.8×0.8 格，角色和死亡表现随相机缩放。
 
 - PNG RGBA 图集每帧 **192×192**，包含翻滚和枪口闪光所需透明留白。
 - 锚点 **(96,114.5)** 是地面脚底投影，角色随该锚点定位。死亡共享此坐标，不逐帧裁边。
@@ -28,19 +27,22 @@
 | idle | 6 | 6 | 是 | 胸甲呼吸起伏 |
 | move | 8 | 12 | 是 | 双腿交替迈步，躯干起伏 |
 | fire | 8 | 24 | 是 | 持续枪口火焰与高频后坐 |
-| death | 16 | 16 | 否 | 离地、后翻、四肢张开、落地 |
+| death | 16 | 16 | 否 | 离地、后仰、双腿张开、落地 |
 
 `rifle_visual.gd` 仅观察现有单位和事件。连续开火事件延续 0.66 秒的射击表现，移动时停止；不会每次重置循环。死亡约 1.4 秒移除，沿可识别来弹方向击飞，参考帧尺寸 66 时位移 32 像素，实际位移和阴影按当前帧尺寸同比例缩放；缺少来源时向后击飞。现有事件缺少完整致死来源，不区分子弹/炮弹强度，未实现火烧、酸液和重物死亡。
 
 ## 重建与检查
 
-1. `blender -b -t 4 -P tools/art/build_special_ops_3d.py -- render`
+在项目根目录运行。构建脚本会由 GLB 重新生成并覆盖 `special_ops.blend`，手动调整过的动作请先另存。打包需要 Python 和 Pillow，渲染招募头像需要 Blender 的 Python 环境能导入 Pillow。
+
+1. `blender -b -t 4 --python-exit-code 1 -P tools/art/build_special_ops_3d.py -- render`
 2. `python tools/art/pack_special_ops.py`
 3. `blender -b -t 4 -P tools/art/build_special_ops_3d.py -- preview` 可渲染正面、背面与另一侧的模型大图（model-preview.png、model-back.png、model-side.png）。
 
-渲染缓存为 `/workspace/scratch/rifle3d-refined-final`，会跳过已有帧；调整造型后应先移走缓存再重建。旧 `build_rifle.py` 属于 v2 平面样板，不用于本版。
-`source/.gdignore` 防止 Godot 把 Blender 源文件作为运行时三维场景导入。
-打包程序验证 304 帧尺寸、透明边界并生成方向图与动画 GIF。只运行资源导入和脚本解析检查，不运行模拟测试或对局。
+4. `blender -b -t 4 --python-exit-code 1 -P tools/art/render_recruit_models.py -- rifle`
+5. `python tools/art/pack_recruit_thumbnails.py`
+
+渲染会重写 `work/rifle-frames/` 中的 304 帧。打包程序验证帧尺寸和透明边界，并生成方向图与[动作预览](../assets/units/rifle/animations.gif)。`source/.gdignore` 使 Godot 跳过 Blender 工程。可用 `godot --headless --path . --script res://tests/test_visual_events.gd` 检查事件播放逻辑。
 
 # 大和舰：实时三维动画
 

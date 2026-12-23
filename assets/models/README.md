@@ -2,6 +2,8 @@
 
 每个单位使用一个子目录，目录名与 `data/units.json` 中的单位 ID 一致。例如特战队员使用 `assets/models/rifle/`。
 
+特战队员的[枪兵源模型](rifle/rifle.glb)采用红白装甲和金色面罩。战场播放由[带骨骼的 Blender 工程](../units/rifle/source/special_ops.blend)渲染的[八方向动画](../units/rifle/preview.png)。修改模型后，按[美术规范](../../docs/unit-art-spec.md)重建动画图集和招募头像。
+
 当前医疗机使用 [medivac.glb](medivac/medivac.glb)，包含 6,056 个三角面和一张内嵌 JPEG 贴图。
 
 恶火沿用上传的 [原始模型与贴图](hellbat/hellbat.glb)。战场加载[分件模型](hellbat/hellion_rig.glb)，按行驶距离转动车轮，车顶喷火器单独追踪目标，沿已有攻击波喷火。[四组动作预览](../../docs/media/hellion-actions.gif)

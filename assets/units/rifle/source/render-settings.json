@@ -1,9 +1,9 @@
 {
-  "frame_size": 128,
+  "frame_size": 192,
   "anchor": [
-    64.0,
-    82.5
+    96.0,
+    114.5
   ],
   "camera_elevation_degrees": 48.6,
-  "ortho_scale": 4.8
+  "ortho_scale": 7.2
 }
