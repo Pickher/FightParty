@@ -85,7 +85,7 @@ func run_case(kind: String, count: int) -> bool:
 	print("  rifle bookkeeping avg ms: snapshots %.3f, observe %.3f, prepare %.3f, events %.3f, maintenance %.3f" % [report.snapshot_ms.avg,report.observe_ms.avg,report.prepare_ms.avg,report.event_ms.avg,report.maintenance_ms.avg])
 	return true
 
-# Keep the rifle-specific main.advance_tick order around sim.step.
+# Preserve the historical full-map benchmark. Use low_tier_live.gd for camera culling.
 # Shared 3D processing, other visual layers, generic effects, AI and journal I/O are excluded.
 func advance_tick() -> Dictionary:
 	var started := Time.get_ticks_usec()
