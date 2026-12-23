@@ -466,6 +466,8 @@ func advance_tick() -> void:
 		if medivac_visual != null:
 			if event.type in ["attack", "chain", "area_impact"] and medivac_visual.swarm_units.owns_effect(event):
 				continue
+			if event.type in ["attack", "cone_attack", "area_impact", "mobility"] and medivac_visual.heavy_ground.owns_effect(event):
+				continue
 			if event.type == "attack" and medivac_visual.brood_lords.owns_attack(event):
 				continue
 			if medivac_visual.adepts.event(event, aircraft_before, self, medivac_visual.clock):
