@@ -3710,7 +3710,10 @@ func _viper_consume() -> void:
 ## 通过队友的常规索敌验证侦测圈；揭隐标记则独立于施法者当前位置。
 func _detector_roster() -> void:
 	var catalog: Dictionary = Catalog.units()
-	check(catalog.raven.cost == 1100 and catalog.raven.spawn_count == 2 and catalog.raven.energy == 200 and catalog.raven.damage == 0,"one Raven purchase fields two unarmed 200-energy aircraft")
+	check(catalog.raven.cost == 1100 and catalog.raven.spawn_count == 2 and catalog.raven.damage == 0,"one Raven purchase fields two unarmed aircraft")
+	check(catalog.raven.energy == 0 and catalog.raven.initial_energy == 0 and catalog.raven.energy_regen == 0,"ravens have no energy pool or regeneration")
+	for missile in ["anti_armor_missile", "interference_matrix"]:
+		check(catalog.raven.skills[missile].energy_cost == 0,missile+" requires no energy")
 	for entry in [["protoss","observer"],["protoss","oracle"],["zerg","overseer"],["terran","raven"]]:
 		check(Catalog.race_units(catalog,entry[0]).has(entry[1]),"%s is recruitable" % entry[1])
 	for kind in ["observer","overseer","raven"]:
@@ -3866,18 +3869,18 @@ func _raven_support() -> void:
 		var rally_distance: float = raven.pos.distance_to(rally)
 		other.step()
 		check(raven.pos.distance_to(rally) < rally_distance,"a raven resumes escorting reinforcements on either team")
-		check(other.point_defenses[team].is_empty() and raven.energy == 200,"a full-energy raven never deploys a drone while retreating or escorting")
+		check(other.point_defenses[team].is_empty(),"a raven never deploys a drone while retreating or escorting")
 	_raven_charges()
 	_point_defense_deployment()
 	_point_defense_interception()
 
 func _raven_charges() -> void:
 	var sim = bare()
-	tune(sim,"raven",{"speed":0,"energy_regen":0})
+	tune(sim,"raven",{"speed":0})
 	tune(sim,"thor",{"speed":0,"damage":0})
 	tune(sim,"roach",{"speed":0,"damage":0})
 	var raven: Dictionary = sim.spawn_unit(0,"raven",field(0,0))
-	raven.energy = 0
+	check(is_zero_approx(raven.energy),"a raven starts with no energy")
 	var target: Dictionary = sim.spawn_unit(1,"thor",field(7,0))
 	for i in range(6):
 		sim.spawn_unit(1,"roach",field(6,i*0.25))
@@ -3886,7 +3889,7 @@ func _raven_charges() -> void:
 		for event in sim.step():
 			if event.type == "skill_used" and event.get("id") == raven.id and uses.has(event.get("skill")):
 				uses[event.skill] += 1
-	check(uses == {"anti_armor_missile":1,"interference_matrix":1} and is_zero_approx(raven.energy),"one raven casts each offensive spell once with an empty energy pool")
+	check(uses == {"anti_armor_missile":1,"interference_matrix":1} and is_zero_approx(raven.energy),"a raven fires each missile exactly once without energy")
 	check(int(target.get("interference_until_tick",0)) > sim.tick,"the matrix actually disables its target")
 	var struck: Array = sim.units.filter(func(u): return u.kind == "roach" and int(u.get("armor_reduction_until_tick",0)) > sim.tick)
 	check(not struck.is_empty(),"the bomb reaches the ground cluster")
