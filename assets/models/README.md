@@ -46,19 +46,22 @@
 
 ## 招募肖像
 
-部队配置和格阵商店共用[兵种肖像](../ui/recruits/)。每个可招募单位对应一张以单位 ID 命名的 256 × 256 透明 PNG。使用游戏模型的肖像由 [Blender 渲染脚本](../../tools/art/render_recruit_models.py) 取景。其余兵种的原画或造型脚本在[肖像美术目录](../../tools/art/recruit_portraits/)。
+部队配置和格阵商店共用[招募肖像](../ui/recruits/)。[四族肖像总览](../../docs/media/recruit-roster.jpg)包含 60 个招募位。人族 17 张、虫族 16 张、神族 16 张由[渲染脚本](../../tools/art/render_recruit_models.py)从兵模取景。腐族 11 张沿用原有造型。详情使用 256 × 256 的透明 PNG，宽度不超过 64 像素的按钮读取共用缩略图集。图像文件名取自单位的 `portrait` 字段，缺省时使用单位 ID，例如 `ghost` 使用 `agent.png`。
 
-神族的航母、巨像、追猎者和不朽者从源 GLB 渲染，拍摄时为原网格上色。哨兵、干扰者、先锋和风暴战舰沿用游戏模型的涂装。黑暗圣堂武士用修复后的 PBR 模型取景。侦测器、先知和圣母舰使用[招募专用造型](../../tools/art/recruit_portraits/protoss_fleet.py)。使徒、执政官、高阶圣堂武士和虚空辉光舰从[透明原画](../../tools/art/recruit_portraits/protoss/)缩放导出。招募界面统一为神族绘制翡翠色底板。
+维京战机取变形骨架的飞行姿态，维京机甲保留地面姿态。高阶圣堂武士的白模在渲染时按部位[分配材质](../../tools/art/recruit_portraits/high_templar.py)。先知的能量球、铁鸦的镜头和毒爆虫的毒囊等[局部发光](../../tools/art/recruit_portraits/scan_finishes.py)仅用于肖像。背景、边框和选中效果由[界面绘制脚本](../../scripts/recruit_portrait.gd)叠加。
 
-使用 Python 环境中已安装 Pillow、NumPy 和 SciPy 的 Blender 4.3 或更新版本。在项目根目录运行 `blender -b -t 3 --python-exit-code 1 -P tools/art/recruit_portraits/render_protoss.py` 可重建全部 16 张神族肖像。以下命令只重建本次扩充的 12 张肖像及共用图集。
+在项目根目录使用 Blender 4.3 或更新版本，并在 Blender 的 Python 环境里安装 Pillow、NumPy 和 SciPy。以下命令重建本次更新的 27 张肖像和共用图集。
 
 ```sh
-blender -b -t 2 --python-exit-code 1 -P tools/art/recruit_portraits/studio.py -- raven herc observer oracle mothership dark_templar tempest
-blender -b -t 2 --python-exit-code 1 -P tools/art/recruit_portraits/render_zerg.py -- queen overseer scourge corruptor viper
+blender -b -t 2 --python-exit-code 1 -P tools/art/render_recruit_models.py -- \
+  raven herc widow_mine viking \
+  adept high_templar archon observer oracle void_ray mothership \
+  zergling baneling roach hydralisk ravager piercer tunneler mutalisk \
+  infestor ultralisk brood_lord scourge corruptor queen viper overseer
 python tools/art/pack_recruit_thumbnails.py
 ```
 
-更换兵模后，可在项目根目录运行 `blender -b -P tools/art/render_recruit_models.py -- thor` 单独重拍雷神。更新任意肖像后，运行 `python tools/art/pack_recruit_thumbnails.py` 重建列表使用的 64 像素图集。详情直接显示大图。[招募菜单实机截图](../../docs/media/recruit-menu.jpg) · [四族肖像总览](../../docs/media/recruit-roster.jpg)
+单独更新时，将 `--` 后的列表换成所需的单位 ID。删除 `--` 和列表可重建全部 49 张模型肖像。每次更换肖像后都需要重新运行上面的图集打包命令。
 
 ## 维京机甲和维京战机
 

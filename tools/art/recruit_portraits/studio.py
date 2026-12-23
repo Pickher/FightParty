@@ -2,12 +2,10 @@
 
 Render with blender -b -t 3 -P tools/art/recruit_portraits/studio.py -- <unit IDs>.
 Geometry uses Z up, -Y forward. Framing is fitted to the projected subject.
-Protoss portraits use the model, miniature or painted master registered in render_protoss.
+The command line renders the current game models. Studio primitives remain available for studies.
 """
-import json
 import math
 import sys
-import tempfile
 from pathlib import Path
 
 import bpy
@@ -222,35 +220,13 @@ def render(unit,build,direction,output):
 
 
 def main():
-    from terran import BUILDERS as terran
-    from render_protoss import UNITS as protoss, rebuild
+    sys.path.insert(0, str(HERE.parent))
+    from render_recruit_models import render_many
+    from render_protoss import UNITS as protoss
 
-    if '--' in sys.argv:
-        units = json.loads((HERE.parents[2] / 'data/units.json').read_text(encoding='utf-8'))['units']
-        selection = [units.get(unit, {}).get('portrait', unit) for unit in sys.argv[sys.argv.index('--')+1:]]
-    else:
-        selection = [*terran, "liberator", *protoss]
-    for unit in selection:
-        if unit not in terran and unit not in protoss and unit != "liberator":
-            raise ValueError(f"Unknown recruit portrait: {unit}")
-
-    OUT.mkdir(exist_ok=True,parents=True)
-    angles={'agent':(3.1,-7.7,2.5),'widow_mine':(3.2,-7.,4.7),'viking':(4.6,-7.,5.8),
-            'raven':(-5.1,-7.,6.8),'herc':(-3.1,-8.2,3.2)}
-    # GLB import resets Blender's scene and materials. Finish the modeled Terran portraits first.
-    for unit in selection:
-        if unit in terran:
-            render(unit,terran[unit],angles.get(unit,(4.6,-7.7,4.4)),OUT)
-    rebuild([unit for unit in selection if unit in protoss])
-    if "liberator" in selection:
-        sys.path.insert(0, str(HERE.parent))
-        from render_recruit_models import render as render_model
-
-        with tempfile.TemporaryDirectory() as work:
-            render_model("liberator", Path(work) / "portrait.png", OUT)
+    defaults = ["ghost", "widow_mine", "viking", "raven", "herc", "liberator", *protoss]
+    render_many(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else defaults, OUT)
 
 
-if __name__ == '__main__':
-    # Make the same material objects available to modules importing this file.
-    sys.modules['studio']=sys.modules[__name__]
+if __name__ == "__main__":
     main()

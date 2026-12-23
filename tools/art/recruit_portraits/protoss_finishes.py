@@ -8,6 +8,7 @@ _MODELS = {
     "disruptor": ("protoss_cores", 16),
     "colossus": ("protoss_walkers", 44),
     "immortal": ("protoss_walkers", 26),
+    "high_templar": ("high_templar", 10),
 }
 # These models already have painted armour. The repaired Dark Templar
 # retains its original diagonal stance and the full-resolution PBR maps.
@@ -15,6 +16,12 @@ _TEXTURED_VIEWS = {
     "vanguard": (1.0, -.54, .40),
     "dark_templar": (-.839, -.545, .36),
     "tempest": (.695, -.719, 1.44),
+    "adept": (.71, -.73, .22),
+    "archon": (-.42, -.91, .27),
+    "observer": (-.59, -.81, .68),
+    "oracle": (-.52, -.85, .38),
+    "void_ray": (-.63, -.78, .94),
+    "mothership": (-.52, -.86, 1.19),
 }
 MODEL_UNITS = (*_MODELS, *_TEXTURED_VIEWS)
 FLEET_UNITS = ("observer", "oracle", "mothership")

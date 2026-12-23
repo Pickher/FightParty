@@ -1,4 +1,4 @@
-"""Build the three Protoss support ships in the shared portrait studio.
+"""Render the three Protoss support ships. Keep the original miniatures available for studies.
 
 blender -b -t 2 -P tools/art/recruit_portraits/protoss_fleet.py -- [IDs] [--output DIR]
 """
@@ -162,7 +162,7 @@ VIEWS = {"observer": (observer,(-4.89,-7.4,4.51)),
          "mothership": (mothership,(-3.15,-7.2,10.8))}
 
 
-def rebuild(units, output=OUT):
+def render_studies(units, output):
     output = Path(output)
     output.mkdir(parents=True,exist_ok=True)
     if bpy.context.scene.world is None:
@@ -174,6 +174,11 @@ def rebuild(units, output=OUT):
     for unit in units:
         build, direction = VIEWS[unit]
         render(unit, build, direction, output)
+
+
+def rebuild(units, output=OUT):
+    from render_protoss import rebuild as render_models
+    render_models(units, output)
 
 
 if __name__ == '__main__':
