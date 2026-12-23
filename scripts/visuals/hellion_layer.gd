@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Candidates = preload("res://scripts/visuals/view_candidates.gd")
 const Actor = preload("res://scripts/visuals/hellion_actor.gd")
 const MODEL_PATH := "res://assets/models/hellbat/hellion_rig.glb"
 const MAX_LIVE := 24
@@ -100,7 +101,7 @@ func sync(game, view, dt: float, alpha: float) -> void:
 	var diameter := _diameter(game)
 	var area: Rect2 = game._camera_rect().grow(diameter * 2.0)
 	var retained: Dictionary = {}
-	for unit in game.sim.units:
+	for unit in Candidates.units(game):
 		if unit.kind != "hellbat" or not game._unit_visible(unit):
 			continue
 		if unit.has("morph_start_tick") and game.medivac_visual.hellbat_mechs.has_model(unit.id):

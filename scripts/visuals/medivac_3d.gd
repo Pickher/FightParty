@@ -1,4 +1,5 @@
 extends Node
+const Candidates = preload("res://scripts/visuals/view_candidates.gd")
 const RigBounds = preload("res://scripts/visuals/rig_bounds.gd")
 ## Presentation only. One shared transparent world; no physics or simulation writes.
 const BattlecruiserLayer = preload("res://scripts/visuals/battlecruiser_layer.gd")
@@ -239,7 +240,7 @@ func _create(unit: Dictionary) -> Dictionary:
 
 func before_tick() -> Dictionary:
 	var result: Dictionary = {}
-	for unit in game.sim.units:
+	for unit in Candidates.units(game):
 		if ((unit.kind == PiercerLayer.KIND or unit.kind in SwarmLayer.KINDS) and ready_model) or (
 				unit.kind == "brood_lord" and brood_lords.model != null) or (
 				unit.kind == TerranBunkerLayer.KIND and terran_bunkers.model != null) or (
@@ -297,6 +298,12 @@ func before_tick() -> Dictionary:
 			var target = game.sim.by_id.get(snapshot.target)
 			snapshot.target_pos = target.pos if target != null else unit.pos
 		result[unit.id] = snapshot
+	# Snipe impacts omit the shooter ID, and cloaked launches must prove
+	# visibility before and after the tick even when only the target is in view.
+	if game.has_method("view_area_sources"):
+		for unit in game.view_area_sources():
+			if unit.kind == "ghost" and not result.has(unit.id) and game._unit_visible(unit):
+				result[unit.id] = ghosts.snapshot(unit, game)
 	return result
 
 func events(tick_events: Array, before: Dictionary) -> Dictionary:
@@ -363,7 +370,8 @@ func sync(view, delta: float) -> void:
 	var zerg_tower_units: Array = []
 	var piercer_units: Array = []
 	var insects: Array = []
-	for unit in game.sim.units:
+	var area: Rect2 = game._camera_rect().grow(2.0)
+	for unit in Candidates.units(game):
 		if unit.kind == PhotonCannonLayer.KIND:
 			cannon_units.append(unit)
 		elif unit.kind == TerranBunkerLayer.KIND:
@@ -376,7 +384,7 @@ func sync(view, delta: float) -> void:
 			insects.append(unit)
 		if packed == null or unit.kind!="medivac" or not game._unit_visible(unit):continue
 		var position: Vector2 = unit.prev.lerp(unit.pos,alpha)
-		if not game._camera_rect().grow(2).has_point(position) or count>=MAX_LIVE:continue
+		if not area.has_point(position) or count>=MAX_LIVE:continue
 		count+=1
 		retained[unit.id]=true
 		if not entries.has(unit.id):entries[unit.id]=_create(unit)
@@ -402,7 +410,7 @@ func sync(view, delta: float) -> void:
 		entry.lamp.visible=healing.has(unit.id)
 	for id in entries.keys():
 		var entry: Dictionary = entries[id]
-		if game._hidden_team(int(entry.team)):
+		if game._hidden_team(int(entry.team)) or not area.has_point(entry.pos):
 			entry.root.hide()
 			entry.root.queue_free()
 			entries.erase(id)
@@ -424,7 +432,7 @@ func sync(view, delta: float) -> void:
 			entry.root.hide()
 			entry.root.queue_free()
 			entries.erase(id)
-	bursts=bursts.filter(func(b):return clock-float(b.at)<1.0 and not game._hidden_team(int(b.team)))
+	bursts=bursts.filter(func(b):return clock-float(b.at)<1.0 and area.has_point(b.pos) and not game._hidden_team(int(b.team)))
 	battlecruisers.sync(game, view, dt, clock, alpha)
 	assault_vikings.sync(game, view, dt, clock, alpha)
 	thors.sync(game, view, dt, clock, alpha)

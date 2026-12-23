@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Candidates = preload("res://scripts/visuals/view_candidates.gd")
 const Actor = preload("res://scripts/visuals/battlecruiser_actor.gd")
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const MODEL_PATH := "res://assets/models/battlecruiser/battlecruiser.glb"
@@ -63,7 +64,7 @@ func sync(game, view, dt: float, clock: float, alpha: float) -> void:
 	var diameter := _ship_size(game)
 	var visible_area: Rect2 = game._camera_rect().grow(diameter * 2.0)
 	var retained: Dictionary = {}
-	for unit in game.sim.units:
+	for unit in Candidates.units(game):
 		if unit.kind != "battlecruiser" or not game._unit_visible(unit):
 			continue
 		var pos: Vector2 = unit.prev.lerp(unit.pos, alpha)

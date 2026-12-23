@@ -94,7 +94,7 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 	_launches.clear()
 	for id in entries.keys():
 		var entry: Dictionary = entries[id]
-		if game._hidden_team(int(entry.team)):
+		if game._hidden_team(int(entry.team)) or not visible_rect.has_point(entry.pos):
 			_remove(id)
 		elif entry.dead:
 			var player: AnimationPlayer = entry.player
@@ -103,7 +103,6 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 				_remove(id)
 			else:
 				_place(entry, game, view)
-				entry.actor.visible = visible_rect.has_point(entry.pos)
 				_visibility(entry)
 		elif not retained.has(id):
 			_remove(id)

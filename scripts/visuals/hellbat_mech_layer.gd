@@ -1,5 +1,6 @@
 extends RefCounted
 ## Owns the articulated rig from the first frame of a vehicle's actual morph.
+const Candidates = preload("res://scripts/visuals/view_candidates.gd")
 const Actor = preload("res://scripts/visuals/hellbat_actor.gd")
 const MODEL_PATH := Actor.RIG_PATH
 const MAX_LIVE := 24
@@ -58,7 +59,7 @@ func sync(game, view, dt: float, alpha: float) -> void:
 	var car_diameter := maxf(float(car_size[0]), float(car_size[1]))
 	var area: Rect2 = game._camera_rect().grow(2.0 * maxf(diameter, car_diameter))
 	var retained := {}
-	for unit in game.sim.units:
+	for unit in Candidates.units(game):
 		var transforming: bool = unit.kind == "hellbat" and unit.has("morph_start_tick")
 		if (not transforming and unit.kind != "hellbat_mech") or not game._unit_visible(unit):
 			continue

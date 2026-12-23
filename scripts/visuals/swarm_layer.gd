@@ -20,6 +20,9 @@ const BURROW_SECONDS := Roach.BURROW_TIME
 const MAX_DYING := 24
 const MAX_SHOTS := 48
 const MAX_BURSTS := 32
+# The outer cell of the camera buffer can prepare uncapped rigs. This budget
+# applies only to speculative builds. A visible Roach always gets a rig.
+const PREPARE_PER_FRAME := 2
 const FLOOR_Y := -100.0
 
 var scene: Node3D
@@ -32,6 +35,8 @@ var _time := -INF
 var _live := {}
 var _dying := []
 var _culled_headings := {}
+var _heading_tick := -1
+var _rendering := false
 
 func reset() -> void:
 	_retire(_field)
@@ -43,6 +48,8 @@ func reset() -> void:
 	_live.clear()
 	_dying.clear()
 	_culled_headings.clear()
+	_heading_tick = -1
+	_rendering = false
 	_time = -INF
 
 static func _retire(node: Node3D) -> void:
@@ -51,10 +58,10 @@ static func _retire(node: Node3D) -> void:
 		node.queue_free()
 
 func active() -> bool:
-	return not entries.is_empty() or not shots.is_empty() or not bursts.is_empty()
+	return _rendering
 
 func has_model(id: int) -> bool:
-	return entries.has(id) and entries[id].death_time == INF
+	return entries.has(id) and entries[id].death_time == INF and entries[id].actor.visible
 
 func owns_projectile(projectile: Dictionary) -> bool:
 	return projectile.kind in SHOT_MODES and shots.has(projectile.id) and shots[projectile.id].kind == projectile.kind
@@ -134,6 +141,7 @@ func _death(event: Dictionary, before: Dictionary, game, at: float, burned: bool
 	var entry := _ensure(old, event.pos)
 	if entry.is_empty() or is_finite(entry.death_time):
 		return
+	entry.actor.show()
 	if _dying.size() >= MAX_DYING:
 		_remove(_dying.front())
 	_dying.append(id)
@@ -158,6 +166,7 @@ func _death(event: Dictionary, before: Dictionary, game, at: float, burned: bool
 
 func observe(events: Array, before: Dictionary, game) -> void:
 	_claimed.clear()
+	_update_culled_headings(game)
 	var sim = game.sim
 	var end := float(sim.tick) / float(sim.rules.tick_rate)
 	var area: Rect2 = game._camera_rect().grow(1.5)
@@ -338,6 +347,7 @@ func _leg(leg: Dictionary, area: Rect2, id: int, hop: int, hit: bool) -> bool:
 		leg.node = effect
 	effect.position = start
 	effect.sample(age, goal, hit)
+	_rendering = true
 	return age < effect.duration()
 
 func _flights(game, area: Rect2) -> void:
@@ -386,6 +396,7 @@ func _explosions(game, area: Rect2) -> void:
 			if burst.kind == "mutalisk_air":
 				burst.node.position.y = Mutalisk.AIR_HEIGHT - FLOOR_Y/_field.scale.y
 			burst.node.sample(age)
+			_rendering = true
 
 static func _target(unit: Dictionary, game, firing: bool) -> Dictionary:
 	var id: int = unit.get("attack_target_id", 0) if firing else 0
@@ -492,9 +503,28 @@ func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, game, dt: float, a
 	else:
 		entry.actor.sample(_time, entry.heading, entry.distance, entry.moving, age, INF, entry.turn, entry.side)
 
+func _remember_heading(game, id: int, heading: float) -> void:
+	var unit: Dictionary = game.sim.by_id.get(id, {})
+	if unit.get("kind") != "roach" or unit.get("hp", 1.0) <= 0.0 or not _underground(unit) or not game._unit_visible(unit):
+		_culled_headings.erase(id)
+		return
+	var motion: Vector2 = unit.pos - unit.prev
+	_culled_headings[id] = motion.angle() if unit.get("burrowed", false) and motion.length_squared() > .000001 else heading
+
+# A display frame may consume several simulation steps. Preserve a buried
+# turn even when the next step has already stopped moving before the draw.
+func _update_culled_headings(game) -> void:
+	# Camera candidates omit distant Roaches. Track only remembered headings
+	# once per simulation step, without retaining a body or sampling a pose.
+	if _heading_tick != game.sim.tick:
+		_heading_tick = game.sim.tick
+		for id in _culled_headings.keys():
+			_remember_heading(game, id, _culled_headings[id])
+
 func sync(units: Array, game, view, dt: float, alpha: float) -> void:
-	if units.is_empty() and not active():
-		_culled_headings.clear()
+	_rendering = false
+	_update_culled_headings(game)
+	if units.is_empty() and entries.is_empty() and shots.is_empty() and bursts.is_empty():
 		return
 	var sim = game.sim
 	var now := maxf(0.0, (float(sim.tick) - 1.0 + alpha) / float(sim.rules.tick_rate))
@@ -503,32 +533,46 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 	var elapsed := maxf(0.0, now - _time) if is_finite(_time) else dt
 	_time = now
 	var area: Rect2 = game._camera_rect().grow(1.5)
+	var buffer := area.grow(1.0)
+	var budget := PREPARE_PER_FRAME
 	var origin: Vector2 = view.point(Vector2.ZERO)
 	_stage().position = _cells(origin, FLOOR_Y)
 	_field.scale = Vector3.ONE * view.pixels(1.0)
 	var retained := {}
-	var offscreen := {}
 	for unit in units:
 		var pos: Vector2 = unit.prev.lerp(unit.pos, alpha)
 		if not area.has_point(pos):
-			# Retain only a heading, never a rig. Rebuild from live, detected
-			# Roaches so loss of vision or death also clears the remembered pose.
-			if unit.kind == "roach" and (entries.has(unit.id) or _culled_headings.has(unit.id)) and (
-					_underground(unit) and game._unit_visible(unit)):
-				var motion: Vector2 = unit.pos - unit.prev
-				if unit.get("burrowed", false) and motion.length_squared() > .000001:
-					offscreen[unit.id] = motion.angle()
-				else:
-					offscreen[unit.id] = entries[unit.id].heading if entries.has(unit.id) else _culled_headings[unit.id]
+			if unit.kind != "roach" or not buffer.has_point(pos) or not game._unit_visible(unit):
+				continue
+			if not entries.has(unit.id):
+				if budget <= 0:
+					continue
+				budget -= 1
+			var warm := _ensure(unit, pos)
+			if warm.is_empty():
+				continue
+			if warm.actor.visible:
+				warm.actor.hide()
+				if warm.soil:
+					warm.soil.hide()
+			warm.pos = pos
+			var motion: Vector2 = unit.pos - unit.prev
+			if motion.length_squared() > .000001 and (unit.get("burrowed", false) or not _underground(unit)):
+				warm.heading = motion.angle()
+			retained[unit.id] = true
+			_culled_headings.erase(unit.id)
 			continue
 		if not game._unit_visible(unit):
 			continue
 		var entry := _ensure(unit, pos)
 		if entry.is_empty():
 			continue
+		if unit.kind == "roach":
+			_culled_headings.erase(unit.id)
+			if not entry.actor.visible:
+				entry.actor.show()
 		retained[unit.id] = true
 		_move(entry, unit, pos, game, elapsed, alpha)
-	_culled_headings = offscreen
 	for id in entries.keys():
 		var entry: Dictionary = entries[id]
 		var plane := 1.0 if entry.kind == "mutalisk" else 0.0
@@ -549,8 +593,13 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 				entry.actor.sample(_time, entry.heading, entry.distance, entry.moving,
 						_time - entry.attack_time, age, entry.turn, entry.side)
 		elif not retained.has(id):
+			if entry.kind == "roach":
+				_remember_heading(game, id, entry.heading)
 			_remove(id)
 			continue
+		elif not entry.actor.visible:
+			continue
+		_rendering = true
 		entry.actor.position = _cells(entry.pos, -FLOOR_Y * plane / _field.scale.y)
 	_flights(game, area)
 	_explosions(game, area)

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Presentation of known Ghosts. Instantiated models and the overflow atlas share
 ## a pose record; skill releases come only from the authoritative step events.
+const Candidates = preload("res://scripts/visuals/view_candidates.gd")
 const Actor = preload("res://scripts/visuals/ghost_actor.gd")
 const Sprites = preload("res://scripts/visuals/ghost_sprites.gd")
 const FX = preload("res://scripts/visuals/ghost_ordnance.gd")
@@ -279,7 +280,7 @@ func sync(game, view, dt: float, _clock: float, alpha: float) -> void:
 	var camera: Rect2 = game._camera_rect().grow(diameter * 2.0)
 	var retained := {}
 	var onscreen := {}
-	for unit: Dictionary in sim.units:
+	for unit: Dictionary in Candidates.units(game):
 		if unit.kind != "ghost" or not game._unit_visible(unit):
 			continue
 		var channel: bool = unit.get("channeling_skill", "") == "snipe"
@@ -341,9 +342,12 @@ func draw_effects(canvas: CanvasItem, view, game, alpha: float) -> void:
 	if shots.is_empty():
 		return
 	var now := render_time(game.sim, alpha)
+	var area: Rect2 = game._camera_rect().grow(1.5)
 	for shot in shots:
-		if shot.mode == "emp" and shot.has("impact"):
+		if shot.mode == "emp" and shot.has("impact") and area.grow(shot.radius).has_point(shot.goal):
 			FX.draw_emp_impact(canvas, view, shot.goal, shot.radius, now - float(shot.impact))
+		if not area.intersects(Rect2(shot.origin, Vector2.ZERO).expand(shot.goal), true):
+			continue
 		if not _visible_shot(shot, game):
 			continue
 		var age := now - float(shot.time)

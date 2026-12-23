@@ -17,6 +17,7 @@ var _field: Node3D
 var _frame_start := -INF
 var _pending: Dictionary = {}
 var _area: Rect2
+var _visible_flight := false
 
 func _init() -> void:
 	super("brood_lord", MODE, "ground", Lord, Payload)
@@ -33,13 +34,14 @@ func reset() -> void:
 	ground.clear()
 	deaths.clear()
 	_pending.clear()
+	_visible_flight = false
 	super()
 
 func has_model(id: int) -> bool:
 	return super(id) or ground.has(id)
 
 func active() -> bool:
-	return not entries.is_empty() or not ground.is_empty() or not shots.is_empty() or not deaths.is_empty()
+	return not entries.is_empty() or not ground.is_empty() or _visible_flight or not deaths.is_empty()
 
 func owns_attack(data: Dictionary) -> bool:
 	if data.get("kind") == "broodling":
@@ -266,6 +268,7 @@ func _forget(key: Array, shot: Dictionary) -> void:
 func _update_insects(game, alpha: float, dt: float) -> void:
 	var now := _presented_at
 	var opening := {}
+	_visible_flight = false
 	for key in shots.keys():
 		var shot: Dictionary = shots[key]
 		if not shot.released:
@@ -277,17 +280,24 @@ func _update_insects(game, alpha: float, dt: float) -> void:
 			if shot.has("flight"):
 				shot.flight.invalidate()
 			continue
+		var goal := _goal(shot, game.sim, now)
+		var path := Rect2(shot.origin, Vector2.ZERO).expand(goal)
+		if not _area.intersects(path.grow(1.5)):
+			# Keep ownership of the actual transferred larva, but suspend the
+			# trajectory and particles until the path enters the camera again.
+			if shot.has("flight"):
+				shot.flight.hide()
+			continue
 		if not shot.has("flight"):
-			var path := Rect2(shot.origin, Vector2.ZERO).expand(_goal(shot, game.sim, now))
-			if not _area.intersects(path.grow(1.5)):
-				continue
 			# The camera arrived after release. Do not spend another reserve.
 			_start_flight(-1, shot, game.sim, now, _diameter(game.sim))
 		var flight: Throw = shot.flight
+		flight.show()
+		_visible_flight = true
 		var age := now - float(shot.release_time)
 		# The shared overhead viewport separates ground and air by 100 pixels.
 		flight.position.y = -FLOOR_Y / _field.scale.y * (1.0 - clampf(age / flight.duration, 0.0, 1.0))
-		flight.sample(age, _cells(_goal(shot, game.sim, now)), shot.hit)
+		flight.sample(age, _cells(goal), shot.hit)
 		if shot.has("child_id"):
 			if not shot.get("transferred", false):
 				opening[shot.child_id] = shot
@@ -298,7 +308,7 @@ func _update_insects(game, alpha: float, dt: float) -> void:
 	var retained := {}
 	var rate := float(game.sim.rules.tick_rate)
 	var step_end := float(game.sim.tick) / rate
-	for unit in game.sim.units:
+	for unit in Candidates.units(game):
 		if unit.kind != "broodling" or not game._unit_visible(unit):
 			continue
 		var pos: Vector2 = unit.prev.lerp(unit.pos, alpha)

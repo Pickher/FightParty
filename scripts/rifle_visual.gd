@@ -10,6 +10,7 @@ const COUNTS := {"idle":6, "move":8, "fire":8, "death":16}
 const FPS := {"idle":6.0, "move":12.0, "fire":24.0, "death":16.0}
 var clock := 0.0
 var poses: Dictionary = {}
+var _living: Dictionary = {}
 var corpses: Array = []
 # 只索引本步的表现快照，不能使用已移动/删去死者的模拟器空间桶。
 const IMPACT_CELL := 4.0
@@ -20,7 +21,11 @@ var _max_impact_radius := 0.0
 func reset() -> void:
 	clock = 0.0
 	poses.clear()
+	_living.clear()
 	corpses.clear()
+	clear_events()
+
+func clear_events() -> void:
 	_event_before = {}
 	_impact_buckets.clear()
 	_max_impact_radius = 0.0
@@ -29,14 +34,46 @@ func update(delta: float) -> void:
 	clock += delta
 	corpses = corpses.filter(func(c): return clock - c.at < 1.4)
 
-func observe(units: Array, prune_missing: bool = true) -> void:
-	var living: Dictionary = {}
+## 只复制事件判定读取的步初字段，不复制技能、武器等整份单位状态。
+func snapshot(rifles: Array, sim, before: Dictionary) -> void:
+	for unit in rifles:
+		if not before.has(unit.id):
+			before[unit.id] = {"id":unit.id, "team":unit.team, "kind":"rifle",
+					"pos":unit.pos, "body_radius":sim.body_radius(unit)}
+
+## 从当前攻击周期恢复刚进入镜头的单位。不为离屏待机单位维护动画时钟。
+func _resume(unit: Dictionary, sim) -> Dictionary:
+	var pose := {"direction":0 if unit.team == 0 else 4,"fire_at":-10.0,"state":"idle","since":clock}
+	if sim == null or not unit.get("attack_emitted", false):
+		return pose
+	var firing: bool = unit.attack_phase in ["firing", "backswing"]
+	if not firing and unit.cooldown <= 0.0:
+		return pose
+	var age: float = 0.0 if firing else maxf(0.0, unit.attack_interval - unit.cooldown) / maxf(unit.attack_rate, 0.001)
+	if age >= 0.66:
+		return pose
+	var target = sim.by_id.get(unit.attack_target_id)
+	var goal: Vector2
+	if unit.attack_target_id < 0:
+		goal = sim.base_pos(-1 - unit.attack_target_id)
+	elif target != null and target.hp > 0 and sim.is_visible_to(0, target):
+		goal = target.pos
+	else:
+		return pose
+	pose.direction = direction(goal - unit.pos)
+	pose.fire_at = clock - age
+	pose.since = pose.fire_at
+	pose.state = "fire"
+	return pose
+
+func observe(units: Array, prune_missing: bool = true, sim = null) -> void:
+	_living.clear()
 	for unit in units:
 		if unit.kind != "rifle":
 			continue
-		living[unit.id] = true
+		_living[unit.id] = true
 		if not poses.has(unit.id):
-			poses[unit.id] = {"direction":0 if unit.team == 0 else 4,"fire_at":-10.0,"state":"idle","since":clock}
+			poses[unit.id] = _resume(unit, sim)
 		var pose: Dictionary = poses[unit.id]
 		var motion: Vector2 = unit.pos - unit.prev
 		if motion.length_squared() > 0.0001 and clock - float(pose.fire_at) >= 0.66:
@@ -48,8 +85,12 @@ func observe(units: Array, prune_missing: bool = true) -> void:
 			pose.state = next_state
 			pose.since = clock
 	if prune_missing:
+		prune_poses()
+
+func prune_poses() -> void:
+	if poses.size() > _living.size():
 		for id in poses.keys():
-			if not living.has(id):
+			if not _living.has(id):
 				poses.erase(id)
 
 func direction(vector: Vector2) -> int:

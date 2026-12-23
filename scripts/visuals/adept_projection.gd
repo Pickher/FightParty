@@ -1,5 +1,6 @@
 extends RefCounted
 ## A projection belongs to its caster. Its position is published by Psionic Transfer.
+const Candidates = preload("res://scripts/visuals/view_candidates.gd")
 const Actor = preload("res://scripts/visuals/adept_actor.gd")
 const Sprites = preload("res://scripts/visuals/adept_tempest_sprites.gd")
 const FX = preload("res://scripts/visuals/adept_tempest_effects.gd")
@@ -23,7 +24,7 @@ func observe(game, before: Dictionary) -> void:
 	var sim = game.sim
 	var now := float(sim.tick - 1) / float(sim.rules.tick_rate)
 	var teleports = sim.get("teleports")
-	for unit in sim.units:
+	for unit in Candidates.units(game):
 		if unit.kind != "adept" or not game._unit_visible(unit):
 			continue
 		var old: Dictionary = before.get(unit.id, {})
@@ -57,7 +58,7 @@ func sync(layer, game, view, dt: float, now: float, alpha: float) -> void:
 	var diameter: float = layer._diameter(sim)
 	var area: Rect2 = game._camera_rect().grow(diameter * 1.5)
 	var keep := {}
-	for unit in sim.units:
+	for unit in Candidates.units(game):
 		if unit.kind != "adept" or not unit.has("shade_position") or not game._unit_visible(unit):
 			continue
 		var pos: Vector2 = unit.shade_previous.lerp(unit.shade_position, alpha)

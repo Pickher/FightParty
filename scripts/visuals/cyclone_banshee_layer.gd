@@ -198,7 +198,7 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		var source: Dictionary = game.sim.by_id.get(id, before.get(id, {}))
 		if source.get("kind") != _kind or not game._unit_visible(source, false) or not _legal_target(data, source, before, game.sim):
 			return true # Suppress generic dots and instantaneous tracers from invalid or undetected sources.
-		if game._hidden_team(int(data.team)):
+		if _use_native_dot(data, game):
 			var key := [id, int(data.get("strike", 0)), float(data.time)]
 			var native := _native_projectile(key, game.sim)
 			if not native.is_empty():
@@ -207,6 +207,5 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 	return super(data, before, game, clock)
 
 func show_native_projectile(projectile: Dictionary, _game) -> bool:
-	# All identified launches already have a rendered projectile. A hidden
-	# shooter's launch can only leave the anonymous dot recorded at launch.
+	# Anonymous and offscreen launches use the dot registered at launch.
 	return _neutral_shots.has(projectile.get("id", -1))

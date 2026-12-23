@@ -1,5 +1,6 @@
 extends RefCounted
 ## Presents the native mortar unit and its two instantaneous cannon strikes.
+const Candidates = preload("res://scripts/visuals/view_candidates.gd")
 const Actor = preload("res://scripts/visuals/tank_actor.gd")
 const MODEL_PATH := Actor.RIG_PATH
 const MOBILE := "mobile_cannon"
@@ -160,7 +161,7 @@ func sync(game, view, dt: float, clock: float, alpha: float) -> void:
 	var retained := {}
 	# Some UI panels clear the accumulator within the same tick.
 	_pose_tick = maxf(_pose_tick, float(game.sim.tick) + alpha)
-	for unit in game.sim.units:
+	for unit in Candidates.units(game):
 		if unit.kind != "mortar" or not game._unit_visible(unit) or retained.size() >= MAX_LIVE:
 			continue
 		var pos: Vector2 = unit.prev.lerp(unit.pos, alpha)
@@ -226,10 +227,10 @@ func _destroy(entry: Dictionary, pos: Vector2, clock: float) -> void:
 func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 	if data.type in ["death", "expired"]:
 		var unit: Dictionary = before.get(data.id, {})
-		if unit.get("kind") != "mortar":
-			return false
-		if model != null and data.type == "death" and game._unit_visible(unit) and _ensure(data.id, unit, data.pos, game):
+		if unit.get("kind") == "mortar" and model != null and data.type == "death" \
+				and game._unit_visible(unit) and _ensure(data.id, unit, data.pos, game):
 			_destroy(entries[data.id], data.pos, clock)
+		# Offscreen losses have no pre-tick model snapshot.
 		_last_headings.erase(data.id)
 		_partial_packs.erase(data.id)
 		return false

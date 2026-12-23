@@ -1,5 +1,6 @@
 extends RefCounted
 ## Presentation for native tracking projectiles and the actor that fired each strike.
+const Candidates = preload("res://scripts/visuals/view_candidates.gd")
 const Flight = preload("res://scripts/skills/services/projectile_service.gd")
 const MAX_LIVE := 24
 const MAX_WRECKS := 8
@@ -141,7 +142,7 @@ func sync(game, view, dt: float, _clock: float, alpha: float) -> void:
 	var area := camera_rect.grow(diameter * 2.0)
 	var wreck_area := camera_rect.grow(diameter * _wreck_margin)
 	var retained: Dictionary = {}
-	for unit in game.sim.units:
+	for unit in Candidates.units(game):
 		if unit.kind != _kind or not game._unit_visible(unit):
 			continue
 		var previous := _previous_position(unit)
@@ -236,6 +237,13 @@ func _multi_strike(_mode: String) -> bool:
 func _launch_source(id: int, _data: Dictionary, before: Dictionary, game) -> Dictionary:
 	return game.sim.by_id.get(id, before.get(id, {}))
 
+# After launch-time detection checks, retain only the native dot for a shot
+# wholly outside the camera. A later pan can reveal the in-flight projectile
+# without creating a shooter, posing a sprite or replaying a muzzle flash.
+static func _use_native_dot(data: Dictionary, game) -> bool:
+	return game._hidden_team(int(data.team)) or (data.get("projectile", false)
+			and game.has_method("effect_in_view") and not game.effect_in_view(data))
+
 func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 	if not game.sim.catalog.has(_kind):
 		return false
@@ -293,10 +301,10 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 	return true
 
 func _ensure_visible(id: int, source: Dictionary, pos: Vector2, game, margin: float = 2.0) -> bool:
-	if entries.has(id):
-		return has_model(id)
 	if model == null or source.is_empty() or not game._camera_rect().grow(_diameter(game.sim) * margin).has_point(pos):
 		return false
+	if entries.has(id):
+		return has_model(id)
 	var count := 0
 	for entry in entries.values():
 		if not entry.dead:

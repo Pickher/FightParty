@@ -1,5 +1,6 @@
 extends RefCounted
 ## Presentation state for visible walkers in the shared battle viewport.
+const Candidates = preload("res://scripts/visuals/view_candidates.gd")
 const Actor = preload("res://scripts/visuals/thor_actor.gd")
 const MODEL_PATH := "res://assets/models/thor/thor_rig.glb"
 const MAX_LIVE := 16
@@ -119,7 +120,7 @@ func sync(game, view, dt: float, clock: float, alpha: float) -> void:
 	var at_tick := float(game.sim.tick) + alpha
 	var area: Rect2 = game._camera_rect().grow(diameter * 2.0)
 	var retained: Dictionary = {}
-	for unit in game.sim.units:
+	for unit in Candidates.units(game):
 		if unit.kind != "thor" or not game._unit_visible(unit):
 			continue
 		var pos: Vector2 = unit.prev.lerp(unit.pos, alpha)

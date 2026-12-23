@@ -122,13 +122,20 @@ func _hit(event: Dictionary) -> void:
 	if best >= 0:
 		shots[best].hit = true
 
-func _sync_shots(game, alpha: float) -> void:
+func _sync_shots(game, alpha: float, area: Rect2, retained: Dictionary) -> void:
 	var rate := float(game.sim.rules.tick_rate)
 	var tick_start := float(game.sim.tick - 1)
 	var now := (tick_start + alpha) / rate
 	for id: int in shots.keys():
 		var shot: Dictionary = shots[id]
 		var entry: Dictionary = entries[shot.source]
+		var goal: Vector2 = shot.native.get("goal", shot.goal)
+		# The bolt is parented to its tower. Keep that coordinate frame even
+		# when the launcher is outside the unit slice, while the path is in view.
+		if not area.intersects(Rect2(entry.pos, Vector2.ZERO).expand(goal), true):
+			_drop_shot(id)
+			continue
+		retained[shot.source] = true
 		var age: float = now - shot.launch
 		if age < 0.0 and not entry.dead:
 			continue
@@ -139,7 +146,6 @@ func _sync_shots(game, alpha: float) -> void:
 		if shot.bolt == null or now >= shot.impact + (Actor.Shot.IMPACT_TIME if shot.hit else 0.0):
 			_drop_shot(id)
 			continue
-		var goal: Vector2 = shot.native.get("goal", shot.goal)
 		var target: Dictionary = game.sim.by_id.get(shot.target, {})
 		if now < shot.impact and not target.is_empty() and game._unit_visible(target, false):
 			var span := clampf(shot.impact * rate - tick_start, 0.00001, 1.0)
@@ -159,20 +165,20 @@ func _aim(entry: Dictionary, unit: Dictionary, game, alpha: float) -> void:
 func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 	if model == null or scene == null:
 		return
-	# Keep the two sites alive across camera pans so in-flight shots can enter
-	# the frame before the tower itself. The 3D viewport culls offscreen meshes.
+	var area: Rect2 = game._camera_rect().grow(2.5)
 	var retained := {}
 	for unit: Dictionary in units:
-		if not game._unit_visible(unit):
+		if not area.has_point(unit.pos) or not game._unit_visible(unit):
 			continue
 		var entry := _ensure(unit)
 		if not entry.is_empty():
 			retained[unit.id] = true
 			_aim(entry, unit, game, alpha)
-	_sync_shots(game, alpha)
+	_sync_shots(game, alpha, area, retained)
 	for id: int in entries.keys():
 		var entry: Dictionary = entries[id]
-		if game._hidden_team(entry.team) or (not entry.dead and not retained.has(id)):
+		var near := area.has_point(entry.pos)
+		if game._hidden_team(entry.team) or (not retained.has(id) and not (entry.dead and near)):
 			_remove(id)
 			continue
 		var actor: Actor = entry.actor
@@ -180,6 +186,8 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 		actor.position = Vector3(p.x, 0, p.y)
 		# Rig authored in map cells (2.472-cell roots on a 2.5-cell footprint).
 		actor.scale = Vector3.ONE * view.pixels(1.0)
+		if not near:
+			continue
 		if entry.dead and actor.wreck_age < 0.0:
 			actor.start_death()
 		actor.advance(dt, false)

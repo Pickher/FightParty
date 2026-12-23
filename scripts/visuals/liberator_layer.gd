@@ -218,8 +218,8 @@ func show_native_projectile(projectile: Dictionary, game) -> bool:
 	return _correct_target(int(projectile.get("target_id", 0)), mode, shooter, game.sim, {})
 
 func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
-	var owned := super(data, before, game, clock)
-	if owned:
+	var native_only: bool = data.type == "attack" and data.get("kind") == _kind and _use_native_dot(data, game)
+	if not native_only and super(data, before, game, clock):
 		return true
 	if data.type in ["death", "expired"]:
 		_packing_from.erase(data.id)
@@ -231,7 +231,7 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		return false
 	if not _weapons.has(data.get("mode")) or not data.has("time"):
 		return true
-	# Most events were claimed above. For a hidden shooter, remember whether
+	# For an offscreen or hidden shooter, remember whether
 	# its anonymous projectile was eligible when fired, even if it folds later.
 	var id := int(data.get("source_id", -1))
 	var valid := not _launch_source(id, data, before, game).is_empty()

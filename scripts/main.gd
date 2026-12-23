@@ -13,6 +13,8 @@ const TowerButtonIcon = preload("res://scripts/visuals/tower_button_icon.gd")
 const Medivac3D = preload("res://scripts/visuals/medivac_3d.gd")
 const MINIMAP_GROUND = preload("res://assets/maps/dry_basin/overview.webp")
 const BattleView = preload("res://scripts/battle_view.gd")
+const CameraRegion = preload("res://scripts/camera_region.gd")
+var _region := CameraRegion.new()
 const DesktopCamera = preload("res://scripts/input/desktop/camera_input.gd")
 const MobileInput = preload("res://scripts/input/mobile/formation_input.gd")
 var desktop_camera=DesktopCamera.new()
@@ -429,25 +431,68 @@ func _process(delta: float) -> void:
 	effects = effects.filter(func(e): return e.ttl > 0)
 	queue_redraw()
 
+## 同一份有序候选供战场画布、血条和各 3D 图层使用。镜头跳转时即使
+## 没有新模拟步，也要立刻恢复当前姿态。阵营、隐形与侦测由各层独立判断。
+func _refresh_view(keep_dead := false) -> void:
+	var previous := _region.bounds
+	if _region.refresh(sim, _camera_rect()):
+		rifle_visual.observe(_region.rifles, not keep_dead, sim)
+		if previous == _region.bounds:
+			return
+		# 快速切走时停止短命特效，返回后不重播。
+		if not effects.is_empty():
+			effects = effects.filter(func(e): return CameraRegion.includes_effect(_region.bounds, e))
+		if not rifle_visual.corpses.is_empty():
+			rifle_visual.corpses = rifle_visual.corpses.filter(func(c): return _region.bounds.has_point(c.pos))
+
+func view_units() -> Array:
+	_refresh_view()
+	return _region.units
+
+func view_model_units() -> Array:
+	_refresh_view()
+	return _region.models
+
+func view_area_sources() -> Array:
+	_refresh_view()
+	return _region.area_sources
+
+func effect_in_view(event: Dictionary, area := Rect2()) -> bool:
+	if not area.has_area():
+		area = _camera_rect().grow(CameraRegion.MARGIN)
+	return CameraRegion.includes_effect(area, event)
+
+const LOCAL_EFFECTS := ["attack","line_attack","cone_attack","area_cast","area_impact","heal",
+		"yamato","mobility","snipe_impact"]
+# 这些弹丸需要发射时的侦测记录，切入镜头时才能安全地显示飞行段。
+const TRACKED_LAUNCHES := ["adept","tempest","stalker","cyclone","banshee","liberator"]
+
+## 主场景和各表现层共用过滤后的事件顺序，保留死亡、拦截、命中和战报通知。
+func _presentation_events(events: Array) -> Array:
+	var result: Array = []
+	for event in events:
+		if event.type in LOCAL_EFFECTS and not CameraRegion.includes_effect(_region.bounds, event):
+			if not (event.type == "attack" and event.kind in TRACKED_LAUNCHES and event.get("projectile", false)):
+				continue
+		result.append(event)
+	return result
+
 ## 推进战斗一步并消费事件；显示攻击、更新波次战报，以及让 AI 计划下一波。
 ## AI 只拿到玩家刚刚出兵的公开阵容，不拿到玩家正在修改的下一波。
 func advance_tick() -> void:
+	_refresh_view()
 	var hellion_waves: Array = hellion_visual.before_step(sim)
 	var rifle_before: Dictionary = {}
-	for unit in sim.units:
-		if unit.kind == "rifle":
-			rifle_before[unit.id] = unit.duplicate()
-			rifle_before[unit.id]["body_radius"] = sim.body_radius(unit)
-	rifle_visual.observe(sim.units)
+	rifle_visual.snapshot(_region.rifles, sim, rifle_before)
 	var aircraft_before: Dictionary = medivac_visual.before_tick() if medivac_visual!=null else {}
-	var tick_events: Array = sim.step()
+	var all_events: Array = sim.step()
+	_remember_combat(all_events)
+	_refresh_view(true)
+	var tick_events := _presentation_events(all_events)
 	var lance_segments: Dictionary = medivac_visual.events(tick_events,aircraft_before) if medivac_visual != null else {}
-	# 新出场单位也可接收本步动画事件，同时保留刚死亡单位的姿态供死亡动画使用。
-	rifle_visual.observe(sim.units, false)
-	for unit in sim.units:
-		if unit.kind == "rifle" and not rifle_before.has(unit.id):
-			rifle_before[unit.id] = unit.duplicate()
-			rifle_before[unit.id]["body_radius"] = sim.body_radius(unit)
+	# 补齐本步刚出场或进入缓冲区的单位，已死亡者等事件处理完再释放。
+	if not tick_events.is_empty():
+		rifle_visual.snapshot(_region.rifles, sim, rifle_before)
 	var line_sources: Dictionary = hellion_visual.observe_step(self, hellion_waves, tick_events)
 	line_sources.merge(lance_segments)
 	if not line_sources.is_empty():
@@ -457,12 +502,18 @@ func advance_tick() -> void:
 			var line: Dictionary = tick_events[index].duplicate()
 			line["colossus_source" if line.kind == "colossus" else "hellion_source"] = line_sources[index]
 			tick_events[index] = line
-	# 每步一次建立步初快照索引，攻击事件仅检查附近的特战队员。
-	rifle_visual.prepare_events(rifle_before, sim.units)
+	var indexed := false
 	var shop_due := false
 	var journal_due := false
 	for event in tick_events:
-		rifle_visual.event(event, rifle_before, sim.units, sim.revealed)
+		if not rifle_before.is_empty() and event.type in ["attack", "death"]:
+			if event.type == "attack" and not indexed:
+				rifle_visual.prepare_events(rifle_before, _region.rifles)
+				indexed = true
+			rifle_visual.event(event, rifle_before, _region.rifles, sim.revealed)
+		# 普通步枪没有弹道线，开火和受击已由上面处理。
+		if event.type == "attack" and event.kind == "rifle" and float(event.get("splash",0)) <= 0.0:
+			continue
 		if medivac_visual != null:
 			if event.type in ["attack", "chain", "area_impact"] and medivac_visual.swarm_units.owns_effect(event):
 				continue
@@ -502,10 +553,17 @@ func advance_tick() -> void:
 		var ship_owns_effect: bool = medivac_visual != null and medivac_visual.battlecruisers.event(event, aircraft_before, self, medivac_visual.clock)
 		if ship_owns_effect and event.type in ["attack", "yamato"]:
 			continue
+		if event.type == "attack" and event.get("projectile", false):
+			continue # 飞行段由模拟器的弹丸和专属特效层绘制。
+		# 弹跳前一段决定下一段的起点和时间，先让虫群层读完整链，再裁剪二维连线。
+		if event.type in ["point_defense_intercept", "chain"] and not CameraRegion.includes_effect(_region.bounds, event):
+			continue
 		if event.type == "cone_attack":
+			event = event.duplicate()
 			event.ttl = Medivac3D.HellbatMechLayer.FLAME_DURATION if event.kind == "hellbat_mech" else 0.16
 			effects.append(event)
 		elif event.type in ["attack", "heal", "line_attack", "yamato", "chain", "mobility", "area_impact", "snipe_impact", "point_defense_intercept"]:
+			event = event.duplicate()
 			event.ttl = 0.5 if event.type == "yamato" else (0.24 if event.type == "line_attack" else 0.16)
 			effects.append(event)
 		elif event.type == "wave":
@@ -546,12 +604,13 @@ func advance_tick() -> void:
 			_invalidate_interaction()
 			journal_due = true
 			speaker.play()
-	_remember_combat(tick_events)
 	if shop_due and not sim.finished:
 		_ai_shop()
 	if journal_due:
 		_save_journal()
-	rifle_visual.observe(sim.units)
+	rifle_visual.prune_poses()
+	if indexed:
+		rifle_visual.clear_events()
 
 ## 从本方钱包和公开波次重新规划。订单失败时排除失败项，用已经成交后的真实余额重算一次。
 func _ai_shop() -> void:
@@ -788,11 +847,15 @@ func _draw_minimap() -> void:
 	var middle: Vector2 = _minimap_point(Vector2(float(sim.rules.world_width)*0.5,0))
 	draw_line(middle,middle+Vector2(0,field.size.y),Color("3a5969"),1)
 	if placing_tower:draw_rect(Rect2(field.position,Vector2(field.size.x*0.5,field.size.y)),Color(MINT,0.12))
+	# 小地图保留全图侦测视野，投影和边界只算一次。
+	var scale := field.size / Vector2(float(sim.rules.world_width), float(sim.rules.world_height))
+	var low := field.position + Vector2.ONE * 2.0
+	var high := field.end - Vector2.ONE * 2.0
 	for unit in sim.units:
 		if float(unit.hp)<=0 or not sim.is_visible_to(0, unit):continue
 		# 未公开敌军一律同色同形，不显示兵种、空地、建筑类别或生命。
 		var color: Color = MINT if int(unit.team)==0 else (Color("87929d") if _hidden_team(int(unit.team)) else CORAL)
-		var point: Vector2 = _minimap_point(unit.pos).clamp(field.position+Vector2.ONE*2,field.end-Vector2.ONE*2)
+		var point: Vector2 = (field.position + Vector2(unit.pos) * scale).clamp(low, high)
 		draw_circle(point,1.7,color)
 	for team in range(2):
 		var point := _minimap_point(sim.base_pos(team))

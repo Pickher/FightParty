@@ -1,5 +1,6 @@
 extends RefCounted
 ## Visible Protoss ground units in the battlefield's shared orthographic viewport.
+const Candidates = preload("res://scripts/visuals/view_candidates.gd")
 const RigBounds = preload("res://scripts/visuals/rig_bounds.gd")
 const ColossusLances = preload("res://scripts/visuals/colossus_lances.gd")
 const PATHS := {
@@ -110,7 +111,7 @@ func sync(scene: Node3D, game, view, dt: float, clock: float, alpha: float) -> v
 	var headings := {}
 	var activities: Dictionary
 	var indexed := false
-	for unit in game.sim.units:
+	for unit in Candidates.units(game):
 		if not models.has(unit.kind) or float(unit.get("hp", 1.0)) <= 0.0 or not game._unit_visible(unit):
 			continue
 		var motion: Vector2 = unit.pos - unit.prev

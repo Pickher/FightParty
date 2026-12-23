@@ -191,11 +191,12 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		var source: Dictionary = _launch_source(id, data, before, game)
 		if source.is_empty() or not game._unit_visible(source, false):
 			return true # Suppress launch effects from an undetected walker.
-		if game._hidden_team(int(data.team)) and not _melee:
+		if not _melee and _use_native_dot(data, game):
 			var key := [id, int(data.get("strike", 0)), float(data.time)]
 			var native := _native_projectile(key, game.sim)
 			if not native.is_empty():
 				_anonymous_bolts[native.id] = native.impact_time
+			return false
 	return super(data, before, game, clock)
 
 func show_native_projectile(projectile: Dictionary, _game) -> bool:
@@ -252,7 +253,7 @@ func _index_preparations(game, diameter: float) -> void:
 	for seq: Dictionary in active_sequences if active_sequences != null else []:
 		if seq.next_strike == 1 and seq.count > 1 and seq.weapon.get("id") == mode.id:
 			sequences[seq.source_id] = seq
-	for unit: Dictionary in sim.units:
+	for unit: Dictionary in Candidates.units(game):
 		if unit.kind != _kind or unit.hp <= 0 or not game._unit_visible(unit):
 			continue
 		if not _blade_area.has_point(unit.prev) and not _blade_area.has_point(unit.pos) and not _blade_area.intersects(Rect2(unit.prev, Vector2.ZERO).expand(unit.pos), true):

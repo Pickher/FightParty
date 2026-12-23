@@ -80,7 +80,10 @@ func observe(events: Array, before: Dictionary, game) -> void:
 		entry.died = (sim.tick - 1.0) / rate
 		entry.pos = event.pos
 	# Copy geometry only. The simulation retires the wave before the dust settles.
-	for wave in sim.attack_waves:
+	var waves = sim.get("attack_waves")
+	if waves == null:
+		return
+	for wave in waves:
 		if wave.kind != KIND or wave.effect != "spike" or game._hidden_team(wave.team):
 			continue
 		var key := Vector3i(wave.source_id, wave.born, wave.strike)

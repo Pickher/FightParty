@@ -271,7 +271,7 @@ func event(data: Dictionary, before: Dictionary, game, clock: float) -> bool:
 		var source: Dictionary = game.sim.by_id.get(id, before.get(id, {}))
 		if source.is_empty() or not game._unit_visible(source, false):
 			return true
-		if game._hidden_team(data.team):
+		if _use_native_dot(data, game):
 			var native := _native_projectile([id, int(data.get("strike", 0)), float(data.time)], game.sim)
 			if not native.is_empty():
 				_anonymous[native.id] = native.impact_time
