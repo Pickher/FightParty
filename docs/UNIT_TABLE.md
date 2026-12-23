@@ -24,7 +24,7 @@
 | `thor` | 雷神 | 可用 | 1250/0/0 | 1 | 400 | 特殊 4 | 地 | 1.88 | 高射炮击 23（+15重）×2 / 1 / 10（空，projectile）<br>雷神之锤导弹 9（+9轻）×4 / 1.9 / 14，溅射 1.2（空，projectile）<br>重炮射击 39（+11重）×2 / 1 / 7（地，projectile） | `weapon_switch`、`combat_mobility` |
 | `battlecruiser` | 大和舰 | 可用 | 1200/0/0 | 1 | 550 | 重 6 | 空 | 1.875 | 对地激光炮组 11 / 0.16 / 6（地，projectile）<br>对空激光炮组 9 / 0.16 / 6（空，projectile） | `weapon_switch`、`yamato`、`mobile_attack`、`combat_mobility` |
 | `cyclone` | 飓风 | 可用 | 420/0/0 | 1 | 200 | 重 4 | 地 | 2.9531 | 高速爆弹 8（+4重） / 0.0235714 / 6（地，projectile）<br>台风弹舱 24 / 0.595 / 8（空，projectile） | `combat_mobility`、`weapon_switch` |
-| `raven` | 铁鸦 | 可用 | 1100/0/0 | 2 | 140 | 轻 4 | 空 | 2.75 | 侦测支援 0 / 0.9 / 0（地、空，projectile） | `detector`、`anti_armor_missile`、`interference_matrix`、`deploy_point_defense`、`support_escort` |
+| `raven` | 铁鸦 | 可用 | 1100/0/0 | 2 | 140 | 轻 4 | 空 | 2.75 | 侦测支援 0 / 0.9 / 0（地、空，projectile） | `detector`、`anti_armor_missile`、`interference_matrix`、`support_escort` |
 | `banshee` | 女妖 | 可用 | 450/0/0 | 1 | 140 | 轻 3 | 空 | 3.75 | 反冲火箭 15×2 / 0.666429 / 6（地，projectile） | `reactive_cloak`、`combat_mobility` |
 | `herc` | 赫克 | 可用 | 400/0/0 | 1 | 125 | 无 4 | 地 | 2.25 | 近战重击 26 / 1.14286 / 1（地，projectile） | `grapple`、`fatal_guard` |
 | `point_defense_drone` | 悬浮标靶 | 召唤物 | 0/0/0 | 1 | 50 | 轻 0 | 空 | 0 | 拦截弹体 0 / 0.9 / 0（地、空，projectile） | `point_defense` |

@@ -62,7 +62,7 @@ func on_frame(ctx: Dictionary) -> void:
 		state.ready_tick = sim.tick + ceili(float(config.cooldown) * sim.rules.tick_rate)
 		sim.events.append({"type":"skill_used", "skill":id, "id":owner.id, "team":owner.team, "to":position})
 
-## 固定候选数。除队伍重心、铁鸦当前位置和环形采样外，每个方向保留一个指向远处友军的点。
+## 固定候选数。除队伍重心、施法者当前位置和环形采样外，每个方向保留一个指向远处友军的点。
 func _candidates(sim, soldiers: Array[Vector2], heading: Vector2, cast_range: float) -> Array[Vector2]:
 	var mean := Vector2.ZERO
 	var farthest := {}
