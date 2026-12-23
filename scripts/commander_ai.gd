@@ -86,7 +86,7 @@ func _minimum_firepower(layers: Dictionary, plan: PurchasePlan) -> String:
 		price = cost
 	return best
 
-## 只按永久编组计算。首组铁鸦已经有两架，单个护航群无需再为生存冗余买一组。
+## 只按永久编组计算，已有两组或每波已有两名侦测者时停止追加。
 func _detector_goal(threat: Dictionary, plan: PurchasePlan) -> String:
 	if threat.required_layers.is_empty() or plan.detector_groups >= 2 or plan.detector_units >= 2:
 		return ""

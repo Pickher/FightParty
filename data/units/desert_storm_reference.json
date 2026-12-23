@@ -1440,9 +1440,9 @@
     "raven": {
       "source_unit": "Raven",
       "fields": {
-        "cost": "普通浮游铁鸦生产建筑 StarportTechLab，UnitData.xml:11180、GameStrings.txt:3307，1100矿一组2架。原图的 Raven/RavenNew 分别列在 MapScript.galaxy:35208/35216，项目合并为一个兵种。",
-        "gas_cost": "普通浮游铁鸦生产建筑 StarportTechLab，UnitData.xml:11180、GameStrings.txt:3307，1100矿一组2架。原图的 Raven/RavenNew 分别列在 MapScript.galaxy:35208/35216，项目合并为一个兵种。",
-        "spawn_count": "普通浮游铁鸦生产建筑 StarportTechLab，UnitData.xml:11180、GameStrings.txt:3307，1100矿一组2架。原图的 Raven/RavenNew 分别列在 MapScript.galaxy:35208/35216，项目合并为一个兵种。",
+        "cost": "FightParty 主动平衡：铁鸦按单架招募，每架 600 矿。原图生产入口见 UnitData.xml:11180、GameStrings.txt:3307。",
+        "gas_cost": "普通浮游铁鸦生产建筑 StarportTechLab，UnitData.xml:11180、GameStrings.txt:3307，无瓦斯费用。原图 Raven 和 RavenNew 见 MapScript.galaxy:35208/35216，项目合并为一个兵种。",
+        "spawn_count": "FightParty 主动平衡：铁鸦按单架招募，每架 600 矿。原图生产入口见 UnitData.xml:11180、GameStrings.txt:3307。",
         "hp": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，原版半径0.625。",
         "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，原版半径0.625。",
         "layer": "原版 Liberty/UnitData.xml:5569 的 Raven。项目使用浮游型本体，140生命、轻甲机械，原版半径0.625。",
