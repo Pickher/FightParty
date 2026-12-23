@@ -10,7 +10,7 @@
 
 原图开局允许玩家只用「基石兵种和技能」。核对时从三族建造按钮和科技条件追到生产建筑，再按普通波次的建筑索引、战术偏移找出实际单位。原图同时收录了指挥官、虚数强化和召唤物，单凭一个单位名或「基石」前缀不足以判断招募资格。例如普通先知和沃拉尊先知是两个不同单位，虚数辉光舰则继承了基石前缀。[阵营选择](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L8587) · [两种先知的归属](../reference/desert-storm/zhCN.SC2Data/LocalizedData/ObjectStrings.txt#L13969) · [普通与虚数的出兵分支](../reference/desert-storm/MapScript.galaxy#L7472) · [普通波次创建单位](../reference/desert-storm/MapScript.galaxy#L7731)
 
-项目侧按商店实际可购条件核对，共 49 种。巢虫、蝗虫、拦截机和悬浮标靶随母体登记，基地、驻军、防御塔和腐族不计入这张表。普通生产建筑的升级、附加部署和下波战术在下文标明，便于决定它们在 FightParty 里由哪个入口操作。[商店筛选](../scripts/catalog.gd#L39) · [运行时名册](../data/units.json) · [参考包及依赖范围](../reference/desert-storm/README.md)
+项目侧按商店实际可购条件核对，共 49 种。巢虫、蝗虫、被感染的人类和拦截机随母体登记，基地、驻军、防御塔和腐族不计入这张表。普通生产建筑的升级、附加部署和下波战术在下文标明，便于决定它们在 FightParty 里由哪个入口操作。[商店筛选](../scripts/catalog.gd#L39) · [运行时名册](../data/units.json) · [参考包及依赖范围](../reference/desert-storm/README.md)
 
 ## 本轮已接入
 
@@ -24,7 +24,7 @@
 | 黑暗圣堂武士 | 210 | 永久隐形，受伤后可闪向满足补给门槛的地面敌人 | [突袭](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3348) |
 | 风暴战舰 | 950 | 优先能反击的敌人，同档优先空军。对空 14 格，对地 12 格 | [转火](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3066) |
 | 圣母舰 | 3000 | 每方兵营限购一组。用隐形力场掩护友军，保持远距交火，友军全灭时后撤 | [母舰与上限](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3753) |
-| 铁鸦 | 1100（2 架） | 合并两型铁鸦，持续侦测，投放悬浮标靶，每架可各用一次破甲炸弹和锁定 | [生产入口][T-ravens-prod] · [两种铁鸦][T-ravens] |
+| 铁鸦 | 1100（2 架） | 持续侦测，每架可各发射一次破甲飞弹和干扰弹 | [生产入口][T-ravens-prod] · [两种铁鸦][T-ravens] |
 | 侦测器 | 400 | 永久隐形，随队侦测，自动展开监察 | [出兵映射](../reference/desert-storm/MapScript.galaxy#L35886) |
 | 眼虫 | 550 | 随队侦测，有友军掩护时自动开启超距视界 | [变形条件](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L10779) |
 | 先知 | 500 | 每架可用一次天启揭隐；能量充足时以虚空射线支援交战友军 | [普通先知](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3812) |
@@ -121,7 +121,7 @@
 - [ ] **0.14.0 新兵种实战验收。** 混编验证飓风两种弹舱、风暴战舰对空转火、爆蚊单目标自毁，观察女妖与黑暗圣堂武士在先知揭隐范围内外的索敌。飞蛇需覆盖寄生弹宿主阵亡、绑架后持续拖拽，以及毒云内特战队员原地防守、跳虫仍能移动。虫后需覆盖即刻及后续治疗。观察飞蛇缺能时的吞噬对象，并核对圣母舰每方兵营限购、隐形力场、远距交火和落单后撤。
 - [ ] **普通依赖与表现。** 复核圣母舰武器的实际分段弹道、飞蛇寄生弹的私有依赖伤害，以及人族导弹速度。新增单位的专属模型、动画与技能反馈按 V04/V06 排期。[来源待确认项](../data/units/base_roster_reference.json)
 
-- [ ] **R05 / X04 · 验收三族探测与临时揭隐。** 用女妖、黑暗圣堂武士和母舰覆盖下的友军，核对侦测进出、天启标记持续时间、失锁和战场反馈。用混编铁鸦核对一次性技能与多标靶覆盖。核对穿刺者开火时保持隐形、出土时解除隐形，寡妇雷发射后显形，以及地刺触发地堡扫描的时机。[随队侦测规则](DESIGN.md#随队侦测)
+- [ ] **R05 / X04 · 验收三族探测与临时揭隐。** 用女妖、黑暗圣堂武士和母舰覆盖下的友军，核对侦测进出、天启标记持续时间、失锁和战场反馈。核对每架铁鸦的两枚飞弹独立计次，用完后仍能跟队侦测。核对穿刺者开火时保持隐形、出土时解除隐形，寡妇雷发射后显形，以及地刺触发地堡扫描的时机。[随队侦测规则](DESIGN.md#随队侦测)
 - [ ] **R11 · 复用按波选择战术的入口。** 跳虫随队或全速支援、大和舰支援或后撤、折跃棱镜增援哪种兵，均需记录玩家下波的选择。参考使徒的下波传送选择入口，验收时分别检查场上旧单位与下一波新单位。[现有使徒选择](../scripts/formation_panel.gd#L205) · [普通战术指令](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4347) · [棱镜增援](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L4284)
 - [ ] **R04 / R11 · 按能改变交战结果的场景验收。** 优先核对幽灵对带盾施法者、虫群宿主隔前排放蝗虫、高阶圣堂武士耗能后合体。对每项记录触发条件、作用对象、反制手段和采用的简化。地图导出只包含覆盖值时，先补依赖数据，再填写未知参数。[原图数据继承说明](DESERT_STORM_UNITS.md#明确覆盖与继承边界)
 

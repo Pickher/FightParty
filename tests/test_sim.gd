@@ -3895,7 +3895,7 @@ func _raven_support() -> void:
 		var other = bare()
 		var raven: Dictionary = other.spawn_unit(team,"raven",field(0,0))
 		other.spawn_unit(team,other.tower_kind(team),field(3,6))
-		raven.energy = 0
+		check(other.skill_system.get_component(raven,"deploy_point_defense") == null,"ravens have no drone launcher")
 		var home: Vector2 = other.base_pos(team)
 		var start_distance: float = raven.pos.distance_to(home)
 		other.step()
@@ -3905,8 +3905,9 @@ func _raven_support() -> void:
 		var rally_distance: float = raven.pos.distance_to(rally)
 		other.step()
 		check(raven.pos.distance_to(rally) < rally_distance,"a raven resumes escorting reinforcements on either team")
+		check(other.point_defenses[team].is_empty() and raven.energy == 200,"a full-energy raven never deploys a drone while retreating or escorting")
 	_raven_charges()
-	_raven_drones()
+	_point_defense_deployment()
 	_point_defense_interception()
 
 func _raven_charges() -> void:
@@ -3935,12 +3936,14 @@ func _raven_charges() -> void:
 	for key in uses:
 		check(sim.skill_system.get_component(raven,key).state.get("spent",false) and not sim.skill_system.get_component(fresh,key).state.get("spent",false),key+" charges belong to individual airframes")
 
-func _raven_drones() -> void:
+## 只在测试模板上挂载通用标靶组件，独立检查选点、能量和冷却。
+func _point_defense_deployment() -> void:
 	var sim = bare()
-	tune(sim,"raven",{"speed":0,"energy_regen":0})
+	var launcher := {"kind":"point_defense_drone","energy_cost":75,"cooldown":3,"range":7,"lifetime":21}
+	tune(sim,"medivac",{"speed":0,"energy_regen":0,"skills":{"deploy_point_defense":launcher}})
 	tune(sim,"rifle",{"speed":0})
-	var first: Dictionary = sim.spawn_unit(0,"raven",field(0,0))
-	var second: Dictionary = sim.spawn_unit(0,"raven",field(0,1))
+	var first: Dictionary = sim.spawn_unit(0,"medivac",field(0,0))
+	var second: Dictionary = sim.spawn_unit(0,"medivac",field(0,1))
 	var left: Dictionary = sim.spawn_unit(0,"rifle",field(-10,0))
 	var right: Dictionary = sim.spawn_unit(0,"rifle",field(10,0))
 	sim.spawn_unit(0,"rifle",field(-10,1))
@@ -3948,12 +3951,12 @@ func _raven_drones() -> void:
 	first.energy = 74
 	second.energy = 74
 	sim.step()
-	check(sim.point_defenses[0].is_empty(),"a raven needs the full 75 energy to deploy a drone")
+	check(sim.point_defenses[0].is_empty(),"a launcher needs the full 75 energy to deploy a drone")
 	first.energy = 75
 	second.energy = 75
 	sim.step()
 	var drones: Array = sim.point_defenses[0].values()
-	check(drones.size() == 2 and first.energy == 0 and second.energy == 0,"two ravens can deploy without enemies at exactly 75 energy each")
+	check(drones.size() == 2 and first.energy == 0 and second.energy == 0,"two launchers can deploy without enemies at exactly 75 energy each")
 	for flank: Dictionary in [left,right]:
 		check(drones.any(func(d): return d.owner.pos.distance_to(flank.pos) <= d.config.radius),"same-tick deployments cover both separated flanks")
 	first.energy = 75
@@ -3963,7 +3966,7 @@ func _raven_drones() -> void:
 	check(sim.point_defenses[0].size() == 2 and first.energy == 75 and second.energy == 75,"an uncovered ally cannot bypass the three-second cooldown")
 	sim.step()
 	drones = sim.point_defenses[0].values()
-	check(drones.size() == 4 and first.energy + second.energy == 0,"each energized raven deploys again when the three seconds elapse")
+	check(drones.size() == 4 and first.energy + second.energy == 0,"each energized launcher deploys again when the three seconds elapse")
 	check(drones.any(func(d): return d.owner.pos.distance_to(exposed.pos) <= d.config.radius),"drone placement prioritizes a newly exposed group")
 
 ## 使用实际弹体队列。始发点与终点均在保护圈外，穿过圆边时仍未到预计命中时刻。

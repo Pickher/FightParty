@@ -35,6 +35,10 @@ func _rebuild(sim) -> void:
 		if not _margin_by_kind.has(kind):
 			var size: Array = sim.catalog[kind].get("size", [1.0, 1.0])
 			_margin_by_kind[kind] = maxf(MARGIN, maxf(size[0], size[1]))
+			# 抓钩结算会重置 prev，事件也没有起跳者 ID。保留够得着镜头的起点和落点，
+			# 供步前匹配、抓钩插值和血条共用，实体仍按实际显示位置裁剪。
+			if kind == "herc":
+				_margin_by_kind[kind] += float(sim.catalog.herc.skills.grapple.range)
 		var key := Vector2i((Vector2(unit.pos) / CELL).floor())
 		# 跨格插值、远处的投影及大型单位另测，避免重复入桶或放大所有桶的搜索范围。
 		if _margin_by_kind[kind] > MARGIN or unit.has("shade_position") or key != Vector2i((Vector2(unit.prev) / CELL).floor()):

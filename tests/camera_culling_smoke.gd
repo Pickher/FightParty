@@ -79,6 +79,7 @@ func run() -> void:
 	check_bounds()
 	check_offscreen_launch()
 	await check_roach_buffer()
+	await check_heavy_ground()
 	game.queue_free()
 	await process_frame
 	if not failures:print("PASS: camera culling and combat equivalence")
@@ -174,3 +175,32 @@ func check_offscreen_launch() -> void:
 	game.camera_center = CENTER
 	check(layer.shots.is_empty() and layer.show_native_projectile(shot, game),
 			"missile remains visible after offscreen launch and fold")
+
+func check_heavy_ground() -> void:
+	game.medivac_visual.reset()
+	game.sim = Sim.new(42, {"races":["terran","zerg"], "structures":false, "first_wave_seconds":1000.0})
+	game.sim.revealed = true
+	game.sim.tick = 100
+	game.camera_center = CENTER
+	game._set_camera_scale(48.0)
+	var edge := Vector2(game._camera_rect().position.x, CENTER.y)
+	var origin := edge + Vector2.LEFT * 4.0
+	var herc: Dictionary = game.sim.spawn_unit(0, "herc", origin)
+	game.sim.spawn_unit(1, "ultralisk", edge + Vector2.RIGHT * 4.0)
+	var layer = game.medivac_visual.heavy_ground
+	game.advance_tick()
+	await draw_at(CENTER)
+	check(game._camera_rect().has_point(herc.pos) and layer.has_model(herc.id)
+			and layer.entries[herc.id].pos.is_equal_approx(origin),
+			"incoming HERC grapple starts at the offscreen launch point")
+	var strikes := 0
+	await draw_at(AWAY)
+	for i in 24:
+		game.advance_tick()
+		for event in game.sim.events:
+			if event.type == "attack" and event.get("source_id") == herc.id:
+				strikes += 1
+		if strikes > 0:
+			break
+	check(strikes == 1 and layer._next.get(herc.id) == 1 and not layer.active(),
+			"offscreen strike advances HERC variant without waking the viewport")

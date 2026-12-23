@@ -1458,8 +1458,8 @@
         "skills/detector": "项目规则：合并两种铁鸦，按原版 Raven 的11格侦测共享目标。原图浮游铁鸦与磁矩铁鸦都没有这项被动。",
         "skills/anti_armor_missile/energy_cost": "项目规则：每架铁鸦的两种导弹各可施放一次，两枚各自独立，均不消耗能量。",
         "skills/interference_matrix/energy_cost": "项目规则：每架铁鸦的两种导弹各可施放一次，两枚各自独立，均不消耗能量。",
-        "skills/anti_armor_missile/cast_priority": "FightParty 施法顺序：两个技能都有目标时先锁定，再考虑破甲炸弹。",
-        "skills/interference_matrix/cast_priority": "FightParty 施法顺序：两个技能都有目标时先锁定，再考虑破甲炸弹。",
+        "skills/anti_armor_missile/cast_priority": "FightParty 施法顺序：两个技能都有目标时先发射干扰弹，再考虑破甲飞弹。",
+        "skills/interference_matrix/cast_priority": "FightParty 施法顺序：两个技能都有目标时先发射干扰弹，再考虑破甲飞弹。",
         "skills/anti_armor_missile/range": "AbilData.xml:7990 RavenShredderMissile 射程10；ValidatorData.xml:4913 及 EffectData.xml:15261 检查2.88格内至少6名敌人。",
         "skills/anti_armor_missile/min_targets": "AbilData.xml:7990 RavenShredderMissile 射程10；ValidatorData.xml:4913 及 EffectData.xml:15261 检查2.88格内至少6名敌人。",
         "skills/anti_armor_missile/radius": "AbilData.xml:7990 RavenShredderMissile 射程10；ValidatorData.xml:4913 及 EffectData.xml:15261 检查2.88格内至少6名敌人。",
@@ -1474,16 +1474,10 @@
         "skills/interference_matrix/launch_speed": "MoverData.xml:935 的导引阶段，二维寻的使用最高速度30×1.4、加速度16×1.4²。",
         "skills/interference_matrix/acceleration": "MoverData.xml:935 的导引阶段，二维寻的使用最高速度30×1.4、加速度16×1.4²。",
         "skills/interference_matrix/max_speed": "MoverData.xml:935 的导引阶段，二维寻的使用最高速度30×1.4、加速度16×1.4²。",
-        "skills/deploy_point_defense/kind": "AbilData.xml:4430 PlacePointDefenseDrone 射程7；PointDefenseDrone，BehaviorData.xml:2540 寿命30游戏秒，按Faster ÷1.4。",
-        "skills/deploy_point_defense/range": "AbilData.xml:4430 PlacePointDefenseDrone 射程7；PointDefenseDrone，BehaviorData.xml:2540 寿命30游戏秒，按Faster ÷1.4。",
-        "skills/deploy_point_defense/lifetime": "AbilData.xml:4430 PlacePointDefenseDrone 射程7；PointDefenseDrone，BehaviorData.xml:2540 寿命30游戏秒，按Faster ÷1.4。",
-        "skills/deploy_point_defense/energy_cost": "项目规则：每次75能量、3实秒冷却。优先覆盖尚未保护的友军，已有友军被覆盖时仍会尝试分散部署，孤身可保护自己。",
-        "skills/deploy_point_defense/cooldown": "项目规则：每次75能量、3实秒冷却。优先覆盖尚未保护的友军，已有友军被覆盖时仍会尝试分散部署，孤身可保护自己。",
         "skills/support_escort": "FightParty 支援走位。无武装单位随作战队伍在中后方移动；没有作战队伍时退回基地。",
         "skills/anti_armor_missile/launch_delay": "原图破甲炸弹标记后延时1.9游戏秒起飞；开局Faster折合1.35714实秒。"
       },
       "abilities": [
-        "PlacePointDefenseDrone",
         "RavenShredderMissile",
         "RavenScramblerMissile"
       ],

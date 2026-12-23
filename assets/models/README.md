@@ -332,3 +332,22 @@ godot --headless --script res://tests/dark_templar_visual_smoke.gd
 godot --headless --script res://tests/swarm_animation_smoke.gd
 godot --headless --script res://tests/swarm_layer_smoke.gd
 ```
+
+## 雷兽、寡妇雷与赫克
+
+[地面显示层](../../scripts/visuals/heavy_ground_layer.gd)读取出手序列、已发出的攻击、位移和技能快照。原始 GLB 保留在各自目录里，战场使用独立的骨骼副本。每个副本有 8,000 个三角面，贴图最长边为 1,024 像素。
+
+| 单位 | 动作与触发条件 |
+| --- | --- |
+| [雷兽](ultralisk/ultralisk_rig.glb) | 四足交错奔跑。每次巨刃横扫依次使用左刃、右刃、双刃。阵亡时双刃、两侧甲壳、背甲与后躯分为六块，短距离下坠，落地扬尘后沉入地面。 |
+| [寡妇雷](widow_mine/widow_mine_rig.glb) | 收腿埋地后只露出实体发射头。敌方未侦测到隐形单位时直接隐藏模型，侦测和发射后冷却期间按现有视野判定显示。红线在出手前跟踪目标，取消或发射时关闭。哨戒导弹先垂直弹出，再转向点火、加速直冲目标，按原定命中时间和溅射半径爆炸，遭拦截时直接移除。 |
+| [赫克](herc/herc_rig.glb) | 重装行走、抓钩切入、钻刺、霰弹与装甲爆裂。按每个单位实际出手的次数交替攻击，中断前摇和切换镜头保留下一招。临界响应触发时蓝色护盾碎裂，回流粒子随真实生命值变亮。 |
+
+安装 NumPy、SciPy 和 Pillow 后，运行以下命令可重建绑定。Godot 导入后可用最后一条命令检查手写的动画输入、显隐、回收和攻击顺序。
+
+```sh
+python tools/art/build_ultralisk_rig.py
+python tools/art/build_widow_mine_rig.py
+python tools/art/build_herc_rig.py
+godot --headless --script res://tests/heavy_ground_smoke.gd
+```

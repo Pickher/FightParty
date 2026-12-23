@@ -489,7 +489,7 @@ func advance_tick() -> void:
 	_remember_combat(all_events)
 	_refresh_view(true)
 	var tick_events := _presentation_events(all_events)
-	var lance_segments: Dictionary = medivac_visual.events(tick_events,aircraft_before) if medivac_visual != null else {}
+	var lance_segments: Dictionary = medivac_visual.events(tick_events, aircraft_before, all_events) if medivac_visual != null else {}
 	# 补齐本步刚出场或进入缓冲区的单位，已死亡者等事件处理完再释放。
 	if not tick_events.is_empty():
 		rifle_visual.snapshot(_region.rifles, sim, rifle_before)
@@ -516,6 +516,8 @@ func advance_tick() -> void:
 			continue
 		if medivac_visual != null:
 			if event.type in ["attack", "chain", "area_impact"] and medivac_visual.swarm_units.owns_effect(event):
+				continue
+			if event.type in ["attack", "cone_attack", "area_impact", "mobility"] and medivac_visual.heavy_ground.owns_effect(event):
 				continue
 			if event.type == "attack" and medivac_visual.brood_lords.owns_attack(event):
 				continue

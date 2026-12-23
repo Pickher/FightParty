@@ -45,6 +45,10 @@ run import 600 "$GODOT" --headless --path . --editor --import --quit
 run test_sim 900 "$GODOT" --headless --path . --script res://tests/test_sim.gd
 run visual_events 120 "$GODOT" --headless --path . --script res://tests/test_visual_events.gd
 run skill_snapshots 120 "$GODOT" --headless --path . --script res://tests/test_skill_snapshots.gd
+run fungal_growth 120 "$GODOT" --headless --path . --script res://tests/fungal_growth.gd
+run neural_parasite 120 "$GODOT" --headless --path . --script res://tests/neural_parasite.gd
+run infested_hatch 120 "$GODOT" --headless --path . --script res://tests/infested_hatch.gd
+run infestor_resolution 120 "$GODOT" --headless --path . --script res://tests/infestor_resolution.gd
 run unit_editor 300 "$GODOT" --headless --path . --script res://tests/test_unit_editor.gd
 run ui_smoke 600 "$GODOT" --headless --path . --script res://tests/ui_smoke.gd
 run replay 600 "$GODOT" --headless --path . --script res://tests/replay.gd

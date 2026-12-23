@@ -1698,14 +1698,14 @@
    "speed": 2.75,
    "color": "b5bbc8",
    "role": "空中侦测 · 战场支援",
-   "counter": "跟随友军侦测隐形目标，以破甲炸弹和锁定削弱敌人，以悬浮标靶拦截弹道。",
+   "counter": "随队侦测隐形目标。破甲飞弹降低范围内敌人的护甲，干扰弹使单个目标暂时无法攻击和施法。每架各可发射一次。",
    "skills": {
     "detector": {
      "display_name": "侦测",
      "radius": 11
     },
     "anti_armor_missile": {
-     "display_name": "破甲炸弹",
+     "display_name": "破甲飞弹",
      "energy_cost": 0,
      "cast_priority": 20,
      "range": 10,
@@ -1719,7 +1719,7 @@
      "max_speed": 22.4
     },
     "interference_matrix": {
-     "display_name": "锁定",
+     "display_name": "干扰弹",
      "energy_cost": 0,
      "cast_priority": 10,
      "range": 9,
@@ -1728,14 +1728,6 @@
      "launch_speed": 0,
      "acceleration": 31.36,
      "max_speed": 42
-    },
-    "deploy_point_defense": {
-     "display_name": "悬浮标靶",
-     "kind": "point_defense_drone",
-     "energy_cost": 75,
-     "cooldown": 3,
-     "range": 7,
-     "lifetime": 21.42857143
     },
     "support_escort": {
      "follow_distance": 3.0,
@@ -2598,7 +2590,7 @@
    "speed": 2.9531,
    "color": "b07850",
    "role": "召唤蝗虫 · 远程消耗",
-   "counter": "每43秒从自身附近产生2只限时蝗虫；本体无普通攻击",
+   "counter": "首次满足条件即召唤2只地面蝗虫；召唤冷却30秒，蝗虫存活18秒；本体无普攻",
    "layer": "ground",
    "size": [
     1,

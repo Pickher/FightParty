@@ -103,7 +103,10 @@ static func text(stats: Dictionary) -> String:
 		range_text="地%s/空%s" % [layer_ranges.ground,layer_ranges.air]
 	var reach_label := "射程 " + range_text
 	var skills: Dictionary = stats.get("skills", {})
-	if range_text == "0" and skills.has("detector"):
+	var summon: Dictionary = skills.get("summon", {})
+	if summon.get("kind", "") == "locust" and summon.get("on", "") == "timer" and modes.all(func(mode): return float(mode.data.get("damage", 0.0)) == 0.0):
+		reach_label = "召唤触发 " + range_text + " 格（无普攻）"
+	elif range_text == "0" and skills.has("detector"):
 		reach_label = "侦测 " + number(skills.detector.radius)
 		if skills.detector.has("deployed_radius"):
 			reach_label += " / 驻留 " + number(skills.detector.deployed_radius)
