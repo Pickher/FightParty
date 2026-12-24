@@ -4,6 +4,7 @@ extends RefCounted
 const Ship = preload("res://scripts/visuals/mothership_actor.gd")
 const Host = preload("res://scripts/visuals/tunneler_actor.gd")
 const Bug = preload("res://scripts/visuals/locust_actor.gd")
+const Clutch = preload("res://scripts/visuals/tunneler_clutch.gd")
 const Emerge = preload("res://scripts/visuals/locust_emergence.gd")
 const Field = preload("res://scripts/visuals/purifier_field.gd")
 const Volley = preload("res://scripts/visuals/fleet_volley.gd")
@@ -18,6 +19,7 @@ var entries := {}
 var shots := {}
 var _live := {}
 var _dying := []
+var _clutches := []
 var _claimed := {}
 var _stage: Node3D
 var _fx: Volley
@@ -25,7 +27,7 @@ var _time := -INF
 
 
 func active() -> bool:
-	return not entries.is_empty() or not shots.is_empty()
+	return not entries.is_empty() or not shots.is_empty() or not _clutches.is_empty()
 
 
 func has_model(id: int) -> bool:
@@ -50,6 +52,7 @@ func reset() -> void:
 	shots.clear()
 	_live.clear()
 	_dying.clear()
+	_clutches.clear()
 	_claimed.clear()
 	_time = -INF
 
@@ -74,7 +77,8 @@ func _ensure(unit: Dictionary, pos: Vector2) -> Dictionary:
 	var facing := motion.angle() if not motion.is_zero_approx() else (0. if unit.team == 0 else PI)
 	var entry := {"actor":actor,"kind":kind,"team":unit.team,"pos":pos,"heading":facing,
 			"turn":0.,"moving":0.,"distance":0.,"death":INF,"expired":false,
-			"fire":-INF,"beam":-INF,"index":0,"summon":-INF,"jump":-INF,"side":0}
+			"fire":-INF,"beam":-INF,"index":0,"summon":-INF,"slot":-1,"clutch":{},"charge":INF,
+			"depth":1. if unit.get("burrowed",false) else 0.,"digging":0.}
 	entries[unit.id] = entry
 	_live[kind] = _live.get(kind,0)+1
 	return entry
@@ -111,7 +115,7 @@ func _death(event: Dictionary, before: Dictionary, game, area: Rect2, end: float
 	entry.actor.visible = true
 	if entry.kind == "locust":
 		entry.actor.transform = Transform3D.IDENTITY
-		entry.jump = -INF
+		entry.slot = -1
 
 
 func _launch(event: Dictionary, native: Dictionary, before: Dictionary, game) -> void:
@@ -141,11 +145,9 @@ func _launch(event: Dictionary, native: Dictionary, before: Dictionary, game) ->
 		entry.heading = event.from.angle_to_point(event.to)
 		entry.turn = 0.
 		entry.moving = 0.
-		# In melee range the first spit can precede the usual release.
-		# Let the projectile leave the opening sac without skipping the jump.
-		entry.jump = minf(entry.jump,start)
-		var flight := _place_bug(entry,origin,start)
-		entry.actor.sample(start,entry.heading,entry.distance,0.,0.,flight,0.)
+		_hurry(entry,_time,start)
+		var birth := _place_bug(entry,origin,start)
+		entry.actor.sample(start,entry.heading,entry.distance,0.,0.,birth,0.)
 		origin = entry.actor.transform * entry.actor.mouth_port()
 	var due: float = native.get("impact_time",start)
 	if event.projectile and native.is_empty():
@@ -154,10 +156,15 @@ func _launch(event: Dictionary, native: Dictionary, before: Dictionary, game) ->
 			if mode.id == event.mode:
 				due += event.from.distance_to(event.to) / float(mode.delivery.speed)
 				break
+	if beam:
+		# Adjacent pulses refresh the column rather than adding two white cores.
+		for old in shots.values():
+			if old.mode == event.mode and old.source == event.source_id and old.target == event.target_id:
+				old.until = start
 	shots[event.projectile_id] = {"start":start,"due":due,"source":event.source_id,"team":event.team,
 			"mode":event.mode,"index":event.strike,"origin":origin,"target":event.target_id,
 			"air":sim.catalog.get(target.get("kind"),{}).get("layer") == "air",
-			"goal":event.to,"native":native,"hit":event.target_id < 0}
+			"goal":event.to,"outward":origin-_cells(event.from),"native":native,"hit":event.target_id < 0}
 	_claimed[event] = true
 
 
@@ -207,7 +214,7 @@ func _flights(game, alpha: float, height: float) -> void:
 		var age: float = _time-shot.start
 		var beam: bool = shot.mode == "purifier_beams"
 		var tail := Volley.BEAM_TIME if beam else Volley.HIT_TIME
-		if game._hidden_team(shot.team) or _time >= shot.due + (tail if shot.hit else 0.):
+		if game._hidden_team(shot.team) or _time >= shot.get("until",INF) or _time >= shot.due + (tail if shot.hit else 0.):
 			shots.erase(id)
 			continue
 		if age < 0.:
@@ -230,7 +237,7 @@ func _flights(game, alpha: float, height: float) -> void:
 				origin = ship.position + ship.beam_port(shot.index)
 			_fx.beam(origin,goal,age)
 		else:
-			_fx.bolt(origin,goal,age,shot.due-shot.start,shot.mode=="locust_spit",id)
+			_fx.bolt(origin,goal,age,shot.due-shot.start,shot.mode=="locust_spit",id,shot.outward)
 	_fx.finish()
 
 
@@ -240,19 +247,26 @@ func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, dt: float) -> void
 	entry.team = unit.team
 	entry.distance += pos.distance_to(entry.pos)
 	entry.pos = pos
+	if entry.kind == "mothership":
+		entry.charge = INF
+		return
+	if entry.kind == "tunneler":
+		var down := bool(unit.get("burrowed",false))
+		var target := 1. if down else 0.
+		entry.depth = move_toward(entry.depth,target,dt/(1.15 if down else 1.06))
+		entry.digging = signf(target-entry.depth)
 	var attacking: bool = entry.kind == "locust" and _time-entry.fire < .18
 	var angle: float = step.angle() if walking and not attacking else entry.heading
 	var change := angle_difference(entry.heading,angle)
-	var speed := 2.4 if entry.kind == "mothership" else (8. if entry.kind == "tunneler" else 15.)
+	var speed := 8. if entry.kind == "tunneler" else 15.
 	entry.turn = move_toward(entry.turn,clampf(change*1.45,-1.,1.),dt*7.)
 	entry.heading = rotate_toward(entry.heading,angle,dt*speed)
 	entry.moving = move_toward(entry.moving,1. if walking and not attacking else 0.,dt*9.)
 
 
-# Summons have no attack event. Resolve each pair once, after both their host
-# and their ground positions are known. Assign opposite ports even at a wall.
+# Both visible children share a single six-sac animation. Only one pair of
+# gameplay IDs is attached, so the four smaller sacs can never create units.
 func _link(children: Array, retained: Dictionary, rate: float) -> void:
-	var used := {}
 	for child in children:
 		var owner: int = child.owner_id
 		if not retained.has(owner) or entries[owner].kind != "tunneler":
@@ -262,43 +276,109 @@ func _link(children: Array, retained: Dictionary, rate: float) -> void:
 		var start: float = child.born/rate
 		if is_finite(bug.fire):
 			continue
+		if host.summon != start:
+			var node := Clutch.new()
+			_stage.add_child(node)
+			node.setup(child.born+owner)
+			var ports: Array[Vector3] = []
+			var center := _cells(host.pos)
+			for i in 6:
+				ports.append(center+host.actor.cyst_port(i))
+			host.summon = start
+			host.clutch = {"owner":owner,"team":host.team,"start":start,"node":node,
+					"center":host.pos,"sites":Emerge.sites(center,host.heading),
+					"ports":ports,"frozen":0,"taken":0,"boost":0.}
+			_clutches.append(host.clutch)
+		var clutch: Dictionary = host.clutch
 		var offset: Vector2 = bug.pos-host.pos
 		var axis := Vector2.from_angle(host.heading-PI*.5)
-		var side := 1 if offset.dot(axis) >= 0. else -1
-		if used.has(owner):
-			side = -used[owner]
-		used[owner] = side
-		host.summon = start
-		bug.side = side
-		bug.owner = owner
-		bug.jump = start+Emerge.release(side)
+		var slot := 1 if offset.dot(axis) >= 0. else 0
+		if clutch.taken & (1<<slot):
+			slot = 1-slot
+		if clutch.taken & (1<<slot):
+			continue
+		clutch.taken |= 1<<slot
+		bug.slot = slot
+		bug.clutch = clutch
 		bug.heading = host.heading
-		bug.launch_heading = host.heading
+
+
+static func _age(clutch: Dictionary, at: float) -> float:
+	if clutch.is_empty():
+		return INF
+	var value: float = at-clutch.start
+	if clutch.boost > 0.:
+		value += clutch.boost*smoothstep(clutch.since,clutch.due,at)
+	return value
+
+
+# If the first projectile is already scheduled at point-blank range, compress
+# incubation in the time available. Keep the actual launch/impact clocks intact.
+static func _hurry(entry: Dictionary, now: float, due: float) -> void:
+	var clutch: Dictionary = entry.clutch
+	if clutch.is_empty() or _age(clutch,due) >= Clutch.HATCH[1]+.17:
+		return
+	clutch.since = minf(now,due-.001)
+	clutch.due = due
+	clutch.boost = Clutch.HATCH[1]+.17-(due-clutch.start)
+
+
+func _show_clutches(game, area: Rect2) -> void:
+	for i in range(_clutches.size()-1,-1,-1):
+		var clutch: Dictionary = _clutches[i]
+		var age := _age(clutch,_time)
+		if age >= Clutch.DURATION or not area.has_point(clutch.center) or game._hidden_team(clutch.team):
+			clutch.node.hide()
+			clutch.node.queue_free()
+			clutch.node = null
+			_clutches.remove_at(i)
+			continue
+		# Once a sac detaches, moving the host cannot drag it across the field.
+		if has_model(clutch.owner) and clutch.frozen != 63:
+			var host = entries[clutch.owner].actor
+			for j in 6:
+				if clutch.frozen & (1<<j):
+					continue
+				clutch.ports[j] = host.position+host.cyst_port(j)
+				if age >= Host.RELEASE[j]:
+					clutch.frozen |= 1<<j
+		clutch.node.sample(age,clutch.ports,clutch.sites)
 
 
 func _place_bug(entry: Dictionary, goal: Vector3, at: float) -> float:
-	var actor = entry.actor
-	var flight: float = at-entry.jump
-	if flight < Emerge.JUMP_TIME and not entry.has("origin"):
-		if not has_model(entry.owner):
-			entry.jump = -INF
-			flight = INF
-		else:
-			var host = entries[entry.owner].actor
-			# Freeze the vent position at takeoff, not while the host walks away.
-			var port: Vector3 = host.position + host.hatch_port(entry.side)
-			if flight >= 0.:
-				entry.origin = port
-			else:
-				actor.position = port
-				actor.hide()
-				return flight
-	if flight < Emerge.JUMP_TIME:
-		Emerge.place(actor,entry.origin,goal,entry.launch_heading,entry.side,flight)
+	var birth := INF
+	if entry.slot >= 0:
+		birth = _age(entry.clutch,at)-Clutch.HATCH[entry.slot]
+	if birth < Emerge.FOLLOW:
+		Emerge.place(entry.actor,entry.clutch.sites[entry.slot],goal,birth)
 	else:
-		actor.visible = true
-		actor.transform = Transform3D(Basis.IDENTITY,goal)
-	return flight
+		entry.actor.visible = true
+		entry.actor.transform = Transform3D(Basis.IDENTITY,goal)
+	return birth
+
+
+func inside_egg(id: int) -> bool:
+	return has_model(id) and not entries[id].actor.visible
+
+
+func _anticipate(sim, alpha: float, rate: float) -> void:
+	for sequence in sim.attack_sequences:
+		if sequence.next_strike != 0 or sequence.kind not in ["locust","mothership"]:
+			continue
+		var entry: Dictionary = entries.get(sequence.source_id,{})
+		var unit: Dictionary = sim.by_id.get(sequence.source_id,{})
+		if entry.is_empty() or unit.is_empty() or sequence.serial <= unit.get("attack_cancelled_through",-1):
+			continue
+		var speed := float(unit.get("attack_rate",1.))
+		if speed <= 0.:
+			continue
+		var weapon: Dictionary = sequence.weapon
+		if weapon.id == "purifier_beams":
+			var warmup: float = weapon.windup + weapon.strike_offsets[0]
+			entry.charge = minf(-.00001,sequence.elapsed-warmup-(1.-alpha)*speed/rate)
+		elif weapon.id == "locust_spit" and entry.slot >= 0:
+			var due: float = float(sim.tick)/rate+(weapon.windup+weapon.attack_duration-sequence.elapsed)/speed
+			_hurry(entry,_time,due)
 
 
 func display_position(unit: Dictionary, alpha: float) -> Vector2:
@@ -330,8 +410,8 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 			continue
 		retained[unit.id] = true
 		_move(entry,unit,pos,elapsed)
-		if unit.kind == "locust" and entry.side == 0 and unit.get("owner_id",0) \
-				and unit.has("born") and now-unit.born/rate < Emerge.release(-1):
+		if unit.kind == "locust" and entry.slot < 0 and unit.get("owner_id",0) \
+				and unit.has("born") and now-unit.born/rate < .25:
 			children.append(unit)
 	if not _stage:
 		return
@@ -340,6 +420,7 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 	var height := 1.35-FLOOR_Y/_stage.scale.y
 	if not children.is_empty():
 		_link(children,retained,rate)
+	_anticipate(sim,alpha,rate)
 	var bugs := []
 	for id in entries.keys():
 		var entry: Dictionary = entries[id]
@@ -356,7 +437,7 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 		match entry.kind:
 			"mothership":
 				actor.position = _cells(entry.pos,height)
-				actor.sample(now,entry.heading,entry.moving,entry.turn,now-entry.beam,now-entry.fire,entry.index,age)
+				actor.sample(now,0.,0.,0.,minf(now-entry.beam,entry.charge),now-entry.fire,entry.index,age)
 				if not entry.has("field"):
 					var field := Field.new()
 					actor.add_child(field)
@@ -367,15 +448,15 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 				entry.field.sample(now)
 			"tunneler":
 				actor.position = _cells(entry.pos)
-				actor.sample(now,entry.heading,entry.distance,entry.moving,entry.turn,now-entry.summon,age)
+				actor.sample(now,entry.heading,entry.distance,entry.moving,entry.turn,
+						_age(entry.clutch,now),age,entry.depth,entry.digging)
 			"locust":
 				bugs.append(entry)
-	# Sample the actual swollen vents before placing either locust. Dictionary
-	# insertion order can differ from spawn order when the camera moves.
+	_show_clutches(game,area)
 	for entry in bugs:
-		var flight := _place_bug(entry,_cells(entry.pos),now)
-		if flight >= 0.:
+		var birth := _place_bug(entry,_cells(entry.pos),now)
+		if birth >= 0.:
 			var age := maxf(0.,now-entry.death) if is_finite(entry.death) else INF
 			entry.actor.sample(now,entry.heading,entry.distance,entry.moving,entry.turn,
-					flight,now-entry.fire,age,entry.expired)
+					birth,now-entry.fire,age,entry.expired)
 	_flights(game,alpha,height)

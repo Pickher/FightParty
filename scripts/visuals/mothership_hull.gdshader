@@ -57,18 +57,21 @@ void fragment() {
 	float crystal = smoothstep(.035, .18, color.b-color.r);
 	if (!FRONT_FACING) color *= vec3(.28,.18,.15);
 	vec3 cyan = vec3(.07,.59,1.25);
-	float glow = .66+.26*pulse+charge;
+	float glow = .51+.18*pulse+.32*charge;
 	float ring = sin(28.*r-3.*clock);
-	vec3 light = .15*color;
+	vec3 light = .115*color;
 	if (crystal > .0) {
 		float a = atan(p.y,p.x);
 		float arc = pow(.5+.5*cos(3.*a+clock*2.+ring),3.);
 		float energy = .34 + .46*arc + .12*ring + 1.25*(1.-smoothstep(.03,.21,r));
-		color = mix(color,vec3(.053,.25,.52),crystal*.78);
-		light += crystal*(cyan*glow*energy + vec3(.43,.59,.65)*charge);
+		color = mix(color,vec3(.03,.17,.45),crystal*.78);
+		light += crystal*(cyan*glow*energy + vec3(.13,.28,.33)*charge);
 	}
 	// An outward ripple across the gold ribs links the core and cloak field.
+	float ribs = smoothstep(.9,.98,cos(6.*atan(p.y,p.x)));
+	float stream = smoothstep(.28,.99,sin(18.*r+18.*clock));
 	light += cyan*(.075+.14*pulse)*smoothstep(.91,1.,ring);
+	light += cyan*charge*(.076+.49*ribs)*stream*smoothstep(.12,.23,r);
 	if (age >= 0.) {
 		float noise = fract(52.982 * fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715))));
 		if (burn > noise) discard;

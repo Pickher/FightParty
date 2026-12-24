@@ -1,9 +1,11 @@
 extends Node3D
-## Sampled in seconds. Ports include the bank, yaw and heave, in parent axes.
+## World clock drives the hull independently of the travel vector and its targets.
+## Emitter positions include the axial spin, in parent axes.
 const Model = preload("res://assets/models/mothership/mothership_rig.glb")
 const Hull = preload("res://scripts/visuals/mothership_hull.gdshader")
 const Trails = preload("res://scripts/visuals/ground_trails.gd")
 const DEATH_TIME := 1.85
+const SPIN := TAU / 24.
 const SIZE := 3.5 / 2.17
 const CENTER := Vector3(-.01, 0., -.135)
 const CROWN := CENTER + Vector3.UP * .298
@@ -17,6 +19,44 @@ const ICE := Color(.19,.69,1.)
 const WHITE := Color(.82,.97,1.)
 const GOLD := Color(1.,.54,.09)
 
+# One shared surface for the mirrored focusing lenses above and below the
+# crystal. Keeping the symbols on the lens planes preserves foreshortening.
+const LENS := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float clock;
+uniform float strength;
+uniform float flash;
+
+float line(float distance, float width, float aa) {
+	return 1.-smoothstep(width-aa,width+aa,abs(distance));
+}
+
+void fragment() {
+	vec2 p = (UV-.5)*2.;
+	float r = length(p);
+	float a = atan(p.y,p.x);
+	float aa = max(.004,fwidth(r)*.79);
+	float alignment = a + 1.73*clock;
+	float band = smoothstep(-.42,-.12,cos(6.*alignment));
+	float arc = line(r-.584,.014,aa)*band;
+	float trim = line(r-.545,.007,aa)*band;
+	float inner = line(r-.393,.018,aa)*smoothstep(-.5,.06,sin(3.*a-7.*clock));
+	float collar = line(r-.748,.008,aa)*smoothstep(.0,.22,cos(6.*a-7.*clock));
+	float t = fract((a-1.17*clock)*.9549297+.5)-.5;
+	float d = abs(t)*.8;
+	float facet = line(d+abs(r-.755)*.65-.057,.015,aa);
+	float dart = line(r-.83+d,.012,aa)*(1.-smoothstep(.0,.105,d));
+	float pin = line(r-.636,.024,aa)*line(d,.014,aa);
+	float haze = .27*exp(-abs(r-.57)*11.) + flash*.24*exp(-abs(r-.41)*6.);
+	float intensity = haze + .84*arc + .45*trim + .81*inner + .5*collar + facet + dart + pin;
+	ALBEDO = mix(vec3(.025,.28,1.),vec3(.33,.98,1.),clamp(intensity*1.2,0.,1.));
+	ALPHA = clamp(intensity*strength,0.,1.);
+}"""
+
+static var _lens_mesh: PlaneMesh
+var _lens_shader := ShaderMaterial.new()
+var _lenses: Array[MeshInstance3D] = []
 var _model: Node3D
 var _skeleton: Skeleton3D
 var _discs: Array[int] = []
@@ -42,7 +82,22 @@ func setup(id: int = 0) -> void:
 	_skin.set_shader_parameter("finish", pbr.roughness_texture)
 	_skin.set_shader_parameter("relief", pbr.normal_texture)
 	shell.material_override = _skin
-	_fx.setup(128)
+	if not _lens_mesh:
+		_lens_mesh = PlaneMesh.new()
+		_lens_mesh.size = Vector2(2.,2.)
+		var shader := Shader.new()
+		shader.code = LENS
+		_lens_mesh.material = ShaderMaterial.new()
+		_lens_mesh.material.shader = shader
+	_lens_shader.shader = _lens_mesh.material.shader
+	for i in 2:
+		var lens := MeshInstance3D.new()
+		lens.mesh = _lens_mesh
+		lens.material_override = _lens_shader
+		lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_model.add_child(lens)
+		_lenses.append(lens)
+	_fx.setup(192)
 	_model.add_child(_fx)
 	sample(0., 0., 0., 0.)
 
@@ -61,7 +116,7 @@ func _radius(angle: float, inner: bool) -> float:
 	return .619 if inner else 1.095-.14*sin(3.*angle)
 
 
-func _orbit(clock: float, moving: float, death: float) -> void:
+func _orbit(clock: float, death: float) -> void:
 	# The three large plates escort the wingtips. The smallest scanner
 	# counter-rotates on a higher track, clear of the rising gold arches.
 	var t := maxf(0., death - .35)
@@ -89,34 +144,92 @@ func _orbit(clock: float, moving: float, death: float) -> void:
 			var start := light
 			for j in 6:
 				var fade := 1.-float(j)/6.
-				var b := a - signf(rate)*(.061+.028*moving)*(j+1)
+				var b := a - signf(rate)*(.077)*(j+1)
 				var path := _radius(b,inner) - contract
 				var end := CENTER + Vector3(cos(b)*path,lift+.027,sin(b)*path)
 				_fx.streak(start,end,.011+.009*fade,Color(ICE,.57*power*fade))
 				start = end
 
 
-func _reactor(clock: float, pulse: float, fire: float, salvo_age: float, index: int, death: float) -> void:
-	var active := 1.-smoothstep(.13, .37, death)
-	if active <= .0:
+func _focus(clock: float, pulse: float, age: float, active: float) -> void:
+	# The first strike draws motes in from the deck edges. Between successive
+	# strikes the aperture stays open and only the combs pulse.
+	var charge := smoothstep(-.267,-.014,age)*(1.-smoothstep(.004,.105,age))
+	var flash := 1.-smoothstep(.007,.112,age) if age >= .0 else .0
+	var power := smoothstep(-.267,-.055,age)*(1.-smoothstep(.162,.34,age))*active
+	_skin.set_shader_parameter("charge",(.42*charge+.66*flash+.24*power)*active)
+	_fx.glow(CROWN,Vector3.ONE*(.14+.045*pulse+.077*flash),Color(ICE,active*(.42+.23*pulse)))
+	_fx.glow(CROWN,Vector3.ONE*.063,Color(WHITE,active*(.41+.45*flash)))
+	_fx.glow(VENT,Vector3.ONE*(.13+.19*flash),Color(ICE,active*(.5+.49*flash)))
+	_fx.glow(VENT,Vector3.ONE*.116,Color(WHITE,active*flash))
+	_fx.streak(VENT+Vector3.UP*.08,VENT-Vector3.UP*.135,.041,Color(WHITE,active*flash))
+	for lens in _lenses:
+		lens.visible = power > .003
+	if power <= .003:
 		return
-	var width := .166 + .055*pulse + .06*fire
-	_fx.glow(CROWN, Vector3.ONE*width, Color(ICE, active*(.58+.36*pulse)))
-	_fx.glow(CROWN, Vector3.ONE*.078, Color(WHITE, active*(.39+.6*fire)))
-	_fx.glow(VENT, Vector3.ONE*(.13+.19*fire), Color(ICE,active*(.5+.49*fire)))
-	_fx.glow(VENT, Vector3.ONE*.123, Color(WHITE, active*fire))
-	_fx.streak(VENT+Vector3.UP*.08, VENT-Vector3.UP*.135, .041, Color(WHITE,active*fire))
+	var radius := .49+.141*charge+.088*(1.-flash)
+	_lens_shader.set_shader_parameter("strength",power*(.69+.27*flash))
+	_lens_shader.set_shader_parameter("flash",flash)
+	_lens_shader.set_shader_parameter("clock",clock)
+	_lenses[0].position = CROWN + Vector3.UP*(.04+.074*power)
+	_lenses[0].scale = Vector3.ONE*radius
+	_lenses[1].position = VENT - Vector3.UP*(.025+.038*power)
+	_lenses[1].scale = Vector3.ONE*radius*1.29
+	for i in 18:
+		var u := fposmod(clock*3.6+i*.618034,1.)
+		var a := i*2.4+1.24*clock+u*.41
+		var radial := Vector3(cos(a),.0,sin(a))
+		var start := radial*(.09+.71*(1.-u)*(1.-u))
+		var tip := CROWN+start+Vector3.UP*(.06+.21*sin(u*PI))
+		var fade := sin(u*PI)*power
+		_fx.streak(tip,tip+radial*(.11-.079*u),.013,Color(ICE,fade))
+		_fx.glow(tip,Vector3.ONE*.019,Color(WHITE,fade))
+	for i in 6:
+		var a := i*TAU/6.+1.17*clock
+		var radial := Vector3(cos(a),0.,sin(a))
+		var tip := _lenses[0].position + radial*(radius*.755)
+		_fx.glow(tip,Vector3.ONE*.046,Color(ICE,power))
+		_fx.streak(tip,tip+radial*(.085+flash*.22),.016,Color(ICE,flash*active))
+	_fx.streak(CROWN,CROWN+Vector3.UP*(.18+flash*.29),.037,Color(ICE,power))
+
+
+func _cannons(clock: float, pulse: float, age: float, index: int, active: float) -> void:
 	for i in 6:
 		var point: Vector3 = PORTS[i]
-		var flash := 0.
-		if i == posmod(index,6) and salvo_age >= .0:
-			flash = 1.-smoothstep(.012,.10,salvo_age)
-		var power := .23 + .15*sin(clock*3.+i) + .2*pulse
-		var color := ICE.lerp(GOLD, smoothstep(.0,.14,flash))
-		_fx.glow(point, Vector3.ONE*(.074+.089*flash), Color(color,active*(power+.7*flash)))
-		if flash > .0:
-			_fx.glow(point, Vector3.ONE*.071, Color(1.,.9,.6,active*flash))
-			_fx.streak(point, point + Vector3.UP*.16, .036, Color(GOLD,active*flash))
+		var n := posmod(i-index,6)
+		var flash := .0
+		var heat := .0
+		if age >= .0 and age < .18:
+			if n == 0:
+				flash = 1.-smoothstep(.008,.123,age)
+			elif n == 1 and index < 11:
+				heat = smoothstep(.0,.085,age)*(1.-smoothstep(.10,.18,age))
+			elif n == 5 and index > 0:
+				flash = .21*(1.-smoothstep(.0,.045,age))
+		var power := .20+.1*sin(clock*3.+i)+.15*pulse
+		var strength := flash+.77*heat
+		var color := ICE.lerp(GOLD,smoothstep(.0,.27,strength))
+		_fx.glow(point,Vector3.ONE*(.074+.138*strength),Color(color,active*(power+.75*strength)))
+		if strength <= .002:
+			continue
+		var radial := (point-CENTER)*Vector3(1.,0.,1.)
+		var tangent := radial.cross(Vector3.UP).normalized()
+		var hub := point+Vector3.UP*(.035+.086*strength)
+		var light := active*strength
+		_fx.streak(point,hub,.041,Color(GOLD,light))
+		_fx.glow(hub,Vector3.ONE*(.06+.088*flash),Color(GOLD,light))
+		_fx.glow(hub,Vector3.ONE*.064,Color(1.,.92,.61,light))
+		# Amber energy tracks along the ribs before each shot. Two crossing
+		# streaks and a shower of sparks pick out the actual discharge port.
+		for side in [-1.,1.]:
+			var source: Vector3 = CROWN+radial*.39+Vector3.UP*.01+tangent*side*.064
+			_fx.streak(source,hub,.015,Color(GOLD,light))
+			_fx.streak(hub,hub+tangent*side*(.11+.14*flash),.017,Color(GOLD,light))
+		for k in 5:
+			var a := k*TAU/5.+clock*3.
+			var dir := Vector3(cos(a),.3+.44*sin(4.*k),sin(a))
+			var tip := hub+dir*(.052+.198*(1.-flash))
+			_fx.streak(tip,tip+dir*.056,.012,Color(GOLD,flash*active))
 
 
 func _collapse(age: float) -> void:
@@ -154,7 +267,7 @@ func _collapse(age: float) -> void:
 		_fx.streak(tail,head,.017+.016*seed,Color(color,1.-smoothstep(.17,.71+.59*seed,blast)))
 
 
-func sample(time: float, heading: float, moving: float, turn: float, beam_age: float = INF,
+func sample(time: float, _heading: float, _moving: float, _turn: float, beam_age: float = INF,
 		salvo_age: float = INF, salvo_index: int = 0, death_age: float = INF) -> void:
 	var age := death_age if is_finite(death_age) else -1.
 	_model.visible = age < DEATH_TIME
@@ -162,28 +275,25 @@ func sample(time: float, heading: float, moving: float, turn: float, beam_age: f
 		return
 	var clock := time + _phase
 	var pulse := pow(.5+.5*sin(2.1*clock),3.)
-	var fire := 1.-smoothstep(.019,.151,beam_age) if beam_age >= .0 else .0
-	var drive := clampf(moving,.0,1.)
-	var bank := clampf(turn,-1.,1.)
-	var tilt := .025*sin(1.5*clock)-.096*drive
-	var roll := .024*cos(1.21*clock)+.233*bank
-	var lift := .056*sin(2.06*clock)+.055*drive
+	# Rotate about the crystal rather than the source mesh's bounding box.
+	# World translation belongs to the parent. Even reverse travel is level.
+	var frame := Basis(Vector3.UP,PI*.5-_phase-SPIN*time)
+	var lift := .0
 	if age >= .0:
-		tilt -= .15*smoothstep(.21,1.2,age)
-		roll += .21*smoothstep(.07,.89,age)
-		lift += .069*sin(age*37.)*(1.-smoothstep(.19,.51,age))
-	# +Z is the single prow in the scan. Bank about the direction of travel.
-	var frame := Basis(Vector3.UP, -heading)*Basis(Vector3.RIGHT, roll)*Basis(Vector3.BACK, tilt)
-	frame *= Basis(Vector3.UP, PI*.5+.045*sin(.84*clock))
+		frame *= Basis(Vector3.RIGHT,.21*smoothstep(.07,.89,age))
+		frame *= Basis(Vector3.BACK,-.15*smoothstep(.21,1.2,age))
+		lift = .069*sin(age*37.)*(1.-smoothstep(.19,.51,age))
 	frame = frame.scaled(Vector3.ONE*SIZE)
-	_model.transform = Transform3D(frame, Vector3.UP*lift-frame*CENTER)
+	_model.transform = Transform3D(frame,Vector3.UP*lift-frame*CENTER)
 	_skin.set_shader_parameter("age",age)
 	_skin.set_shader_parameter("clock",clock)
 	_skin.set_shader_parameter("pulse",pulse)
-	_skin.set_shader_parameter("charge",fire)
 	_fx.begin()
-	_orbit(clock,drive,age)
-	_reactor(clock,pulse,fire,salvo_age,salvo_index,age)
+	_orbit(clock,age)
+	var active := 1.-smoothstep(.0,.21,age)
+	_focus(clock,pulse,beam_age,active)
+	if active > .0:
+		_cannons(clock,pulse,salvo_age,salvo_index,active)
 	if age >= .0:
 		_collapse(age)
 	_fx.finish()

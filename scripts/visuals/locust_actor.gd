@@ -102,16 +102,16 @@ func sample(time: float, heading: float, distance: float, moving: float, turn: f
 	var wilt := smoothstep(.012,.484,age) if expired else .0
 	var spasm := sin(age*48.+_phase)*_pulse(age,.0,.135,.42) if expired else .0
 	var vanish := smoothstep(.432,DEATH_TIME,age) if expired else .0
-	var tuck := 1.-smoothstep(.063,.337,birth_age)
-	var land := _pulse(birth_age,.30,.38,.513)
-	var leap := _pulse(birth_age,.075,.242,.374)
+	var tuck := 1.-smoothstep(.012,.218,birth_age)
+	var land := _pulse(birth_age,.17,.242,.345)
+	var unfold := _pulse(birth_age,.055,.155,.278)
 	# Damage has zero windup. The jaws are open on the event frame, then the
 	# sac contracts and the shock travels back through the head and guards.
 	var firing := not dead and attack_age >= .0
 	var spit := 1.-smoothstep(.025,.127,attack_age) if firing else .0
 	var kick := _pulse(attack_age,.014,.090,.248) if firing else .0
 	var settle := _pulse(attack_age,.133,.227,.362) if firing else .0
-	var run := .0 if dead else clampf(moving,0.,1.)*smoothstep(.30,.455,birth_age)
+	var run := .0 if dead else clampf(moving,0.,1.)*smoothstep(.127,.26,birth_age)
 	var steer := .0 if dead else clampf(turn,-1.,1.)
 	var phase := distance/STRIDE + _phase/TAU
 	var pulse := sin(time*4.81+_phase)*(1.-wilt)
@@ -124,7 +124,7 @@ func sample(time: float, heading: float, distance: float, moving: float, turn: f
 	var shift := Vector3(.026*sway,
 		-.027+.014*pulse+.029*bounce-.071*land+.034*kick-.134*wilt,
 		.049*spit-.072*kick+.016*settle)
-	var tilt := Vector3(-.33*tuck+.24*leap+.097*land-.122*spit+.059*settle+.094*wilt,
+	var tilt := Vector3(-.33*tuck+.32*unfold+.097*land-.122*spit+.059*settle+.094*wilt,
 		.073*sway-.127*steer, .043*sway+.15*steer+.064*spasm)
 	var root := Transform3D(Basis.from_euler(tilt),_base+shift)
 	rig.set_bone_pose_position(_joints.Thorax,root.origin)
@@ -141,7 +141,7 @@ func sample(time: float, heading: float, distance: float, moving: float, turn: f
 	rig.set_bone_pose_scale(_joints.Sac,Vector3.ONE*(1.+swell))
 	for i in 2:
 		var side := -1. if i == 0 else 1.
-		var open := .061+.318*spit+.227*kick-.076*settle+.10*land+.13*leap+.053*spasm
+		var open := .061+.318*spit+.227*kick-.076*settle+.10*land+.19*unfold+.053*spasm
 		open += side*.091*sway+.046*sin(time*5.3+side+_phase)-.287*tuck-.266*wilt
 		_bend(_joints.LSickle if i == 0 else _joints.RSickle,
 			-.207-.119*side*sway-.24*kick-.13*spit+.191*land+.195*wilt,

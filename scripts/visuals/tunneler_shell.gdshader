@@ -8,6 +8,8 @@ uniform float age = -1.;
 uniform float phase;
 uniform float floor_y;
 uniform float pulse;
+uniform float buried;
+uniform float drained;
 uniform vec2 charge;
 uniform vec2 opening;
 varying vec3 local;
@@ -29,7 +31,7 @@ void vertex() {
 		vec2 outward = core ? vec2(0.,.13) : vec2(sign(p.x),p.y < -.33 ? -.56 : .31);
 		vec3 axis = normalize(vec3(-outward.y,.35-seed*.7,outward.x));
 		float t = max(.0,age-.055-.04*seed);
-		float drop = core ? .193 : (claw ? .184 : .548);
+		float drop = (core ? .193 : (claw ? .184 : .548))*(1.-.85*buried);
 		float speed = (claw || core) ? .263 : 1.1+seed*.56;
 		float flight = (speed+sqrt(speed*speed+42.*drop))/21.;
 		float u = min(t,flight);
@@ -50,19 +52,21 @@ void vertex() {
 }
 
 void fragment() {
-	if (age > .0 && local.y < floor_y) discard;
+	if ((age > .0 || buried > .0) && local.y < floor_y) discard;
 	vec3 c = texture(paint,UV).rgb;
 	vec3 orm = texture(finish,UV).rgb;
 	float sac = smoothstep(.11,.26,local.y)*smoothstep(.3,.68,c.r-.56*c.g);
 	vec2 vent = vec2(1.-smoothstep(.13,.205,distance(local.xz,vec2(-.235,-.554))),
 			1.-smoothstep(.13,.205,distance(local.xz,vec2(.324,-.430))));
 	float pressure = dot(vent,charge);
-	float emptied = dot(vent,opening);
+	float emptied = max(drained,dot(vent,opening));
 	float live = 1.-smoothstep(.067,.17,age);
 	float flash = smoothstep(.0,.074,age)*(1.-smoothstep(.084,.167,age));
 	float darken = 1.-.44*smoothstep(.09,.56,age);
 	if (!FRONT_FACING) c = vec3(.162,.008,.019);
 	c = mix(c,vec3(.26,.006,.016),sac*(1.-live*.74+emptied*.74));
+	float border = (1.-smoothstep(.0,.14,local.y-floor_y))*smoothstep(.0,.49,buried);
+	c *= 1.-.64*border;
 	ALBEDO = c*darken;
 	ROUGHNESS = mix(clamp(.62*orm.g+.24,.31,.89),.31,sac*live);
 	METALLIC = orm.b*.19;

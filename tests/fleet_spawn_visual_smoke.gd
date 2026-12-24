@@ -3,7 +3,7 @@ extends SceneTree
 const Layer = preload("res://scripts/visuals/fleet_spawn_layer.gd")
 
 class Picture:
-	var sim := {"rules":{"tick_rate":20},"tick":0,"by_id":{},"projectiles":[],
+	var sim := {"rules":{"tick_rate":20},"tick":0,"by_id":{},"projectiles":[],"attack_sequences":[],
 			"catalog":JSON.parse_string(FileAccess.get_file_as_string("res://data/units.json")).units}
 	var area := Rect2(0,0,32,32)
 	var hidden := false
@@ -65,58 +65,101 @@ func _poses() -> void:
 	var right: Dictionary = layer.entries[4]
 	var ship: Dictionary = layer.entries[1]
 	_check(ship.field.visible and is_equal_approx(ship.field.scale.x,6.5),"Cloak follows configured radius")
-	_check(left.side == -right.side and not left.actor.visible and not right.actor.visible,"Both locusts stowed")
-	_frame(13,[],.99)
-	_check(not left.actor.visible,"No pop before the release frame")
-	_frame(14,[],.5)
-	_check(left.actor.visible and not right.actor.visible,"Different dorsal vent release frames")
-	_frame(17)
-	_check(left.actor.position.y > .64 and right.actor.position.y > .64,"Both locusts jump above the shell")
-	_check(left.actor.position.x < 10. and right.actor.position.x > 10.,"Independent paths")
-	_frame(22)
-	_check(left.actor.position.is_equal_approx(Vector3(9.2,0.,10.)),"Landing matches game position")
-	_check(right.actor.transform.basis.is_equal_approx(Basis.IDENTITY),"Landing restores upright scale")
-	var salvo := _attack(9,"purifier_salvo",7,5,1.13)
-	var spit := _attack(10,"locust_spit",8,0,1.14)
+	var host: Dictionary = layer.entries[2]
+	_check(left.slot != right.slot and layer.inside_egg(3) and layer.inside_egg(4),"Two intact large eggs")
+	_check(layer._clutches.size()==1 and host.clutch.sites.size()==6,"One six-sac clutch per spawn")
+	var pose: Transform3D = ship.actor._model.transform
+	ship.actor.sample(.5,2.8,1.,-1.)
+	_check(pose.is_equal_approx(ship.actor._model.transform),"Independent of heading and bank")
+	_frame(16)
+	_check(host.clutch.frozen==63 and host.clutch.node._sacs.visible_instance_count==6,"Detached six sacs")
+	var frozen: Array = host.clutch.ports.duplicate()
+	view.sim.by_id[2].pos += Vector2(.0,.21)
+	_frame(24)
+	_check(frozen==host.clutch.ports,"Detached sacs stay on their own path")
+	_check(layer.inside_egg(3) and layer.inside_egg(4),"Both large sacs on ground before hatch")
+	for i in 2:
+		var shell: Transform3D = host.clutch.node._sacs.get_instance_transform(i)
+		_check(shell.origin.y < .36,"Incubation occurs at ground level")
+	_frame(27)
+	_check(left.actor.visible and not right.actor.visible,"First membrane opens before second")
+	_frame(28)
+	_check(right.actor.visible and left.actor.position.y < .12 and right.actor.position.y < .12,"Ground hatch")
+	_check(left.actor.position.x < 10. and right.actor.position.x > 10.,"Hatch on opposite sides")
+	_frame(41)
+	_check(left.actor.position.is_equal_approx(Vector3(9.2,0.,10.)),"Joins current game position")
+	_check(right.actor.transform.basis.is_equal_approx(Basis.IDENTITY),"Upright and full sized")
+	_check(not ship.actor._model.transform.is_equal_approx(pose),"Continuous idle spin")
+	_check(ship.actor._model.basis.y.normalized().is_equal_approx(Vector3.UP),"No banking")
+	view.sim.attack_sequences = [{"kind":"mothership","source_id":1,"serial":1,"next_strike":0,
+			"elapsed":.14,"weapon":view.sim.catalog.mothership.attack_modes[0]}]
+	_frame(42)
+	_check(ship.charge > -.27 and ship.charge < 0.,"Windup reads first actual strike offset")
+	view.sim.attack_sequences.clear()
+	_frame(43)
+	_check(ship.charge == INF,"Cancelled sequence uncharges")
+	var salvo := _attack(9,"purifier_salvo",7,5,2.18)
+	var spit := _attack(10,"locust_spit",8,0,2.19)
 	var events := [salvo,spit]
-	view.sim.projectiles = [{"id":9,"kind":"mothership","impact_time":1.36,"goal":salvo.to}]
+	view.sim.projectiles = [{"id":9,"kind":"mothership","impact_time":2.41,"goal":salvo.to}]
 	for target in range(10,14):
-		events.append(_attack(target+1,"purifier_beams",target,0,1.13))
-		events.append({"type":"attack_hit","source_id":1,"id":target,"strike":0,"mode":"purifier_beams","time":1.13})
-	_frame(23,events)
+		events.append(_attack(target+1,"purifier_beams",target,0,2.18))
+		events.append({"type":"attack_hit","source_id":1,"id":target,"strike":0,"mode":"purifier_beams","time":2.18})
+	_frame(44,events)
 	_check(ship.index==5 and ship.fire==ship.beam and layer.shots.size()==6,"All four rays, salvo and spit coexist")
 	_check(layer.owns_effect(salvo) and layer.owns_projectile(view.sim.projectiles[0]),"No duplicate fallback")
-	_check(layer._fx.multimesh.visible_instance_count >= 44,"Dual weapon output")
-	_frame(24,[{"type":"point_defense_intercept","projectile_id":9}])
+	_check(layer._fx._ribbons.visible_instance_count==9,"Four columns, four contacts and one lance")
+	_frame(45,[{"type":"point_defense_intercept","projectile_id":9}])
 	_check(not layer.shots.has(9),"Intercept retires the gold bolt")
 	view.sim.by_id.erase(3)
 	view.sim.by_id.erase(4)
-	_frame(28,[{"type":"expired","id":3},{"type":"death","id":4,"pos":right.pos}])
+	_frame(49,[{"type":"expired","id":3},{"type":"death","id":4,"pos":right.pos}])
 	_check(left.expired and not right.expired and not layer.has_model(3),"Wilt and shatter are separate poses")
-	_check(layer.shots.is_empty(),"No phantom contact on a lost target")
+	_check(layer.shots.is_empty() and layer._clutches.is_empty(),"No phantom contacts or discarded sacs")
 	_unit(5,"locust",Vector2(10,10),2)
-	_frame(47)
+	_frame(68)
 	_check(not layer.entries.has(3) and not layer.entries.has(4),"Both corpses released")
 	view.area.position = Vector2(55,55)
-	_frame(48)
+	_frame(69)
 	_check(not layer.active(),"Camera culling")
 	view.area.position = Vector2.ZERO
-	_frame(49)
+	_frame(70)
 	_check(layer.entries[5].actor.visible and layer.entries[2].summon == -INF,"No hatch replay on re-entry")
 	view.hidden = true
 	view.sim.by_id[1].team = 1
-	_frame(50)
+	_frame(71)
 	_check(not layer.has_model(1),"Hidden ship and field culled")
 	view.sim.by_id.erase(1)
+	view.sim.by_id[2].burrowed = true
+	_frame(81)
+	host = layer.entries[2]
+	_check(host.digging==1. and host.depth>0. and host.depth<1.,"Foreclaws dig before full cover")
+	_frame(96)
+	_check(host.depth==1. and host.actor.cyst_port(0).y > .1,"Buried back above ground")
 	_unit(3,"locust",Vector2(9.2,10),2)
-	view.sim.by_id[3].born = 51
-	_frame(51)
-	var close := _attack(41,"locust_spit",8,0,2.64)
-	close.to = close.from + Vector2(.88,0.)
-	_frame(53,[close])
-	_check(layer.entries[3].actor.visible and layer.shots[41].origin.y > .5,"First spit leaves the opening vent")
-	_frame(55)
-	_check(layer.entries[3].actor.position.y > .5,"An early attack does not cancel the jump")
+	_unit(4,"locust",Vector2(10.8,10),2)
+	for id in [3,4]:
+		view.sim.by_id[id].born = 97
+	_frame(97)
+	_frame(104)
+	_check(host.clutch.frozen==63 and host.clutch.ports[0].y<.5,"Low release while buried")
+	_frame(117)
+	_check(layer.entries[3].actor.visible and layer.entries[4].actor.visible,"Two hatch above the buried shell")
+	view.sim.by_id[2].burrowed = false
+	_frame(126)
+	_check(host.digging == -1.,"Foreclaws lift the host")
+	_frame(142)
+	_check(host.depth==0. and host.actor.cyst_port(0).y > .55,"Fully surfaced")
+	_unit(8,"tunneler",Vector2(17,10))
+	_unit(9,"locust",Vector2(17.8,10),8)
+	view.sim.by_id[9].born=145
+	_frame(145)
+	var close := _attack(41,"locust_spit",8,0,7.34)
+	close.source_id=9
+	close.from=view.sim.by_id[9].pos
+	close.to=close.from+Vector2(.88,0.)
+	_frame(147,[close])
+	_check(layer.entries[9].actor.visible and layer.shots[41].origin.y < .45,"Close spit from an opened ground egg")
 	layer.reset()
 	_check(not layer.active(),"Empty on reset")
 	await process_frame

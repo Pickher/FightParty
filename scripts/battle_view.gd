@@ -306,6 +306,8 @@ func _draw() -> void:
 		if view.grow(rifle_frame_world*2.0).has_point(corpse.pos):
 			game.rifle_visual.draw_corpse(self,point(corpse.pos),corpse,pixels(rifle_frame_world))
 	for unit in sim.units:
+		if unit.kind == "locust" and game.medivac_visual != null and game.medivac_visual.fleet_spawn.inside_egg(unit.id):
+			continue
 		var position: Vector2 = _unit_position(unit, alpha, sim.tick)
 		if not sim.is_visible_to(0, unit):continue
 		var stats: Dictionary = sim.catalog[unit.kind]
@@ -448,6 +450,8 @@ func _draw() -> void:
 	var medivac_rows := {}
 	for unit in sim.units:
 		if not sim.is_visible_to(0, unit):continue
+		if unit.kind == "locust" and game.medivac_visual != null and game.medivac_visual.fleet_spawn.inside_egg(unit.id):
+			continue
 		var position: Vector2 = _unit_position(unit, alpha, sim.tick)
 		var stats: Dictionary = sim.catalog[unit.kind]
 		var body: Array = stats.get("size",[1.0,1.0])
