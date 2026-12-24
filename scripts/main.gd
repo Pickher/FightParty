@@ -468,6 +468,8 @@ func advance_tick() -> void:
 				continue
 			if event.type in ["attack", "cone_attack", "area_impact", "mobility"] and medivac_visual.heavy_ground.owns_effect(event):
 				continue
+			if event.type == "attack" and medivac_visual.summons.owns_effect(event):
+				continue
 			if event.type == "attack" and medivac_visual.fleet_spawn.owns_effect(event):
 				continue
 			if event.type == "attack" and medivac_visual.brood_lords.owns_attack(event):

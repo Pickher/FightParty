@@ -363,8 +363,10 @@ godot --headless --script res://tests/heavy_ground_smoke.gd
 
 | 召唤物 | 战场表现 | 同屏 3D 上限 |
 | --- | --- | --- |
-| [航母的拦截机](interceptor/interceptor.glb) | 按掠袭航向转弯并侧倾，发射脉冲炮时机头闪光。 | 96 架 |
+| [航母的拦截机](interceptor/interceptor.glb) | 离舰展翼，掠袭时随航向侧倾，两侧炮口按各自开火的位置依次射出蓝色脉冲，失去动力后翻滚坠落。 | 96 架 |
 | [被感染的人类](infested_terran/infested_terran.glb) | 孵化后按移动距离迈步，对地射击时步枪后坐，对空攻击时背刺发光。 | 48 个 |
+
+[拦截机](../../scripts/visuals/interceptor_pose.gd)沿用战场航迹。[脉冲炮](../../scripts/visuals/summon_ordnance.gd)跟随弹体时刻，命中才闪光，弹体被拦截或目标移出视野时停止显示。
 
 每种召唤物共用一个 MultiMesh。超出显示上限的单位沿用原有的几何图形，仍参与战斗。召唤数量、伤害和寿命由模拟层决定。
 

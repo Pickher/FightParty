@@ -253,7 +253,8 @@ func before_tick() -> Dictionary:
 	var result: Dictionary = {}
 	for unit in game.sim.units:
 		if ((unit.kind == PiercerLayer.KIND or unit.kind in SwarmLayer.KINDS
-				or unit.kind in HeavyGroundLayer.KINDS or unit.kind in FleetSpawnLayer.KINDS) and ready_model) or (
+				or unit.kind in HeavyGroundLayer.KINDS or unit.kind in FleetSpawnLayer.KINDS
+				or unit.kind == "interceptor") and ready_model) or (
 				unit.kind == "brood_lord" and brood_lords.model != null) or (
 				unit.kind == TerranBunkerLayer.KIND and terran_bunkers.model != null) or (
 				unit.kind == ZergTowerLayer.KIND and zerg_towers.model != null):
@@ -324,7 +325,7 @@ func events(tick_events: Array, before: Dictionary) -> Dictionary:
 	swarm_units.observe(tick_events, before, game)
 	heavy_ground.observe(tick_events, before, game)
 	fleet_spawn.observe(tick_events, before, game)
-	summons.observe(tick_events, game)
+	summons.observe(tick_events, game, before)
 	for event in tick_events:
 		photon_cannons.event(event, game)
 		if event.type == "cone_attack" and event.kind == "hellbat_mech":
