@@ -582,7 +582,7 @@ func _siege() -> void:
 	wait_until(base,func(): return base.bases[1]<full,30)
 	var regen_tick: float=float(base.rules.base_regen_per_second)/float(base.rules.tick_rate)
 	check(is_equal_approx(base.bases[1],full-float(base_config.weapon.damage)+regen_tick) and siege.siege_state=="deployed","deployed tank attacks base; base regenerates in the same step")
-	# 受伤坦克在完成架设前仍可被射程内的特战队员击杀。
+	# 受伤坦克在完成架设前仍可被射程内的陆战队员击杀。
 	var ambush=bare()
 	var fragile=ambush.spawn_unit(0,"mortar",field(0,0))
 	fragile.hp=1
@@ -1365,7 +1365,7 @@ func _recruit_center() -> void:
 	for action in actions:
 		check(replay.apply_action(action)=="","saved recruitment action replays: %s" % action.type)
 	check(replay.deployment_members(0)==sim.deployment_members(0) and replay.wallet(0)==sim.wallet(0),"saved actions reproduce the same roster, positions, and funds")
-	# 场地仅够一名假人站立，仍有空购买槽与足够矿物，但放不下整组特战队员。
+	# 场地仅够一名假人站立，仍有空购买槽与足够矿物，但放不下整组陆战队员。
 	var layout: Dictionary = Catalog.rules().layout
 	layout.bounds={"left":layout.spawn_x-0.55,"right":layout.spawn_x+0.55,"top":layout.spawn_y-0.55,"bottom":layout.spawn_y+0.55}
 	var crowded = bare(42,{"start_minerals":2000,"layout":layout})
@@ -1378,7 +1378,7 @@ func _recruit_center() -> void:
 
 ## 永久兵营的买、卖、移动与退款规则；动作写入战报并可按 tick 重放。
 func _economy() -> void:
-	# 足够覆盖假人、幽灵、特战队员与后续替换用的恶火，让测试独立于准备期收入。
+	# 足够覆盖假人、幽灵、陆战队员与后续替换用的恶火，让测试独立于准备期收入。
 	var funds := 1600
 	var sim = bare(42,{"start_minerals":funds})
 	var cost: Dictionary = {}
@@ -2161,7 +2161,8 @@ func _roster_data() -> void:
 			print("WARN: %s starter costs %d > start_minerals %d; default match falls back to an empty roster" % [race,starter_cost,default_start])
 	for kind in ["guard","breaker","sniper"]:
 		check(not units.has(kind),"retired id %s removed" % kind)
-	check(units.vanguard.name=="先锋" and units.vanguard.race=="protoss" and units.swarm.race=="blight" and units.piercer.race=="zerg" and units.colossus.race=="protoss","unit reassignment follows decisions")
+	check(units.rifle.name=="陆战队员" and units.piercer.name=="潜伏者" and units.vanguard.name=="狂热者","unit display names match the roster")
+	check(units.vanguard.race=="protoss" and units.swarm.race=="blight" and units.piercer.race=="zerg" and units.colossus.race=="protoss","unit reassignment follows decisions")
 
 ## 逐步比较双方总生命、护盾、击杀、基地与单位数。返回首次交战 tick、交战后 1 秒内是否仍完全对称、首次失衡 tick（0 表示未失衡）。
 func _mirror_run(sim, total: int) -> Dictionary:
@@ -2629,7 +2630,7 @@ func _melee_engages_long_range_attacker() -> void:
 	check(ling.pos.x < field(-18.0, 0.0).x, "zergling does not run off along the march route (x %.1f)" % ling.pos.x)
 	check(was_hit or float(gun.hp) < float(PLAYTEST_ARTILLERY.hp), "scenario exercises the long-range engagement")
 
-## 先锋与追猎者同行；敌方远程炮在追猎者射程外轰击：近战不能独自沿路线冲走，应和部队一起压向敌人。
+## 狂热者与追猎者同行；敌方远程炮在追猎者射程外轰击：近战不能独自沿路线冲走，应和部队一起压向敌人。
 func _melee_stays_with_army() -> void:
 	var sim = bare()
 	var zealot: Dictionary = sim.spawn_unit(0, "vanguard", field(-38.0, 0.0))

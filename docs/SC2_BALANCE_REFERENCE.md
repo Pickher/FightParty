@@ -23,13 +23,13 @@
 | 蟑螂 | 145/0 | 22 | 1 | — | 1.43 | 4 | 4/0 | [参考](https://liquipedia.net/starcraft2/Roach_(Legacy_of_the_Void)) |
 | 刺蛇 | 90/0 | 15 | 1 | — | 0.59 | 5 | 3/0 | [参考](https://liquipedia.net/starcraft2/Hydralisk_(Legacy_of_the_Void)) |
 | 破坏者 | 120/0 | 22 | 1 | — | 1.14 | 6 | 4/0 | [参考](https://liquipedia.net/starcraft2/Ravager) |
-| 穿刺者 | 190/0 | 26 | 1 | heavy+13 | 1.43 | 8 | 4/0 | [参考](https://liquipedia.net/starcraft2/Lurker_(Legacy_of_the_Void)) |
+| 潜伏者 | 190/0 | 26 | 1 | heavy+13 | 1.43 | 8 | 4/0 | [参考](https://liquipedia.net/starcraft2/Lurker_(Legacy_of_the_Void)) |
 | 虫群宿主 | 160/0 | 0 | — | — | — | — | 4/0 | [参考](https://liquipedia.net/starcraft2/Swarm_Host_(Legacy_of_the_Void)) |
 | 飞龙 | 120/0 | 12 | 1 | — | 1.09 | 3 | 3/0 | [参考](https://liquipedia.net/starcraft2/Mutalisk_(Legacy_of_the_Void)) |
 | 感染虫 | 90/0 | 0 | — | — | — | — | 3/0 | [参考](https://liquipedia.net/starcraft2/Infestor_(Legacy_of_the_Void)) |
 | 雷兽 | 500/0 | 44 | 1 | — | 0.61 | 1 | 5/0 | [参考](https://liquipedia.net/starcraft2/Ultralisk_(Legacy_of_the_Void)) |
 | 巢虫领主 | 225/0 | 26 | 2 | — | 1.79 | 10 | 4/0 | [参考](https://liquipedia.net/starcraft2/Brood_Lord_(Legacy_of_the_Void)) |
-| 先锋 | 100/50 | 11 | 2 | — | 0.86 | 0.1 | 4/3 | [参考](https://liquipedia.net/starcraft2/Zealot_(Legacy_of_the_Void)) |
+| 狂热者 | 100/50 | 11 | 2 | — | 0.86 | 0.1 | 4/3 | [参考](https://liquipedia.net/starcraft2/Zealot_(Legacy_of_the_Void)) |
 | 追猎者 | 80/80 | 16 | 1 | heavy+8 | 1.34 | 6 | 4/3 | [参考](https://liquipedia.net/starcraft2/Stalker_(Legacy_of_the_Void)) |
 | 哨兵 | 40/40 | 9 | 1 | shields+4 | 0.71 | 5 | 4/3 | [参考](https://liquipedia.net/starcraft2/Sentry_(Legacy_of_the_Void)) |
 | 不朽者 | 200/100 | 26 | 1 | heavy+39 | 1.143 | 6 | 4/3 | [参考](https://liquipedia.net/starcraft2/Immortal_(Legacy_of_the_Void)) |
@@ -45,7 +45,7 @@
 
 ## 机制与范围取舍
 
-先锋以狂热者为原型，穿刺者以潜伏者为原型。钻地兽改名虫群宿主，内部ID仍保留tunneler，避免破坏阵容/存档引用；旧dive技能移除，改为每43秒在自身附近生成2只地面蝗虫，存活18秒。原版的飞行与俯冲落地、宿主埋地暂未完整实现，已在表中标记。
+钻地兽改名虫群宿主，内部ID仍保留tunneler，避免破坏阵容/存档引用；旧dive技能移除，改为每43秒在自身附近生成2只地面蝗虫，存活18秒。原版的飞行与俯冲落地、宿主埋地暂未完整实现，已在表中标记。
 
 虚空辉光舰去掉旧版持续蓄能，使用独立weapon_buff组件实现棱镜校准：额外+6对重甲、14.3秒、42.9秒冷却、移速倍率0.75。不朽者屏障为100、2秒、32秒冷却，并拦截触发的首次伤害。感染虫由定身改为减速75%及随目标持续伤害。哨兵与干扰者的护盾额外伤害走共用shield_bonus字段，单独作用于当次命中时仍存在的护盾，额外部分不会溢出伤害生命。
 

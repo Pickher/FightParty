@@ -6,9 +6,9 @@
 
 | 攻击类型 | 实现 | 常用参数 | 当前例子 |
 |---|---|---|---|
-| 射弹 projectile | scripts/attacks/projectile_attack.gd | flight、seconds/speed、tracking | 特战队员、幽灵、坦克、雷神、维京；接触武器也使用零飞行的接触子方式 |
+| 射弹 projectile | scripts/attacks/projectile_attack.gd | flight、seconds/speed、tracking | 陆战队员、幽灵、坦克、雷神、维京；接触武器也使用零飞行的接触子方式 |
 | 激光 beam | scripts/attacks/beam_attack.gd | tick_interval、switch_delay，伤害或healing | 医疗兵、医疗运输机、哨兵、虚空辉光舰、基地反击 |
-| 直线推进 line | scripts/attacks/line_attack.gd | pattern、length、speed、half_width、effect | 恶火、穿刺者、巨像 |
+| 直线推进 line | scripts/attacks/line_attack.gd | pattern、length、speed、half_width、effect | 恶火、潜伏者、巨像 |
 | 即时扇形 cone | scripts/attacks/cone_attack.gd | length、angle_degrees、武器的 splash_multiplier | 恶蝠、雷兽 |
 
 所有行为实现AttackBehavior公共接口：is_continuous区分连续作用与分段出手，tick处理连续作用，can_emit/emit处理一段出手，advance推进在场攻击，target_died处理失去目标，hit_count/expected_dps/skill_name提供类型对应的预估和简介。行为对象共享且不持有单位状态；单位、独立炮位、基地分别保存自己的纯字典时钟与目标。
@@ -35,7 +35,7 @@
 {"type":"beam","tick_interval":0.5,"switch_delay":0.3,"tracking":true}
 ```
 
-直线推进的forward从自身向前传播固定长度，transverse在目标两侧横向扫射。同一个行为通过pattern参数支持穿刺者/恶火和巨像，无需分别复制逻辑。
+直线推进的forward从自身向前传播固定长度，transverse在目标两侧横向扫射。同一个行为通过pattern参数支持潜伏者/恶火和巨像，无需分别复制逻辑。
 
 ```json
 {"type":"line","pattern":"forward","length":5,"speed":15,"half_width":0.3,"effect":"flame","tracking":false}

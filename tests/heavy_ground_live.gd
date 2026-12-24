@@ -38,7 +38,7 @@ func run() -> void:
 	battle.tick = 100
 	battle.revealed = true
 	var center := Vector2(98,59)
-	# 每边 270 名特战队员，前排雷兽、赫克、寡妇雷各 10。直接生成以固定两边的交战距离。
+	# 每边 270 名陆战队员，前排雷兽、赫克、寡妇雷各 10。直接生成以固定两边的交战距离。
 	for team in 2:
 		var side := -1 if team == 0 else 1
 		for i in 10:

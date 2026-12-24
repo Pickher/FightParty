@@ -118,7 +118,7 @@
       ]
     },
     "piercer": {
-      "name": "穿刺者",
+      "name": "潜伏者",
       "prototype": "Lurker",
       "source": "https://liquipedia.net/starcraft2/Lurker_(Legacy_of_the_Void)",
       "weapon_base": 20,
@@ -275,7 +275,7 @@
       ]
     },
     "vanguard": {
-      "name": "先锋",
+      "name": "狂热者",
       "prototype": "Zealot",
       "source": "https://liquipedia.net/starcraft2/Zealot_(Legacy_of_the_Void)",
       "weapon_base": 8,

@@ -36,7 +36,7 @@
         "attack_modes/0/damage": "EffectData/InfernalFlameThrower/Amount",
         "attack_modes/0/bonus/light": "EffectData/InfernalFlameThrower/AttributeBonus[Light]",
         "collision_radius": "FightParty 拥堵试玩：保留兵种配置中的碰撞半径，不改模型尺寸。原图参考：UnitData/HellionBlackOps、HHHellionTank/SeparationRadius=0.75（Hellion本体未覆盖，取图内恶火变体的分离半径）",
-        "separate_when_stopped": "试玩反馈：同特战队员在攻击冷却中散开，降低溅射叠伤",
+        "separate_when_stopped": "试玩反馈：同陆战队员在攻击冷却中散开，降低溅射叠伤",
         "sc2": "UnitData/Hellion 对应关系（内部ID保留hellbat）",
         "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定",
         "tags": "机械车型继承 UnitData/Hellion；具有原图变形恶火 HellionMorph/TechAliasArray[4]=1 的冲击性",
@@ -558,10 +558,10 @@
         "attack_modes/0/interval": "WeaponData/Weapon_LNLR/Period=1.2 减0.28秒出手",
         "attack_modes/0/strike_offsets": "EffectData/Weapon_LNLR/PeriodicPeriodArray",
         "attack_modes/0/attack_duration": "EffectData/Weapon_LNLR/PeriodicPeriodArray",
-        "collision_radius": "FightParty 先锋模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。",
+        "collision_radius": "FightParty 狂热者模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。",
         "food": "UnitData/Zealot/Food（补给占用）",
         "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定",
-        "size": "FightParty 先锋模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。"
+        "size": "FightParty 狂热者模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。"
       },
       "abilities": [
         "wanttoattackG",
@@ -3401,7 +3401,7 @@
       "path": "collision_radius",
       "before": 0.5,
       "after": 0.3375,
-      "source": "FightParty 先锋模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。"
+      "source": "FightParty 狂热者模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。"
     },
     {
       "id": "adept",
@@ -3609,7 +3609,7 @@
         0.9,
         0.9
       ],
-      "source": "FightParty 先锋模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。"
+      "source": "FightParty 狂热者模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。"
     }
   ],
   "unresolved": [

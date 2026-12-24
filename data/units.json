@@ -2,7 +2,7 @@
  "version": "0.14.4",
  "units": {
   "rifle": {
-   "name": "特战队员",
+   "name": "陆战队员",
    "symbol": "R",
    "race": "terran",
    "status": "ready",
@@ -2474,7 +2474,7 @@
    "food": 3
   },
   "piercer": {
-   "name": "穿刺者",
+   "name": "潜伏者",
    "symbol": "P",
    "race": "zerg",
    "status": "ready",
@@ -3711,7 +3711,7 @@
    }
   },
   "vanguard": {
-   "name": "先锋",
+   "name": "狂热者",
    "symbol": "G",
    "race": "protoss",
    "status": "ready",
@@ -6881,7 +6881,7 @@
    "speed": 0,
    "color": "b8a1ff",
    "role": "驻军火力 · 半血自修",
-   "counter": "6名特战队员与堡顶尖牙炮塔对地对空，2名劫掠者以震荡榴弹对地",
+   "counter": "6名陆战队员与堡顶尖牙炮塔对地对空，2名劫掠者以震荡榴弹对地",
    "size": [
     3,
     3
@@ -6907,7 +6907,7 @@
      "weapons": [
       {
        "id": "garrison_rifle",
-       "label": "驻军特战队员",
+       "label": "驻军陆战队员",
        "count": 6,
        "mode_id": "garrison_rifle",
        "attack_speed_multiplier": 1.5
@@ -6978,7 +6978,7 @@
      "attacks_base": false,
      "attacks_structures": true,
      "id": "garrison_rifle",
-     "label": "驻军特战队员",
+     "label": "驻军陆战队员",
      "attack_duration": 0.001,
      "continue_on_target_death": false,
      "delivery": {
