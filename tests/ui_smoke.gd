@@ -90,6 +90,7 @@ func run() -> void:
 	game.handle_action("setup_confirm")
 	verify(not game.setup_open and int(game.sim.rules.wave_seconds)==int(wave_option.recommended)+int(wave_option.step) and int(game.sim.rules.start_minerals)==1000,"custom settings applied")
 	verify(game.sim.minerals==[1000,1000] and game.sim.formations==[[],[]] and game.sim.journal.settings.start_minerals==1000,"chosen start funds recorded")
+	await _opening_hud()
 	game.handle_action("restart")
 	verify(game.setup_open and game.custom_fields.has("wave_seconds"),"restart reopens setup with previous custom values")
 	game.handle_action("setup_reset")
@@ -331,6 +332,24 @@ func run() -> void:
 	game.queue_free()
 	await process_frame
 	quit(1 if failed else 0)
+
+## 通过实际绘制的按钮列表检查战场与配置页切换，确认查看阵型不会修改钱包。
+func _opening_hud() -> void:
+	var view: Rect2 = game._camera_rect()
+	verify(view.has_point(game.sim.base_pos(0)) and view.has_point(game.sim.layout_pos(0,"spawn")),"opening camera includes base and rally point")
+	await _capture("-battle")
+	for action in ["start","battle_layout","economy","build_tower","camera_all","camera_combat","help","menu_home"]:
+		verify(game.buttons.any(func(b):return b.action==action),"battle action visible: "+action)
+	game.handle_action("battle_layout")
+	await _capture("-recruit")
+	var panel = game.formation_panel
+	verify(panel.tab=="recruit" and game.buttons.any(func(b):return b.action.begins_with("formation:buy:")),"empty barracks opens recruitment with an affordable purchase")
+	verify(not game.buttons.any(func(b):return b.action=="start"),"covered battle controls are inactive")
+	var field: Rect2 = panel._field()
+	game.handle_action("formation:tab:owned")
+	verify(field==panel._field(),"deployment coordinates stay fixed between tabs")
+	game.handle_action("formation:close")
+	verify(game.sim.minerals[0]==1000 and game.sim.formations[0].is_empty(),"viewing an empty roster never purchases troops")
 
 ## 发送原生单指触屏事件，位置使用实际窗口坐标，包括宽屏留边。
 func _tower_touch(pressed: bool, screen_point: Vector2) -> void:

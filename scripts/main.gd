@@ -1,6 +1,6 @@
 # 中文导读：游戏入口，负责界面、输入、本地对局调度和存档。战斗规则在 battle_sim.gd。
 # Control 是 2D 界面节点。_ready / _process / _draw 等以下划线开头的回调由 Godot 自动调用。
-# 初学时先找到 handle_action（按钮做什么）和 _draw_editor（配兵界面长什么样）。
+# 对局按钮由 handle_action 分发，布局见 battle_hud.gd，配兵见 formation_panel.gd。
 # 当前 UI 是代码直接绘制的，编辑器里不会出现每张卡片的独立 Button 节点。
 # 将来升级 3D 时可替换战场表现，继续使用 sim 计算出的状态和事件。
 extends Control
@@ -13,6 +13,9 @@ const TowerButtonIcon = preload("res://scripts/visuals/tower_button_icon.gd")
 const Medivac3D = preload("res://scripts/visuals/medivac_3d.gd")
 const MINIMAP_GROUND = preload("res://assets/maps/dry_basin/overview.webp")
 const BattleView = preload("res://scripts/battle_view.gd")
+const BattleHud = preload("res://scripts/battle_hud.gd")
+const BattleGuide = preload("res://scripts/battle_guide.gd")
+var hud := BattleHud.new(self)
 const Menu = preload("res://scripts/main_menu.gd")
 const Page = Menu.Page
 var menu := Menu.new()
@@ -31,11 +34,11 @@ const AI = preload("res://scripts/commander_ai.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Yamato = preload("res://scripts/skills/yamato.gd")
 # 界面颜色常量。修改这里可以调整主题；不会改变兵种伤害或阵营规则。
-const INK := Color("e4edf8")
-const MUTED := Color("8e9fb5")
-const MINT := Color("70e2b4")
-const CORAL := Color("ff927f")
-const PANEL := Color("101e30")
+const INK := BattleHud.ICE
+const MUTED := Color("a0bacc")
+const MINT := BattleHud.CYAN
+const CORAL := Color("ff826b")
+const PANEL := Color("0c2031")
 const SHIELD := Color("6fb6ff")
 const FONT = preload("res://assets/NotoSansSC.ttf")
 var sim = Sim.new()
@@ -63,7 +66,7 @@ var accumulator := 0.0
 # 每次重绘重新生成的按钮点击区域。effects 保存短暂视觉特效，ttl 表示剩余显示秒数。
 var buttons: Array = []
 var effects: Array = []
-var messages: Array = ["先选兵种，再点格子。绿色部队属于你。"]
+var messages: Array = ["打开「部队配置」招募部队。"]
 var volume := 0.4
 var show_fps := true
 var menu_motion := true
@@ -108,7 +111,7 @@ var tower_press_origin := Vector2.ZERO
 var interaction_ready := false
 
 func _battle_rect() -> Rect2:
-	return Rect2(70,157,1300,640 if battle_expanded else 352)
+	return Rect2(18,138,1404,646 if battle_expanded else 360)
 
 func _ui_scale() -> float:
 	return minf(size.x/DESIGN_SIZE.x,size.y/DESIGN_SIZE.y)
@@ -213,7 +216,8 @@ func _new_match() -> void:
 	placing_tower=false
 	tower_preview_visible=false
 	tower_notice=""
-	camera_center=sim.layout_pos(0,"spawn")
+	# 开局同时看见基地和出兵点，开战后沿用原来的前线追踪。
+	camera_center=sim.base_pos(0).lerp(sim.layout_pos(0,"spawn"),0.52)+Vector2(3,0)
 	ai = AI.new(42, sim.races[1])
 	var config := ConfigFile.new()
 	saved_formation_preset=[]
@@ -232,7 +236,7 @@ func _new_match() -> void:
 	accumulator = 0.0
 	effects.clear()
 	rifle_visual.reset()
-	messages = ["兵营永久保留；每3秒收入，中央资源井第10波开放。"]
+	messages = ["兵营永久保留，每波出场。"]
 	pending_formation = []
 	pending_message = ""
 	help_open = false
@@ -669,25 +673,12 @@ func _note(message: String) -> void:
 func _text(pos: Vector2, message: String, font_size: int = 20, color: Color = INK) -> void:
 	draw_string(FONT, pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
-## 绘制圆角面板；StyleBoxFlat 指定背景、边框和圆角。
-func _panel(rect: Rect2, color: Color = PANEL, border: Color = Color("26384e"), radius: int = 12) -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.border_color = border
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(radius)
-	draw_style_box(style, rect)
+## 对局中的弹层、列表与按钮共用同一套切角和悬停样式。
+func _panel(rect: Rect2, color: Color = PANEL, border: Color = BattleHud.LINE, cut: int = 12) -> void:
+	hud.plate(rect,color,color.darkened(0.22),border,cut)
 
-## 绘制按钮，同时将点击矩形和动作名加入 buttons，稍后由 _gui_input 判定点击。
 func _button(rect: Rect2, label: String, action: String, active: bool = false) -> void:
-	_panel(rect, Color("204b43") if active else Color("192b40"), MINT if active else Color("34465c"))
-	_text(rect.position + Vector2(14, rect.size.y * 0.5 + 7), label, 19, MINT if active else INK)
-	buttons.append({"rect":rect,"action":action})
-
-## 绘制进度条/血条；ratio 是 0～1 的比例，先画底色，再画剩余部分。
-func _bar(rect: Rect2, ratio: float, color: Color) -> void:
-	draw_rect(rect, Color("263245"))
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(ratio,0,1),rect.size.y)),color)
+	hud.button(rect,label,action,active)
 
 ## 按 1440×900 的设计坐标绘制整屏，再缩放到当前窗口尺寸。
 ## 这一步只表现数据；不要把扣血、出兵等游戏规则写进这里。
@@ -699,49 +690,16 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("050c16"))
 	draw_set_transform(_ui_origin(),0,Vector2.ONE*_ui_scale())
 	buttons.clear()
-	draw_rect(Rect2(0,0,1440,900),Color("091321"))
-	_text(Vector2(32,43),"FIGHT / PARTY",30,MINT)
-	_text(Vector2(33,70),Menu.TAGLINE,16,MUTED)
-	if not formation_panel.opened:
-		_button(Rect2(258,24,118,48),"返回主页","menu_home")
-	var limit: int = int(sim.rules.wave_limit)
-	if sim.wave < limit:
-		_text(Vector2(400,37),"下一波  %d / %d" % [sim.wave+1,limit],18,MUTED)
-		var countdown: int = int(ceil(float(sim.ticks_to_next_wave()) / float(sim.rules.tick_rate)))
-		_text(Vector2(400,74),"%02d 秒" % countdown,30,INK)
-	else:
-		_text(Vector2(400,37),"已出满 %d 波" % limit,18,MUTED)
-		_text(Vector2(400,74),"最终决战",30,CORAL)
-	var income: Dictionary = sim.economy.rates(0,sim.wave)
-	_text(Vector2(577,37),"矿物 +%d/3秒" % int(income.minerals),16,MUTED)
-	_text(Vector2(577,74),str(int(sim.minerals[0])),28,MINT)
-	_text(Vector2(745,37),"瓦斯 +%d/3秒" % int(income.gas),16,MUTED)
-	_text(Vector2(745,74),str(int(sim.economy.gas[0])),26,SHIELD)
-	_text(Vector2(895,37),"灵核",16,MUTED)
-	_text(Vector2(895,74),str(int(sim.economy.cores[0])),26,Color("ffcd70"))
+	hud.header()
 	if formation_panel.opened:
-		var status: String = "战斗继续" if started and not paused else ("战斗已暂停" if paused else "尚未开始")
-		_text(Vector2(1040,55),"配置中 · "+status,21,MINT)
+		formation_panel.draw()
 	else:
-		_button(Rect2(1000,24,120,48),"音量 %d" % roundi(volume*100),"volume")
-		_button(Rect2(1132,24,120,48),"玩法说明","help")
-		_button(Rect2(1264,24,144,48),"开始准备" if not started else ("继续战斗" if paused else "暂停战斗"),"start",true)
-	_draw_battle()
-	if not battle_expanded:_draw_editor()
-	_text(Vector2(34,882),"v%s  /  战局 %02d:%02d  /  无击杀收入" % [str(sim.rules.version),sim.tick/int(sim.rules.tick_rate)/60,sim.tick/int(sim.rules.tick_rate)%60],16,MUTED)
-	var fps := "%d FPS   ·   " % Engine.get_frames_per_second() if show_fps else ""
-	_text(Vector2(1000,882),fps + "%d 个战场单位" % sim.units.size(),16,MUTED)
-	if not started and not placing_tower:
-		var intro: Vector2 = _battle_rect().get_center()-Vector2(280,65)
-		_panel(Rect2(intro,Vector2(560,130)), Color("102d32"), MINT)
-		_text(intro+Vector2(35,45),"先布阵，再让军队替你战斗。",28,MINT)
-		_text(intro+Vector2(35,83),"点下方「部队配置」招募、自动排布或拖线布阵。",18)
-		_text(intro+Vector2(35,110),"配置好后点「开始准备」；已有部队每波出场。",18,MUTED)
-	if paused and not sim.finished and not placing_tower:
-		var pause_box: Vector2 = _battle_rect().get_center()-Vector2(195,45)
-		_panel(Rect2(pause_box,Vector2(390,90)))
-		_text(pause_box+Vector2(36,54),"已暂停 · 可打开部队配置",23,MINT)
-	if formation_panel.opened:formation_panel.draw()
+		var rect := _battle_rect()
+		if battle_viewport!=null:
+			draw_texture_rect(battle_viewport.get_texture(),rect,false)
+		hud.field(rect)
+		if not battle_expanded:_draw_editor()
+	hud.footer()
 	if tower_preview_visible:_draw_tower_confirm()
 	if not tower_notice.is_empty() and elapsed_ui<tower_notice_until:
 		var toast := Rect2(410,862,580,36)
@@ -752,9 +710,9 @@ func _draw() -> void:
 	if pending_message != "":
 		_draw_confirm()
 	if help_open:
-		_draw_help()
+		BattleGuide.draw_help(self)
 	if economy_open:
-		_draw_economy()
+		BattleGuide.draw_economy(self)
 	interaction_ready=true
 
 ## 相机的像素密度只影响画面。全图按宽和高共同适配，近景保持固定设计像素/格。
@@ -822,7 +780,7 @@ func _frontline_point() -> Vector2:
 
 func _minimap_panel() -> Rect2:
 	var rect := _battle_rect()
-	return Rect2(rect.end-Vector2(250,178),Vector2(242,170))
+	return Rect2(rect.end-Vector2(258,186),Vector2(242,170))
 
 func _minimap_field() -> Rect2:
 	var panel := _minimap_panel()
@@ -844,9 +802,12 @@ func _navigate_minimap(point: Vector2) -> void:
 func _draw_minimap() -> void:
 	var panel := _minimap_panel()
 	var field := _minimap_field()
-	_panel(panel,Color("0a1623"),Color("5a7385"),6)
-	_text(panel.position+Vector2(10,19),"小地图 · 点按定位",14,MUTED)
-	draw_texture_rect(MINIMAP_GROUND,field,false,Color(0.57,0.63,0.66))
+	_panel(panel,Color("0a1c2df5"),Color("6692ad"),9)
+	draw_circle(panel.position+Vector2(15,15),3.5,MINT)
+	_text(panel.position+Vector2(26,20),"小地图",15,INK)
+	_text(panel.position+Vector2(173,20),"点按定位",14,MUTED)
+	draw_texture_rect(MINIMAP_GROUND,field,false,Color(0.51,0.65,0.75))
+	hud.brackets(field,Color("9eb4bf"),8)
 	var middle: Vector2 = _minimap_point(Vector2(float(sim.rules.world_width)*0.5,0))
 	draw_line(middle,middle+Vector2(0,field.size.y),Color("3a5969"),1)
 	if placing_tower:draw_rect(Rect2(field.position,Vector2(field.size.x*0.5,field.size.y)),Color(MINT,0.12))
@@ -864,43 +825,8 @@ func _draw_minimap() -> void:
 	var world := Rect2(Vector2.ZERO,Vector2(float(sim.rules.world_width),float(sim.rules.world_height)))
 	var visible := _camera_rect().intersection(world)
 	var viewport_box := Rect2(_minimap_point(visible.position),visible.size*field.size/world.size)
-	draw_rect(viewport_box,Color(INK,0.09))
+	draw_rect(viewport_box,Color(MINT,0.15))
 	draw_rect(viewport_box,INK,false,1.5)
-
-func _draw_battle() -> void:
-	var rect := _battle_rect()
-	_panel(Rect2(32,98,1376,762 if battle_expanded else 458),Color("0d1c2b"))
-	for team in range(2):
-		var color: Color = MINT if team==0 else CORAL
-		var x: float = 56 if team==0 else 1000
-		_text(Vector2(x,130),"我方基地" if team==0 else "敌方基地",18,color)
-		var capacity: float = sim.base_max_hp(team)
-		_bar(Rect2(x+104,116,230,10),float(sim.bases[team])/capacity,color)
-		if sim.base_has_defense(team):
-			var extra_width: float = 230.0*sim.base_extra_hp(team)/capacity
-			draw_rect(Rect2(x+104+230.0*float(sim.rules.base_hp)/capacity,116,extra_width,10),Color("ffcd70"))
-		_text(Vector2(x+344,130),str(int(sim.bases[team])),16,color)
-	if battle_viewport!=null:
-		draw_texture_rect(battle_viewport.get_texture(),rect,false)
-	_draw_minimap()
-	if placing_tower and not tower_preview_visible:
-		draw_rect(Rect2(rect.position,Vector2(rect.size.x,38)),Color(0.03,0.09,0.12,0.92))
-		_text(rect.position+Vector2(12,26),"拖动查看己方半场，轻点选择建造位置" if OS.has_feature("mobile") else "WASD 或拖动移动镜头，单击己方半场选择塔位",17,MINT)
-	var y: float = rect.end.y+8
-	_button(Rect2(56,y,134,38),"部队配置","battle_layout",formation_panel.opened)
-	_button(Rect2(198,y,70,38),"全图","camera_all")
-	_button(Rect2(276,y,70,38),"近景","camera_close")
-	_button(Rect2(354,y,70,38),"己方","camera_home")
-	_button(Rect2(432,y,70,38),"中线","camera_middle")
-	_button(Rect2(510,y,70,38),"敌方","camera_enemy")
-	_button(Rect2(588,y,112,38),"跟随交战","camera_combat",camera_follow)
-	_button(Rect2(708,y,40,38),"−","camera_out")
-	_button(Rect2(756,y,40,38),"+","camera_in")
-	_button(Rect2(804,y,80,38),"经济","economy")
-	_draw_tower_button(Rect2(892,y,180,38))
-	var view_size := _camera_rect().size
-	_text(Vector2(1088,y+16),"全图总览" if is_equal_approx(camera_zoom,1.0) else "当前视野 %.0f × %.0f 格" % [view_size.x,view_size.y],14,MUTED)
-	_text(Vector2(1088,y+34),"拖动平移 · + / − 缩放",14,MUTED)
 
 ## 对方种族尚未公开时，界面不能画出对方的兵种外形。
 func _hidden_team(team: int) -> bool:
@@ -1017,7 +943,7 @@ func _draw_recruit_card(rect: Rect2, kind: String, balance: Dictionary) -> void:
 	var ready := Catalog.is_ready(stats)
 	var active: bool = ready and selected == kind
 	var secondary := RecruitPortrait.SELECTED_SECONDARY if active else MUTED
-	_panel(rect, Color("233e41") if active else Color("17293c"), MINT if active else Color("304358"), 5)
+	_panel(rect, Color("214a62") if active else Color("17293c"), MINT if active else Color("304358"), 5)
 	RecruitPortrait.draw(self, Rect2(rect.position+Vector2(2,1),Vector2(48,48)), kind, active, ready)
 	var x := rect.position.x + 58.0
 	var width := rect.size.x - 65.0
@@ -1048,76 +974,29 @@ func _draw_recruit_card(rect: Rect2, kind: String, balance: Dictionary) -> void:
 func _shop_kinds() -> Array:
 	return Catalog.recruitable_units(sim.catalog, str(sim.races[0]), true)
 
-## 经济面板暂停计时，所有资源修改仍经过模拟器并写入战报动作。
-func _draw_economy() -> void:
-	draw_rect(Rect2(0,0,1440,900),Color(0,0,0,0.82))
-	_panel(Rect2(280,150,880,600),PANEL,MINT)
-	buttons.clear()
-	_text(Vector2(320,205),"经济与中央资源井",30,MINT)
-	var income: Dictionary = sim.economy.rates(0,sim.wave)
-	var owner: int = sim.economy.center_owner
-	var center_status: String = "第10波开放" if not sim.economy.center_active(sim.wave) else ("无人占领" if owner<0 else ("我方控制" if owner==0 else "敌方控制"))
-	var lines := [
-		"当前收入：%d 矿 / %d 瓦斯，每3秒结算" % [int(income.minerals),int(income.gas)],
-		"基础收入：30 → 第11波60 → 第41波120；第64波停止收入。",
-		"气厂免费，每座将基础收入的10%等额转为瓦斯；拆除后恢复矿物收入。",
-		"气厂上限初始3座，第32波扩至6座；分流只影响基础收入。",
-		"中央井：%s；2.5格内可占领，控制方每3秒额外+3矿。" % center_status,
-		"无人靠近时保留归属；摧毁敌方宝库获得1灵核，击杀单位不加钱。",
-		"瓦斯可购买需气兵种，也可按1:1换矿；灵核独立记录。"]
-	for i in range(lines.size()):
-		_text(Vector2(320,250+i*40),lines[i],18,INK)
-	_text(Vector2(320,565),"气厂 %d / %d" % [int(sim.economy.gasworks[0]),sim.economy.gasworks_limit(sim.wave)],24,MINT)
-	_button(Rect2(530,530,110,48),"拆除一座","gas_remove")
-	_button(Rect2(655,530,110,48),"建造一座","gas_add",true)
-	_button(Rect2(800,530,300,48),"兑换全部瓦斯 %d" % int(sim.economy.gas[0]),"exchange_gas")
-	_text(Vector2(320,620),"矿物 %d   瓦斯 %d   灵核 %d" % [int(sim.minerals[0]),int(sim.economy.gas[0]),int(sim.economy.cores[0])],24)
-	_text(Vector2(320,660),messages[0].left(42),17,MUTED)
-	_button(Rect2(320,685,180,44),"返回战场","economy",true)
-
-## 绘制说明弹层，并清空底层点击区域，防止误操作兵营。
-func _draw_help() -> void:
-	draw_rect(Rect2(0,0,1440,900),Color(0,0,0,0.8))
-	_panel(Rect2(290,130,860,640))
-	buttons.clear()
-	_text(Vector2(335,188),"指挥官手册",32,MINT)
-	var lines := ["1. 打开「部队配置」招募；选人数后点放、拖线或一键自动排布。",
-		"2. 买下的单位永久留在兵营，每 %d 秒全部出场一次。" % int(sim.rules.wave_seconds),
-		"3. 开局 %d 矿；每3秒获得30/60/120矿，第11/41波提升。" % int(sim.rules.start_minerals),
-		"4. 移除整组时退还尚未出场的招募费和进化费。",
-		"5. 排布免费，只影响下一波；删除/退款进入配置中的「格阵管理」。",
-		"6. 观察敌方上一波，选择克制组合。AI 不偷看你的新阵容。",
-		"   宝库被摧毁奖励对方1灵核；中央井第10波开放，控制方每3秒+3矿。",
-		"   花 %d 矿在己方半场选址，确认后建塔。塔被摧毁 %d 秒后可重建。" % [int(sim.catalog[sim.tower_kind(0)].cost),int(sim.rules.tower_rebuild_seconds)],
-		"7. 摧毁基地获胜；第 %d 波后先没有可攻击部队的一方失败。" % int(sim.rules.wave_limit),
-		"8. 打开配置不会暂停战斗和倒计时；手机切后台仍会暂停。",
-		"   双方种族在开局选择、整局固定；首次交战后才看到敌方种族与阵容。",
-		"提示：战场下方「经济」管理气厂分流与瓦斯兑换。"]
-	match sim.races[0]:
-		"zerg":
-			lines.insert(8, "   点塔按钮升级。2级解锁侦测与对空，3级加强对地，4级加强对空与回血。")
-		"terran":
-			lines.insert(8, "   地堡射程内的友军受到隐身敌人攻击时，地堡会扫描受击位置。")
-		"protoss":
-			lines.insert(8, "   光子炮台持续侦测周围的隐身敌人，侦测半径比射程多2格。")
-	for i in range(lines.size()):
-		_text(Vector2(335,236+i*33),lines[i],20,INK if i<lines.size()-1 else MINT)
-	_button(Rect2(335,675,170,52),"明白了，返回","help",true)
-	_text(Vector2(540,708),"查看手册时，对局计时暂停。",18,MUTED)
-
 ## 根据 sim.winner 显示结算结果及重开按钮；不在界面里重新决定胜负。
 func _draw_result() -> void:
-	draw_rect(Rect2(0,0,1440,900),Color(0,0,0,0.75))
-	_panel(Rect2(420,210,600,440))
+	var tint: Color = CORAL if sim.winner==1 else (BattleHud.GOLD if sim.winner==0 else MINT)
+	var title := "战线突破 · 胜利" if sim.winner==0 else ("基地失守 · 失败" if sim.winner==1 else "势均力敌 · 平局")
 	buttons.clear()
-	_text(Vector2(465,275),"战线突破 · 胜利" if sim.winner==0 else ("基地失守 · 失败" if sim.winner==1 else "势均力敌 · 平局"),34,MINT if sim.winner!=1 else CORAL)
-	_text(Vector2(465,330),"完成 %d 波出兵   ·   战斗 %d 秒" % [sim.wave,sim.tick/int(sim.rules.tick_rate)],22)
-	_text(Vector2(465,380),"基地剩余    我方 %d  /  敌方 %d" % [sim.bases[0],sim.bases[1]],22)
-	_text(Vector2(465,425),"击破 %d    损失 %d" % [sim.kills[0],sim.losses[0]],22)
-	_text(Vector2(465,472),"战报保存失败，请检查磁盘空间。" if journal_error else "战报已保存，可用于复现配兵与战斗过程。",18,MUTED)
-	_button(Rect2(465,535,210,60),"调整阵容，再来一局","restart",true)
-	_button(Rect2(690,535,142,60),"查看玩法说明","help")
-	_button(Rect2(847,535,128,60),"返回主页","menu_home")
+	draw_rect(Rect2(0,0,1440,900),Color("010913ca"))
+	_panel(Rect2(332,208,776,484),PANEL,Color("53819d"),25)
+	draw_rect(Rect2(659,206,122,4),tint)
+	hud.center_text(Rect2(362,238,716,68),title,38,tint,true)
+	var seconds: int = sim.tick/int(sim.rules.tick_rate)
+	hud.center_text(Rect2(362,310,716,40),"完成 %d 波出兵   /   战斗时间  %02d:%02d" % [sim.wave,seconds/60,seconds%60],19,MUTED)
+	draw_rect(Rect2(376,380,688,106),Color("071726"))
+	var labels := ["我方基地","敌方基地","击破","损失"]
+	var values := [sim.bases[0],sim.bases[1],sim.kills[0],sim.losses[0]]
+	for i in 4:
+		var x := 376+i*172
+		if i>0:draw_line(Vector2(x,400),Vector2(x,466),BattleHud.LINE)
+		hud.center_text(Rect2(x,392,172,34),labels[i],18,MUTED)
+		hud.center_text(Rect2(x,424,172,50),str(int(values[i])),27,MINT if i%2==0 else CORAL)
+	hud.center_text(Rect2(376,510,688,38),"战报保存失败，请检查磁盘空间。" if journal_error else "战报已保存，可用于复现配兵与战斗过程。",18,CORAL if journal_error else MUTED)
+	hud.button(Rect2(376,586,284,60),"调整阵容，再来一局","restart",false,"play",true,20)
+	_button(Rect2(682,586,186,60),"查看玩法说明","help")
+	_button(Rect2(890,586,174,60),"返回主页","menu_home")
 
 ## 处理开局设置弹层的按钮；确认后按新设置重建对局。
 func _handle_setup(action: String) -> void:
@@ -1155,7 +1034,7 @@ func _draw_confirm() -> void:
 	_panel(Rect2(420,300,600,220),PANEL,CORAL)
 	buttons.clear()
 	_text(Vector2(460,360),pending_message,22,INK)
-	_text(Vector2(460,390),"已出场的组不会退款，且此操作不可撤销。",17,MUTED)
+	_text(Vector2(460,390),"已出场的组不会退款，移除后无法恢复。",17,MUTED)
 	_text(Vector2(460,416),"整组从下波起不再出场，战场上的部队不受影响。",17,MUTED)
 	_button(Rect2(460,445,200,56),"确认移除","confirm_yes",true)
 	_button(Rect2(690,445,200,56),"保留单位","confirm_no")
@@ -1167,7 +1046,7 @@ func _draw_tower_button(rect: Rect2) -> void:
 	var upgrade := level > 0 and level < max_level
 	var cost: int = sim.tower_upgrade_cost(0) if upgrade else int(sim.catalog[kind].cost)
 	var seconds: float = sim.tower_cooldown_left(0)
-	var label := "建造防御塔 %d" % cost
+	var label := "建造防御塔  %d矿" % cost
 	var action := "build_tower"
 	if upgrade:
 		label = "%d级 → %d级  %d矿" % [level, level + 1, cost]
@@ -1180,15 +1059,7 @@ func _draw_tower_button(rect: Rect2) -> void:
 	elif placing_tower:
 		label = "取消建造防御塔"
 	var tint := MUTED if action.is_empty() or seconds>0 or (not placing_tower and sim.minerals[0]<cost) else MINT
-	var fill := Color("192b40")
-	var border := Color("34465c")
-	if action.is_empty():
-		fill=Color("2b3037")
-		border=Color("414750")
-	elif placing_tower:
-		fill=Color("204b43")
-		border=MINT
-	_panel(rect,fill,border)
+	hud.button_skin(rect,placing_tower,false,not action.is_empty())
 	var icon_tint := _race_color(sim.races[0]) if seconds>0 else tint
 	var batteries := UnitArt.tower_batteries(sim.catalog[kind], maxi(level, 1)) if kind == "zerg_tower_cluster" else Vector2i.ZERO
 	TowerButtonIcon.draw(self,rect.position+Vector2(20,rect.size.y*0.5),minf(15,rect.size.y*0.5-3),kind,sim.races[0],icon_tint,seconds/maxf(1,float(sim.rules.tower_rebuild_seconds)),batteries)

@@ -16,6 +16,7 @@
 | 电脑 | `scripts/commander_ai.gd` | 只做购买与建塔决策 |
 | 布阵 | `scripts/formation_layout.gd`、`formation_panel.gd` | 纯几何排布/校验与独立配置面板；通过模拟接口调整已有成员，详见 [部队配置](MOBILE_FORMATION.md) |
 | 菜单 | `scripts/main_menu.gd`、`menu_button.gd` | 主页、偏好设置、开局设置、退出与离开对局确认。按钮和滑块将操作交给 `main.gd` 处理 |
+| 对局界面 | `scripts/battle_hud.gd`、`battle_guide.gd` | 资源、波次、基地、开局提示、镜头与部队指令、经济页和指挥官手册。按钮命中和动作仍由 `main.gd` 处理 |
 | 表现 | `scripts/main.gd`、`battle_view.gd`、`unit_art.gd`、`unit_summary.gd`、`rifle_visual.gd`、`visuals/` | 输入、界面、调度固定步、绘制快照与事件、保存设置与战报；不计算伤害 |
 
 `main.gd` 通过 `_show_page()` 切换页面。主页、偏好设置和开局设置不推进战斗，也不更新战场视口。确认开局后进入战场，点击「开始准备」才开始计时。对局中返回主页需要确认，确认期间保留战场最后一帧，取消后恢复原来的运行或暂停状态。结算后可以直接返回主页。

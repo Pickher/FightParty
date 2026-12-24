@@ -6,7 +6,8 @@ const Layout = preload("res://scripts/formation_layout.gd")
 const Portrait = preload("res://scripts/recruit_portrait.gd")
 const UnitSummary = preload("res://scripts/unit_summary.gd")
 const PANEL := Rect2(32,98,1376,762)
-const BOARD_AREA := Rect2(446,244,930,530)
+const BOARD_AREA := Rect2(446,244,580,530)
+const DETAILS := Rect2(1044,244,332,530)
 const ROWS_PER_PAGE := 8
 const LINE_HOLD_MS := 300
 const LINE_MIN_DISTANCE := 24.0
@@ -35,7 +36,7 @@ var pressed_member := false
 var placement_touch := false
 var preview: Dictionary = {"placements":[],"error":""}
 var drag_selection: Array = []
-var notice := "电脑：左键选择，右键放置；触屏：点放或长按拖线。仅影响下一波。"
+var notice := ""
 var notice_bad := false
 
 func reset() -> void:
@@ -50,7 +51,7 @@ func reset() -> void:
 	recruit_page=0
 	recruit_kind=""
 	cancel_drag()
-	notice="电脑：左键选择，右键放置；触屏：点放或长按拖线。仅影响下一波。"
+	notice=""
 	notice_bad=false
 
 func clear_explicit_selection() -> void:
@@ -60,6 +61,8 @@ func clear_explicit_selection() -> void:
 func open_panel() -> void:
 	clear_explicit_selection()
 	opened=true
+	if game.sim.formations[0].is_empty():
+		tab="recruit"
 	cancel_drag()
 	_ensure_selection()
 	game.queue_redraw()
@@ -87,8 +90,6 @@ func _bounds() -> Rect2:
 func _field() -> Rect2:
 	var bounds: Rect2 = _bounds()
 	var area := BOARD_AREA
-	if tab == "recruit":
-		area.size.x -= 300.0
 	var scale: float = minf(area.size.x/bounds.size.x,area.size.y/bounds.size.y)
 	return Rect2(area.get_center()-bounds.size*scale*0.5,bounds.size*scale)
 
@@ -200,36 +201,42 @@ func draw() -> void:
 		kinds=_recruit_kinds()
 		_ensure_recruit_selection(kinds,game.sim.wallet(0))
 	var selected: Array = drag_selection if dragging else _selection(members)
-	game.draw_rect(Rect2(0,98,1440,762),Color("091321"))
-	game._panel(PANEL,game.PANEL,game.MINT)
+	game._panel(PANEL,Color("0a1c2f"),Color("31526b"),16)
+	game.draw_line(Vector2(426,166),Vector2(426,844),Color("28495f"))
+	game.draw_rect(Rect2(32,113,4,30),game.MINT)
 	# 此面板独占输入，不留下被遮住的布阵格和战场工具栏按钮。
 	game.buttons.clear()
-	game._text(Vector2(56,137),"部队配置",27,game.MINT)
+	game._text(Vector2(56,137),"部队配置",27,game.INK)
 	if _adept_tactic_visible():
 		var tactic: String = game.sim.adept_tactics[0]
 		game._text(Vector2(222,135),"灵能传送",18,game.MUTED)
 		game._button(Rect2(348,109,138,42),"后撤传送","formation:adept_tactic:retreat",tactic=="retreat")
 		game._button(Rect2(494,109,138,42),"支援传送","formation:adept_tactic:support",tactic=="support")
 	else:
-		game._text(Vector2(222,135),"调整下一波 · 不指挥场上部队",18,game.MUTED)
+		game._text(Vector2(222,135),"布阵从下一波生效",18,game.MUTED)
 	if game._can_load_formation_preset():
 		game._button(Rect2(648,109,152,42),"载入已存阵容","formation:load_preset")
 	if not members.is_empty():
 		game._button(Rect2(824,109,176,42),"保存当前布阵","formation:save_preset")
 	game._button(Rect2(1024,109,152,42),"格阵管理","formation:legacy")
-	game._button(Rect2(1190,109,186,42),"收起，返回战场","formation:close",true)
-	game._button(Rect2(56,166,170,46),"现有部队","formation:tab:owned",tab=="owned")
+	game.hud.button(Rect2(1190,109,186,42),"返回战场","formation:close",true)
+	game._button(Rect2(56,166,170,46),"现有部队  %d" % members.size(),"formation:tab:owned",tab=="owned")
 	game._button(Rect2(238,166,170,46),"招募部队","formation:tab:recruit",tab=="recruit")
 	_draw_list(kinds,counts,selected)
 	_draw_tools(selected,members)
 	_draw_board(members,selected)
-	_draw_recruit_summary(counts)
+	_draw_summary(counts)
 	desktop_input.draw(self)
 	var info: String = str(preview.get("error","")) if dragging and not str(preview.get("error","")).is_empty() else notice
 	var bad: bool = not str(preview.get("error","")).is_empty() if dragging else notice_bad
 	if dragging and str(preview.get("error","")).is_empty():info="松手布置 %d 名；拖出方框或 Esc 取消。" % drag_selection.size()
-	game.draw_multiline_string(game.FONT,Vector2(446,803),info,HORIZONTAL_ALIGNMENT_LEFT,510,18,2,game.CORAL if bad else game.MINT)
-	game._text(Vector2(446,846),"电脑：左键单选/双击同类/框选，右键点放或长按拖线；触屏沿用点放/拖线",16,game.MUTED)
+	var controls := "轻点放置，长按拖线布阵" if OS.has_feature("mobile") else "左键选择或框选，双击同类，右键点放或长按拖线"
+	if info.is_empty():
+		info="选择左侧兵种查看资料，点击招募后自动加入布阵。" if tab=="recruit" else "选择部队后可调整位置，也可以一键自动排布。"
+	var available_width := 494 if tab=="owned" else 708
+	game.draw_multiline_string(game.FONT,Vector2(446,803),info,HORIZONTAL_ALIGNMENT_LEFT,available_width,17,2,game.CORAL if bad else game.MINT)
+	if not members.is_empty():
+		game._text(Vector2(446,849),controls,15,game.MUTED)
 	if tab=="owned" and not dragging:_draw_group_action(selected)
 	game._draw_tower_button(Rect2(1174,802,202,44))
 
@@ -246,10 +253,13 @@ func _draw_list(kinds: Array, counts: Dictionary, selected: Array) -> void:
 		var stats: Dictionary = game.sim.catalog[kind]
 		var count: int = int(counts.get(kind,0))
 		var rect := Rect2(56,226+row*60,352,54)
-		game._panel(rect,Color("204b43") if active_kind==kind else Color("17293c"),game.MINT if active_kind==kind else Color("304358"),6)
-		Portrait.draw(game,Rect2(rect.position + Vector2(2,1),Vector2(52,52)),kind,active_kind==kind)
-		var secondary: Color = Portrait.SELECTED_SECONDARY if active_kind == kind else game.MUTED
-		game._text(rect.position+Vector2(68,23),str(stats.name),19,game.INK)
+		var active := active_kind==kind
+		var hover: bool = rect.has_point(game.hud.pointer)
+		var border: Color = game.hud.GOLD if active else (game.MINT if hover else Color("263e52"))
+		game._panel(rect,Color("214a62") if active else Color("11293e"),border,6)
+		Portrait.draw(game,Rect2(rect.position+Vector2(3,2),Vector2(50,50)),kind,active)
+		var secondary: Color = Portrait.SELECTED_SECONDARY if active else game.MUTED
+		game._text(rect.position+Vector2(67,23),str(stats.name),19,game.hud.GOLD if active else game.INK)
 		var detail := "已有 %d 名" % count
 		if stats.has("evolution"):
 			var next: String = game.sim.catalog[stats.evolution].name
@@ -268,11 +278,14 @@ func _draw_list(kinds: Array, counts: Dictionary, selected: Array) -> void:
 		var action_prefix: String="formation:recruit_kind:" if recruiting else "formation:kind:"
 		game.buttons.append({"rect":rect,"action":action_prefix+kind})
 	if kinds.is_empty():
-		game._text(Vector2(74,268),"当前没有可招募的兵种" if recruiting else "还没有已购买的部队",20,game.MUTED)
-		if not recruiting:game._text(Vector2(74,305),"点击「招募部队」购买一组。",17,game.MINT)
-	game._button(Rect2(56,718,96,40),"上一页","formation:page:-1")
-	game._text(Vector2(174,746),"%d / %d" % [page+1,pages],18,game.MUTED)
-	game._button(Rect2(312,718,96,40),"下一页","formation:page:1")
+		game.hud.center_text(Rect2(56,285,352,48),"当前没有可招募的兵种" if recruiting else "兵营中还没有部队",19,game.MUTED)
+		if not recruiting:
+			game.hud.button(Rect2(106,358,252,54),"招募部队","formation:tab:recruit",false,"troops",true,20)
+		return
+	if pages>1:
+		game._button(Rect2(56,714,96,42),"上一页","formation:page:-1")
+		game.hud.center_text(Rect2(152,714,160,42),"%02d  /  %02d" % [page+1,pages],17,game.MUTED)
+		game._button(Rect2(312,714,96,42),"下一页","formation:page:1")
 	if recruiting:
 		if not recruit_kind.is_empty():_draw_buy_button(recruit_kind,balance)
 	elif _evolution_refund(selected)>0:
@@ -354,18 +367,22 @@ func _draw_buy_button(kind: String, balance: Dictionary) -> void:
 	var full: bool=game.sim.formations[0].size()>=int(game.sim.rules.columns)*int(game.sim.rules.rows)
 	var limit_error: String=game.sim.recruit_limit_error(0,kind)
 	var can_buy: bool=not full and limit_error.is_empty() and game.sim.resource_error(price,balance).is_empty()
-	var rect:=Rect2(56,774,352,50)
-	game._panel(rect,Color("204b43") if can_buy else Color("17293c"),game.MINT if can_buy else game.MUTED)
-	game._text(rect.position+Vector2(14,22),"招募%s ×%d" % [stats.name,maxi(1,int(stats.get("spawn_count",1)))],19,game.MINT if can_buy else game.MUTED)
-	game._text(rect.position+Vector2(14,44),"每组 %s" % _resource_text(price),16,game.INK if can_buy else game.MUTED)
+	var rect:=Rect2(56,768,352,56)
+	var label := "招募%s ×%d    /    %s" % [stats.name,maxi(1,int(stats.get("spawn_count",1))),_resource_text(price)]
 	if can_buy:
-		game.buttons.append({"rect":rect,"action":"formation:buy:"+kind})
-	elif not limit_error.is_empty():
+		game.hud.button(rect,label,"formation:buy:"+kind,false,"",true,19)
+		return
+	game._panel(rect,Color("162f42"),Color("415b6c"),8)
+	game.hud.center_text(rect,label,19,game.MUTED)
+	if not limit_error.is_empty():
 		game._text(Vector2(56,848),limit_error,16,game.CORAL)
 	elif full:
 		game._text(Vector2(56,848),"兵营已满，可在格阵管理中移除部队",16,game.CORAL)
 	else:
-		game._text(Vector2(56,848),"还缺 %s" % _resource_text(price,balance),16,game.CORAL)
+		var hint := "还缺 %s" % _resource_text(price,balance)
+		if not game.started and price.minerals>balance.minerals:
+			hint+="，返回战场点「开始准备」获取收入"
+		game.hud.center_text(Rect2(56,826,352,30),hint,16,game.CORAL)
 
 func _target_label(stats: Dictionary) -> String:
 	var ground := false
@@ -385,19 +402,18 @@ func _target_label(stats: Dictionary) -> String:
 	if air:return "仅对空"
 	return str(stats.get("role","支援"))
 
-func _draw_recruit_summary(counts: Dictionary) -> void:
-	if tab != "recruit" or not game.sim.catalog.has(recruit_kind):
-		return
-	var field := _field()
-	var card := Rect2(field.end.x + 14.0, BOARD_AREA.position.y + 10.0,
-		BOARD_AREA.end.x - field.end.x - 24.0, BOARD_AREA.size.y - 20.0)
-	game._panel(card, Color("121b2b"), Color("384252"), 6)
+## 两个标签共用同一张战术图和资料卡，切换标签时不移动棋盘。
+func _draw_summary(counts: Dictionary) -> void:
+	var kind := recruit_kind if tab=="recruit" else selected_kind
+	if not game.sim.catalog.has(kind):return
+	var card := DETAILS
+	game._panel(card,Color("0e253a"),Color("35566c"),10)
 	var width := card.size.x - 32.0
 	var left := card.position.x + 16.0
-	var stats: Dictionary = game.sim.catalog[recruit_kind]
-	var side := minf(190.0 if stats.has("evolution") else 224.0, width)
+	var stats: Dictionary = game.sim.catalog[kind]
+	var side := minf(176.0 if stats.has("evolution") else 224.0, width)
 	var image := Rect2(roundf(card.get_center().x - side * 0.5), card.position.y + 16.0, side, side)
-	Portrait.draw(game, image, recruit_kind)
+	Portrait.draw_showcase(game, image, kind, width)
 	var title_y := image.end.y + 36.0
 	game._text(Vector2(left, title_y), str(stats.name), 25, game.INK)
 	var role := str(stats.get("role", ""))
@@ -405,10 +421,20 @@ func _draw_recruit_summary(counts: Dictionary) -> void:
 	if target != role:
 		game.draw_string(game.FONT, Vector2(left, title_y-1.0), target, HORIZONTAL_ALIGNMENT_RIGHT, width, 15, game.MINT)
 	game._text(Vector2(left, title_y+28.0), role, 16, game.MUTED)
-	game.draw_line(Vector2(left, title_y+44.0), Vector2(left+width, title_y+44.0), Color("364353"))
-	game.draw_multiline_string(game.FONT, Vector2(left, title_y+70.0), UnitSummary.text(stats),
-		HORIZONTAL_ALIGNMENT_LEFT, width, 17, -1, game.INK)
-	if stats.has("evolution"):
+	game.draw_line(Vector2(left,title_y+43),Vector2(left+width,title_y+43),Color("355166"))
+	var vitality := "生命  %d" % int(stats.hp)
+	if int(stats.get("shield",0))>0:
+		vitality+="    护盾  %d" % int(stats.shield)
+	game._text(Vector2(left,title_y+70),vitality,17,game.MINT)
+	var text := UnitSummary.text(stats)
+	var height := card.end.y-title_y-88
+	if stats.has("evolution") and tab=="recruit":height-=98
+	var font_size := 17
+	while font_size>12 and game.FONT.get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,width,font_size).y>height:
+		font_size-=1
+	game.draw_multiline_string(game.FONT,Vector2(left,title_y+80+game.FONT.get_ascent(font_size)),text,
+		HORIZONTAL_ALIGNMENT_LEFT,width,font_size,-1,game.INK)
+	if stats.has("evolution") and tab=="recruit":
 		var next: String = game.sim.catalog[stats.evolution].name
 		var label := "进化为%s · %d矿/只" % [next,int(stats.evolution_cost)]
 		game._text(Vector2(left,card.end.y-76.0),label,17,game.MINT)
@@ -418,49 +444,58 @@ func _draw_recruit_summary(counts: Dictionary) -> void:
 			game._text(Vector2(left,card.end.y-38.0),"招募后可在现有部队中进化",16,game.MUTED)
 
 func _draw_tools(selected: Array, members: Array) -> void:
+	if members.is_empty():
+		game._text(Vector2(446,196),"布阵预览",22,game.MINT)
+		game._text(Vector2(572,196),"招募后可点放、拖线或一键自动排布",17,game.MUTED)
+		return
 	var pool: Array = _pool(members)
 	game._button(Rect2(446,166,70,44),"1名","formation:count:one",selected.size()==1)
 	game._button(Rect2(526,166,90,44),"一组","formation:count:group")
 	game._button(Rect2(626,166,90,44),"全部","formation:count:all")
 	game._button(Rect2(730,166,44,44),"−","formation:count:minus")
-	game._text(Vector2(786,195),str(selected.size()),21,game.INK)
+	game.hud.center_text(Rect2(774,166,78,44),str(selected.size()),21,game.INK)
 	game._button(Rect2(852,166,44,44),"+","formation:count:plus")
 	game._button(Rect2(910,166,104,44),"下一批","formation:next")
 	game._button(Rect2(1028,166,170,44),"一键自动排布","formation:auto",true)
 	game._button(Rect2(1212,166,164,44),"取消本次拖线","formation:cancel")
 	var label: String = str(game.sim.catalog[selected_kind].name) if game.sim.catalog.has(selected_kind) else "未选兵种"
 	if explicit_selection:label="已选部队"
-	game._text(Vector2(446,233),"%s · 本批 %d 名 / 共 %d 名 · 按住拖线可排成多列" % [label,selected.size(),members.size() if explicit_selection else pool.size()],17,game.MUTED)
+	game._text(Vector2(446,233),"%s  /  已选 %d 名，共 %d 名" % [label,selected.size(),members.size() if explicit_selection else pool.size()],17,game.MUTED)
 
 func _draw_board(members: Array, selected: Array) -> void:
 	var field: Rect2 = _field()
 	var bounds: Rect2 = _bounds()
 	var scale: float = field.size.x/bounds.size.x
-	game.draw_rect(BOARD_AREA,Color("091725"))
-	game.draw_rect(field,Color("102c32"))
-	game.draw_rect(field,Color("47726f"),false,2)
+	game.draw_rect(field,Color("0b2538"))
+	var center := field.get_center()
 	for x in range(ceili(bounds.position.x),floori(bounds.end.x)+1,2):
 		var point: Vector2 = _to_screen(Vector2(float(x),bounds.position.y))
-		game.draw_line(point,point+Vector2(0,field.size.y),Color("1d4047"),1)
+		game.draw_line(point,point+Vector2(0,field.size.y),Color("23495e"),1)
 	for y in range(ceili(bounds.position.y),floori(bounds.end.y)+1,2):
 		var point: Vector2 = _to_screen(Vector2(bounds.position.x,float(y)))
-		game.draw_line(point,point+Vector2(field.size.x,0),Color("1d4047"),1)
-	if tab == "recruit":
-		game._text(field.position + Vector2(12,30),"后方",17,game.MUTED)
-		game._text(Vector2(field.end.x-78,field.position.y+30),"前线 →",17,game.MINT)
-	else:
-		game._text(Vector2(458,280),"后方",19,game.MUTED)
-		game._text(Vector2(1275,280),"前线 →",19,game.MINT)
+		game.draw_line(point,point+Vector2(field.size.x,0),Color("23495e"),1)
+	game.draw_line(Vector2(center.x,field.position.y),Vector2(center.x,field.end.y),Color("407185"),1)
+	game.draw_line(Vector2(field.position.x,center.y),Vector2(field.end.x,center.y),Color("407185"),1)
+	game.draw_rect(field,Color("3c708a"),false,1)
+	game.hud.brackets(field,game.MINT,18)
+	game._text(field.position + Vector2(16,32),"后方",16,game.MUTED)
+	game._text(Vector2(field.end.x-76,field.position.y+32),"前线 →",16,game.MINT)
+	if members.is_empty():
+		for radius in [68,100]:
+			game.draw_arc(center,radius,0,TAU,72,Color("30627a"),1,true)
+		game._panel(Rect2(center-Vector2(117,27),Vector2(234,54)),Color("0c2538"),Color("457d94"))
+		game.hud.center_text(Rect2(center-Vector2(117,27),Vector2(234,54)),"等待招募部队",19,game.MUTED)
 	var chosen: Dictionary = {}
 	for member in selected:chosen[_key(member)]=true
 	for member in members:
 		var point: Vector2 = _to_screen(member.position)
 		var kind: String = str(member.kind)
 		var radius: float = maxf(3,float(member.radius)*scale)
-		var color: Color = Color(game.sim.catalog[kind].color)
-		game.draw_circle(point,radius,Color(color,0.17))
-		game._draw_unit(point,kind,color,maxf(3,radius*0.6))
-		game.draw_arc(point,radius+2,0,TAU,16,game.MINT if chosen.has(_key(member)) else Color(color,0.5),2 if chosen.has(_key(member)) else 1)
+		var marked: bool = chosen.has(_key(member))
+		var tint: Color = game.hud.GOLD if marked else game.MINT
+		game.draw_circle(point,radius+1,Color("081725"),true,-1,true)
+		Portrait.draw_marker(game,point,radius,kind,tint)
+		game.draw_arc(point,radius+1,0,TAU,24,tint,2 if marked else 1,true)
 	if line_active:
 		var tint: Color = game.MINT if str(preview.get("error","")).is_empty() else game.CORAL
 		var end_point: Vector2 = _to_screen(drag_end).clamp(field.position,field.end)
@@ -737,4 +772,4 @@ func _buy_group(kind: String) -> void:
 			selection_offset=index
 			break
 	game._save_journal()
-	_message("已招募一组%s（%d 名）；已选中新兵，可在右侧重新排布。" % [str(stats.name),batch_count])
+	_message("已招募%s ×%d，可在战术图上重新排布。" % [str(stats.name),batch_count])

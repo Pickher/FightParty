@@ -88,6 +88,128 @@ static func _medivac_bar_origin(origin: Vector2, rows: Dictionary) -> Vector2:
 func ring(center: Vector2, reach: float, color: Color) -> void:
 	draw_arc(point(center),pixels(reach),0,TAU,48,color,1)
 
+## 基地装甲共用切角、侧壁和左上方入射光。坐标以近景下 42 像素半径为基准。
+func _base_plate(center: Vector2, half: Vector2, cut: float, metal: Color) -> void:
+	var x := half.x
+	var y := half.y
+	var rim := PackedVector2Array([
+		Vector2(-x+cut,-y), Vector2(x-cut,-y), Vector2(x,-y+cut), Vector2(x,y-cut),
+		Vector2(x-cut,y), Vector2(-x+cut,y), Vector2(-x,y-cut), Vector2(-x,-y+cut)])
+	for i in rim.size():
+		rim[i] += center
+	var wall := PackedVector2Array([rim[3],rim[4],rim[5],rim[6]])
+	for i in range(6,2,-1):
+		wall.append(rim[i]+Vector2(0,4))
+	draw_colored_polygon(wall,Color("101e2a"))
+	var light := metal.lightened(0.32)
+	var shade := metal.darkened(0.37)
+	draw_polygon(rim,PackedColorArray([light,metal,metal,shade,shade,metal,metal,light]))
+	draw_polyline(PackedVector2Array([rim[6],rim[7],rim[0],rim[1]]),Color("d5edf9",0.76),1.2,true)
+	draw_polyline(PackedVector2Array([rim[2],rim[3],rim[4],rim[5],rim[6]]),Color("05121f"),1.6,true)
+
+func _draw_base_hull(p: Vector2, radius: float, tint: Color, facing: float, defended: bool) -> void:
+	draw_set_transform(p,0.0,Vector2.ONE*(radius/42.0))
+	draw_circle(Vector2(4,6),40,Color("0b0e14",0.38),true,-1,true)
+	draw_circle(Vector2.ZERO,39,Color("101a24"),true,-1,true)
+	_base_plate(Vector2.ZERO,Vector2(35,32),19,Color("3b5366"))
+	# 四角支撑舱的灯带标明阵营，中间留出炮管和散热器。
+	for sx in [-1,1]:
+		for sy in [-1,1]:
+			var pod := Vector2(22*sx,19*sy-2)
+			_base_plate(pod,Vector2(10,11),5,Color("66879d").lerp(tint,0.22))
+			draw_rect(Rect2(pod+Vector2(-6,-6),Vector2(12,4)),Color("071522"))
+			draw_rect(Rect2(pod+Vector2(-5,-5),Vector2(10,2)),tint)
+			for vent in 3:
+				draw_rect(Rect2(pod+Vector2(-5+vent*4,1),Vector2(2,5)),Color("172c3b"))
+	_base_plate(Vector2(0,-2),Vector2(21,22),12,Color("718ca0"))
+	draw_circle(Vector2(0,-2),18,Color("0b1925"),true,-1,true)
+	# 基地防御层失效后移除朝向敌方的炮管，保留中心反应堆。
+	if defended:
+		_base_plate(Vector2(26*facing,-2),Vector2(13,5),2,Color("547084"))
+		draw_line(Vector2(16*facing,-2),Vector2(38*facing,-2),Color("ffc051"),2,true)
+		draw_rect(Rect2(Vector2(33*facing-2,-8),Vector2(4,12)),Color("182a39"))
+	var core := Vector2(0,-3)
+	_base_plate(core,Vector2(14,14),8,Color("264156"))
+	draw_circle(core,15,Color(tint,0.18),true,-1,true)
+	draw_arc(core,11,0,TAU,32,tint,1.8,true)
+	draw_circle(core,8,Color("051929"),true,-1,true)
+	draw_circle(core,6,tint,true,-1,true)
+	draw_circle(core+Vector2(-1,-1),3.5,tint.lightened(0.82),true,-1,true)
+	draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
+
+func _draw_site_label(center: Vector2, caption: String, tint: Color) -> void:
+	var half := caption.length()*7+9
+	var panel := PackedVector2Array([center+Vector2(-half,-12),center+Vector2(half-6,-12),
+		center+Vector2(half,-6),center+Vector2(half,12),center+Vector2(-half+6,12),center+Vector2(-half,6)])
+	draw_colored_polygon(panel,Color("081828",0.9))
+	draw_line(panel[0],panel[1],Color(tint,0.85),1.2)
+	draw_string(game.FONT,center+Vector2(-half,5),caption,HORIZONTAL_ALIGNMENT_CENTER,half*2,14,tint)
+
+func _draw_base(p: Vector2, radius: float, team: int, tint: Color) -> void:
+	var defended: bool = game.sim.base_has_defense(team)
+	var facing := 1.0 if team == 0 else -1.0
+	var gold := Color("ffcd70")
+	if radius >= 24.0:
+		_draw_base_hull(p,radius,tint,facing,defended)
+		_draw_site_label(p-Vector2(0,radius*1.12+20),"我方基地" if team==0 else "敌方基地",tint)
+	else:
+		draw_circle(p,radius,Color("122737"),true,-1,true)
+		if defended:
+			draw_line(p,p+Vector2(facing*radius*0.9,0),gold,2,true)
+		draw_circle(p,radius*0.42,tint,true,-1,true)
+		label(p+Vector2(-12,-radius-5),"基地",tint)
+	draw_arc(p,radius,0,TAU,64,tint,1.2,true)
+	if defended:
+		var fraction: float = game.sim.base_extra_hp(team)/float(game.sim.catalog.gate_tower.hp)
+		var start := -PI*0.5
+		draw_arc(p,radius*1.12,start,start+TAU*fraction,64,Color("342312",0.7),4,true)
+		draw_arc(p,radius*1.12,start,start+TAU*fraction,64,gold,2.5,true)
+
+## 首波前显示从我方出兵点到中央资源井的进军方向。只读取我方已经提交的阵型。
+func _draw_staging(origin: Vector2, target: Vector2, tint: Color) -> void:
+	var start := point(origin)
+	var goal := point(target)
+	var direction := start.direction_to(goal)
+	var side := direction.orthogonal()
+	var length := start.distance_to(goal)
+	var radius := clampf(pixels(2.5),24.0,86.0)
+	draw_circle(start,radius,Color("09273d36"),true,-1,true)
+	draw_arc(start,radius,0,TAU,64,Color(tint,0.42),1.5,true)
+	for i in 4:
+		var a := i*PI*0.5-0.4
+		draw_arc(start,radius-5,a,a+0.8,14,Color(tint,0.82),2.5,true)
+	draw_dashed_line(start+direction*radius,goal-direction*pixels(2.5),Color(tint,0.68),2,12)
+	for distance in range(ceili(radius+45),int(length-pixels(2.5)),144):
+		var anchor := start+direction*distance
+		for step in 2:
+			var tip := anchor+direction*step*10
+			var arrow := PackedVector2Array([tip-direction*7-side*8,tip,tip-direction*7+side*8])
+			draw_polyline(arrow,Color("081b2fb0"),5,true)
+			draw_polyline(arrow,Color(tint,0.7+step*0.3),2.8,true)
+	var members: Array = game.sim.deployment_members(0)
+	if members.is_empty():
+		_draw_spawn(start,pixels(0.4),0,tint)
+		return
+	for member in members:
+		var center := point(origin+member.position)
+		var size := maxf(2.0,pixels(member.radius))
+		draw_circle(center,size,Color("0d3048cd"),true,-1,true)
+		draw_arc(center,size,0,TAU,20,tint,1.5,true)
+		if size>=6.0:
+			draw_circle(center,size*0.43,Color(tint,0.65),true,-1,true)
+
+func _draw_spawn(p: Vector2, radius: float, team: int, tint: Color) -> void:
+	if radius < 6.0:
+		draw_arc(p,radius,0,TAU,16,tint,1,true)
+		label(p+Vector2(-10,radius+12),"出兵",tint,10)
+		return
+	draw_circle(p,radius,Color("081828",0.74),true,-1,true)
+	draw_arc(p,radius,0,TAU,32,tint,1.5,true)
+	var tip := Vector2.RIGHT * radius * (0.45 if team==0 else -0.45)
+	var side := Vector2.DOWN * radius * 0.45
+	draw_polyline(PackedVector2Array([p-tip-side,p+tip,p-tip+side]),tint,2.2,true)
+	_draw_site_label(p+Vector2(0,radius+18),"出兵",tint)
+
 func _draw_structure(center: Vector2, dimensions: Vector2, kind: String, race: String, team_color: Color, opacity: float = 1.0, level: int = 1) -> void:
 	var footprint := Rect2(center - dimensions * 0.5, dimensions)
 	draw_rect(footprint, Color(team_color, 0.3 * opacity))
@@ -155,7 +277,9 @@ func _draw() -> void:
 	var cp := point(center)
 	var crystal := PackedVector2Array([cp+Vector2(0,-6),cp+Vector2(5,0),cp+Vector2(0,6),cp+Vector2(-5,0)])
 	draw_colored_polygon(crystal,center_color)
-	label(cp+Vector2(-35,-12),"中央资源井" if sim.economy.center_active(sim.wave) else "第10波开放",center_color,12)
+	if not sim.revealed or sim.wave==0 or pixels(1.0)<10.0:
+		var caption := "中央资源井" if sim.economy.center_active(sim.wave) else "第%d波开放" % int(sim.rules.economy.center_unlock_wave)
+		_draw_site_label(cp-Vector2(0,pixels(sim.rules.economy.center_capture_radius)+18),caption,center_color)
 	for scan in sim.radar_scans:
 		if game._hidden_team(scan.team) or not view.grow(scan.radius).has_point(scan.pos):
 			continue
@@ -169,29 +293,14 @@ func _draw() -> void:
 		draw_line(center_screen, center_screen + sweep * radius, Color(tint, 0.42), 1.5, true)
 	for team in range(2):
 		var base: Vector2 = sim.base_pos(team)
-		var p := point(base)
 		var color: Color = game.MINT if team==0 else game.CORAL
-		var r := pixels(float(sim.rules.layout.base_radius))
 		if view.grow(float(sim.rules.layout.base_radius)).has_point(base):
-			draw_circle(p,r,Color(color,0.15))
-			draw_arc(p,r,0,TAU,32,color,2)
-			# 核心与炮台共用基地中心，防御层失效后只留下核心。
-			var core := Rect2(p-Vector2(r*0.5,r*0.45),Vector2(r,r*0.9))
-			draw_rect(core,Color(color,0.3))
-			draw_rect(core,color,false,1.5)
-			draw_line(p+Vector2(-r*0.32,0),p+Vector2(r*0.32,0),color,2)
-			if sim.base_has_defense(team):
-				var defense_color := Color("ffcd70")
-				var fraction: float = sim.base_extra_hp(team)/float(sim.catalog.gate_tower.hp)
-				draw_arc(p,r*1.12,-PI*0.5,-PI*0.5+TAU*fraction,40,defense_color,2.5)
-				draw_circle(p,r*0.23,defense_color)
-				draw_line(p,p+Vector2(r*0.9*(1 if team==0 else -1),0),defense_color,maxf(2.0,r*0.18))
-			label(p+Vector2(-14,-r-4),"基地",color)
+			_draw_base(point(base),pixels(float(sim.rules.layout.base_radius)),team,color)
 		var spawn_point: Vector2 = sim.layout_pos(team,"spawn")
-		if view.grow(1.0).has_point(spawn_point):
-			var spawn_screen := point(spawn_point)
-			draw_arc(spawn_screen,pixels(0.4),0,TAU,16,Color(color,0.55),1)
-			label(spawn_screen+Vector2(-14,pixels(0.4)+12),"出兵",Color(color,0.7),10)
+		if team==0 and sim.wave==0 and not game.placing_tower and pixels(1.0)>=12.0:
+			_draw_staging(spawn_point,center,color)
+		elif view.grow(1.0).has_point(spawn_point):
+			_draw_spawn(point(spawn_point),pixels(0.4),team,color)
 	for area in sim.skill_areas:
 		var config: Dictionary = area.config
 		var tint: Color = game.CORAL if game._hidden_team(int(area.team)) else Color(sim.catalog[area.kind].color)
