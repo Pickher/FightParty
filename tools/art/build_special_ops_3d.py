@@ -9,8 +9,13 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from bpy_extras.object_utils import world_to_camera_view
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from special_ops_motion import AIM, HEIGHT, P, pose
+from special_ops_rifle import detach
+from special_ops_fx import MuzzleFX
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'assets/units/rifle'
@@ -19,8 +24,6 @@ CACHE = ROOT / 'work/rifle-frames'
 # 起始关键帧、图集帧数、游戏播放速率。与 rifle_visual.gd 一致。
 STATES = {'idle': (1, 6, 6), 'move': (31, 8, 12),
           'fire': (61, 8, 24), 'death': (91, 16, 16)}
-MUZZLE = Vector((.94, -1.05, 1.60))
-AIM = Vector((.866, -.5, .025)).normalized()
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(SOURCE), merge_vertices=False)
@@ -32,8 +35,10 @@ height = soldier.dimensions.z
 floor = min(v.co.z for v in soldier.data.vertices)
 for v in soldier.data.vertices:
     v.co.z -= floor
-    v.co *= 2.6 / height
+    v.co *= HEIGHT / height
     v.co.y -= .33
+
+gun, sleeves = detach(soldier)
 
 # 骨骼使用统一的局部坐标系。每个 head 是对应关节的实际旋转中心。
 arm = bpy.data.armatures.new('Rifle skeleton')
@@ -51,20 +56,20 @@ def joint(name, pivot, parent=None):
         bone.parent = arm.edit_bones[parent]
 
 
-joint('Pelvis', (0, 0, 1.15))
-joint('Chest', (0, 0, 1.20), 'Pelvis')
-joint('Helmet', (-.1, -.2, 1.92), 'Chest')
-joint('Rifle', (-.40, -.47, 1.58), 'Chest')
-for side, sign in [('L', 1), ('R', -1)]:
-    joint('Hip.' + side, (sign*.31, 0, 1.15), 'Pelvis')
-    joint('Knee.' + side, (sign*.43, sign*.08, .66), 'Hip.' + side)
-    joint('Ankle.' + side, (sign*.47, sign*.08, .24), 'Knee.' + side)
+joint('pelvis', P['pelvis'])
+joint('chest', P['chest'], 'pelvis')
+joint('head', P['head'], 'chest')
+joint('weapon', P['weapon'], 'chest')
+for suffix in ('L', 'R'):
+    for chain in [('pelvis', 'thigh', 'shin', 'boot'), ('chest', 'arm', 'forearm', 'hand')]:
+        parent = chain[0]
+        for segment in chain[1:]:
+            name = segment + suffix
+            joint(name, P[name], parent)
+            parent = name
 bpy.ops.object.mode_set(mode='OBJECT')
 arm.display_type = 'STICK'
 bones = rig.pose.bones
-groups = {b.name: soldier.vertex_groups.new(name=b.name) for b in bones}
-for b in bones:
-    b.rotation_mode = 'XYZ'
 
 
 def ramp(a, b, value):
@@ -72,96 +77,95 @@ def ramp(a, b, value):
     return t*t*(3-2*t)
 
 
-# 只在关节处平滑过渡，避免伸缩靴底、面罩和枪管。所有 UV 缝共用同一套坐标权重。
-for v in soldier.data.vertices:
-    x, y, z = v.co
-    side = 'L' if x > 0 else 'R'
-    leg = (1 - ramp(.92, 1.23, z)) * ramp(.01, .17, abs(x))
-    shin = 1 - ramp(.57, .76, z)
-    foot = 1 - ramp(.18, .32, z)
-    upper = (1 - leg) * ramp(1.10, 1.48, z)
-    head = ramp(1.79, 2.05, z) * (1-ramp(.19, .38, abs(x+.10))) * (1-ramp(-.18, .08, y))
-    grip = (1-ramp(-.54, -.27, y)) * (1-ramp(1.75, 1.91, z))
-    grip *= ramp(1.13, 1.30, z)
-    upper = max(upper, grip)
-    weights = {'Pelvis': 1-leg-upper, 'Hip.'+side: leg*(1-shin),
-               'Knee.'+side: leg*shin*(1-foot), 'Ankle.'+side: leg*foot,
-               'Helmet': upper*head, 'Rifle': upper*(1-head)*grip,
-               'Chest': upper*(1-head)*(1-grip)}
-    for name, weight in weights.items():
-        if weight > 0:
-            groups[name].add([v.index], weight, 'REPLACE')
-soldier.parent = rig
-soldier.modifiers.new('Skin', 'ARMATURE').object = rig
+# Weights are functions of rest position, including across UV seams.
+def weights(point, is_arm):
+    x, y, z = point
+    left = x > 0.
+    side = 'L' if left else 'R'
+    # The shin plates rise above the joint at the front of the knee.
+    knee = P['shin'+side]
+    shin = 1 - ramp(-.095, .082, z-knee.z+.43*min(0., y-knee.y))
+    boot = 1 - ramp(.26, .47, z)
+    leg = 1-ramp(1.10, 1.42, z)
+    leg *= 1-ramp(.89, 1.18, z)*(1-ramp(.018, .184, abs(x))*ramp(-.50, -.30, y))
+    head = ramp(2.04, 2.16, z)*(1-ramp(.21, .31, abs(x+.136)))*(1-ramp(-.21, -.018, y))
+    # Leave the shoulder bells on the cuirass. Blend the grey sleeves
+    # separately from the black gloves so both hands follow the stock.
+    if is_arm:
+        shoulder = ramp(1.79, 1.95, z)
+        if left:
+            lower = 1-ramp(-.54, -.325, y+.34*(z-1.48))
+            glove = 1-ramp(-.72, -.575, y+.29*(z-1.46))
+        else:
+            lower = 1-ramp(-.415, -.157, y+.68*(z-1.67))
+            glove = ramp(-.657, -.48, x)*(1-ramp(-.45, -.372, y))
+        wrist = (1-shoulder)*(1-glove)
+        return {'chest': shoulder, 'arm'+side: wrist*(1-lower),
+                'forearm'+side: wrist*lower, 'hand'+side: (1-shoulder)*glove}
+    trunk = 1-leg
+    upper = ramp(1.23, 1.60, z)
+    return {'pelvis': trunk*(1-upper), 'chest': trunk*upper*(1-head), 'head': trunk*upper*head,
+            'thigh'+side: leg*(1-shin), 'shin'+side: leg*shin*(1-boot), 'boot'+side: leg*shin*boot}
 
-# 枪口火光随枪骨骼运动，用发光网格照亮枪口附近的装甲。
-bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=.14, radius2=0, depth=.64)
-flash = bpy.context.object
-flash.name = 'Muzzle flash'
-for v in flash.data.vertices:
-    v.co.z += .32
-flash.parent = rig
-flash.parent_type = 'BONE'
-flash.parent_bone = 'Rifle'
-flash.location = MUZZLE - arm.bones['Rifle'].tail_local
-flash.rotation_euler = AIM.to_track_quat('Z', 'Y').to_euler()
-flame = bpy.data.materials.new('Muzzle light')
-flame.use_nodes = True
-shader = flame.node_tree.nodes.get('Principled BSDF')
-shader.inputs['Emission Color'].default_value = (1, .33, .035, 1)
-shader.inputs['Emission Strength'].default_value = 12
-flash.data.materials.append(flame)
 
-def pose(state, f):
-    _, count, _ = STATES[state]
-    phase = math.tau*f/count
+for part in (soldier, sleeves):
+    groups = {b.name: part.vertex_groups.new(name=b.name) for b in bones if b.name != 'weapon'}
+    for vertex in part.data.vertices:
+        for name, weight in weights(vertex.co, part == sleeves).items():
+            if weight > 0:
+                groups[name].add([vertex.index], weight, 'REPLACE')
+    part.parent = rig
+    part.modifiers.new('Skin', 'ARMATURE').object = rig
+
+# The original scan has no surfaces behind the gun or inside the arm
+# joints. Fit under-armour to the sockets exposed by the release animation.
+def socket_pad(name, bone, center, radii, material):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=1.)
+    part = bpy.context.object
+    part.name = name
+    part.scale = radii
+    part.data.materials.append(material)
+    for face in part.data.polygons:
+        face.use_smooth = True
+    part.parent = rig
+    part.parent_type = 'BONE'
+    part.parent_bone = bone
+    part.location = Vector(center) - arm.bones[bone].tail_local
+
+
+graphite = soldier.data.materials[-1]
+socket_pad('Chest lining', 'chest', (-.096, -.197, 1.63), (.412, .217, .276), graphite)
+for side in ('L', 'R'):
+    shoulder = 'arm' + side
+    elbow = 'forearm' + side
+    glove = 'hand' + side
+    socket_pad('Upper sleeve '+side, shoulder, P[shoulder].lerp(P[elbow], .42), (.148, .16, .216), graphite)
+    socket_pad('Elbow joint '+side, elbow, P[elbow], (.099, .101, .107), graphite)
+    socket_pad('Glove lining '+side, glove, P[glove], (.132, .14, .125), graphite)
+
+
+# Rigid rifle and muzzle share one bone, including the independent drop.
+gun.parent = rig
+gun.parent_type = 'BONE'
+gun.parent_bone = 'weapon'
+gun.location = -arm.bones['weapon'].tail_local
+socket = bpy.data.objects.new('Muzzle socket', None)
+scene.collection.objects.link(socket)
+socket.parent = gun
+socket.location = P['muzzle']
+socket.rotation_euler = AIM.to_track_quat('-Y', 'Z').to_euler()
+fx = MuzzleFX(socket, HEIGHT)
+
+
+def apply_pose(state, f):
+    transforms = pose(state, f, STATES[state][1])
     for bone in bones:
-        bone.rotation_euler = (0, 0, 0)
-        bone.location = (0, 0, 0)
-    pelvis, chest, rifle = bones['Pelvis'], bones['Chest'], bones['Rifle']
-    flash.hide_render = state != 'fire'
-    flash.hide_viewport = flash.hide_render
-    flash.scale = (1, 1, 1)
-    if state == 'idle':
-        chest.location.z = math.sin(phase)*.032
-        rifle.rotation_euler.y = math.cos(phase)*.025
-    elif state == 'move':
-        pelvis.location.z = -.045 + .045*abs(math.cos(phase))
-        chest.rotation_euler.z = .095*math.cos(phase)
-        chest.rotation_euler.x = .08
-        for side, sign in [('L', 1), ('R', -1)]:
-            # 摆动腿屈膝，支撑腿的靴底保持水平。
-            lift = max(0, sign*math.sin(phase))
-            thigh = sign*.36*math.cos(phase) - .42*lift
-            knee = .84*lift
-            bones['Hip.'+side].rotation_euler.x = thigh
-            bones['Knee.'+side].rotation_euler.x = knee
-            bones['Ankle.'+side].rotation_euler.x = -thigh-knee+.18*lift
-    elif state == 'fire':
-        # 待机时横持枪。瞄准时髋、肩共同转向，使枪管与目标方向平行。
-        kick = (.02, .12, .065, .025, .01, .115, .065, .035)[f]
-        pelvis.rotation_euler.z = -.53
-        chest.rotation_euler.z = -math.atan2(AIM.x, -AIM.y) + .53
-        bones['Helmet'].rotation_euler.z = .46
-        chest.location.y = kick*.46
-        rifle.location = -AIM*kick*.70
-        rifle.rotation_euler.y = -kick*.32
-        flash.scale = (1, 1, (.93, .59, .33, .19, 1.10, .74, .41, .22)[f])
-    else:
-        # 绕髋部后仰，先腾空再着地。平面击退位移由游戏按受击方向处理。
-        t = f/(count-1)
-        flight = min(t/.74, 1.0)
-        fall = ramp(0, 1, flight)
-        arc = math.sin(math.pi*flight)
-        bounce = math.sin(math.pi*max(0, t-.74)/.26)
-        pelvis.location.z = .63*arc - .55*fall + .09*bounce
-        pelvis.rotation_euler.x = -1.47*fall + .1*bounce
-        chest.rotation_euler.y = .30*arc + .07*fall
-        for side, sign in [('L', 1), ('R', -1)]:
-            hip = bones['Hip.'+side]
-            hip.rotation_euler.x = -.40*arc + sign*.1*fall
-            hip.rotation_euler.y = -sign*.20*fall
-            bones['Knee.'+side].rotation_euler.x = .60*arc + .17*fall
+        relative = transforms[bone.name]
+        if bone.parent:
+            relative = transforms[bone.parent.name].inverted() @ relative
+        pivot = Matrix.Translation(P[bone.name])
+        bone.matrix_basis = pivot.inverted() @ relative @ pivot
+    fx.update(f if state == 'fire' else None)
 
 
 def light(name, location, power, color, size):
@@ -188,6 +192,8 @@ cam.data.ortho_scale = 7.2
 scene.camera = cam
 scene.render.engine = 'CYCLES'
 scene.cycles.samples = 16
+scene.cycles.max_bounces = 3
+scene.render.use_persistent_data = True
 scene.cycles.use_denoising = False
 scene.render.resolution_x = scene.render.resolution_y = 192
 scene.render.resolution_percentage = 100
@@ -206,16 +212,33 @@ def frame_id(state, f):
 
 
 # 模型、动作和贴图共同保存，八个方向只旋转同一个骨架。
+last_rotation = {}
 for state, (start, count, _) in STATES.items():
     scene.timeline_markers.new(state, frame=start)
     for f in range(count):
-        pose(state, f)
+        apply_pose(state, f)
         key = frame_id(state, f)
         for bone in bones:
-            for prop in ('location', 'rotation_euler'):
+            # Keep equivalent quaternion signs continuous in the editable
+            # timeline, especially during the rifle's free spin.
+            q = bone.rotation_quaternion.copy()
+            if bone.name in last_rotation and q.dot(last_rotation[bone.name]) < 0:
+                q.negate()
+                bone.rotation_quaternion = q
+            last_rotation[bone.name] = q
+            for prop in ('location', 'rotation_quaternion'):
                 bone.keyframe_insert(data_path=prop, frame=key)
-        for prop in ('hide_render', 'hide_viewport', 'scale'):
-            flash.keyframe_insert(data_path=prop, frame=key)
+        for obj in fx.parts:
+            for prop in ('hide_render', 'hide_viewport'):
+                obj.keyframe_insert(data_path=prop, frame=key)
+        fx.light.data.keyframe_insert(data_path='energy', frame=key)
+
+# The unused gap between shot and fall markers should not hold a lit flash.
+fx.update(None)
+for obj in fx.parts:
+    for prop in ('hide_render', 'hide_viewport'):
+        obj.keyframe_insert(data_path=prop, frame=frame_id('fire', STATES['fire'][1]))
+fx.light.data.keyframe_insert(data_path='energy', frame=frame_id('fire', STATES['fire'][1]))
 
 rig.rotation_euler.z = math.pi/4
 scene.frame_set(1)

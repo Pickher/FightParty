@@ -32,8 +32,8 @@ for t in range(72):
  for col,(state,(n,fps,loop)) in enumerate(STATES.items()):
   f=int(t*fps/24);f=f%n if loop else min(f%32,n-1)
   sprite=frame(state,1,f).resize((224,224),Image.Resampling.LANCZOS)
-  shift=int(min(f/11,1)*24) if state=='death' else 0
-  im.paste(sprite,(col*240+shift,30),sprite)
+  shift=round(34*(1-(1-min(f/11,1))**2)) if state=='death' else 0
+  im.paste(sprite,(col*240+12-shift,30-shift),sprite)
   draw.text((col*240+30,12),state,fill='#e0e9ec')
  frames.append(im)
 frames[0].save(OUT/'animations.gif',save_all=True,append_images=frames[1:],duration=42,loop=0)
