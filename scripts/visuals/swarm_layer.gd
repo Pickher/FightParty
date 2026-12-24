@@ -3,6 +3,7 @@ extends RefCounted
 ## including the ones delivered between two rendered frames.
 const Zergling = preload("res://scripts/visuals/zergling_actor.gd")
 const Baneling = preload("res://scripts/visuals/baneling_actor.gd")
+const Overseer = preload("res://scripts/visuals/overseer_actor.gd")
 const Mutalisk = preload("res://scripts/visuals/mutalisk_actor.gd")
 const Roach = preload("res://scripts/visuals/roach_actor.gd")
 const Hydralisk = preload("res://scripts/visuals/hydralisk_actor.gd")
@@ -10,11 +11,11 @@ const SpineShot = preload("res://scripts/visuals/spine_shot.gd")
 const Soil = preload("res://scripts/visuals/roach_soil.gd")
 const FX = preload("res://scripts/visuals/swarm_effect.gd")
 const Flight = preload("res://scripts/skills/services/projectile_service.gd")
-const KINDS := ["zergling", "baneling", "mutalisk", "roach", "hydralisk"]
+const KINDS := ["zergling", "baneling", "mutalisk", "roach", "hydralisk", "overseer"]
 const ACTORS := {"zergling": Zergling, "baneling": Baneling, "mutalisk": Mutalisk,
-		"roach": Roach, "hydralisk": Hydralisk}
+		"roach": Roach, "hydralisk": Hydralisk, "overseer": Overseer}
 const SHOT_MODES := {"mutalisk": "glaive_wurm", "roach": "acid_spit", "hydralisk": "needle_spines"}
-const MAX_LIVE := {"zergling": 48, "baneling": 24, "mutalisk": 24, "roach": 32, "hydralisk": 32}
+const MAX_LIVE := {"zergling": 48, "baneling": 24, "mutalisk": 24, "roach": 32, "hydralisk": 32, "overseer": 12}
 const BURROW_SECONDS := Roach.BURROW_TIME
 const MAX_DYING := 24
 const MAX_SHOTS := 48
@@ -136,6 +137,8 @@ func _death(event: Dictionary, before: Dictionary, game, at: float, burned: bool
 	entry.death_time = at
 	entry.pos = event.pos
 	match entry.kind:
+		"overseer":
+			entry.focus = Overseer.watch_progress(old, game.sim, game.sim.tick - 1.0)
 		"zergling":
 			entry.burn = burned
 			if not burned:
@@ -430,6 +433,17 @@ func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, game, dt: float, a
 	var walking := motion.length_squared() > .000001
 	var travel := pos.distance_to(entry.pos)
 	entry.pos = pos
+	if unit.kind == "overseer":
+		# No weapon aim. Bank into the course and hold heading while watching.
+		entry.team = unit.team
+		entry.distance += travel
+		entry.moving = move_toward(entry.moving, 1.0 if walking else 0.0, dt * 9.0)
+		var course: float = motion.angle() if walking else entry.heading
+		var bank := clampf(angle_difference(entry.heading, course) * 1.4, -1.0, 1.0)
+		entry.turn = move_toward(entry.turn, bank, dt * 7.0)
+		entry.heading = rotate_toward(entry.heading, course, dt * 10.0)
+		entry.focus = Overseer.watch_progress(unit, game.sim, game.sim.tick - 1.0 + alpha)
+		return
 	if unit.kind == "baneling":
 		var curl := move_toward(entry.moving, 1.0 if walking else 0.0, dt/.24)
 		entry.distance = Baneling.advance(entry.distance, travel, entry.moving, curl)
@@ -500,8 +514,9 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 	for id in entries.keys():
 		var entry: Dictionary = entries[id]
 		var plane := 1.0 if entry.kind == "mutalisk" else 0.0
+		var age := INF
 		if is_finite(entry.death_time):
-			var age := maxf(0.0, _time - entry.death_time)
+			age = maxf(0.0, _time - entry.death_time)
 			var duration: float = Zergling.BURN_TIME if entry.burn else ACTORS[entry.kind].DEATH_TIME
 			if age >= duration or game._hidden_team(entry.team) or not area.has_point(entry.pos):
 				_remove(id)
@@ -513,12 +528,22 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 			elif entry.kind in ["roach", "hydralisk"]:
 				entry.actor.sample(_time, entry.heading, entry.distance, entry.moving,
 						_time - entry.attack_time, age, entry.turn, entry.burrow, entry.elevation)
-			else:
+			elif entry.kind != "overseer":
 				entry.actor.sample(_time, entry.heading, entry.distance, entry.moving,
 						_time - entry.attack_time, age, entry.turn, entry.side)
 		elif not retained.has(id):
 			_remove(id)
 			continue
-		entry.actor.position = _cells(entry.pos, -FLOOR_Y * plane / _field.scale.y)
+		if entry.kind == "overseer":
+			# Scale the whole rig once, including the detachable plates and spray.
+			var factor := float(sim.catalog.overseer.size[0]) / Overseer.REFERENCE_WIDTH
+			var height := Overseer.AIR_HEIGHT - FLOOR_Y / _field.scale.y
+			if is_finite(age):
+				height = lerpf(height, Overseer.AIR_HEIGHT * factor, smoothstep(0.0, .7, age))
+			entry.actor.scale = Vector3.ONE * factor
+			entry.actor.position = _cells(entry.pos, height)
+			entry.actor.sample(_time, entry.heading, entry.distance, entry.moving, entry.focus, age, entry.turn)
+		else:
+			entry.actor.position = _cells(entry.pos, -FLOOR_Y * plane / _field.scale.y)
 	_flights(game, area)
 	_explosions(game, area)

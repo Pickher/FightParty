@@ -3636,10 +3636,10 @@
    "counter": "随队侦测隐形敌人。有友军掩护并接敌时驻留，将侦测半径从20格扩大到30格。",
    "layer": "air",
    "size": [
-    2,
-    2
+    1.6,
+    1.6
    ],
-   "collision_radius": 0.8,
+   "collision_radius": 0.64,
    "energy": 0,
    "initial_energy": 0,
    "health_regen": 0.38276,

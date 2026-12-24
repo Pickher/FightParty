@@ -1411,7 +1411,7 @@
         "spawn_count": "UnitData.xml:6786 EvolutionChamber2_1 建造所需550矿；GameStrings.txt:3323 每组一只；MapScript.galaxy:35516 为可驻留的普通 Overseer。",
         "requires": "AbilData.xml:10261 的 ZergBuild23 / HaveLair，项目按普通兽穴前置映射跳虫。",
         "hp": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
-        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
+        "collision_radius": "FightParty 眼虫模型占地从 2×2 格缩至 1.6×1.6 格，碰撞半径从 0.8 格缩至 0.64 格，后续保留兵种表数值。原图参考：Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
         "armor_type": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
         "layer": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
         "health_regen": "Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。",
@@ -1429,7 +1429,8 @@
         "skills/detector/release_enemy_range": "ValidatorData.xml:3942 的 detectorai2 使用 observergetnoenemy_20（4216）或 NoFriendsNearByOB（3098）。",
         "skills/detector/release_ally_range": "ValidatorData.xml:3942 的 detectorai2 使用 observergetnoenemy_20（4216）或 NoFriendsNearByOB（3098）。",
         "skills/detector/morph_seconds": "AbilData.xml:10779 / 10814，超距视界两方向移动段均为0.75游戏秒，按开局Faster ÷1.4。",
-        "skills/support_escort": "FightParty 支援走位。无武装单位随作战队伍在中后方移动；没有作战队伍时退回基地。"
+        "skills/support_escort": "FightParty 支援走位。无武装单位随作战队伍在中后方移动；没有作战队伍时退回基地。",
+        "size": "FightParty 眼虫模型占地从 2×2 格缩至 1.6×1.6 格，碰撞半径从 0.8 格缩至 0.64 格，后续保留兵种表数值。"
       },
       "abilities": [
         "OverseerMorphtoOverseerSiege",
@@ -3486,8 +3487,8 @@
       "id": "overseer",
       "path": "collision_radius",
       "before": 1,
-      "after": 0.8,
-      "source": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。原图参考：Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。"
+      "after": 0.64,
+      "source": "FightParty 眼虫模型占地从 2×2 格缩至 1.6×1.6 格，碰撞半径从 0.8 格缩至 0.64 格，后续保留兵种表数值。原图参考：Liberty/UnitData.xml:7477 的 Overseer，200生命，半径1，重甲空中生物，生命恢复0.2734×Faster 1.4；原图同系 Overseer3 见 UnitData.xml:14694。"
     },
     {
       "id": "void_ray",
@@ -3598,6 +3599,19 @@
         0.9
       ],
       "source": "FightParty 先锋模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。"
+    },
+    {
+      "id": "overseer",
+      "path": "size",
+      "before": [
+        2,
+        2
+      ],
+      "after": [
+        1.6,
+        1.6
+      ],
+      "source": "FightParty 眼虫模型占地从 2×2 格缩至 1.6×1.6 格，碰撞半径从 0.8 格缩至 0.64 格，后续保留兵种表数值。"
     }
   ],
   "unresolved": [

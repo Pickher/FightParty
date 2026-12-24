@@ -197,6 +197,14 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 
 这三个源模型的贴图均为 2048 × 2048 的 PNG，均不依赖外置贴图。源模型不含骨骼和动画。
 
+### 眼虫动画
+
+[眼虫骨骼模型](overseer/overseer_rig.glb)保留原模型的 7,980 个三角面，使用 29 根骨骼和一张 1024 × 1024 贴图。运行 `python tools/art/build_overseer_rig.py` 可从原模型重新生成。第二套 UV 记录甲壳、前爪和触须碎片的旋转中心。
+
+[虫族显示层](../../scripts/visuals/swarm_layer.gd)按兵种表中的宽度缩放整个眼虫，包含阵亡时的甲壳和喷溅。飞行与驻留时均使用同一个尺寸。[眼虫动作](../../scripts/visuals/overseer_actor.gd)根据航向侧倾，三条触须依次摆动。进入超距视界时向两侧展开眼囊、抬起前爪，恢复移动时收拢。动作进度读取侦测技能的状态和结束时间，重新进入镜头时接续原动作。
+
+导入资源后，运行 `godot --headless --script res://tests/swarm_layer_smoke.gd` 可用手写画面快照检查模型尺寸、飞行、驻留、视野变化和阵亡回收。
+
 ### 穿刺者动画
 
 [动画用模型](piercer/piercer_rig.glb)保留上传模型的 7,886 个三角面、UV 和不对称前爪。骨架含 21 根骨骼，基础色、法线、金属度与粗糙度共用三张 1024 × 1024 贴图。使用 NumPy、SciPy 和 Pillow 在项目根目录运行 `python tools/art/build_piercer_rig.py` 可重新生成。GLB 保存网格与绑定，动作由 Godot 实时计算。

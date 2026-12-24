@@ -247,6 +247,7 @@ def apply():
  radius_sources['vanguard']='FightParty 先锋模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。'
  radius_sources['hellbat_mech']='FightParty 恶蝠尺寸 1.125×1.125 格，碰撞半径 0.5 格，后续保留兵种表数值。'
  radius_sources.update({uid:AIR_CONTACT_SOURCE for uid,unit in units.items() if unit.get('layer')=='air'})
+ radius_sources['overseer']='FightParty 眼虫模型占地从 2×2 格缩至 1.6×1.6 格，碰撞半径从 0.8 格缩至 0.64 格，后续保留兵种表数值。'
  profile_version=data['version']
  previous_path=ROOT/'data/units/desert_storm_reference.json'
  previous=json.loads(previous_path.read_text(encoding='utf-8')) if previous_path.exists() else {}
@@ -532,7 +533,7 @@ def apply():
   # Apply radius provenance after loading the Medivac and extended rosters.
   if uid in radius_sources:
    fields=entry['fields']
-   if uid in ('zergling','vanguard'):fields['size']=radius_sources[uid]
+   if uid in ('zergling','vanguard','overseer'):fields['size']=radius_sources[uid]
    source=fields.get('collision_radius','').split('原图参考：',1)[-1]
    fields['collision_radius']=radius_sources[uid]+('原图参考：'+source if source else '')
   if units[uid].get('unit_type')!='unit':continue

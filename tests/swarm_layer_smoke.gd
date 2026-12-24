@@ -212,6 +212,70 @@ func _fire() -> void:
 	_check(layer.entries.is_empty(), "Reclaim burned actors")
 
 
+func _overseer() -> void:
+	_spawn(18, "overseer", Vector2(14, 8), 1)
+	var unit: Dictionary = display.sim.by_id[18]
+	unit.watch_state = "mobile"
+	_frame(200)
+	if not _check(layer.has_model(18), "Overseer uses the swarm layer"):
+		return
+	var entry: Dictionary = layer.entries[18]
+	var rig := entry.actor.find_child("Skeleton3D", true, false) as Skeleton3D
+	if not _check(rig != null and rig.get_bone_count() == 29, "Overseer has its full rig"):
+		return
+	var stats: Dictionary = display.sim.catalog.overseer
+	var width: float = stats.size[0]
+	_check(is_equal_approx(entry.actor.scale.x * Layer.Overseer.REFERENCE_WIDTH, width),
+			"Overseer root follows the configured width")
+	var tail := rig.find_bone("MEnd")
+	var eye := rig.find_bone("LEye")
+	var start := rig.get_bone_pose(tail)
+	var folded := rig.get_bone_pose_position(eye)
+	unit.pos += Vector2.DOWN * .17
+	_frame(201)
+	_check(entry.turn < 0.0 and entry.moving > 0.0 and not start.is_equal_approx(rig.get_bone_pose(tail)),
+			"Moving banks the overseer and swings its tendrils")
+	unit.prev = unit.pos
+	var span := ceili(stats.skills.detector.morph_seconds * display.sim.rules.tick_rate)
+	unit.watch_state = "deploying"
+	unit.skill_states = {"detector":{"until_tick":202 + span}}
+	var mid := 202 + floori(span * .5)
+	_frame(mid)
+	var opening: float = entry.focus
+	_check(opening > .3 and opening < .7, "Overseer opens over the detector countdown")
+	var paused := rig.get_bone_pose(eye)
+	_frame(mid)
+	_check(paused.is_equal_approx(rig.get_bone_pose(eye)), "Pause holds the eye sacs")
+	display.sim.revealed = false
+	_frame(mid + 1)
+	_check(not layer.has_model(18), "No hidden detector or scan effects")
+	display.sim.revealed = true
+	_frame(mid + 2)
+	entry = layer.entries[18]
+	rig = entry.actor.find_child("Skeleton3D", true, false)
+	_check(entry.focus > opening and entry.focus < 1.0, "Resume the partial pose on re-entry")
+	var opened := 202 + span
+	unit.watch_state = "deployed"
+	_frame(opened)
+	_check(is_equal_approx(entry.focus, 1.) and rig.get_bone_pose_position(eye).x < folded.x - .09,
+			"Fully open eyes track the deployed state")
+	unit.watch_state = "packing"
+	unit.skill_states.detector.until_tick = opened + span
+	_frame(opened + floori(span * .5))
+	_check(entry.focus > .3 and entry.focus < .7, "Packing retracts the eye sacs")
+	unit.watch_state = "mobile"
+	_frame(opened + span)
+	_check(is_zero_approx(entry.focus), "Mobile detector is folded")
+	var death := opened + span + 1
+	var height: float = entry.actor.position.y
+	_frame(death, [_death(18)])
+	_frame(death + 6)
+	_check(not layer.has_model(18) and entry.actor.position.y < height and entry.actor._spray.visible,
+			"Death ruptures the shell and drops the plates out of the air")
+	_frame(death + ceili(20 * Layer.Overseer.DEATH_TIME))
+	_check(not layer.active(), "Reclaim the overseer and its debris")
+
+
 func _run() -> void:
 	layer.scene = Node3D.new()
 	root.add_child(layer.scene)
@@ -234,6 +298,7 @@ func _run() -> void:
 		_ground()
 		_air()
 		_fire()
+	_overseer()
 	layer.reset()
 	layer.scene.free()
 	print("Swarm layer failures: ", failures)
