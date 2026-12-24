@@ -356,3 +356,22 @@ python tools/art/build_widow_mine_rig.py
 python tools/art/build_herc_rig.py
 godot --headless --script res://tests/heavy_ground_smoke.gd
 ```
+
+## 圣母舰、虫群宿主与蝗虫
+
+[显示层](../../scripts/visuals/fleet_spawn_layer.gd)读取单位快照和已发生的武器事件。原始 GLB 保留在单位目录中，战场使用各自的骨骼副本。
+
+| 单位 | 动作与触发条件 |
+| --- | --- |
+| [圣母舰](mothership/mothership_rig.glb) | 舰体随转向侧倾，四个飞盘独立环绕。净化光束从舰腹晶体分射，净化光幕的 12 枚金色弹体按出手序号轮换六个炮位。两套武器独立计时。力场半径取自技能配置。阵亡时核心内收、破裂，舰体分块坠落。 |
+| [虫群宿主](tunneler/tunneler_rig.glb) | 四足交替移动，待机时背囊起伏。按新生蝗虫的主人和出生时刻驱动背囊膨胀、打开和回弹。死亡时背囊破裂，外壳断裂下沉。 |
+| [蝗虫](locust/locust_rig.glb) | 每只蝗虫从对应背囊跳向自己的插值位置，途中展开肢体。近距离可在跳跃时从口器喷吐。被击杀时碎裂，寿命耗尽时萎缩。 |
+
+重建骨骼需要 NumPy、SciPy 和 Pillow。Godot 导入后，最后一条命令用手写的显示快照检查动画。
+
+```sh
+python tools/art/build_mothership_rig.py
+python tools/art/build_tunneler_rig.py
+python tools/art/build_locust_rig.py
+godot --headless --script res://tests/fleet_spawn_visual_smoke.gd
+```
