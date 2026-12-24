@@ -382,6 +382,8 @@ godot --headless --script res://tests/heavy_ground_smoke.gd
 
 ### 感染虫的孵化卵
 
+[Hyper3D 四向参考图源模型](infested_terran/infested_egg_source.glb)：6,958 个三角面，内嵌三张 2048 × 2048 的 PBR 贴图（基础色、法线、金属度/粗糙度）。此文件为未绑定动画的静态素材，供后续重新分壳与制作孵化动作使用；当前战场仍沿用下方的程序化模型，不直接覆盖。
+
 [感染卵](infested_terran/infested_egg.glb)与被感染的人类放在同一目录。模型有 4,110 个三角面，颜色写在顶点上，五片外壳和内囊共用一个网格。用 Python 3 和 NumPy 运行 `python tools/art/build_infested_egg.py` 即可重建。保留 GLB 导入设置中关闭自动 LOD 的选项，以免简化时合并不同壳瓣的顶点。
 
 [显示层](../../scripts/visuals/infested_eggs.gd)读取待孵化队列，沿用原有的视野规则和 12 像素/格的显示门槛。短抛和落地偏移只改变画面，宿主移动时卵仍留在施法点。[着色器](../../scripts/visuals/infested_egg.gdshader)按孵化进度让内囊脉动、外壳张开。孵化时长由 `infested_hatch.hatch_delay` 控制，当前为 1 秒。
