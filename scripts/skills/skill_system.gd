@@ -38,6 +38,7 @@ const TYPES := {
 	"mobility_burst":preload("res://scripts/skills/mobility_burst.gd"),
 	"shield_armor_buff":preload("res://scripts/skills/shield_armor_buff.gd"),
 	"weapon_buff":preload("res://scripts/skills/weapon_buff.gd"),
+	"hit_and_run":preload("res://scripts/skills/hit_and_run.gd"),
 	"mobile_attack":preload("res://scripts/skills/mobile_attack.gd"),
 	"strafe_attack":preload("res://scripts/skills/strafe_attack.gd"),
 	"independent_weapons":preload("res://scripts/skills/independent_weapons.gd"),

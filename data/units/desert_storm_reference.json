@@ -461,7 +461,8 @@
         "gas_cost": "UnitData/Mutalisk/CostResource[Vespene] × spawn_count",
         "attack_modes/0/damage": "EffectData/MutaliskGlaiveWurmDamage/Amount",
         "food": "UnitData/Mutalisk/Food（补给占用）",
-        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。"
+        "collision_radius": "FightParty 空军占位，初始碰撞直径取模型长边的 80%，后续保留兵种配置中的半径。",
+        "skills/hit_and_run/retreat_distance": "FightParty 飞龙借用原始异龙的发射后撤机制，MapScript.galaxy:30400–30421（DehakaMutaliskBack）向己方起点退 3 格。后撤距离沿用兵种配置。"
       },
       "abilities": [
         "wanttoattackGA",

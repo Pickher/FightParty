@@ -498,6 +498,7 @@ def apply():
    if uid=='ghost' and aid in ('EMP','ChannelSnipe'):continue
    if aid.startswith('wanttoattack') or aid in ['move','attack','DSStimpack','DSStimpackMarauder','HydraliskFrenzynormal','ImmortalBarrierArmor','heal','SiegeMode','BurrowLurkerMPDown','SpawnLocustsTargeted']:continue
    pending(uid,'ability:'+aid,'已识别挂载，但效果链/原版继承/施法条件未全部还原；不将参数登记冒充完整实装')
+ audit['units']['mutalisk']['fields']['skills/hit_and_run/retreat_distance']='FightParty 飞龙借用原始异龙的发射后撤机制，MapScript.galaxy:30400–30421（DehakaMutaliskBack）向己方起点退 3 格。后撤距离沿用兵种配置。'
  annotate_infestor(audit)
  for uid in ['carrier','disruptor','colossus','void_ray','stalker']:
   pending(uid,'skill_semantics','保留现有原型技能；原图的额外技能和未齐效果链须合并原版/依赖后继续移植')

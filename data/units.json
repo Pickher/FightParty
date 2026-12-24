@@ -2683,13 +2683,17 @@
    "layer": "air",
    "speed": 5.6,
    "color": "c7a0ff",
-   "role": "高速飞越 · 弹射攻击",
-   "counter": "飞行越过地面前排，刃虫连续弹射三名敌人，伤害逐次降低",
+   "role": "高速骚扰 · 弹射攻击",
+   "counter": "刃虫最多命中三个目标，伤害逐次递减。发射后拉开距离，利用武器冷却再次切入。",
    "skills": {
     "chain_attack": {
      "bounces": 2,
      "falloff": 0.3333333333333333,
      "radius": 3
+    },
+    "hit_and_run": {
+     "display_name": "打带跑",
+     "retreat_distance": 3
     }
    },
    "size": [

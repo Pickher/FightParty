@@ -55,7 +55,7 @@ func ticks(sim, count: int) -> void:
 const DUMMY := {"name":"训练假人","symbol":"?","race":"terran","status":"ready","cost":100,"hp":480,"armor_type":"heavy","armor":0,"damage":16,"interval":1.2,"range":1.0,"speed":2.25,"splash":0,"size":[1.0,1.0],"collision_radius":0.5,"color":"7ed8ed","role":"测试","counter":"测试","layer":"ground","target_layers":["ground"],"sc2":"测试","attack_duration":0.1}
 
 ## SceneTree 脚本启动时运行测试集，覆盖校验、波次、残兵、胜负、AI 和性能。
-const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_oracle_beam","_raven_support","_swarm_evolution","_brood_reserve","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_burrow_movement","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_tower_levels","_tower_scan","_setup_options","_armor_and_shields","_roster_data","_races","_ai_planning","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour","_air_contact"]
+const SECTIONS := ["_expanded_roster","_automatic_roster","_detector_roster","_oracle_beam","_raven_support","_swarm_evolution","_brood_reserve","_mutalisk_raids","_formation_pace","_recruit_center","_core","_targeting","_ghosts","_medics","_siege","_siege_splash","_siege_scanning","_piercers","_burrow_movement","_colossi_and_skills","_marauders","_stimulant_and_slow","_liberators","_spatial_equivalence","_structures","_tower_levels","_tower_scan","_setup_options","_armor_and_shields","_roster_data","_races","_ai_planning","_battlecruisers","_yamato_fallback","_economy","_desert_economy","_final_phase","_playtest_fixes","_sentry","_adepts","_medivacs","_hellbat_mechs","_proximity_morph","_viking_assault","_zerg_contact_and_splash","_massive_traffic","_ground_detour","_air_contact"]
 
 ## 可用 `-- --only=_siege,_piercers` 只跑部分分组；每组打印耗时，便于定位慢测试。
 func _initialize() -> void:
@@ -3977,6 +3977,59 @@ func _point_defense_interception() -> void:
 		var expected_cost := 10.0 if intercepted else 0.0
 		check(frame.base_hits[foe] == expected_damage and drone.energy == energy_before - expected_cost,
 				"only an intercepted enemy missile loses its damage and costs the drone energy: %s" % str(example))
+
+## 刃虫离体才后撤。两侧镜像，空地目标都能重复切入，弹射不改变撤退点。
+func _mutalisk_raids() -> void:
+	for team in [0, 1]:
+		for layer in ["ground", "air"]:
+			var sim = bare()
+			tune(sim, "dummy", {"layer":layer, "speed":0, "damage":0, "armor":0, "hp":1000})
+			var start := field(0, 0)
+			var forward := Vector2.RIGHT if team == 0 else Vector2.LEFT
+			var flyer: Dictionary = sim.spawn_unit(team, "mutalisk", start)
+			var targets := []
+			for distance in [3, 5, 7]:
+				targets.append(sim.spawn_unit(1-team, "dummy", start + forward * distance))
+			var launches := 0
+			var furthest := 0.0
+			var rate := int(sim.rules.tick_rate)
+			for frame in range(2 * rate):
+				var before: Vector2 = flyer.pos
+				for event in sim.step():
+					if event.type == "attack" and event.source_id == flyer.id:
+						launches += 1
+				if launches == 0:
+					check(flyer.pos.is_equal_approx(start), "no retreat during windup")
+				if launches == 2:
+					break
+				check(before.distance_to(flyer.pos) <= float(sim.catalog.mutalisk.speed) / rate + 0.0001, "retreat respects flight speed")
+				furthest = maxf(furthest, (start - flyer.pos).dot(forward))
+			check(is_equal_approx(furthest, 3.0), "one shot retreats three cells toward the home base")
+			check(launches == 2 and flyer.pos.distance_to(targets[0].pos) <= 3.0, "re-enter range after leaving discovery")
+			check(targets[0].hp == 988 and targets[1].hp == 996 and is_equal_approx(targets[2].hp, 1000.0 - 4.0/3.0), "the first projectile still reaches all three targets")
+
+	var cancelled = bare()
+	var flyer_before_launch: Dictionary = cancelled.spawn_unit(0, "mutalisk", field(0, 0))
+	var victim: Dictionary = cancelled.spawn_unit(1, "dummy", field(2, 0))
+	cancelled.step()
+	check(flyer_before_launch.attack_phase == "firing", "shot is being prepared")
+	cancelled.units.erase(victim)
+	ticks(cancelled, 4)
+	check(not flyer_before_launch.attack_emitted and flyer_before_launch.pos.x >= field(0, 0).x, "a lost target before launch does not start a retreat")
+
+	var flank = bare()
+	tune(flank, "dummy", {"speed":0, "damage":0})
+	var raider: Dictionary = flank.spawn_unit(0, "mutalisk", field(0, 0))
+	flank.spawn_unit(1, "dummy", field(-2, 0))
+	check(wait_until(flank, func(): return raider.attack_emitted, 10) > 0, "fire on a flanking attacker")
+	var origin: Vector2 = raider.pos
+	raider.root_until_tick = flank.tick + 2
+	flank.step()
+	check(raider.pos == origin, "a root prevents retreat")
+	flank.step()
+	check(raider.pos.x > origin.x, "do not retreat into an enemy behind the flyer")
+	flank.skill_system.interrupt(flank, raider)
+	check(flank.skill_system.get_component(raider,"hit_and_run").state.is_empty(), "interruption clears the old flight path")
 
 ## 按发射事件的精确时间（毫秒）核对节奏，排除飞行耗时与落地巢虫的撕咬。
 func _brood_launches_until(sim, lord: Dictionary, seconds: float) -> Array[int]:

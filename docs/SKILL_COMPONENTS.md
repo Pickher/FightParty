@@ -56,6 +56,7 @@
 | dot | 命中附加持续毒伤 |
 | ramp_damage | 连续攻击同一目标蓄能 |
 | chain_attack | 多目标弹射 |
+| hit_and_run | 打带跑。实际出手时记录开火点，在冷却前半段最多退 `retreat_distance` 格，再折返接敌。 |
 | suicide | 主动自爆和被击杀后的爆炸 |
 | summon | 计时/命中召唤 |
 | strafe_attack | 接收母舰目标，生成可重放的掠袭航段；移动射击、变向重入和无目标返航 |
