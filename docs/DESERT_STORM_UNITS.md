@@ -58,7 +58,7 @@
 ## 机制接入
 
 - `combat_mobility.gd`：原图speed225、slowprotoss275等交战速度修正。基础移速不改；已有可攻击目标/出手期间应用速度加值、倍率和上限，脱离后恢复。原引擎“交战”状态用项目的目标/出手状态近似，未重建SC2仇恨记忆计时。
-- `mobility_burst.gd`：刺蛇无7格内敌人时触发1秒、2倍移速，初始冷却1秒、使用冷却14秒；不误加攻速。
+- 刺蛇取消自动突击，基础移速为 3 格/秒。与潜地蟑螂共用 `formation_pace.gd`，按 12 格内较慢友军的基础速度行军。
 - `shield_armor_buff.gd`：不朽者护盾受损后触发3秒+40护盾护甲，冷却45秒，替换原吸收盾。生命护甲不享受这40点；伤害结算和选武器的预估共用动态护甲。
 - 坦克部署组件增加 `armor_override`：移动护甲4，架设后护甲7，不再让表里7甲仅停留在文字中。
 - 普通特战队员与劫掠者分别挂载 `DSStimpack` 与 `DSStimpackMarauder`，进攻指令自动施放，扣 10 / 20 生命，冷却 15 游戏秒。两者都调用自身的 `Stimpack` 效果；原版行为持续 15 游戏秒，攻速和移速均乘 1.5。FightParty 沿用步兵的 15 秒计时，并按项目规则增加严格高于两倍扣血量的门槛。地图公开的这两条技能链未指定此门槛。[特战队员能力](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L6494) · [劫掠者能力](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L14030) · [原版增益](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/liberty.sc2mod/base.sc2data/GameData/BehaviorData.xml#L680-L686)

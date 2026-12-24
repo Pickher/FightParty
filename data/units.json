@@ -2286,7 +2286,7 @@
    "hp": 100,
    "armor_type": "light",
    "armor": 3,
-   "speed": 3.15,
+   "speed": 3,
    "color": "d87ec4",
    "role": "中排高输出 · 对空对地",
    "counter": "高 DPS、能对空；身板脆，怕溅射",
@@ -2352,14 +2352,9 @@
    ],
    "gas_cost": 0,
    "skills": {
-    "mobility_burst": {
-     "display_name": "狂暴机动",
-     "duration": 1,
-     "cooldown": 14,
-     "initial_cooldown": 1,
-     "enemy_radius": 7,
-     "speed_multiplier": 2,
-     "only_out_of_combat": true
+    "formation_pace": {
+     "radius": 12,
+     "hidden_in_summary": true
     }
    },
    "source_profile": {

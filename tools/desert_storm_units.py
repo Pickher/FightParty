@@ -15,7 +15,7 @@ REFERENCE = ROOT/'reference/desert-storm/Base.SC2Data/GameData'
 FASTER_GAME_SPEED = 1.4  # MapScript sets the opening speed to c_gameSpeedFaster.
 # These packs have editable FightParty group prices. Map resources are per unit.
 PROJECT_PACKS = {'rifle', 'hellbat', 'hellbat_mech', 'zergling', 'roach', 'hydralisk', 'vanguard'}
-PROJECT_VITALS = {'zergling': {'hp'}, 'hellbat_mech': {'hp'}, 'vanguard': {'hp', 'shield'}}
+PROJECT_STATS = {'zergling': {'hp'}, 'hydralisk': {'speed'}, 'hellbat_mech': {'hp'}, 'vanguard': {'hp', 'shield'}}
 PACK_COUNT_SOURCE = 'FightParty 试玩平衡：每组数量由兵种配置指定'
 CONTACT_MODE_IDS = {'claw_strike', 'broodling_claws', 'volatile_burst', 'kaiser_blades'}
 RESERVE_FIELDS = {
@@ -250,14 +250,14 @@ def apply():
  profile_version=data['version']
  previous_path=ROOT/'data/units/desert_storm_reference.json'
  previous=json.loads(previous_path.read_text(encoding='utf-8')) if previous_path.exists() else {}
- audit={'version':profile_version,'source':'reference/desert-storm','policy':'仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值、护盾值和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。',
+ audit={'version':profile_version,'source':'reference/desert-storm','policy':'仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值、护盾值、移速和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。',
         'units':{},'changes':[],'unresolved':[]}
  def write(uid,path,value,source):
   unit=units[uid];old=unit
   try:
    for part in path.split('/'):old=old[int(part)] if isinstance(old,list) else old[part]
   except (KeyError,IndexError):old=None
-  if (uid in PROJECT_PACKS and path=='cost') or path in PROJECT_VITALS.get(uid, ()):
+  if (uid in PROJECT_PACKS and path=='cost') or path in PROJECT_STATS.get(uid, ()):
    value=old
    source=PACK_BALANCE_SOURCE+source
   if uid in radius_sources and path == 'collision_radius' and old is not None:
@@ -300,6 +300,7 @@ def apply():
     if not enabled and tag in tags:tags.remove(tag)
     write(uid,'tags',tags,f'UnitData/{sid}/Attributes[{attr.get("index")}]')
   for native,local in [('LifeMax','hp'),('Speed','speed'),('EnergyMax','energy')]:
+   if local in PROJECT_STATS.get(uid, ()):continue
    if cat.scalar('UnitData',sid,native) is None:pending(uid,local,f'{sid}/{native}未在地图显式覆盖，保留现值；须合并对应原版/模组才可确认')
   entry=audit['units'].setdefault(uid,{'source_unit':sid,'fields':{}})
   if uid in PROJECT_PACKS:
@@ -450,8 +451,10 @@ def apply():
  skill('immortal','shield_armor_buff',{'display_name':'刚毅护盾','amount':float(mod.get('ShieldArmorBonus')),'duration':float(b.find('Duration').get('value')),'cooldown':45,'requires_damaged_shields':True},'AbilData/ImmortalBarrierArmor → EffectData/ImmortalBarrierBaseABArmor → BehaviorData/ImmortalBarrierBase3')
  if 'barrier' in units['immortal'].get('skills',{}):
   audit['changes'].append({'id':'immortal','path':'skills/barrier','before':units['immortal']['skills'].pop('barrier'),'after':None,'source':'替换为原图护盾护甲机制'})
- b=cat.node('BehaviorData','HydraliskFrenzynormal')
- skill('hydralisk','mobility_burst',{'display_name':'狂暴机动','duration':1,'cooldown':14,'initial_cooldown':1,'enemy_radius':7,'speed_multiplier':2,'only_out_of_combat':True},'AbilData/HydraliskFrenzynormal → BehaviorData/HydraliskFrenzynormal; ValidatorData/NoEnemiesNearbyWidowRange7')
+ # 刺蛇保留项目行军速度，重新导入时不再挂载原图突击。
+ hydra=audit['units']['hydralisk']['fields']
+ hydra['speed']='FightParty 主动平衡：刺蛇基础移速与蟑螂一致，后续沿用兵种配置。'
+ hydra['skills/formation_pace']='FightParty 随队行军：与潜地蟑螂使用相同的近邻限速规则，取消自动突击。'
  # The zealot's explicit persistent schedules two hits at 0 and 0.28 seconds.
  write('vanguard','attack_modes/0/strike_offsets',[0,0.28],'EffectData/Weapon_LNLR/PeriodicPeriodArray')
  write('vanguard','attack_modes/0/attack_duration',0.28,'EffectData/Weapon_LNLR/PeriodicPeriodArray')

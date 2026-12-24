@@ -771,10 +771,15 @@ func _burrow_movement() -> void:
 		var forward := Vector2.RIGHT if team==0 else Vector2.LEFT
 		var start := field(0,0)-forward*20
 		var traveler = march.spawn_unit(team,"roach",start)
-		march.spawn_unit(team,"dummy",start+Vector2(0,4))
-		ticks(march,duration+2)
+		var hydra = march.spawn_unit(team,"hydralisk",start+Vector2(0,2))
+		# 跨过原先出生 1 秒后的自动加速时刻。
+		ticks(march,rate+2)
 		check(traveler.burrowed and (traveler.pos-start).dot(forward)>0,"the underground unit marches on either side")
-		check(is_equal_approx(march._march_speed(traveler),march.definitions.dummy.speed),"underground march matches slower nearby allies")
+		check(is_equal_approx(march._march_speed(traveler),3.0) and is_equal_approx(march._march_speed(hydra),3.0),"hydralisks keep pace with buried roaches without sprinting")
+		march.spawn_unit(team,"dummy",start+Vector2(0,4))
+		march._build_buckets()
+		for member in [traveler,hydra]:
+			check(is_equal_approx(march._march_speed(member),march.definitions.dummy.speed),"both marchers match slower nearby allies")
 		march.spawn_unit(1-team,"dummy",traveler.pos+forward*5.9)
 		march.step()
 		check(traveler.burrow_phase=="emerging","a visible ground contact prompts emergence before weapon range")
@@ -2764,7 +2769,7 @@ func _sentry_attack_and_retreat() -> void:
 ## 新增待运行回归：编队限速只进入普通行军入口，不改变原始移动/闪现接口。
 func _formation_pace() -> void:
 	for team in range(2):
-		for kind in ["archon","stalker"]:
+		for kind in ["archon","stalker","hydralisk"]:
 			var sim=bare()
 			var unit=sim.spawn_unit(team,kind,field(0,0))
 			var base: float=float(sim.definitions[kind].speed)

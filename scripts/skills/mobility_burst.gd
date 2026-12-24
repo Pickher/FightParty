@@ -1,5 +1,5 @@
 extends "res://scripts/skills/skill.gd"
-## 通用短时加速：用于原图刺蛇的脱离近战加速，不改变武器射速。
+## 通用短时移动加速，武器射速保持不变。
 func on_spawn(sim) -> void:
 	state.ready_tick=sim.tick+ceili(float(config.get("initial_cooldown",0))*float(sim.rules.tick_rate))
 
