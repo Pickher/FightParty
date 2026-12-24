@@ -511,7 +511,7 @@ func advance_tick() -> void:
 			var line: Dictionary = tick_events[index].duplicate()
 			line["colossus_source" if line.kind == "colossus" else "hellion_source"] = line_sources[index]
 			tick_events[index] = line
-	# 每步一次建立步初快照索引，攻击事件仅检查附近的特战队员。
+	# 每步一次建立步初快照索引，攻击事件仅检查附近的陆战队员。
 	rifle_visual.prepare_events(rifle_before, sim.units)
 	var shop_due := false
 	var journal_due := false
@@ -1490,7 +1490,7 @@ func _handle_menu(action: String) -> void:
 			elif action == "menu_leave":
 				_show_page(Page.HOME)
 
-## 把动作字符串分发到具体操作；例如 select:rifle 选择特战队员，cell:5 编辑第 5 格。
+## 把动作字符串分发到具体操作；例如 select:rifle 选择陆战队员，cell:5 编辑第 5 格。
 ## 绘制按钮和处理操作通过动作名连接，添加按钮时要在这里增加对应逻辑。
 func handle_action(action: String) -> void:
 	if menu.page != Page.BATTLE:

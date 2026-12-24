@@ -34,7 +34,7 @@ func _init(catalog: Dictionary, definitions: Dictionary) -> void:
 				layers[layer] = true
 		# 限时开火的辅助和自爆兵计入作战威胁，不能单独承担一层的持续火力。
 		var sustained := not ((skills.has("fungal_growth") and ranges.is_empty()) or skills.has("support_escort") or skills.has("suicide") or skills.has("contact_self_destruct"))
-		# 穿刺者和就绪的寡妇雷会从隐身中攻击。蟑螂的潜地移动不具备这个能力。
+		# 潜伏者和就绪的寡妇雷会从隐身中攻击。蟑螂的潜地移动不具备这个能力。
 		var deployment: Dictionary = skills.get("deployment", {})
 		var cloaked_ambush: bool = deployment.get("mode", "") == "burrow" and (definition.burrow_cloak or deployment.get("cloak_when_ready", false))
 		# 电脑按整组规划进化，组价包含原兵种和每只的进化费。识别敌情时再按实际人数分摊。

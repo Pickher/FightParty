@@ -9,7 +9,7 @@
 
 | ID | 名称 | 状态 | 价格 矿/气/核 | 每组 | 生命/护盾 | 护甲 | 层 | 速度 | 攻击模式 | 技能组件 |
 |---|---|---|---|---:|---|---|---|---:|---|---|
-| `rifle` | 特战队员 | 可用 | 220/0/0 | 3 | 55 | 轻 3 | 地 | 2.25 | 电磁步枪 9 / 0.86 / 5（地、空，projectile） | `stimulant` |
+| `rifle` | 陆战队员 | 可用 | 220/0/0 | 3 | 55 | 轻 3 | 地 | 2.25 | 电磁步枪 9 / 0.86 / 5（地、空，projectile） | `stimulant` |
 | `hellbat` | 恶火 | 可用 | 460/0/0 | 2 | 90 | 轻 5 | 地 | 4.25 | 火焰喷射 11（+14轻） / 2.5 / 4.5（地，line） | `line_attack` |
 | `hellbat_mech` | 恶蝠 | 可用 | 380/0/0 | 1 | 135 | 轻 5 | 地 | 2.25 | 凝固汽油喷射器 24（+25轻） / 1.333 / 1（地，cone） | — |
 | `marauder` | 劫掠者 | 可用 | 560/0/0 | 4 | 125 | 重 4 | 地 | 2.25 | 震荡榴弹 13（+13重） / 1.5 / 6（地，projectile） | `stimulant`、`on_hit_slow` |
@@ -28,7 +28,7 @@
 | `banshee` | 女妖 | 可用 | 450/0/0 | 1 | 140 | 轻 3 | 空 | 3.75 | 反冲火箭 15×2 / 0.666429 / 6（地，projectile） | `reactive_cloak`、`combat_mobility` |
 | `herc` | 赫克 | 可用 | 400/0/0 | 1 | 125 | 无 4 | 地 | 2.25 | 近战重击 26 / 1.14286 / 1（地，projectile） | `grapple`、`fatal_guard` |
 | `point_defense_drone` | 悬浮标靶 | 召唤物 | 0/0/0 | 1 | 50 | 轻 0 | 空 | 0 | 拦截弹体 0 / 0.9 / 0（地、空，projectile） | `point_defense` |
-| `terran_bunker` | 地堡 | 结构体 | 600/0/0 | 1 | 1800 | 重 3 | 地 | 0 | 驻军特战队员 9 / 0.2526 / 7（地、空，projectile）<br>驻军劫掠者 13（+13重） / 0.499 / 8（地，projectile）<br>尖牙炮塔 6 / 0.186933 / 5（地、空，projectile） | `independent_weapons`、`regen`、`on_hit_slow`、`radar_scan` |
+| `terran_bunker` | 地堡 | 结构体 | 600/0/0 | 1 | 1800 | 重 3 | 地 | 0 | 驻军陆战队员 9 / 0.2526 / 7（地、空，projectile）<br>驻军劫掠者 13（+13重） / 0.499 / 8（地，projectile）<br>尖牙炮塔 6 / 0.186933 / 5（地、空，projectile） | `independent_weapons`、`regen`、`on_hit_slow`、`radar_scan` |
 
 ## 虫族 `zerg`
 
@@ -39,7 +39,7 @@
 | `roach` | 蟑螂 | 可用 | 380/0/0 | 2 | 150 | 重 4 | 地 | 3 | 酸液喷吐 22（+12轻） / 1.43 / 4（地，projectile） | `burrow_movement`、`formation_pace` |
 | `hydralisk` | 刺蛇 | 可用 | 540/0/0 | 3 | 100 | 轻 3 | 地 | 3 | 骨针射击 15 / 0.59 / 5（地、空，projectile） | `formation_pace` |
 | `ravager` | 破坏者 | 仅由蟑螂进化 | +180 矿/只 | 1 | 160 | 无 4 | 地 | 3.85 | 等离子喷吐 22 / 1.4 / 6（地，projectile） | `delayed_area` |
-| `piercer` | 穿刺者 | 仅由刺蛇进化 | +650 矿/只 | 1 | 190 | 重 4 | 地 | 4.13 | 地刺穿透 26（+13重） / 1.75 / 9（地，line） | `deployment`、`line_attack` |
+| `piercer` | 潜伏者 | 仅由刺蛇进化 | +650 矿/只 | 1 | 190 | 重 4 | 地 | 4.13 | 地刺穿透 26（+13重） / 1.75 / 9（地，line） | `deployment`、`line_attack` |
 | `tunneler` | 虫群宿主 | 可用 | 800/0/0 | 1 | 160 | 重 4 | 地 | 2.9531 | 孵化支援（无普通攻击） 0 / 1 / 7（地，projectile） | `summon` |
 | `mutalisk` | 飞龙 | 可用 | 120/0/0 | 1 | 120 | 轻 3 | 空 | 5.6 | 刃虫弹射 12 / 1.09 / 3（地、空，projectile） | `chain_attack`、`hit_and_run` |
 | `infestor` | 感染虫 | 可用 | 400/0/0 | 1 | 90 | 重 3 | 地 | 3.15 | 感染支援（无普通攻击） 0 / 1 / 10（地、空，projectile） | `fungal_growth`、`neural_parasite`、`infested_hatch` |
@@ -59,7 +59,7 @@
 
 | ID | 名称 | 状态 | 价格 矿/气/核 | 每组 | 生命/护盾 | 护甲 | 层 | 速度 | 攻击模式 | 技能组件 |
 |---|---|---|---|---:|---|---|---|---:|---|---|
-| `vanguard` | 先锋 | 可用 | 280/0/0 | 2 | 100/50 | 轻 1 | 地 | 3.125 | 双刃斩击 22×2 / 0.92 / 0.1（地，projectile） | `charge`、`combat_mobility` |
+| `vanguard` | 狂热者 | 可用 | 280/0/0 | 2 | 100/50 | 轻 1 | 地 | 3.125 | 双刃斩击 22×2 / 0.92 / 0.1（地，projectile） | `charge`、`combat_mobility` |
 | `adept` | 使徒 | 可用 | 280/0/0 | 2 | 70/70 | 轻 4 | 地 | 2.5 | 共鸣之刃 13（+15轻） / 1.38472 / 4（地，projectile） | `psionic_transfer`、`combat_mobility` |
 | `stalker` | 追猎者 | 可用 | 360/0/0 | 2 | 80/80 | 重 4 | 地 | 4.13 | 粒子碎裂炮 16（+8重） / 1.34 / 6（地、空，projectile） | `blink`、`formation_pace` |
 | `sentry` | 哨兵 | 可用 | 500/0/0 | 2 | 40/40 | 无 4 | 地 | 3.5 | 裂解光束 4.5 / 0 / 5（地、空，beam） | `aura`、`shield_restore` |

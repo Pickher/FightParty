@@ -47,7 +47,7 @@ static func can_act(sim, unit: Dictionary, state: Dictionary, in_range: bool, ba
 				state.siege_scan_ids = ids
 				state.siege_scan_tick = sim.tick + maxi(1, ceili(float(config.scan_seconds) * float(sim.rules.tick_rate)))
 			if not confirmed:
-				# 有独立移动武器的单位可继续移动/单体开火；穿刺者等仍须先部署。
+				# 有独立移动武器的单位可继续移动/单体开火；潜伏者等仍须先部署。
 				return bool(config.get("mobile_can_attack",false)) or not in_range
 			state.siege_state = "deploying"
 			state.siege_until_tick = sim.tick + ceili(float(config.deploy_seconds) * float(sim.rules.tick_rate))

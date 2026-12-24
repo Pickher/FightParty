@@ -1,8 +1,8 @@
 # 单位 3D 模型
 
-每个单位使用一个子目录，目录名与 `data/units.json` 中的单位 ID 一致。例如特战队员使用 `assets/models/rifle/`。
+每个单位使用一个子目录，目录名与 `data/units.json` 中的单位 ID 一致。例如陆战队员使用 `assets/models/rifle/`。
 
-特战队员的[枪兵源模型](rifle/rifle.glb)采用红白装甲和金色面罩。战场播放由[带骨骼的 Blender 工程](../units/rifle/source/special_ops.blend)渲染的[八方向动画](../units/rifle/preview.png)。修改模型后，按[美术规范](../../docs/unit-art-spec.md)重建动画图集和招募头像。
+陆战队员的[枪兵源模型](rifle/rifle.glb)采用红白装甲和金色面罩。战场播放由[带骨骼的 Blender 工程](../units/rifle/source/special_ops.blend)渲染的[八方向动画](../units/rifle/preview.png)。修改模型后，按[美术规范](../../docs/unit-art-spec.md)重建动画图集和招募头像。
 
 当前医疗机使用 [medivac.glb](medivac/medivac.glb)，包含 6,056 个三角面和一张内嵌 JPEG 贴图。
 
@@ -77,7 +77,7 @@ python tools/art/pack_recruit_thumbnails.py
 
 以下八份源模型由用户提供，按 `data/units.json` 中的单位 ID 保存，供后续战场模型、动画与特效接入使用。
 
-- 先锋（`vanguard`）：[vanguard.glb](vanguard/vanguard.glb)，来自 `先锋3d模型.glb`，未包含纹理图片，无外置文件依赖。
+- 狂热者（`vanguard`）：[vanguard.glb](vanguard/vanguard.glb)，来自 `先锋3d模型.glb`，未包含纹理图片，无外置文件依赖。
 - 哨兵（`sentry`）：[sentry.glb](sentry/sentry.glb)，来自 `哨兵模型.glb`，未包含纹理图片，无外置文件依赖。
 - 不朽者（`immortal`）：[immortal.glb](immortal/immortal.glb)，来自 `不朽者模型.glb`，未包含纹理图片，无外置文件依赖。
 - 巨像（`colossus`）：[colossus.glb](colossus/colossus.glb)，来自 `巨像模型.glb`，未包含纹理图片，无外置文件依赖。
@@ -102,9 +102,9 @@ python tools/art/pack_recruit_thumbnails.py
 
 飞行时，两侧挂架同时各发射一枚对空飞弹，在目标附近绽开短促的空爆火花。完全架起后，机腹炮以高速弹迹攻击地面目标，机身保持稳定，弹迹在命中处收束。架起和收回途中，两种武器都停止显示开火。
 
-## 先锋
+## 狂热者
 
-先锋用上传模型的金色装甲、蓝色肩甲和双灵能刃。招募和布阵使用同一套涂装。战场模型把肩、肘、腕、刀刃和双腿分开。移动时双腿交替着地，冲锋时压低身体并加大步幅。左右刀分别响应游戏的两次攻击事件。阵亡时收腿、熄刃，机体逐渐消散。[展示模型](vanguard/vanguard_display.glb) · [战场模型](vanguard/vanguard_rig.glb)
+狂热者用上传模型的金色装甲、蓝色肩甲和双灵能刃。招募和布阵使用同一套涂装。战场模型把肩、肘、腕、刀刃和双腿分开。移动时双腿交替着地，冲锋时压低身体并加大步幅。左右刀分别响应游戏的两次攻击事件。阵亡时收腿、熄刃，机体逐渐消散。[展示模型](vanguard/vanguard_display.glb) · [战场模型](vanguard/vanguard_rig.glb)
 
 双刃连斩参考《星际争霸 II》狂热者的普通 `Attack` 动作。第一刀横切时，另一侧的肩肘向后带刀；重心留在前脚，第二刀借转身反向扫过目标，再收回双臂。[参考模型与原始动作](https://github.com/contacoonta/sgap-direct3d/blob/d9433ab893cfde9943abc5fe2949469980045adc/x00%20resources/Zealot/Zealot.m3)
 
@@ -114,7 +114,7 @@ python tools/art/pack_recruit_thumbnails.py
 
 这两个单位超过同时显示的三维模型数量上限后，战场按同一朝向和动作改用由战场模型烘焙的八方向图集。每个方向包含待命、移动、攻击、技能和死亡。追猎者的腿部与炮座分层绘制，转移火力时可保留脚下的姿势。重新烘焙追猎者时，图集、炮口位置及炮座在各步态下的偏移会一并更新。
 
-在仓库根目录可按以下顺序重建解放者、先锋和追猎者的资源。最后两条命令需在有图形渲染器的环境中执行，用同一战场姿态生成布阵和模型数量达到上限时使用的小图。
+在仓库根目录可按以下顺序重建解放者、狂热者和追猎者的资源。最后两条命令需在有图形渲染器的环境中执行，用同一战场姿态生成布阵和模型数量达到上限时使用的小图。
 
 ```sh
 python tools/art/build_liberator_rig.py
@@ -189,11 +189,11 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 
 导入资源后可运行 `godot --headless --script res://tests/brood_lord_animation_smoke.gd` 检查骨骼、储备、弹射、孵化、落地和解体。用 `godot --headless --script res://tests/brood_lord_layer_smoke.gd` 检查模型交接、拦截、目标失效及巢虫死亡事件分流。用 `godot --headless --script res://tests/broodling_animation_smoke.gd` 检查巢虫甲壳分块、移动、撕咬和三种死亡姿态。三项检查均使用手动时钟，不加载对局。
 
-## 巢虫、穿刺者与眼虫（虫族）
+## 巢虫、潜伏者与眼虫（虫族）
 
 [巢虫](broodling/broodling.glb)是巢虫领主发射的召唤单位，使用独立的单位 ID `broodling`。它有 7,390 个三角面，[眼虫](overseer/overseer.glb)有 7,980 个三角面。两者各内嵌一张自发光贴图。
 
-[穿刺者](piercer/piercer.glb)使用项目中的单位 ID `piercer`，有 7,886 个三角面。模型内嵌三张贴图，分别用于基础色、法线以及金属度与粗糙度。
+[潜伏者](piercer/piercer.glb)使用项目中的单位 ID `piercer`，有 7,886 个三角面。模型内嵌三张贴图，分别用于基础色、法线以及金属度与粗糙度。
 
 这三个源模型的贴图均为 2048 × 2048 的 PNG，均不依赖外置贴图。源模型不含骨骼和动画。
 
@@ -205,11 +205,11 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 
 导入资源后，运行 `godot --headless --script res://tests/swarm_layer_smoke.gd` 可用手写画面快照检查模型尺寸、飞行、驻留、视野变化和阵亡回收。
 
-### 穿刺者动画
+### 潜伏者动画
 
 [动画用模型](piercer/piercer_rig.glb)保留上传模型的 7,886 个三角面、UV 和不对称前爪。骨架含 21 根骨骼，基础色、法线、金属度与粗糙度共用三张 1024 × 1024 贴图。使用 NumPy、SciPy 和 Pillow 在项目根目录运行 `python tools/art/build_piercer_rig.py` 可重新生成。GLB 保存网格与绑定，动作由 Godot 实时计算。
 
-- 在单独的 3D 场景中实例化[穿刺者](../../scripts/visuals/piercer_actor.gd)，调用一次 `setup(seed_value)`。一单位长度为一格，+Y 向上，朝向 0 指向地图右侧，正角度转向地图下方。脚下中心为锚点。原地待命时仍有呼吸、抬头和口器动作。
+- 在单独的 3D 场景中实例化[潜伏者](../../scripts/visuals/piercer_actor.gd)，调用一次 `setup(seed_value)`。一单位长度为一格，+Y 向上，朝向 0 指向地图右侧，正角度转向地图下方。脚下中心为锚点。原地待命时仍有呼吸、抬头和口器动作。
 - `sample(time, heading, distance, moving, depth, shot_age, death_age, emerging)` 读取绝对时间（秒）、弧度朝向、累计移动格数、行走强度（0 至 1）和埋地进度。行走时用脚尖目标点反求五条步足的关节角度。埋地用 1.5 秒从 0 到 1，破土时设置 `emerging = true` 并在 0.75 秒内从 1 回到 0。
 - 无攻击或死亡时对应参数用 `INF`。仅在完全埋地时，从发射前 0.25 秒开始传入 `shot_age`，发射瞬间为 0。死亡时固定当时的埋地进度并传入 `death_age`，地面与地下各有不同表现，2 秒后可回收。地表遮挡由[甲壳材质](../../scripts/visuals/piercer_shell.gdshader)完成，[土层节点](../../scripts/visuals/piercer_bed.gd)在首次埋地或死亡时创建。
 - [地刺波](../../scripts/visuals/piercer_wave.gd)独立于施放者，局部 +X 对准直线方向。调用 `setup(length, speed, half_width, seed_value)` 后，用 `sample(age)` 播放。默认长度 9 格，速度每秒 18.5714 格，半宽 0.5 格。末段沉入地面并散去尘土后，在 `duration()` 回收。该节点不处理命中或伤害。
@@ -238,7 +238,7 @@ godot --rendering-method gl_compatibility --script res://tools/art/bake_ghost.gd
 
 ## 单位表面贴图
 
-飓风、女妖、幽灵、巨像、先锋与追猎者各使用三张 1024 × 1024 纹理。底色与发光图使用 sRGB，表面参数图的绿色、蓝色通道分别存储线性粗糙度和金属度。纹理内嵌在展示或战场 GLB 中，先锋的两份模型共用同一套图像。装甲分色与灯光位置按上传模型的外形绘制。[六个兵种的涂装对照](../../docs/media/unit-surface-paint.jpg) · [《星际争霸 II》兵种配色参考](https://github.com/MatthewMarinets/ap_sc2_icons/tree/main/icons/blizzard)
+飓风、女妖、幽灵、巨像、狂热者与追猎者各使用三张 1024 × 1024 纹理。底色与发光图使用 sRGB，表面参数图的绿色、蓝色通道分别存储线性粗糙度和金属度。纹理内嵌在展示或战场 GLB 中，狂热者的两份模型共用同一套图像。装甲分色与灯光位置按上传模型的外形绘制。[六个兵种的涂装对照](../../docs/media/unit-surface-paint.jpg) · [《星际争霸 II》兵种配色参考](https://github.com/MatthewMarinets/ap_sc2_icons/tree/main/icons/blizzard)
 
 从仓库根目录执行以下命令可重绘六套贴图。Python 烘焙脚本用到 NumPy、SciPy、Pillow，并以 xatlas 0.0.11 为原先只有色板的部件展开 UV。Godot 战场动作图集的重建命令见相应兵种章节。
 
@@ -260,13 +260,13 @@ python tools/art/pack_recruit_thumbnails.py
 
 [风暴战舰](tempest/tempest.glb)、[光子炮台（神族防御塔）](protoss_photon_cannon/protoss_photon_cannon.glb)和[使徒](adept/adept.glb)的源模型各内嵌一张贴图。
 
-使徒在战场上使用左前臂的共鸣刃。待机时侧身站立，起步后头部转向行进方向，双腿交替迈步。攻击时抬平持刃的手，将青白光弹从腕部射出。释放灵能传送时，她用右手推出同形的蓝色幻影。幻影沿现有技能路径前行或后撤，本体在传送生效时与它重合。死亡使用先锋的蓝色消散材质，灰烬从脚下往上飘散。[使徒战场模型](adept/adept_rig.glb) · [《星际争霸 II》使徒的施法与死亡动作](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/void.sc2mod/base.sc2data/GameData/ActorData.xml#L4958-L4976)
+使徒在战场上使用左前臂的共鸣刃。待机时侧身站立，起步后头部转向行进方向，双腿交替迈步。攻击时抬平持刃的手，将青白光弹从腕部射出。释放灵能传送时，她用右手推出同形的蓝色幻影。幻影沿现有技能路径前行或后撤，本体在传送生效时与它重合。死亡使用狂热者的蓝色消散材质，灰烬从脚下往上飘散。[使徒战场模型](adept/adept_rig.glb) · [《星际争霸 II》使徒的施法与死亡动作](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/void.sc2mod/base.sc2data/GameData/ActorData.xml#L4958-L4976)
 
 风暴战舰的舰体在转弯时侧倾，直线航行时逐渐回正。对空和对地开火都使用前方圆盘里的蓝色能量球。蓝球离盘时带着一圈贴近球面的辉光，新的球芯从圆盘中心生长。被击毁时，盘内尚存的能量随第一阵闪光消散，舰身随后裂开。两种单位均提供从战场模型烘焙的八方向图集，供大量单位同屏时使用。[风暴战舰战场模型](tempest/tempest_rig.glb) · [《星际争霸 II》风暴战舰的能量球与重装动作](https://github.com/SC2Mapster/SC2GameData/blob/6dd323aae4209a01f110719a00b4e8f7a88389bc/mods/swarm.sc2mod/base.sc2data/GameData/ActorData.xml#L4353-L4361)
 
 ## 黑暗圣堂武士
 
-[修复版 PBR 源模型](dark_templar/dark_templar.glb)保留了独立面巾和肩后披带。[战场模型](dark_templar/dark_templar_rig.glb)按关节分件，动作由 Godot 在运行时驱动。待机时保留原模型的侧身架势。走动时胸口和头朝前，左右脚交替迈出，持镰的右手随左腿前摆。暗影闪现只在可见的起点和落点绘制残影与裂隙。死亡沿用先锋的蓝色消散材质和使徒的灰烬效果。
+[修复版 PBR 源模型](dark_templar/dark_templar.glb)保留了独立面巾和肩后披带。[战场模型](dark_templar/dark_templar_rig.glb)按关节分件，动作由 Godot 在运行时驱动。待机时保留原模型的侧身架势。走动时胸口和头朝前，左右脚交替迈出，持镰的右手随左腿前摆。暗影闪现只在可见的起点和落点绘制残影与裂隙。死亡沿用狂热者的蓝色消散材质和使徒的灰烬效果。
 
 每名黑暗圣堂武士的首次普通攻击从双刃横扫、低位上挑和高位下劈中随机选择。之后每次排除自己上一招，从剩下两招中等概率选择。横扫和上挑在蓄力时用左手握住镰柄前段，右手握住后段。双臂根据同一根柄上的两个握点弯曲。横扫时转腰带动双臂，上挑时先沉肩再向上提镰。收招时左手松开，手型从握拳的 `GripL` 切回张开的 `WristLShell`。下劈保持右手单手高举双刃，踏步下压后从低位收回。刃光沿两端的实际轨迹展开。表现层单独使用随机数生成器，只有收到新的有效攻击事件才会选定下一招。取消前摇、暂停和切换显示方式都保留当前招式。三种动作共用原有的单次攻击判定。
 

@@ -108,7 +108,7 @@ class ImportTests(unittest.TestCase):
         self.assertFalse((self.folder / 'backups').exists())
 
     def test_invalid_input_never_writes(self):
-        # 武器数值只保存在 attack_modes 内；特战队员第 0 个模式是 projectile，间隔必须大于 0。
+        # 武器数值只保存在 attack_modes 内；陆战队员第 0 个模式是 projectile，间隔必须大于 0。
         weapon = 'attack_modes/0/'
         for field, value in [(weapon + 'interval', 0), ('cost', 1.5), ('hp', -1), ('hp', 0), ('hp', 117.5),
                              (weapon + 'interval', 'NaN'),

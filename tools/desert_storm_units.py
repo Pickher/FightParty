@@ -244,7 +244,7 @@ def apply():
  cat=Catalog();path=ROOT/'data/units.json';data=json.loads(path.read_text(encoding='utf-8'));units=data['units']
  radius_sources=dict.fromkeys(PROJECT_CONTACT_RADII,CONTACT_BALANCE_SOURCE)
  radius_sources['zergling']='FightParty 跳虫模型从 1×1 缩到 0.75×0.75，碰撞半径从 0.375 缩到 0.28125，后续保留兵种表数值。'
- radius_sources['vanguard']='FightParty 先锋模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。'
+ radius_sources['vanguard']='FightParty 狂热者模型从 1×1 缩到 0.9×0.9，碰撞半径从 0.375 缩到 0.3375，后续保留兵种表数值。'
  radius_sources['hellbat_mech']='FightParty 恶蝠尺寸 1.125×1.125 格，碰撞半径 0.5 格，后续保留兵种表数值。'
  radius_sources.update({uid:AIR_CONTACT_SOURCE for uid,unit in units.items() if unit.get('layer')=='air'})
  radius_sources['overseer']='FightParty 眼虫模型占地从 2×2 格缩至 1.6×1.6 格，碰撞半径从 0.8 格缩至 0.64 格，后续保留兵种表数值。'
@@ -445,7 +445,7 @@ def apply():
  })
  audit['units']['hellbat']['fields'].update({
   'collision_radius':'UnitData/HellionBlackOps、HHHellionTank/SeparationRadius=0.75（Hellion本体未覆盖，取图内恶火变体的分离半径）',
-  'separate_when_stopped':'试玩反馈：同特战队员在攻击冷却中散开，降低溅射叠伤',
+  'separate_when_stopped':'试玩反馈：同陆战队员在攻击冷却中散开，降低溅射叠伤',
   'tags':'机械车型继承 UnitData/Hellion；具有原图变形恶火 HellionMorph/TechAliasArray[4]=1 的冲击性',
  })
  audit['unresolved']=[item for item in audit['unresolved'] if item['id']!='hellbat_mech' or item['path'] not in hellbat_fields]
