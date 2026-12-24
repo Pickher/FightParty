@@ -1,5 +1,6 @@
 extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
+const InfestedEggs = preload("res://scripts/visuals/infested_eggs.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
 const DryBasinGround = preload("res://scripts/visuals/dry_basin_ground.gd")
 const AdeptTempestLayer = preload("res://scripts/visuals/adept_tempest_layer.gd")
@@ -90,23 +91,20 @@ func _draw_roach_burrow_marker(p: Vector2, dimensions: Vector2, color: Color, op
 	draw_line(p+Vector2(-0.56,0.24)*radius,p+Vector2(-0.08,-0.25)*radius,Color(color,opacity),1.0,true)
 	draw_line(p+Vector2(-0.08,-0.25)*radius,p+Vector2(0.50,0.14)*radius,Color(color,opacity),1.0,true)
 
-## 卵没有单位实体。以落卵点画生长进度，不能通过卵反推出隐形施法者的位置。
-func _draw_infestor_eggs(sim, view: Rect2, alpha: float) -> void:
-	if sim.spawn_queue.is_empty() or pixels(1.0) < 12.0:
-		return
-	for egg in sim.spawn_queue:
-		if not egg.has("hatch_tick") or game._hidden_team(egg.team) or not view.has_point(egg.pos):
-			continue
-		var caster: Dictionary = sim.by_id.get(egg.owner_id, {})
-		if egg.team != 0 and (caster.is_empty() or not game._unit_visible(caster)):
-			continue
-		var fraction := clampf((float(sim.tick - egg.laid_tick) + alpha) / maxf(1.0, float(egg.hatch_tick - egg.laid_tick)), 0.0, 1.0)
-		var r := maxf(2.5, pixels(0.19)) * (0.78 + 0.22 * fraction + 0.06 * sin(3.0 * TAU * fraction))
-		var p := point(egg.pos) + Vector2.DOWN * pixels(0.27)
-		draw_circle(p, r, Color("3b2544"), true, -1, true)
-		draw_circle(p, r * 0.74, Color("8eb74a"), true, -1, true)
-		draw_circle(p + Vector2(-0.24,-0.24) * r, r * 0.24, Color("e7faa5"))
-		draw_arc(p, r, -PI/2, -PI/2 + TAU * fraction, 16, game.MINT if egg.team == 0 else game.CORAL, 1.25, true)
+## 保留阵营色孵化进度圈。资源不可用时，沿用圆形卵标记。
+func _draw_infestor_eggs(alpha: float) -> void:
+	var shared = game.medivac_visual
+	var layer: InfestedEggs = shared.eggs if shared != null and shared.ready_model else null
+	var items := layer.items if layer else InfestedEggs.project(game, self, alpha)
+	for egg in items:
+		var p: Vector2 = egg.pos
+		var r: float = maxf(2.5, egg.size * .56)
+		if not layer or not layer.active():
+			draw_circle(p, r, Color("3b2544"), true, -1, true)
+			draw_circle(p, r * .74, Color("8eb74a"), true, -1, true)
+			draw_circle(p + Vector2(-.24,-.24) * r, r * .24, Color("e7faa5"))
+		var tint: Color = game.MINT if egg.team == 0 else game.CORAL
+		draw_arc(p, r + 1., -PI/2, -PI/2 + TAU * egg.fraction, 20, tint, 1.25, true)
 
 ## 寄生双方用同步脉动的紫色标记。近景且双方都可见时才显示传向受控者的孢子。
 func _draw_neural_link(sim, unit: Dictionary, p: Vector2, radius: float, alpha: float, view: Rect2) -> void:
@@ -434,7 +432,7 @@ func _draw() -> void:
 			if effect.type == "cone_attack" and effect.kind == "hellbat_mech" and not game._hidden_team(int(effect.team)) and view.grow(float(effect.length)).has_point(effect.from):
 				game.medivac_visual.hellbat_mechs.draw_fallback_flame(self, self, effect)
 	_draw_oracle_beams(sim, alpha)
-	_draw_infestor_eggs(sim, view, alpha)
+	_draw_infestor_eggs(alpha)
 	# 雷兽与恶蝠共用命中几何，不共用喷火画法。
 	for effect in game.effects:
 		if effect.type != "cone_attack" or effect.kind != "ultralisk" or game._hidden_team(int(effect.team)) or not view.grow(float(effect.length)).has_point(effect.from):

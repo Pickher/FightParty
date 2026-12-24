@@ -370,6 +370,14 @@ godot --headless --script res://tests/heavy_ground_smoke.gd
 
 运行 `godot --headless --import` 导入资源，再运行 `godot --headless --script res://tests/summon_models_smoke.gd` 检查朝向、开火、暂停、视野、实例复用和移除。
 
+### 感染虫的孵化卵
+
+[感染卵](infested_terran/infested_egg.glb)与被感染的人类放在同一目录。模型有 4,110 个三角面，颜色写在顶点上，五片外壳和内囊共用一个网格。用 Python 3 和 NumPy 运行 `python tools/art/build_infested_egg.py` 即可重建。保留 GLB 导入设置中关闭自动 LOD 的选项，以免简化时合并不同壳瓣的顶点。
+
+[显示层](../../scripts/visuals/infested_eggs.gd)读取待孵化队列，沿用原有的视野规则和 12 像素/格的显示门槛。短抛和落地偏移只改变画面，宿主移动时卵仍留在施法点。[着色器](../../scripts/visuals/infested_egg.gdshader)按孵化进度让内囊脉动、外壳张开。孵化时长由 `infested_hatch.hatch_delay` 控制，当前为 1 秒。
+
+导入资源后运行 `godot --headless --script res://tests/infested_egg_visual_smoke.gd`，检查暂停、宿主死亡、隐形侦测和孵化时的显示。
+
 ## 圣母舰、虫群宿主与蝗虫
 
 [显示层](../../scripts/visuals/fleet_spawn_layer.gd)读取单位快照和已发生的武器事件。原始 GLB 保留在单位目录中，战场使用各自的骨骼副本。
