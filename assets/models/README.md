@@ -2,6 +2,8 @@
 
 每个单位使用一个子目录，目录名与 `data/units.json` 中的单位 ID 一致。例如特战队员使用 `assets/models/rifle/`。
 
+特战队员的[枪兵源模型](rifle/rifle.glb)采用红白装甲和金色面罩。战场播放由[带骨骼的 Blender 工程](../units/rifle/source/special_ops.blend)渲染的[八方向动画](../units/rifle/preview.png)。修改模型后，按[美术规范](../../docs/unit-art-spec.md)重建动画图集和招募头像。
+
 当前医疗机使用 [medivac.glb](medivac/medivac.glb)，包含 6,056 个三角面和一张内嵌 JPEG 贴图。
 
 恶火沿用上传的 [原始模型与贴图](hellbat/hellbat.glb)。战场加载[分件模型](hellbat/hellion_rig.glb)，按行驶距离转动车轮，车顶喷火器单独追踪目标，沿已有攻击波喷火。[四组动作预览](../../docs/media/hellion-actions.gif)
@@ -46,19 +48,22 @@
 
 ## 招募肖像
 
-部队配置和格阵商店共用[兵种肖像](../ui/recruits/)。每个可招募单位对应一张以单位 ID 命名的 256 × 256 透明 PNG。使用游戏模型的肖像由 [Blender 渲染脚本](../../tools/art/render_recruit_models.py) 取景。其余兵种的原画或造型脚本在[肖像美术目录](../../tools/art/recruit_portraits/)。
+部队配置和格阵商店共用[招募肖像](../ui/recruits/)。[四族肖像总览](../../docs/media/recruit-roster.jpg)包含 60 个招募位。人族 17 张、虫族 16 张、神族 16 张由[渲染脚本](../../tools/art/render_recruit_models.py)从兵模取景。腐族 11 张沿用原有造型。详情使用 256 × 256 的透明 PNG，宽度不超过 64 像素的按钮读取共用缩略图集。图像文件名取自单位的 `portrait` 字段，缺省时使用单位 ID，例如 `ghost` 使用 `agent.png`。
 
-神族的航母、巨像、追猎者和不朽者从源 GLB 渲染，拍摄时为原网格上色。哨兵、干扰者、先锋和风暴战舰沿用游戏模型的涂装。黑暗圣堂武士用修复后的 PBR 模型取景。侦测器、先知和圣母舰使用[招募专用造型](../../tools/art/recruit_portraits/protoss_fleet.py)。使徒、执政官、高阶圣堂武士和虚空辉光舰从[透明原画](../../tools/art/recruit_portraits/protoss/)缩放导出。招募界面统一为神族绘制翡翠色底板。
+维京战机取变形骨架的飞行姿态，维京机甲保留地面姿态。高阶圣堂武士的白模在渲染时按部位[分配材质](../../tools/art/recruit_portraits/high_templar.py)。先知的能量球、铁鸦的镜头和毒爆虫的毒囊等[局部发光](../../tools/art/recruit_portraits/scan_finishes.py)仅用于肖像。背景、边框和选中效果由[界面绘制脚本](../../scripts/recruit_portrait.gd)叠加。
 
-使用 Python 环境中已安装 Pillow、NumPy 和 SciPy 的 Blender 4.3 或更新版本。在项目根目录运行 `blender -b -t 3 --python-exit-code 1 -P tools/art/recruit_portraits/render_protoss.py` 可重建全部 16 张神族肖像。以下命令只重建本次扩充的 12 张肖像及共用图集。
+在项目根目录使用 Blender 4.3 或更新版本，并在 Blender 的 Python 环境里安装 Pillow、NumPy 和 SciPy。以下命令重建本次更新的 27 张肖像和共用图集。
 
 ```sh
-blender -b -t 2 --python-exit-code 1 -P tools/art/recruit_portraits/studio.py -- raven herc observer oracle mothership dark_templar tempest
-blender -b -t 2 --python-exit-code 1 -P tools/art/recruit_portraits/render_zerg.py -- queen overseer scourge corruptor viper
+blender -b -t 2 --python-exit-code 1 -P tools/art/render_recruit_models.py -- \
+  raven herc widow_mine viking \
+  adept high_templar archon observer oracle void_ray mothership \
+  zergling baneling roach hydralisk ravager piercer tunneler mutalisk \
+  infestor ultralisk brood_lord scourge corruptor queen viper overseer
 python tools/art/pack_recruit_thumbnails.py
 ```
 
-更换兵模后，可在项目根目录运行 `blender -b -P tools/art/render_recruit_models.py -- thor` 单独重拍雷神。更新任意肖像后，运行 `python tools/art/pack_recruit_thumbnails.py` 重建列表使用的 64 像素图集。详情直接显示大图。[招募菜单实机截图](../../docs/media/recruit-menu.jpg) · [四族肖像总览](../../docs/media/recruit-roster.jpg)
+单独更新时，将 `--` 后的列表换成所需的单位 ID。删除 `--` 和列表可重建全部 49 张模型肖像。每次更换肖像后都需要重新运行上面的图集打包命令。
 
 ## 维京机甲和维京战机
 
@@ -350,4 +355,25 @@ python tools/art/build_ultralisk_rig.py
 python tools/art/build_widow_mine_rig.py
 python tools/art/build_herc_rig.py
 godot --headless --script res://tests/heavy_ground_smoke.gd
+```
+
+## 圣母舰、虫群宿主与蝗虫
+
+[显示层](../../scripts/visuals/fleet_spawn_layer.gd)读取单位快照和已发生的武器事件。原始 GLB 保留在单位目录中，战场使用各自的骨骼副本。
+
+| 单位 | 动作与触发条件 |
+| --- | --- |
+| [圣母舰](mothership/mothership_rig.glb) | 持续绕核心缓慢自转，每 24 秒一圈。平移不改变舰体朝向或转速。净化光束按实际出手前摇聚能，从舰腹向最多四个目标发射脉冲束。净化光幕由六个炮位轮发十二枚金色弹体，发射点锁定在当时的炮位，飞行轨迹向外弯曲。两套武器独立计时。力场半径按技能配置显示。阵亡时核心内收、破裂，舰体分块坠落。 |
+| [虫群宿主](tunneler/tunneler_rig.glb) | 前爪交替刨土，身体沉到地面以下，背甲和六个囊泡露在地表。出地时用前爪撑起身体。站立或埋地均可从背部依次排出两大四小共六枚囊泡。[囊泡](../../scripts/visuals/tunneler_clutch.gd)脱落后单独移动，两枚大囊泡落地后先侧倒，再沿蝗虫的身体方向横向撑长，达到蝗虫大小时不规则爆开，四枚小囊泡萎缩。 |
+| [蝗虫](locust/locust_rig.glb) | 仅两枚大囊泡和实际召唤的蝗虫关联。囊泡爆开的同一帧即显示正常体型的蝗虫，短暂撑地后跟随对应单位的插值位置。若首次喷吐时间很早，会压缩孵化过程以配合原定出手时刻。被击杀时碎裂，寿命耗尽时萎缩。 |
+
+宿主显示层读取单位快照的 `burrowed` 标志。该标志从关到开时播放刨地，从开到关时播放出地。首次进入镜头就处于埋地状态时直接显示地表背甲。当前宿主只配置了召唤技能，未设置埋地标志时保持地面姿态。动画不修改单位可见性判定或技能冷却。
+
+重建骨骼需要 NumPy、SciPy 和 Pillow。Godot 导入后，最后一条命令用手写的显示快照检查动画。
+
+```sh
+python tools/art/build_mothership_rig.py
+python tools/art/build_tunneler_rig.py
+python tools/art/build_locust_rig.py
+godot --headless --script res://tests/fleet_spawn_visual_smoke.gd
 ```

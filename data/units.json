@@ -1689,7 +1689,7 @@
    "race": "terran",
    "status": "ready",
    "sc2": "铁鸦 Raven / RavenNew",
-   "cost": 1100,
+   "cost": 600,
    "hp": 140,
    "shield": 0,
    "armor_type": "light",
@@ -1698,7 +1698,7 @@
    "speed": 2.75,
    "color": "b5bbc8",
    "role": "空中侦测 · 战场支援",
-   "counter": "随队侦测隐形目标。破甲飞弹降低范围内敌人的护甲，干扰弹使单个目标暂时无法攻击和施法。每架各可发射一次。",
+   "counter": "随队侦测隐形目标。破甲飞弹降低范围内敌人的护甲，干扰弹使单个目标暂时无法攻击和施法。每架各可发射一次，无需能量。",
    "skills": {
     "detector": {
      "display_name": "侦测",
@@ -1738,15 +1738,15 @@
     1.25,
     1.25
    ],
-   "spawn_count": 2,
+   "spawn_count": 1,
    "shield_armor": 0,
-   "energy": 200,
-   "initial_energy": 200,
+   "energy": 0,
+   "initial_energy": 0,
    "health_regen": 0,
    "health_regen_delay": 0,
    "shield_regen": 0,
    "shield_regen_delay": 0,
-   "energy_regen": 0.7875,
+   "energy_regen": 0,
    "energy_regen_delay": 0,
    "unit_type": "unit",
    "tags": [

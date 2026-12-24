@@ -211,7 +211,8 @@ def lamp(name, pos, energy, color, size):
     obj.location=pos
     obj.rotation_euler=(-V(pos)).to_track_quat("-Z","Y").to_euler()
 
-def render(unit):
+def render_study(unit, output):
+    """Render the original sculpt into a separate directory for comparison."""
     clear()
     scene=bpy.context.scene
     a=Anatomy(materials());UNITS[unit](a)
@@ -244,11 +245,13 @@ def render(unit):
     scene.render.film_transparent=True
     scene.render.image_settings.file_format="PNG";scene.render.image_settings.color_mode="RGBA"
     scene.view_settings.view_transform="AgX"
-    scene.render.filepath=str(OUTPUT/(unit+".png"))
+    scene.render.filepath=str(output / (unit + ".png"))
     bpy.ops.render.render(write_still=True)
 
-if __name__=="__main__":
-    OUTPUT.mkdir(parents=True,exist_ok=True)
-    names=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else list(UNITS)
-    for unit in names:
-        render(unit)
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(HERE.parent))
+    from render_recruit_models import ZERG, render_many
+
+    names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(ZERG)
+    render_many(names, OUTPUT)

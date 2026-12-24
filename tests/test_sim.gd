@@ -2213,17 +2213,23 @@ func _ai_planning() -> void:
 	var tower := {"own_tower":{"level":0, "cooldown":0.0, "upgrade_cost":0}}
 	var order := _ai_order(terran, infantry, ghosts, 700, {"enemy_public":false})
 	check(order.saving_for != "raven" and not order.kinds.has("raven"), "unrevealed enemy information cannot trigger detection")
-	for minerals in [700, 730, 1090]:
+	for minerals in [300, 330, 570, 599]:
 		order = _ai_order(terran, infantry, ghosts, minerals)
 		check(order.saving_for == "raven" and order.kinds.is_empty(), "raven savings survive another affordable rifle pack")
-	order = _ai_order(terran, infantry, {"ghost":4}, 1000, tower)
+	order = _ai_order(terran, infantry, {"ghost":4}, 599, tower)
 	check(order.saving_for == "raven" and order.tower == "" and order.kinds.is_empty(), "a tower cannot consume emergency detection savings")
-	order = _ai_order(terran, infantry, ghosts, 1120)
-	check(order.kinds == ["raven"], "fourteen 30-mineral payments after 700 buy one pair of ravens")
-	order = _ai_order(terran, infantry, {"ghost":5}, 1100, tower)
+	order = _ai_order(terran, infantry, ghosts, 600)
+	check(order.kinds == ["raven"], "600 minerals buy one raven")
+	order = _ai_order(terran, infantry, {"ghost":5}, 600, tower)
 	check(order.kinds == ["raven"] and order.tower == "save", "a tower uses only funds left after paying for detection")
-	order = _ai_order(terran, {"rifle":45, "raven":1}, {"ghost":16}, 2200)
-	check(not order.kinds.has("raven") and order.saving_for != "raven", "one two-raven pack already supplies redundancy")
+	order = _ai_order(terran, {"hellbat_mech":8, "rifle":7, "raven":1}, ghosts, 600)
+	check(not order.kinds.has("raven") and order.saving_for != "raven", "4580 combat minerals fall short of the 4800 redundancy threshold")
+	var escort := {"hellbat_mech":8, "rifle":8, "raven":1}
+	order = _ai_order(terran, escort, ghosts, 600)
+	check(order.kinds == ["raven"], "4800 combat minerals allow a second raven against cloaked anti-air")
+	escort.raven = 2
+	order = _ai_order(terran, escort, ghosts, 600)
+	check(not order.kinds.has("raven") and order.saving_for != "raven", "two ravens cover the escort limit")
 
 	var zerg = AI.new(42, "zerg")
 	var swarm := {"roach":2, "hydralisk":2}
@@ -2277,8 +2283,8 @@ func _ai_planning() -> void:
 
 	order = _ai_order(terran, {"rifle":int(terran.rules.columns * terran.rules.rows)}, ghosts, 700)
 	check(order.reason == "no_capacity" and order.saving_for == "" and order.kinds.is_empty(), "a full roster cannot reserve a slot")
-	order = _ai_order(terran, infantry, ghosts, 700, {"waves_remaining":1, "future_minerals":390})
-	check(order.saving_for != "raven", "unreachable detection is dropped before the final spawn")
+	order = _ai_order(terran, infantry, ghosts, 300, {"waves_remaining":1, "future_minerals":270})
+	check(order.saving_for != "raven" and not order.kinds.has("raven"), "unreachable detection is dropped before the final spawn")
 	order = _ai_order(terran, infantry, ghosts, 1500, {"waves_remaining":0})
 	check(order.kinds.is_empty() and order.saving_for == "", "after the final wave no permanent recruits are planned")
 	order = _ai_order(terran, infantry, {"ghost":5}, 1500, {"waves_remaining":0, "own_tower":tower.own_tower})
@@ -3749,7 +3755,10 @@ func _viper_consume() -> void:
 ## 通过队友的常规索敌验证侦测圈；揭隐标记则独立于施法者当前位置。
 func _detector_roster() -> void:
 	var catalog: Dictionary = Catalog.units()
-	check(catalog.raven.cost == 1100 and catalog.raven.spawn_count == 2 and catalog.raven.energy == 200 and catalog.raven.damage == 0,"one Raven purchase fields two unarmed 200-energy aircraft")
+	check(catalog.raven.cost == 600 and catalog.raven.spawn_count == 1 and catalog.raven.damage == 0,"one Raven purchase fields one unarmed aircraft for 600 minerals")
+	check(catalog.raven.energy == 0 and catalog.raven.initial_energy == 0 and catalog.raven.energy_regen == 0,"ravens have no energy pool or regeneration")
+	for missile in ["anti_armor_missile", "interference_matrix"]:
+		check(catalog.raven.skills[missile].energy_cost == 0,missile+" requires no energy")
 	for entry in [["protoss","observer"],["protoss","oracle"],["zerg","overseer"],["terran","raven"]]:
 		check(Catalog.race_units(catalog,entry[0]).has(entry[1]),"%s is recruitable" % entry[1])
 	for kind in ["observer","overseer","raven"]:
@@ -3905,18 +3914,18 @@ func _raven_support() -> void:
 		var rally_distance: float = raven.pos.distance_to(rally)
 		other.step()
 		check(raven.pos.distance_to(rally) < rally_distance,"a raven resumes escorting reinforcements on either team")
-		check(other.point_defenses[team].is_empty() and raven.energy == 200,"a full-energy raven never deploys a drone while retreating or escorting")
+		check(other.point_defenses[team].is_empty(),"a raven never deploys a drone while retreating or escorting")
 	_raven_charges()
 	_point_defense_deployment()
 	_point_defense_interception()
 
 func _raven_charges() -> void:
 	var sim = bare()
-	tune(sim,"raven",{"speed":0,"energy_regen":0})
+	tune(sim,"raven",{"speed":0})
 	tune(sim,"thor",{"speed":0,"damage":0})
 	tune(sim,"roach",{"speed":0,"damage":0})
 	var raven: Dictionary = sim.spawn_unit(0,"raven",field(0,0))
-	raven.energy = 0
+	check(is_zero_approx(raven.energy),"a raven starts with no energy")
 	var target: Dictionary = sim.spawn_unit(1,"thor",field(7,0))
 	for i in range(6):
 		sim.spawn_unit(1,"roach",field(6,i*0.25))
@@ -3925,7 +3934,7 @@ func _raven_charges() -> void:
 		for event in sim.step():
 			if event.type == "skill_used" and event.get("id") == raven.id and uses.has(event.get("skill")):
 				uses[event.skill] += 1
-	check(uses == {"anti_armor_missile":1,"interference_matrix":1} and is_zero_approx(raven.energy),"one raven casts each offensive spell once with an empty energy pool")
+	check(uses == {"anti_armor_missile":1,"interference_matrix":1} and is_zero_approx(raven.energy),"a raven fires each missile exactly once without energy")
 	check(int(target.get("interference_until_tick",0)) > sim.tick,"the matrix actually disables its target")
 	var struck: Array = sim.units.filter(func(u): return u.kind == "roach" and int(u.get("armor_reduction_until_tick",0)) > sim.tick)
 	check(not struck.is_empty(),"the bomb reaches the ground cluster")

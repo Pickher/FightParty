@@ -24,7 +24,7 @@
 | 黑暗圣堂武士 | 210 | 永久隐形，受伤后可闪向满足补给门槛的地面敌人 | [突袭](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3348) |
 | 风暴战舰 | 950 | 优先能反击的敌人，同档优先空军。对空 14 格，对地 12 格 | [转火](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3066) |
 | 圣母舰 | 3000 | 每方兵营限购一组。用隐形力场掩护友军，保持远距交火，友军全灭时后撤 | [母舰与上限](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3753) |
-| 铁鸦 | 1100（2 架） | 持续侦测，每架可各发射一次破甲飞弹和干扰弹 | [生产入口][T-ravens-prod] · [两种铁鸦][T-ravens] |
+| 铁鸦 | 600 | 持续侦测，每架可各发射一次破甲飞弹和干扰弹 | [生产入口][T-ravens-prod] · [两种铁鸦][T-ravens] |
 | 侦测器 | 400 | 永久隐形，随队侦测，自动展开监察 | [出兵映射](../reference/desert-storm/MapScript.galaxy#L35886) |
 | 眼虫 | 550 | 随队侦测，有友军掩护时自动开启超距视界 | [变形条件](../reference/desert-storm/Base.SC2Data/GameData/AbilData.xml#L10779) |
 | 先知 | 500 | 每架可用一次天启揭隐；能量充足时以虚空射线支援交战友军 | [普通先知](../reference/desert-storm/zhCN.SC2Data/LocalizedData/GameStrings.txt#L3812) |

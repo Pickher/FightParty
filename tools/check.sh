@@ -44,6 +44,8 @@ run() {
 run import 600 "$GODOT" --headless --path . --editor --import --quit
 run test_sim 900 "$GODOT" --headless --path . --script res://tests/test_sim.gd
 run visual_events 120 "$GODOT" --headless --path . --script res://tests/test_visual_events.gd
+run heavy_ground_smoke 120 "$GODOT" --headless --path . --script res://tests/heavy_ground_smoke.gd
+run heavy_ground_native 120 "$GODOT" --headless --path . --script res://tests/heavy_ground_native.gd
 run skill_snapshots 120 "$GODOT" --headless --path . --script res://tests/test_skill_snapshots.gd
 run fungal_growth 120 "$GODOT" --headless --path . --script res://tests/fungal_growth.gd
 run neural_parasite 120 "$GODOT" --headless --path . --script res://tests/neural_parasite.gd

@@ -29,6 +29,8 @@ var _draw_scale := 0.0
 func _unit_position(unit: Dictionary, alpha: float, tick: int) -> Vector2:
 	if unit.kind == "herc" and game.medivac_visual != null:
 		return game.medivac_visual.heavy_ground.display_position(unit, alpha)
+	if unit.kind == "locust" and game.medivac_visual != null:
+		return game.medivac_visual.fleet_spawn.display_position(unit, alpha)
 	if unit.kind == "adept":
 		return adepts.display_position(unit, alpha, tick)
 	if unit.kind == "dark_templar":
@@ -329,6 +331,7 @@ func _draw() -> void:
 		if game.medivac_visual != null and game.medivac_visual.zerg_towers.owns_projectile(projectile):continue
 		if game.medivac_visual != null and game.medivac_visual.swarm_units.owns_projectile(projectile):continue
 		if projectile.kind == "widow_mine" and game.medivac_visual != null and game.medivac_visual.heavy_ground.owns_projectile(projectile):continue
+		if game.medivac_visual != null and game.medivac_visual.fleet_spawn.owns_projectile(projectile):continue
 		if projectile.kind == "brood_lord" and game.medivac_visual != null and game.medivac_visual.brood_lords.owns_projectile(projectile):continue
 		if projectile.kind == "marauder" and game.medivac_visual != null and not game._hidden_team(int(projectile.team)) and game.medivac_visual.marauders.owns_projectile(projectile):continue
 		var tint: Color = game.MINT if int(projectile.team)==0 else game.CORAL
@@ -416,6 +419,8 @@ func _draw() -> void:
 	var overlay_units: Array = []
 	var overlay_frames: Array[Rect2] = []
 	for unit in game.view_units():
+		if unit.kind == "locust" and game.medivac_visual != null and game.medivac_visual.fleet_spawn.inside_egg(unit.id):
+			continue
 		var position: Vector2 = _unit_position(unit, alpha, sim.tick)
 		if not sim.is_visible_to(0, unit):continue
 		var stats: Dictionary = sim.catalog[unit.kind]

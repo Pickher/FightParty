@@ -1,6 +1,6 @@
 """Render the static recruitment portraits from the game's authored models.
 
-Blender 4.3+ with Pillow: blender -b -t 3 -P tools/art/render_recruit_models.py
+Blender 4.3+ with Pillow, NumPy and SciPy: blender -b -t 3 -P tools/art/render_recruit_models.py
 Append -- and one or more unit IDs to render a subset.
 """
 import math
@@ -8,6 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
@@ -17,14 +18,39 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/art"))
 sys.path.insert(0, str(ROOT / "tools/art/recruit_portraits"))
 import protoss_finishes
+import scan_finishes
 
 OUTPUT = ROOT / "assets/ui/recruits"
 MODELS = ROOT / "assets/models"
 PROTOSS_DISPLAY_MODELS = {"sentry", "disruptor", "vanguard", "colossus"}
-PORTRAIT_ROLL = {"carrier": 30.0, "sentry": -25.5, "ghost": 9.0, "dark_templar": 2.0, "tempest": 18.0}
-# Camera positions in Blender Z-up space. The GLB models face +X.
+PORTRAIT_ROLL = {
+    "carrier": 30., "sentry": -25.5, "ghost": 9., "dark_templar": 2., "tempest": 18.,
+    "raven": 6., "viking": 8., "mutalisk": 13., "archon": 6., "overseer": 7.,
+    "oracle": 12., "viper": 6., "rifle": -5.,
+}
+# Blender Z-up. Most scans face -Y after importing, the Infestor faces +Y.
+# Off-axis views separate the claws, antennae, wings and tails at menu size.
+ZERG = {
+    "zergling": (-.63, -.78, .57), "baneling": (-.74, -.67, .74),
+    "roach": (-.56, -.83, .44), "hydralisk": (-.69, -.72, .33),
+    "ravager": (-.57, -.82, .52), "piercer": (-.59, -.81, .56),
+    "tunneler": (-.62, -.79, .90), "mutalisk": (-.46, -.89, .64),
+    "infestor": (.89, .45, .57), "ultralisk": (-.43, -.90, .56),
+    "brood_lord": (-.55, -.83, .86), "scourge": (-.53, -.85, 1.25),
+    "corruptor": (-.52, -.85, 1.09), "queen": (-.47, -.88, .68),
+    "viper": (-.72, -.69, 1.06), "overseer": (-.57, -.82, .47),
+}
+EXPOSURE = {
+    "battlecruiser": .68, "liberator": -.54, "vanguard": -.40,
+    "rifle": -1.10, "herc": -.60, "raven": -.45, "widow_mine": -.47, "viking": -.35,
+    "adept": .52, "archon": -.37, "mothership": -.89, "observer": -.94,
+    "void_ray": -.88, "oracle": -.60, "high_templar": -.18,
+    "baneling": -.29, "brood_lord": -.65, "scourge": -.43, "corruptor": -.21,
+    "hydralisk": -.38, "ultralisk": .11, "roach": .52, "ravager": .22, "queen": .26,
+}
+
 VIEWS = {
-    "rifle": (ROOT / "assets/units/rifle/source/special_ops.blend", (-.88, -1.0, .40)),
+    "rifle": (MODELS / "rifle/rifle.glb", (.21, -.98, .45)),
     "hellbat": (MODELS / "hellbat/hellbat.glb", (.9, -1.05, .85)),
     "hellbat_mech": (MODELS / "hellbat_mech/hellbat_mech_rig.glb", (1.0, -.68, .46)),
     "marauder": (MODELS / "marauder/marauder_rig.glb", (1.0, -.55, .33)),
@@ -34,6 +60,11 @@ VIEWS = {
     "liberator": (MODELS / "liberator/liberator_rig.glb", (.92, -.67, .84)),
     "medivac": (MODELS / "medivac/medivac.glb", (.79, -.97, 1.02)),
     "mortar": (MODELS / "mortar/mortar_rig.glb", (.83, -1.0, .87)),
+    "raven": (MODELS / "raven/raven.glb", (-.48, -.88, .73)),
+    "widow_mine": (MODELS / "widow_mine/widow_mine.glb", (-.57, -.82, .7)),
+    "herc": (MODELS / "herc/herc.glb", (-.39, -.92, .38)),
+    "viking": (MODELS / "viking/viking_rig.glb", (.76, -.66, .93)),
+    **{unit: (MODELS / unit / f"{unit}.glb", view) for unit, view in ZERG.items()},
     "viking_assault": (MODELS / "viking/viking_assault_rig.glb", (1.0, -.70, .43)),
     "thor": (MODELS / "thor/thor_rig.glb", (1.0, -.55, .39)),
     "battlecruiser": (MODELS / "battlecruiser/battlecruiser.glb", (.76, -1.0, .94)),
@@ -41,27 +72,22 @@ VIEWS = {
 
 
 def model_scene(unit, source):
-    if source.suffix == ".blend":
-        bpy.ops.wm.open_mainfile(filepath=str(source))
-        scene = bpy.context.scene
-        scene.frame_set(1)
-        # A waist-up portrait leaves the amber visor, pauldrons and carbine large
-        # enough to retain their individual silhouettes in the 52-pixel slot.
-        for side in ("Hip L", "Hip R"):
-            for obj in scene.objects[side].children_recursive:
-                obj.hide_render = True
-        anchor = scene.objects["Ground anchor"]
-        anchor.animation_data_clear()
-        anchor.rotation_euler.z = 0
-        for obj in list(scene.objects):
-            if obj.type in {"LIGHT", "CAMERA"}:
-                bpy.data.objects.remove(obj, do_unlink=True)
-    else:
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.ops.import_scene.gltf(filepath=str(source))
-        scene = bpy.context.scene
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=str(source))
+    scene = bpy.context.scene
+    if unit == "rifle":
+        # The armour and rifle share a single mesh. Trim just the studio copy
+        # below the magazine to frame the visor and both shoulders at 64 px.
+        mesh = next(obj.data for obj in scene.objects if obj.type == "MESH")
+        bm = bmesh.new()
+        bm.from_mesh(mesh)
+        bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces],
+                               plane_co=(0, 0, -.067), plane_no=(0, 0, 1), clear_inner=True)
+        bm.to_mesh(mesh)
+        bm.free()
     if unit in protoss_finishes.MODEL_UNITS and source.stem == unit:
         protoss_finishes.apply_finish(unit, source, scene)
+    scan_finishes.apply(unit, scene)
     if unit == "tempest":
         # Keep the charged sphere legible between the tips of the crescent
         # when the card is reduced to a small roster button.
@@ -89,10 +115,11 @@ def model_scene(unit, source):
             mesh = scene.objects["Cannon" + tube + "Mesh"].data
             mesh.shape_keys.key_blocks["StowShroud"].value = 0.0
         bpy.context.view_layer.update()
-    if unit == "mortar":
-        # Seat the actual hinged parts in the braced artillery pose.
-        targets = {obj.name.removeprefix("Deploy"): obj.matrix_world.copy()
-                   for obj in scene.objects if obj.name.startswith("Deploy")}
+    if unit in {"mortar", "viking"}:
+        # The rigs contain world-space reference nodes for the deployed pose.
+        prefix = "Air" if unit == "viking" else "Deploy"
+        targets = {obj.name.removeprefix(prefix): obj.matrix_world.copy()
+                   for obj in scene.objects if obj.name.startswith(prefix)}
         def seat(parent):
             if parent.name in targets:
                 parent.matrix_world = targets[parent.name]
@@ -183,6 +210,9 @@ def render(unit, temp, output=OUTPUT):
     if protoss:
         key_size, key, fill, warm, cool = 1.86, 138, 43, 80, 53
         warm_tint, cool_tint = (.97, .86, .68), (.61, .81, 1.)
+    elif unit in ZERG:
+        key_size, key, fill, warm, cool = 1.62, 155, 96, 116, 122
+        warm_tint, cool_tint = (1., .66, .36), (.47, .68, 1.)
     else:
         key_size, key, fill, warm, cool = 1.55, 170, 89, 145, 98
         warm_tint, cool_tint = (1., .68, .39), (.66, .59, 1.)
@@ -194,6 +224,10 @@ def render(unit, temp, output=OUTPUT):
             .95, warm, warm_tint, span)
     softbox(scene, "Violet edge", center, -front*.68 - right*1.60 + up*.45,
             1.1, cool, cool_tint, span)
+    if unit == "rifle":
+        # Separate the dark receiver and magazine from the shop backdrop.
+        softbox(scene, "Rifle fill", center, front*.98 - up*1.2 + right*.12,
+                1.3, 48, (.56, .75, 1.), span)
     scene.world = bpy.data.worlds.new("Recruit studio")
     scene.world.use_nodes = True
     background = scene.world.node_tree.nodes["Background"]
@@ -203,6 +237,8 @@ def render(unit, temp, output=OUTPUT):
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = 40
+    if unit in ZERG:
+        scene.cycles.max_bounces = 4
     scene.cycles.seed = 7
     scene.cycles.use_denoising = False
     scene.render.resolution_x = scene.render.resolution_y = 448
@@ -213,12 +249,12 @@ def render(unit, temp, output=OUTPUT):
     scene.render.image_settings.color_depth = "8"
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
-    scene.view_settings.exposure = {"battlecruiser": .68, "liberator": -.54, "vanguard": -.40}.get(unit, 0.0)
-    if unit in {"sentry", "disruptor", "dark_templar", "tempest"}:
-        # Preserve the saturated cores and the Templar's green blade edges.
+    scene.view_settings.exposure = EXPOSURE.get(unit, 0.0)
+    if unit in {"sentry", "disruptor", "dark_templar", "tempest", "archon", "raven", "rifle"}:
+        # Preserve saturated colours in the visor, energy cores and blade edges.
         scene.view_settings.view_transform = "Khronos PBR Neutral"
         scene.view_settings.look = "None"
-        scene.view_settings.exposure = -.19 if unit == "dark_templar" else -.48
+        scene.view_settings.exposure = EXPOSURE.get(unit, -.19 if unit == "dark_templar" else -.48)
     scene.render.filepath = str(temp)
     bpy.ops.render.render(write_still=True)
     with Image.open(temp) as image:
@@ -227,9 +263,18 @@ def render(unit, temp, output=OUTPUT):
                                                                 optimize=True)
 
 
+def render_many(units, output=OUTPUT):
+    """Keep the main renderer and the older faction entry points in sync."""
+    units = ["ghost" if unit == "agent" else unit for unit in units]
+    for unit in units:
+        if unit not in VIEWS and unit not in protoss_finishes.MODEL_UNITS:
+            raise ValueError(f"Unknown recruit model: {unit}")
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as temp_dir:
+        for unit in units:
+            render(unit, Path(temp_dir) / "portrait.png", output)
+
+
 if __name__ == "__main__":
     units = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*VIEWS, *protoss_finishes.MODEL_UNITS]
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as temp_dir:
-        for unit_id in units:
-            render(unit_id, Path(temp_dir) / "portrait.png")
+    render_many(units)

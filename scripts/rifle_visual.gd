@@ -8,6 +8,7 @@ const TEXTURES := {
 }
 const COUNTS := {"idle":6, "move":8, "fire":8, "death":16}
 const FPS := {"idle":6.0, "move":12.0, "fire":24.0, "death":16.0}
+const MIN_BURST := 0.66
 var clock := 0.0
 var poses: Dictionary = {}
 var _living: Dictionary = {}
@@ -76,11 +77,22 @@ func observe(units: Array, prune_missing: bool = true, sim = null) -> void:
 			poses[unit.id] = _resume(unit, sim)
 		var pose: Dictionary = poses[unit.id]
 		var motion: Vector2 = unit.pos - unit.prev
-		if motion.length_squared() > 0.0001 and clock - float(pose.fire_at) >= 0.66:
+		var next_state := "idle"
+		if motion.length_squared() > 0.0001:
+			next_state = "move"
 			pose.direction = direction(motion)
-		var next_state := "move" if motion.length_squared() > 0.0001 else "idle"
-		if clock - float(pose.fire_at) < 0.66 and motion.length_squared() <= 0.0001:
-			next_state = "fire"
+		elif pose.state == "fire":
+			var hold := MIN_BURST
+			# 保持锁定时跨过两轮之间的等待，避免枪口熄灭、横枪再瞄准。
+			# 仅延长画面，轮次与射速仍由攻击事件决定。
+			var target := int(unit.get("locked_target_id", 0))
+			if target != 0 and target == int(unit.get("attack_target_id", 0)):
+				var rate := float(unit.get("attack_rate", 1.0))
+				if rate > 0.0:
+					var cycle := (float(unit.get("attack_interval", 0.0)) + 0.10) / rate
+					hold = maxf(hold, cycle + float(unit.get("attack_frame_dt", 0.0)))
+			if clock - float(pose.fire_at) < hold:
+				next_state = "fire"
 		if pose.state != next_state:
 			pose.state = next_state
 			pose.since = clock
