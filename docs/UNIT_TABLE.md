@@ -36,7 +36,7 @@
 |---|---|---|---|---:|---|---|---|---:|---|---|
 | `zergling` | 跳虫 | 可用 | 300/0/0 | 4 | 50 | 轻 3 | 地 | 3.5 | 利爪撕咬 13 / 0.497 / 0（地，projectile） | `combat_mobility` |
 | `baneling` | 毒爆虫 | 仅由跳虫进化 | +50 矿/只 | 1 | 35 | 无 3 | 地 | 3.5 | 酸液自爆 52 / 1 / 0（地，projectile） | `suicide` |
-| `roach` | 蟑螂 | 可用 | 380/0/0 | 2 | 150 | 重 4 | 地 | 3 | 酸液喷吐 22 / 1.43 / 4（地，projectile） | `burrow_movement`、`formation_pace` |
+| `roach` | 蟑螂 | 可用 | 380/0/0 | 2 | 150 | 重 4 | 地 | 3 | 酸液喷吐 22（+12轻） / 1.43 / 4（地，projectile） | `burrow_movement`、`formation_pace` |
 | `hydralisk` | 刺蛇 | 可用 | 540/0/0 | 3 | 100 | 轻 3 | 地 | 3 | 骨针射击 15 / 0.59 / 5（地、空，projectile） | `formation_pace` |
 | `ravager` | 破坏者 | 仅由蟑螂进化 | +180 矿/只 | 1 | 160 | 无 4 | 地 | 3.85 | 等离子喷吐 22 / 1.4 / 6（地，projectile） | `delayed_area` |
 | `piercer` | 穿刺者 | 仅由刺蛇进化 | +650 矿/只 | 1 | 190 | 重 4 | 地 | 4.13 | 地刺穿透 26（+13重） / 1.75 / 9（地，line） | `deployment`、`line_attack` |
@@ -59,7 +59,7 @@
 
 | ID | 名称 | 状态 | 价格 矿/气/核 | 每组 | 生命/护盾 | 护甲 | 层 | 速度 | 攻击模式 | 技能组件 |
 |---|---|---|---|---:|---|---|---|---:|---|---|
-| `vanguard` | 先锋 | 可用 | 280/0/0 | 2 | 100/50 | 轻 4 | 地 | 3.125 | 双刃斩击 22×2 / 0.92 / 0.1（地，projectile） | `charge`、`combat_mobility` |
+| `vanguard` | 先锋 | 可用 | 280/0/0 | 2 | 100/50 | 轻 1 | 地 | 3.125 | 双刃斩击 22×2 / 0.92 / 0.1（地，projectile） | `charge`、`combat_mobility` |
 | `adept` | 使徒 | 可用 | 280/0/0 | 2 | 70/70 | 轻 4 | 地 | 2.5 | 共鸣之刃 13（+15轻） / 1.38472 / 4（地，projectile） | `psionic_transfer`、`combat_mobility` |
 | `stalker` | 追猎者 | 可用 | 360/0/0 | 2 | 80/80 | 重 4 | 地 | 4.13 | 粒子碎裂炮 16（+8重） / 1.34 / 6（地、空，projectile） | `blink`、`formation_pace` |
 | `sentry` | 哨兵 | 可用 | 500/0/0 | 2 | 40/40 | 无 4 | 地 | 3.5 | 裂解光束 4.5 / 0 / 5（地、空，beam） | `aura`、`shield_restore` |

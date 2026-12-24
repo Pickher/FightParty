@@ -1,7 +1,7 @@
 {
   "version": "0.14.4",
   "source": "reference/desert-storm",
-  "policy": "仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值、护盾值、移速和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。",
+  "policy": "仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值、护盾值、护甲、护盾护甲、对轻甲加成、移速和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。",
   "units": {
     "rifle": {
       "source_unit": "Marine",
@@ -364,7 +364,8 @@
         "gas_cost": "UnitData/Roach/CostResource[Vespene] × spawn_count",
         "attack_modes/0/damage": "EffectData/AcidSalivaU/Amount",
         "spawn_count": "FightParty 试玩平衡：每组数量由兵种配置指定",
-        "food": "UnitData/Roach/Food（补给占用）"
+        "food": "UnitData/Roach/Food（补给占用）",
+        "attack_modes/0/bonus/light": "FightParty 试玩平衡，酸液喷吐对轻甲的额外伤害沿用兵种配置。"
       },
       "abilities": [
         "wanttoattackG",
@@ -548,9 +549,9 @@
       "source_unit": "Zealot",
       "fields": {
         "hp": "FightParty 试玩平衡：保留兵种配置中的数值；原图参考 UnitData/Zealot/LifeMax",
-        "armor": "UnitData/Zealot/LifeArmor",
+        "armor": "FightParty 试玩平衡：保留兵种配置中的数值；原图参考 UnitData/Zealot/LifeArmor",
         "shield": "FightParty 试玩平衡：保留兵种配置中的数值；原图参考 UnitData/Zealot/ShieldsMax",
-        "shield_armor": "UnitData/Zealot/ShieldArmor",
+        "shield_armor": "FightParty 试玩平衡：保留兵种配置中的数值；原图参考 UnitData/Zealot/ShieldArmor",
         "speed": "UnitData/Zealot/Speed",
         "cost": "FightParty 试玩平衡：保留兵种配置中的数值；原图参考 UnitData/Zealot/CostResource[Minerals] × spawn_count",
         "skills/combat_mobility": "BehaviorData/slowprotoss275; ValidatorData/Speedfixcancel",
@@ -4259,11 +4260,6 @@
       "id": "roach",
       "path": "attack_modes/0/hit_count",
       "reason": "每轮段数未显式覆盖，仍用现有参数；不使用显示Level反推段数"
-    },
-    {
-      "id": "roach",
-      "path": "attack_modes/0/bonus",
-      "reason": "加成未显式覆盖，可能继承原版；保留现有加成，不把缺失当作0"
     },
     {
       "id": "hydralisk",

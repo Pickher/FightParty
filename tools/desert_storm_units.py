@@ -15,7 +15,7 @@ REFERENCE = ROOT/'reference/desert-storm/Base.SC2Data/GameData'
 FASTER_GAME_SPEED = 1.4  # MapScript sets the opening speed to c_gameSpeedFaster.
 # These packs have editable FightParty group prices. Map resources are per unit.
 PROJECT_PACKS = {'rifle', 'hellbat', 'hellbat_mech', 'zergling', 'roach', 'hydralisk', 'vanguard'}
-PROJECT_STATS = {'zergling': {'hp'}, 'hydralisk': {'speed'}, 'hellbat_mech': {'hp'}, 'vanguard': {'hp', 'shield'}}
+PROJECT_STATS = {'zergling': {'hp'}, 'hydralisk': {'speed'}, 'hellbat_mech': {'hp'}, 'vanguard': {'hp', 'shield', 'armor', 'shield_armor'}}
 PACK_COUNT_SOURCE = 'FightParty 试玩平衡：每组数量由兵种配置指定'
 CONTACT_MODE_IDS = {'claw_strike', 'broodling_claws', 'volatile_burst', 'kaiser_blades'}
 RESERVE_FIELDS = {
@@ -250,7 +250,7 @@ def apply():
  profile_version=data['version']
  previous_path=ROOT/'data/units/desert_storm_reference.json'
  previous=json.loads(previous_path.read_text(encoding='utf-8')) if previous_path.exists() else {}
- audit={'version':profile_version,'source':'reference/desert-storm','policy':'仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值、护盾值、移速和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。',
+ audit={'version':profile_version,'source':'reference/desert-storm','policy':'仅导入本地图明确覆盖项；普通组价按地图单价×每组数量。标注 FightParty 主动平衡的组价、组数、生命值、护盾值、护甲、护盾护甲、对轻甲加成、移速和碰撞半径沿用兵种配置。已核对的战役或合作模组继承值逐项注明，其余缺失字段保留回退。',
         'units':{},'changes':[],'unresolved':[]}
  def write(uid,path,value,source):
   unit=units[uid];old=unit
@@ -326,6 +326,7 @@ def apply():
   for mid,wid,eid in mappings:
    if mid not in modes:pending(uid,'attack_modes/'+mid,'当前模式ID不匹配');continue
    i,mode=modes[mid];prefix=f'attack_modes/{i}/'
+   keep_light_bonus=uid=='roach' and mid=='acid_spit'
    reserve=mid==unit.get('skills',{}).get('ammo_reserve',{}).get('mode_id')
    for native,key in [('Range','range'),('DamagePoint','windup'),('Backswing','backswing'),('DisplayAttackCount','hit_count')]:
     if reserve and key in RESERVE_FIELDS:continue
@@ -340,6 +341,7 @@ def apply():
     for att in cat.children('EffectData',eid,'AttributeBonus'):
      tag=ATTRS.get(att.get('index'))
      if not tag or att.get('value') is None:continue
+     if keep_light_bonus and tag=='light':continue
      key='bonus' if tag in ['light','heavy'] else 'bonus_tags'
      write(uid,prefix+key+'/'+tag,float(att.get('value')),f'EffectData/{eid}/AttributeBonus[{att.get("index")}]')
     for native,key in [('ShieldBonus','shield_bonus'),('ArmorReduction','armor_multiplier')]:
@@ -387,7 +389,9 @@ def apply():
    if mid not in CONTACT_MODE_IDS and cat.scalar('WeaponData',wid,'Range') is None:pending(uid,prefix+'range',f'WeaponData/{wid}/Range继承原版，不把MinScanRange当成射程')
    if not reserve and period is None:pending(uid,prefix+'interval',f'WeaponData/{wid}/Period继承原版，保留当前轮后间隔')
    if not reserve and cat.scalar('WeaponData',wid,'DisplayAttackCount') is None:pending(uid,prefix+'hit_count','每轮段数未显式覆盖，仍用现有参数；不使用显示Level反推段数')
-   if not cat.children('EffectData',eid,'AttributeBonus'):
+   if keep_light_bonus:
+    audit['units'][uid]['fields'][prefix+'bonus/light']='FightParty 试玩平衡，酸液喷吐对轻甲的额外伤害沿用兵种配置。'
+   elif not cat.children('EffectData',eid,'AttributeBonus'):
     pending(uid,prefix+'bonus','加成未显式覆盖，可能继承原版；保留现有加成，不把缺失当作0')
  # Filter inheritance warnings now resolved from the ground Viking's underlying catalogs.
  viking_fields=audit['units']['viking_assault']['fields']

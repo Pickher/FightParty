@@ -2235,7 +2235,9 @@
     {
      "damage": 22,
      "hit_count": 1,
-     "bonus": {},
+     "bonus": {
+      "light": 12
+     },
      "bonus_tags": {},
      "damage_type": "physical",
      "shield_bonus": 0,
@@ -3719,7 +3721,7 @@
    "hp": 100,
    "shield": 50,
    "armor_type": "light",
-   "armor": 4,
+   "armor": 1,
    "speed": 3.125,
    "color": "7ed8ed",
    "role": "护盾近战 · 前排冲锋",
@@ -3747,7 +3749,7 @@
      "display_name": "交战机动"
     }
    },
-   "shield_armor": 3,
+   "shield_armor": 0,
    "energy": 0,
    "initial_energy": 0,
    "health_regen": 0,
