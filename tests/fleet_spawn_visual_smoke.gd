@@ -2,6 +2,18 @@ extends SceneTree
 ## Hand-authored display poses only. This scene does not load the battle simulator.
 const Layer = preload("res://scripts/visuals/fleet_spawn_layer.gd")
 
+# The headless renderer does not retain per-instance transforms or colors.
+# Record the same inputs that the live renderer receives, before submission.
+class ClutchProbe:
+	extends "res://scripts/visuals/tunneler_clutch.gd"
+	var poses := {}
+	var states := {}
+	func _shell(at: Vector3, frame: Basis, state: Color) -> void:
+		poses[_count] = Transform3D(frame,at)
+		states[_count] = state
+		super._shell(at,frame,state)
+
+
 class Picture:
 	var sim := {"rules":{"tick_rate":20},"tick":0,"by_id":{},"projectiles":[],"attack_sequences":[],
 			"catalog":JSON.parse_string(FileAccess.get_file_as_string("res://data/units.json")).units}
@@ -76,25 +88,49 @@ func _poses() -> void:
 	var pose: Transform3D = ship.actor._model.transform
 	ship.actor.sample(.5,2.8,1.,-1.)
 	_check(pose.is_equal_approx(ship.actor._model.transform),"Independent of heading and bank")
+	var probe := ClutchProbe.new()
+	probe.setup(view.sim.by_id[3].born+host.clutch.owner)
+	host.clutch.node.add_sibling(probe)
+	host.clutch.node.free()
+	host.clutch.node = probe
 	_frame(16)
 	_check(host.clutch.frozen==63 and host.clutch.node._sacs.visible_instance_count==6,"Detached six sacs")
 	var frozen: Array = host.clutch.ports.duplicate()
 	view.sim.by_id[2].pos += Vector2(.0,.21)
+	_frame(20)
+	var landed: Transform3D = probe.poses[0]
+	_check(landed.basis.y.normalized().dot(Vector3.UP) > .98,"First sac lands upright")
+	_frame(22)
+	var falling: Transform3D = probe.poses[0]
+	var tilt := falling.basis.y.normalized().dot(Vector3.UP)
+	_check(tilt > .35 and tilt < .93,"Tip falls forward between contact and filling")
 	_frame(24)
+	var prone: Transform3D = probe.poses[0]
+	_check(absf(prone.basis.y.y) < .001 and prone.basis.y.length() < .27,"Lying down before fully stretched")
 	_check(frozen==host.clutch.ports,"Detached sacs stay on their own path")
 	_check(layer.inside_egg(3) and layer.inside_egg(4),"Both large sacs on ground before hatch")
 	for i in 2:
-		var shell: Transform3D = host.clutch.node._sacs.get_instance_transform(i)
+		var shell: Transform3D = probe.poses[i]
 		_check(shell.origin.y < .36,"Incubation occurs at ground level")
 	# Sample on both sides of each burst, with no intervening growth frame.
 	for i in 2:
 		var tick: float = 10. + Layer.Clutch.HATCH[i]*20.
 		var entry: Dictionary = [left,right][i]
 		_frame(ceili(tick),[],fposmod(tick,1.)-.001)
-		var intact: int = host.clutch.node._sacs.visible_instance_count
+		var full: Transform3D = probe.poses[i]
+		_check(is_zero_approx(probe.states[i].a),"Closed before hatch")
+		_check(full.basis.y.length() > .29 and full.basis.y.length() < .32 and
+				absf(full.basis.y.y) < .001 and absf(full.origin.y-full.basis.z.length()) < .001,
+				"Grounded membrane spans the adult body length")
+		if DisplayServer.get_name() != "headless":
+			_check(probe._sacs.get_instance_transform(i).is_equal_approx(full),"Drawn sac matches input pose")
 		_check(layer.inside_egg(3+i),"Still hidden immediately before rupture")
 		_frame(ceili(tick),[],fposmod(tick,1.)+.001)
-		_check(host.clutch.node._sacs.visible_instance_count == intact-1,"One entire membrane bursts")
+		_check(probe.states[i].a < 0.,"Skin ruptures on the first visible frame")
+		var forward: Vector3 = entry.actor._model.basis.z.normalized()
+		_check(forward.dot(full.basis.y.normalized()) > .999 and
+				entry.actor.position.distance_to(full.origin-Vector3.UP*full.origin.y) < .001,
+				"First pose matches the fallen egg's axis and center")
 		_check(_adult(entry) and is_zero_approx(entry.actor.position.y),"First visible pose is full sized and grounded")
 		_check(right.actor.visible == (i==1),"Only the occupants of ruptured sacs appear")
 	_check(left.actor.position.x < 10. and right.actor.position.x > 10.,"Hatch on opposite sides")

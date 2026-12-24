@@ -5,10 +5,14 @@ const Host = preload("res://scripts/visuals/tunneler_actor.gd")
 const Membrane = preload("res://scripts/visuals/tunneler_clutch.gdshader")
 const HATCH := [.83,.89]
 const DURATION := 1.80
-const FLIGHT := [.36,.36,.34,.375,.408,.386]
+const FLIGHT := [.31,.31,.34,.375,.408,.386]
 const RADII := [.156,.16,.073,.076,.095,.09]
 const DROPS := 12
 const BURST_DROPS := 9
+# Semi-axes in cells, along width, spine and height of the braced locust.
+const FULL := Vector3(.208,.302,.165)
+const RUPTURE := .082
+const ROLL_DISTANCE := .12
 static var _skin: SphereMesh
 static var _glob: SphereMesh
 var _sacs: MultiMesh
@@ -68,7 +72,7 @@ func _globule(at: Vector3, frame: Basis, color: Color) -> void:
 
 # Droplets start at the former surface. Their different speeds and angles give
 # the break a ragged outline without leaving a hinged shell around the insect.
-func _burst(at: Vector3, radius: float, phase: float, age: float) -> void:
+func _burst(at: Vector3, facing: Basis, radius: float, phase: float, age: float) -> void:
 	if age < .0 or age >= .23:
 		return
 	for k in BURST_DROPS:
@@ -78,12 +82,13 @@ func _burst(at: Vector3, radius: float, phase: float, age: float) -> void:
 		if u >= 1.:
 			continue
 		var dir := Vector3(cos(a),0.,sin(a))
-		var reach := 1.16+u*(1.77+.73*sin(a*5.))
-		var h := (1.-u)*(1.27+.7*cos(2.7*a)+u*(3.+2.9*sin(4.3*a)))
+		var rim := Vector3(FULL.x*dir.x,0.,FULL.y*dir.z)
+		var reach := u*(1.64+.7*sin(a*5.))
+		var h := (1.-u)*(1.03+.56*cos(2.7*a)+u*(3.+2.9*sin(4.3*a)))
 		var size := radius*(.18+.07*sin(k*3.7+phase))*(1.-smoothstep(.12,1.,u))
 		var shape := Vector3(1.91-.92*u,.84,.75)*size
-		var axis := Basis(Vector3.UP,-a)*Basis(Vector3.BACK,.43*cos(a*5.)-u)
-		_globule(at+(dir*reach+Vector3.UP*h)*radius,axis.scaled_local(shape),Color(.74,.086,.146))
+		var axis := facing*Basis(Vector3.UP,-a)*Basis(Vector3.BACK,.43*cos(a*5.)-u)
+		_globule(at+facing*(rim+(dir*reach+Vector3.UP*h)*radius),axis.scaled_local(shape),Color(.74,.086,.146))
 
 
 # Keep the wet contact marks from the initial landing.
@@ -122,32 +127,66 @@ func _splash(at: Vector3, radius: float, phase: float, age: float, fade: float, 
 		_globule(at+vector*radius,mat,color)
 
 
-func _cyst(i: int, age: float, start: Vector3, goal: Vector3) -> void:
+func _shell(at: Vector3, frame: Basis, state: Color) -> void:
+	_sacs.set_instance_transform(_count,Transform3D(frame,at))
+	_sacs.set_instance_custom_data(_count,state)
+	_count += 1
+
+
+# Local Y runs from the round base to the tip. On contact the base squashes,
+# the tip falls forward, then the membrane stretches along the insect's back.
+func _brood_sac(i: int, age: float, start: Vector3, site: Vector3, facing: Basis,
+		r: float, phase: float, u: float, t: float, fade: float) -> void:
+	var release := age-float(HATCH[i])
+	var fall := smoothstep(.03,.204,t)
+	var fill := smoothstep(.14,.317,t)
+	var pressure := smoothstep(-.116,.0,release)
+	var contact := site-facing.z*ROLL_DISTANCE
+	_splash(contact.lerp(site,.54*fall),r,phase,t,fade,true)
+	if release >= .0:
+		_burst(site,facing,r,phase,release)
+		if release >= RUPTURE:
+			return
+
+	# A short compression and rebound give the otherwise soft sac weight.
+	var squash := .31*sin(54.*maxf(t,0.))*exp(-17.*maxf(t,0.))
+	var fraction := lerpf(.72,1.,smoothstep(.0,.21,u))
+	var radii := Vector3(1.+.5*squash,1.36-squash,.93+.53*squash)*r*fraction
+	radii = radii.lerp(FULL,fill)
+	var arc := 4.*u*(1.-u)
+	var tip := PI*.5*fall + arc*.86 + .071*sin(phase)*sin(PI*fall)
+	var frame := (facing*Basis(Vector3.RIGHT,tip)).scaled_local(radii)
+	var p := start.lerp(contact,u)+facing.z*ROLL_DISTANCE*fall
+	# Support radius of the tilted ellipsoid, so its base stays on the soil.
+	var support := Vector3(frame.x.y,frame.y.y,frame.z.y).length()
+	p.y += support*u + arc*(.389+.048*cos(phase))
+	var tear := -.01-release/RUPTURE if release >= .0 else .0
+	_shell(p,frame,Color(pressure,fall,phase,tear))
+
+
+func _cyst(i: int, age: float, start: Vector3, goal: Vector3, headings: Vector2) -> void:
 	var local_time := age-float(Host.RELEASE[i])
 	if local_time < .0:
 		return
-	var large := i < HATCH.size()
 	var phase := _phase+i*2.4
 	var r: float = RADII[i]
 	var u := clampf(local_time/FLIGHT[i],.0,1.)
 	var t: float = local_time-FLIGHT[i]
 	var fade := 1.-smoothstep(1.07+.12*sin(phase),DURATION-.04,age)
-	_splash(goal,r,phase,t,fade,large)
-	var release := age-float(HATCH[i]) if large else -INF
-	if release >= 0.:
-		_burst(goal,r,phase,release)
+	if i < HATCH.size():
+		var facing := Basis(Vector3.UP,PI*.5-headings[i])
+		_brood_sac(i,age,start,goal,facing,r,phase,u,t,fade)
 		return
-	var decay := .0 if large else smoothstep(.34+.052*cos(phase),.69+.13*sin(phase),t)
+	_splash(goal,r,phase,t,fade,false)
+	var decay := smoothstep(.34+.052*cos(phase),.69+.13*sin(phase),t)
 	if decay >= .999:
 		return
-	var pressure := smoothstep(-.176,.0,release)
 	var spring := .0
 	if t >= .0:
 		spring = .34*sin(40.*t)*exp(-13.9*t)
-	var swell := .17*smoothstep(-.24,-.12,release)+.31*pressure
 	var fraction := lerpf(.72,1.,smoothstep(.0,.21,u))
-	var width := r*fraction*(1.+swell+.68*spring)*(1.-.83*decay)
-	var height := r*fraction*(1.17+swell-spring)*(1.-.975*sqrt(decay))
+	var width := r*fraction*(1.+.68*spring)*(1.-.83*decay)
+	var height := r*fraction*(1.17-spring)*(1.-.975*sqrt(decay))
 	var arc := 4.*u*(1.-u)
 	var p := start.lerp(goal,u)
 	var path := goal-start
@@ -158,16 +197,14 @@ func _cyst(i: int, age: float, start: Vector3, goal: Vector3) -> void:
 	axis *= Basis(Vector3.RIGHT,arc*(1.4+.45*sin(phase))+.43*spring)
 	axis *= Basis(Vector3.BACK,.15*sin(phase)*arc+.44*spring)
 	var frame := axis.scaled_local(Vector3(width,height,width))
-	_sacs.set_instance_transform(_count,Transform3D(frame,p))
-	_sacs.set_instance_custom_data(_count,Color(pressure,swell,phase,decay))
-	_count += 1
+	_shell(p,frame,Color(.0,.0,phase,decay))
 
 
-func sample(age: float, origins: Array[Vector3], landings: Array[Vector3]) -> void:
+func sample(age: float, origins: Array[Vector3], landings: Array[Vector3], headings: Vector2) -> void:
 	_count = 0
 	_spots = 0
 	if age >= .0 and age < DURATION:
 		for i in RADII.size():
-			_cyst(i,age,origins[i],landings[i])
+			_cyst(i,age,origins[i],landings[i],headings)
 	_sacs.visible_instance_count = _count
 	_fluid.visible_instance_count = _spots

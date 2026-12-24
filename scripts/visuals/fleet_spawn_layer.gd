@@ -287,6 +287,7 @@ func _link(children: Array, retained: Dictionary, rate: float) -> void:
 			host.summon = start
 			host.clutch = {"owner":owner,"team":host.team,"start":start,"node":node,
 					"center":host.pos,"sites":Emerge.sites(center,host.heading),
+					"headings":Emerge.headings(host.heading),
 					"ports":ports,"frozen":0,"taken":0,"boost":0.}
 			_clutches.append(host.clutch)
 		var clutch: Dictionary = host.clutch
@@ -342,7 +343,7 @@ func _show_clutches(game, area: Rect2) -> void:
 				clutch.ports[j] = host.position+host.cyst_port(j)
 				if age >= Host.RELEASE[j]:
 					clutch.frozen |= 1<<j
-		clutch.node.sample(age,clutch.ports,clutch.sites)
+		clutch.node.sample(age,clutch.ports,clutch.sites,clutch.headings)
 
 
 func _place_bug(entry: Dictionary, goal: Vector3, at: float) -> float:
@@ -457,6 +458,11 @@ func sync(units: Array, game, view, dt: float, alpha: float) -> void:
 		var birth := _place_bug(entry,_cells(entry.pos),now)
 		if birth >= 0.:
 			var age := maxf(0.,now-entry.death) if is_finite(entry.death) else INF
-			entry.actor.sample(now,entry.heading,entry.distance,entry.moving,entry.turn,
+			# A buried occupant can already be steering. Keep the opening pose
+			# aligned with the grounded sac, then follow the unit as it braces.
+			var facing: float = entry.heading
+			if birth < Emerge.SETTLE and not is_finite(entry.fire):
+				facing = lerp_angle(entry.clutch.headings[entry.slot],facing,smoothstep(.036,Emerge.SETTLE,birth))
+			entry.actor.sample(now,facing,entry.distance,entry.moving,entry.turn,
 					birth,now-entry.fire,age,entry.expired)
 	_flights(game,alpha,height)

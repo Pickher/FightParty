@@ -1,8 +1,12 @@
 extends RefCounted
-## Ground coordinates for one six-egg clutch. The two outer sacs stay still
-## until they burst. The locust appears at adult scale on the same frame.
+## Spawn positions for one six-egg clutch, independent of subsequent host movement.
 const SETTLE := .16
 const FOLLOW := .64
+
+# Mirror the tilt slightly outward. The membrane and first pose share this axis.
+static func headings(heading: float) -> Vector2:
+	return Vector2(heading+.21,heading-.21)
+
 
 static func sites(center: Vector3, heading: float) -> Array[Vector3]:
 	var forward := Vector3(cos(heading),0.,sin(heading))
