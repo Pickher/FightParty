@@ -51,6 +51,11 @@ func _initialize() -> void:
 	call_deferred("_poses")
 
 
+func _adult(entry: Dictionary) -> bool:
+	return entry.actor.visible and entry.actor.transform.basis.is_equal_approx(Basis.IDENTITY) \
+			and entry.actor._model.scale.is_equal_approx(Vector3.ONE * Layer.Bug.SCALE)
+
+
 func _poses() -> void:
 	layer.scene = Node3D.new()
 	root.add_child(layer.scene)
@@ -81,10 +86,17 @@ func _poses() -> void:
 	for i in 2:
 		var shell: Transform3D = host.clutch.node._sacs.get_instance_transform(i)
 		_check(shell.origin.y < .36,"Incubation occurs at ground level")
-	_frame(27)
-	_check(left.actor.visible and not right.actor.visible,"First membrane opens before second")
-	_frame(28)
-	_check(right.actor.visible and left.actor.position.y < .12 and right.actor.position.y < .12,"Ground hatch")
+	# Sample on both sides of each burst, with no intervening growth frame.
+	for i in 2:
+		var tick: float = 10. + Layer.Clutch.HATCH[i]*20.
+		var entry: Dictionary = [left,right][i]
+		_frame(ceili(tick),[],fposmod(tick,1.)-.001)
+		var intact: int = host.clutch.node._sacs.visible_instance_count
+		_check(layer.inside_egg(3+i),"Still hidden immediately before rupture")
+		_frame(ceili(tick),[],fposmod(tick,1.)+.001)
+		_check(host.clutch.node._sacs.visible_instance_count == intact-1,"One entire membrane bursts")
+		_check(_adult(entry) and is_zero_approx(entry.actor.position.y),"First visible pose is full sized and grounded")
+		_check(right.actor.visible == (i==1),"Only the occupants of ruptured sacs appear")
 	_check(left.actor.position.x < 10. and right.actor.position.x > 10.,"Hatch on opposite sides")
 	_frame(41)
 	_check(left.actor.position.is_equal_approx(Vector3(9.2,0.,10.)),"Joins current game position")
@@ -144,7 +156,7 @@ func _poses() -> void:
 	_frame(104)
 	_check(host.clutch.frozen==63 and host.clutch.ports[0].y<.5,"Low release while buried")
 	_frame(117)
-	_check(layer.entries[3].actor.visible and layer.entries[4].actor.visible,"Two hatch above the buried shell")
+	_check(_adult(layer.entries[3]) and _adult(layer.entries[4]),"Full-sized hatch above the buried shell")
 	view.sim.by_id[2].burrowed = false
 	_frame(126)
 	_check(host.digging == -1.,"Foreclaws lift the host")
@@ -159,7 +171,7 @@ func _poses() -> void:
 	close.from=view.sim.by_id[9].pos
 	close.to=close.from+Vector2(.88,0.)
 	_frame(147,[close])
-	_check(layer.entries[9].actor.visible and layer.shots[41].origin.y < .45,"Close spit from an opened ground egg")
+	_check(_adult(layer.entries[9]) and layer.shots[41].origin.y < .45,"Close spit from an opened ground egg")
 	layer.reset()
 	_check(not layer.active(),"Empty on reset")
 	await process_frame

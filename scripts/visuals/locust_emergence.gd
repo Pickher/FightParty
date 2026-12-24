@@ -1,7 +1,6 @@
 extends RefCounted
 ## Ground coordinates for one six-egg clutch. The two outer sacs stay still
-## while they split. Their occupants then unfold and join the displayed units.
-const Clutch = preload("res://scripts/visuals/tunneler_clutch.gd")
+## until they burst. The locust appears at adult scale on the same frame.
 const SETTLE := .16
 const FOLLOW := .64
 
@@ -17,8 +16,4 @@ static func sites(center: Vector3, heading: float) -> Array[Vector3]:
 static func place(actor: Node3D, site: Vector3, goal: Vector3, age: float) -> void:
 	actor.visible = age >= 0.
 	var step := smoothstep(SETTLE,FOLLOW,age)
-	var rise := smoothstep(0.,.21,age)
-	var size := .63+.37*rise
-	var p := site.lerp(goal,step)
-	p.y += .048*(1.-rise)+.024*sin(PI*rise)
-	actor.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*size),p)
+	actor.transform = Transform3D(Basis.IDENTITY,site.lerp(goal,step))

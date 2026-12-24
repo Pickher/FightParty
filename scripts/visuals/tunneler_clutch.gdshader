@@ -1,71 +1,37 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+render_mode diffuse_burley, specular_schlick_ggx;
 varying vec4 state;
 varying vec3 skin;
-varying float panel;
 
+// One continuous membrane. Pressure bulges unevenly at three soft spots.
 void vertex() {
 	state = INSTANCE_CUSTOM;
-	panel = UV2.x;
-	float phi = (UV.x*2.-1.)*UV2.y;
-	float v = UV.y;
-	float r = length(VERTEX.xz);
-	float height = VERTEX.y;
-	float curl = state.x;
-	float a = panel+phi;
-	float fold = sin(11.*v+a) + .51*sin(29.*v+3.*a+state.z);
-	float angle = a+.09*fold*sin(3.14159*v);
-	float rib = sin(3.14159*UV.x);
-	r *= (.91+.105*sqrt(max(.0,rib)))*(1.-.16*height);
-	r *= 1.+.21*state.w*fold;
-	skin = vec3(cos(angle)*r,height,sin(angle)*r);
-	vec2 local = vec2(r*cos(phi),height);
-	vec2 n = vec2(local.x,height);
-	float roll = curl*(1.37+.77*v+.23*cos(panel+state.z))*smoothstep(.21,.59,v);
-	mat2 bend = mat2(vec2(cos(roll),-sin(roll)),vec2(sin(roll),cos(roll)));
-	vec2 base = vec2(.68,-.64);
-	local = base + bend*(local-base);
-	n = bend*n;
-	local.y = max(-.96,local.y);
-	vec2 radial = vec2(cos(angle-phi),sin(angle-phi));
-	vec2 tangent = vec2(-radial.y,radial.x);
-	VERTEX.xz = radial*local.x + tangent*r*sin(phi);
-	VERTEX.y = local.y;
-	NORMAL.xz = radial*n.x + tangent*r*sin(phi);
-	NORMAL.y = n.y;
-	NORMAL = normalize(NORMAL);
+	skin = VERTEX;
+	float phase = state.z;
+	float pressure = state.x;
+	float wobble = sin(dot(skin,vec3(3.4,2.1,-1.6))+phase+pressure*2.);
+	wobble += .64*sin(dot(skin,vec3(-2.3,3.6,3.1))+phase*2.-pressure*3.1);
+	wobble += .38*cos(dot(skin,vec3(5.3,-1.6,4.1))+phase);
+	float stretch = (.024+.097*pressure+.082*state.w)*wobble;
+	VERTEX.xz *= (1.-.14*skin.y)*(1.+stretch);
+	VERTEX.y += stretch*.61*(1.+skin.y);
+	VERTEX.xz += vec2(cos(phase),sin(phase))*pressure*(1.+skin.y)*.072;
+	NORMAL = normalize(NORMAL+vec3(0.,.12,0.)+vec3(stretch,.0,-stretch)*.62);
 }
 
 void fragment() {
-	float v = UV.y;
-	float edge = min(UV.x,1.-UV.x);
 	vec3 p = skin;
-	float phase = state.z+panel;
-	float stem = UV.x-.49-.112*sin(13.*v+phase)-.065*sin(25.*v+phase);
-	float amniotic = sin(p.z*17.-p.y*15.+2.6*cos(p.x*9.-p.z*10.));
-	float veins = 1.-smoothstep(.012,.058,abs(stem));
-	// Tapered side branches of the membrane's capillary network.
-	float s = v*4.+.25*sin(phase);
-	float bud = fract(s);
-	float bend = stem-sign(sin(3.14*floor(s)))*bud*.56-.04*sin(11.*bud);
-	float fork = (1.-smoothstep(.003,.043,abs(bend)))*(1.-bud*bud);
-	float vessels = max(veins,fork)*(1.-smoothstep(.22,.8,v));
-	float line = 1.-smoothstep(.008,.06,edge);
-	float open = state.x;
+	float v = .5+.5*p.y;
+	float phase = state.z;
 	float charge = state.y;
 	float spent = state.w;
-	float sheen = (.84+.16*cos(p.x*20.+p.y*10.+phase+amniotic))*(.92+.08*amniotic);
-	vec3 heated = vec3(.82,.195,.285);
-	vec3 c = mix(vec3(.37,.022,.082),heated,smoothstep(.17,.69,v));
-	c *= (.73+.27*sheen)*(1.-.48*vessels-.24*line);
-	float spark = line*smoothstep(.16,.62,v)*charge;
-	float glow = .56+.44*sheen+.48*charge;
-	float life = (1.-spent)*(1.-open*.58);
-	if (!FRONT_FACING) {
-		c = mix(vec3(.44,.043,.067),vec3(.95,.23,.088),v*v);
-		c *= .77+.25*sheen-.43*vessels;
-	}
-	ALBEDO = c*(.37+.63*life);
+	float ripple = sin(dot(p,vec3(7.,-4.,12.))+1.9*sin(8.*p.x+phase));
+	float stem = sin(6.*p.x+4.*p.z+.6*sin(6.*p.y+phase)+.16*ripple);
+	float veins = (1.-smoothstep(.0,.113,abs(stem)))*(1.-smoothstep(.22,.92,v));
+	float sheen = .87+.13*cos(p.x*20.+p.y*10.+phase+ripple);
+	vec3 color = mix(vec3(.37,.022,.082),vec3(.82,.195,.285),smoothstep(.17,.69,v));
+	color *= (.73+.27*sheen)*(1.-.43*veins);
+	ALBEDO = color*(1.-.63*spent);
 	ROUGHNESS = .19+.175*spent+.092*sheen;
-	EMISSION = vec3(.22,.04,.051)*glow*life*(.74+.41*v)+vec3(1.5,.65,.21)*spark;
+	EMISSION = vec3(.22,.04,.051)*(.56+.44*sheen+charge)*(1.-spent)*(.74+.41*v);
 }

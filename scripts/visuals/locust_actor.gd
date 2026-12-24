@@ -60,7 +60,7 @@ func _bend(bone: int, pitch: float, yaw: float, roll: float) -> void:
 # Four short legs. During contact the foot moves backwards at ground speed.
 # Solve both segments in thorax space to compensate for body pitch and roll.
 func _foot(i: int, inverse: Transform3D, step_phase: float, run: float,
-		turn: float, tuck: float, land: float, wilt: float) -> void:
+		turn: float, brace: float, wilt: float) -> void:
 	var hip := _hips[i]
 	var knee := _knees[i]
 	var socket := rig.get_bone_rest(hip).origin
@@ -73,10 +73,10 @@ func _foot(i: int, inverse: Transform3D, step_phase: float, run: float,
 	var rise := clampf((step-DUTY)/(1.-DUTY),0.,1.)
 	var lift := run*pow(sin(PI*rise),2.)
 	var reach := (DUTY*.5-step+smoothstep(0.,1.,rise))*(STRIDE/SCALE)
-	var target := Vector3(side*(.49+.094*lift+.05*land), -.573+.151*lift,
-		fore*(.257+.05*land)+run*reach-side*.076*turn)
+	var target := Vector3(side*(.49+.094*lift+.05*brace), -.573+.151*lift,
+		fore*(.257+.05*brace)+run*reach-side*.076*turn)
 	target = inverse * target - socket
-	target = target.lerp(Vector3(-side*.07,-.163,-fore*.085), maxf(tuck,wilt))
+	target = target.lerp(Vector3(-side*.07,-.163,-fore*.085), wilt)
 	var axis := target.normalized()
 	var span := clampf(target.length(), absf(thigh.length()-calf.length())+.0001,
 		thigh.length()+calf.length()-.0001)
@@ -102,9 +102,8 @@ func sample(time: float, heading: float, distance: float, moving: float, turn: f
 	var wilt := smoothstep(.012,.484,age) if expired else .0
 	var spasm := sin(age*48.+_phase)*_pulse(age,.0,.135,.42) if expired else .0
 	var vanish := smoothstep(.432,DEATH_TIME,age) if expired else .0
-	var tuck := 1.-smoothstep(.012,.218,birth_age)
-	var land := _pulse(birth_age,.17,.242,.345)
-	var unfold := _pulse(birth_age,.055,.155,.278)
+	# A short push against the ground is the only change in silhouette at birth.
+	var brace := 1.-smoothstep(.0,.11,birth_age)
 	# Damage has zero windup. The jaws are open on the event frame, then the
 	# sac contracts and the shock travels back through the head and guards.
 	var firing := not dead and attack_age >= .0
@@ -117,35 +116,35 @@ func sample(time: float, heading: float, distance: float, moving: float, turn: f
 	var pulse := sin(time*4.81+_phase)*(1.-wilt)
 	var sway := sin(TAU*phase)*run
 	var bounce := -cos(TAU*(phase-.135)*2.)*run
-	var size := SCALE*(1.-.43*tuck)*(1.-.25*wilt)*(1.-.99*vanish)
+	var size := SCALE*(1.-.25*wilt)*(1.-.99*vanish)
 	_model.scale = Vector3.ONE * size
 	_model.rotation.y = PI*.5-heading
 	_model.position.y = .577*size
 	var shift := Vector3(.026*sway,
-		-.027+.014*pulse+.029*bounce-.071*land+.034*kick-.134*wilt,
+		-.027+.014*pulse+.029*bounce-.049*brace+.034*kick-.134*wilt,
 		.049*spit-.072*kick+.016*settle)
-	var tilt := Vector3(-.33*tuck+.32*unfold+.097*land-.122*spit+.059*settle+.094*wilt,
+	var tilt := Vector3(.06*brace-.122*spit+.059*settle+.094*wilt,
 		.073*sway-.127*steer, .043*sway+.15*steer+.064*spasm)
 	var root := Transform3D(Basis.from_euler(tilt),_base+shift)
 	rig.set_bone_pose_position(_joints.Thorax,root.origin)
 	rig.set_bone_pose_rotation(_joints.Thorax,root.basis.get_rotation_quaternion())
 	var inverse := root.inverse()
 	for i in 4:
-		_foot(i,inverse,phase,run,steer,tuck,land,wilt)
-	_bend(_joints.Head, -.097-.115*spit-.154*kick+.211*tuck+.189*wilt,
+		_foot(i,inverse,phase,run,steer,brace,wilt)
+	_bend(_joints.Head, -.097-.115*spit-.154*kick+.058*brace+.189*wilt,
 		-.078*sway-.091*steer+.039*sin(time*3.+_phase), -.035*sway-.083*spasm)
 	_bend(_joints.Jaw, .024+.207*spit+.082*kick+.017*pulse,0.,0.)
-	_bend(_joints.Sac, .057*pulse-.057*bounce-.19*spit+.18*kick-.38*tuck-.31*wilt,
+	_bend(_joints.Sac, .057*pulse-.057*bounce-.19*spit+.18*kick-.31*wilt,
 		-.115*sway+.225*steer,0.)
 	var swell := .025*pulse-.121*spit+.056*settle-.322*wilt
 	rig.set_bone_pose_scale(_joints.Sac,Vector3.ONE*(1.+swell))
 	for i in 2:
 		var side := -1. if i == 0 else 1.
-		var open := .061+.318*spit+.227*kick-.076*settle+.10*land+.19*unfold+.053*spasm
-		open += side*.091*sway+.046*sin(time*5.3+side+_phase)-.287*tuck-.266*wilt
+		var open := .061+.318*spit+.227*kick-.076*settle+.098*brace+.053*spasm
+		open += side*.091*sway+.046*sin(time*5.3+side+_phase)-.266*wilt
 		_bend(_joints.LSickle if i == 0 else _joints.RSickle,
-			-.207-.119*side*sway-.24*kick-.13*spit+.191*land+.195*wilt,
-			side*open,side*(.37*tuck+.24*wilt+.123*spit))
+			-.207-.119*side*sway-.24*kick-.13*spit+.095*brace+.195*wilt,
+			side*open,side*(.24*wilt+.123*spit))
 	_coat.set_shader_parameter("spit",spit+.37*kick)
 	_coat.set_shader_parameter("burst",age if not expired else -1.)
 	_coat.set_shader_parameter("wilt",wilt+.55*vanish)
