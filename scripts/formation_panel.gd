@@ -206,6 +206,7 @@ func draw() -> void:
 	game.draw_rect(Rect2(32,113,4,30),game.MINT)
 	# 此面板独占输入，不留下被遮住的布阵格和战场工具栏按钮。
 	game.buttons.clear()
+	game.hud.debug_button()
 	game._text(Vector2(56,137),"部队配置",27,game.INK)
 	if _adept_tactic_visible():
 		var tactic: String = game.sim.adept_tactics[0]
@@ -288,23 +289,24 @@ func _draw_list(kinds: Array, counts: Dictionary, selected: Array) -> void:
 		game._button(Rect2(312,714,96,42),"下一页","formation:page:1")
 	if recruiting:
 		if not recruit_kind.is_empty():_draw_buy_button(recruit_kind,balance)
-	elif _evolution_refund(selected)>0:
+	elif _evolution_refund(selected)>=0:
 		var price := _evolution_refund(selected)
 		game._button(Rect2(56,774,352,50),"取消进化 ×%d · 退 %d 矿" % [selected.size(),price],
 			"formation:cancel_evolution:%s" % _selection_token(selected),true)
 		game._text(Vector2(56,848),"只恢复选中的成员，不影响战场。",16,game.MUTED)
 	elif not _evolution_kind(selected).is_empty():
 		_draw_evolution_button(selected)
-	elif selected.any(func(m): return game.sim.catalog[m.kind].has("evolution") or game.sim.pending_evolution_fee(0,m.cell,m.member)>0):
+	elif selected.any(func(m): return game.sim.catalog[m.kind].has("evolution") or game.sim.pending_evolution_fee(0,m.cell,m.member,-1)>=0):
 		game._text(Vector2(56,797),"请只选同一种、可进化或可取消进化的部队。",15,game.MUTED)
 
+## 调试时免费进化的成员仍能撤销。-1 表示不可撤销，0 表示未付矿。
 func _evolution_refund(selected: Array) -> int:
-	if selected.is_empty():return 0
+	if selected.is_empty():return -1
 	var kind: String = selected[0].kind
 	var total := 0
 	for member in selected:
-		var fee: int = game.sim.pending_evolution_fee(0,member.cell,member.member)
-		if member.kind!=kind or fee<=0:return 0
+		var fee: int = game.sim.pending_evolution_fee(0,member.cell,member.member,-1)
+		if member.kind!=kind or fee<0:return -1
 		total+=fee
 	return total
 
@@ -708,7 +710,7 @@ func _cancel_evolution_selection(token: String) -> void:
 	var selected := _selection(game.sim.deployment_members(0))
 	if _selection_token(selected)!=token:return
 	var refund := _evolution_refund(selected)
-	if refund<=0:
+	if refund<0:
 		_message("该进化已出场，不能取消。",true)
 		return
 	var source: String = game.sim.evolution_sources[selected[0].kind]

@@ -4,6 +4,7 @@
 # 当前每秒计算 20 次，每次 step() 是一个 tick；画面帧率不决定攻击速度。
 extends RefCounted
 ## 独立的固定步战斗模拟：不依赖场景节点或渲染器。
+const DebugBattle = preload("res://scripts/debug_battle.gd")
 const Economy = preload("res://scripts/economy/desert_storm_economy.gd")
 const WaveMarch = preload("res://scripts/skills/services/wave_march.gd")
 const GroundContact = preload("res://scripts/units/ground_contact.gd")
@@ -57,6 +58,7 @@ var adept_tactics: Array[String] = [DEFAULT_ADEPT_TACTIC, DEFAULT_ADEPT_TACTIC]
 var last_formations: Array = [[], []]
 # 双方当前矿物；收入和瓦斯分流由独立经济组件结算。
 var minerals: Array = [0, 0]
+var debug_unlimited_minerals := false
 var economy: Economy
 var next_wave_tick: int = 0
 # 每队累计建造次数；建造资格按最近建造的塔和摧毁时刻判断。
@@ -77,6 +79,8 @@ var bases: Array = [0.0, 0.0]
 var base_defenses: Array = []
 var tick: int = 0
 var wave: int = 0
+# 额外出兵独立分批，避免同一时刻的多波援军被护航、随队行军或先知当成同一波。
+var _extra_waves: int = 0
 # 最后一波出兵的 tick；-1 表示还没到最后一波。
 var final_wave_tick: int = -1
 var next_id: int = 1
@@ -161,14 +165,14 @@ func tower_upgrade_error(team: int) -> String:
 	if not tower_alive(team):return "请先建造防御塔"
 	if tower_max_level(team) == 1:return "该防御塔无法升级"
 	if tower_level(team) >= tower_max_level(team):return "防御塔已满级"
-	if minerals[team] < tower_upgrade_cost(team):return "矿物不足"
+	if wallet(team).minerals < tower_upgrade_cost(team):return "矿物不足"
 	return ""
 
 func upgrade_tower(team: int) -> String:
 	var error := tower_upgrade_error(team)
 	if not error.is_empty():return error
 	var tower: Dictionary = unit_instances[_built_tower_ids[team]].state
-	minerals[team] -= tower_upgrade_cost(team)
+	change_wallet(team, {"minerals":tower_upgrade_cost(team)}, -1)
 	skill_system.get_component(tower, "tower_upgrades").advance(self)
 	events.append({"type":"tower_upgraded","team":team,"id":tower.id,"level":tower.tower_level})
 	_log(team, {"type":"upgrade_tower"})
@@ -207,7 +211,7 @@ func tower_error(team: int, position: Variant = null) -> String:
 	if tower_alive(team):return "已建造防御塔"
 	var remaining := tower_cooldown_left(team)
 	if remaining > 0.0:return "%d秒后才能再次建造" % ceili(remaining)
-	if int(minerals[team]) < int(catalog[tower_kind(team)].cost):return "矿物不足"
+	if wallet(team).minerals < int(catalog[tower_kind(team)].cost):return "矿物不足"
 	if position!=null:return tower_position_error(team,position) if position is Vector2 else "建造位置无效"
 	return ""
 
@@ -218,7 +222,7 @@ func build_tower(team: int, position: Variant = null) -> String:
 	var point: Variant = layout_pos(team,"tower") if position==null else position
 	error=tower_error(team,point)
 	if error.is_empty():
-		minerals[team] -= int(catalog[tower_kind(team)].cost)
+		change_wallet(team, {"minerals":catalog[tower_kind(team)].cost}, -1)
 		tower_builds[team] += 1
 		var built := spawn_unit(team,tower_kind(team),point)
 		_built_tower_ids[team] = int(built.id)
@@ -337,8 +341,13 @@ func unit_price(kind: String) -> Dictionary:
 	var stats: Dictionary = catalog[kind]
 	return {"minerals":int(stats.cost),"gas":int(stats.get("gas_cost",0)),"cores":int(stats.get("core_cost",0))}
 
-func wallet(team: int) -> Dictionary:
-	return {"minerals":int(minerals[team]),"gas":int(economy.gas[team]),"cores":int(economy.cores[team])}
+## 无限矿只影响我方的消费能力。真实余额照常结算收入、兑换和已付费用的退款。
+func free_minerals(team: int) -> bool:
+	return team == 0 and debug_unlimited_minerals
+
+func wallet(team: int, actual: bool = false) -> Dictionary:
+	var available := 2147483647 if not actual and free_minerals(team) else int(minerals[team])
+	return {"minerals":available,"gas":int(economy.gas[team]),"cores":int(economy.cores[team])}
 
 func resource_error(price: Dictionary, available: Dictionary) -> String:
 	for key in ["minerals","gas","cores"]:
@@ -347,7 +356,8 @@ func resource_error(price: Dictionary, available: Dictionary) -> String:
 	return ""
 
 func change_wallet(team: int, price: Dictionary, direction: int) -> void:
-	minerals[team]+=int(price.get("minerals",0))*direction
+	if direction > 0 or not free_minerals(team):
+		minerals[team]+=int(price.get("minerals",0))*direction
 	economy.gas[team]+=int(price.get("gas",0))*direction
 	economy.cores[team]+=int(price.get("cores",0))*direction
 
@@ -357,14 +367,15 @@ func refund_resources(team: int, cell: int) -> Dictionary:
 	var slot: Dictionary = formations[team][index]
 	if slot.deployed:return {"minerals":0,"gas":0,"cores":0}
 	var price := unit_price(slot.kind)
+	if slot.get("free_minerals",false):price.minerals = 0
 	for amount in slot.get("pending_evolutions", {}).values():
 		price.minerals += int(amount)
 	return price
 
-func pending_evolution_fee(team: int, cell: int, member: int) -> int:
+func pending_evolution_fee(team: int, cell: int, member: int, missing: int = 0) -> int:
 	var index := _slot_index(team, cell)
-	if index < 0:return 0
-	return int(formations[team][index].get("pending_evolutions", {}).get(member, 0))
+	if index < 0:return missing
+	return int(formations[team][index].get("pending_evolutions", {}).get(member, missing))
 
 func _group_price(slot: Dictionary) -> Dictionary:
 	var price := unit_price(slot.kind)
@@ -424,7 +435,9 @@ func _purchase_error(team: int, kind: String, cell: int) -> String:
 
 func _commit_buy(team: int, kind: String, cell: int) -> void:
 	change_wallet(team,unit_price(kind),-1)
-	formations[team].append({"kind":kind,"cell":cell,"deployed":false})
+	var slot := {"kind":kind,"cell":cell,"deployed":false}
+	if free_minerals(team):slot.free_minerals = true
+	formations[team].append(slot)
 	_log(team, {"type":"buy","kind":kind,"cell":cell})
 
 ## 格阵管理与电脑指定格位购买。
@@ -631,7 +644,7 @@ func submit_formation(team: int, formation: Array) -> String:
 	if not budget_error.is_empty():return budget_error
 	# 仅新买的组会进化。若新体型无法放入，恢复整笔交易前的营位、余额与战报。
 	var before: Array = formations[team].duplicate()
-	var balance := wallet(team)
+	var balance := wallet(team, true)
 	var action_count: int = journal.actions.size()
 	for cell in sells:
 		sell(team, cell)
@@ -648,9 +661,27 @@ func submit_formation(team: int, formation: Array) -> String:
 			return error
 	return ""
 
+func debug_set_minerals(enabled: bool) -> void:
+	if finished or debug_unlimited_minerals == enabled:return
+	debug_unlimited_minerals = enabled
+	_log(0, {"type":"debug_minerals","enabled":enabled})
+
+func debug_clear_units() -> Array:
+	if finished:return []
+	_log(0, {"type":"debug_clear"})
+	return DebugBattle.clear_units(self)
+
+func debug_restore_structures() -> void:
+	if finished:return
+	_log(0, {"type":"debug_restore"})
+	DebugBattle.restore_structures(self)
+	events = []
+
 ## 重放战报中的一个操作；返回值与原操作相同。
 func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> String:
 	match str(action.get("type", "")):
+		"debug_spawn":
+			return "调试出兵无效" if debug_spawn(int(action.get("team", -2))).is_empty() else ""
 		"adept_tactic":
 			return set_adept_tactic(int(action.get("team",-1)), str(action.get("tactic","")))
 		"buy":
@@ -695,6 +726,18 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 			return economy.set_gasworks(self,int(action.team),int(action.count))
 		"exchange_gas":
 			return economy.exchange_gas(self,int(action.team))
+		"debug_minerals":
+			if finished or not action.get("enabled") is bool:return "调试开关无效"
+			debug_set_minerals(action.enabled)
+			return ""
+		"debug_clear":
+			if finished:return "对局已结束"
+			debug_clear_units()
+			return ""
+		"debug_restore":
+			if finished:return "对局已结束"
+			debug_restore_structures()
+			return ""
 	return "未知操作"
 
 ## 某方当前在场、能造成伤害的部队数量（不含结构体与治疗等无攻击单位）。
@@ -732,7 +775,7 @@ func spawn_unit(team: int, kind: String, pos: Vector2) -> Dictionary:
 		catalog[kind] = definitions[kind].to_data()
 	var instance = Unit.new(definitions[kind], next_id, team, pos, tick)
 	var unit: Dictionary = instance.state
-	unit.wave_id = wave
+	unit.wave_id = wave + _extra_waves
 	if kind == "adept":
 		unit.adept_tactic = adept_tactics[team]
 	unit_instances[next_id] = instance
@@ -803,30 +846,62 @@ func _prune_unit_instances() -> void:
 	for id in unit_instances.keys():
 		if not living.has(id): unit_instances.erase(id)
 
-## 双方整份兵营同时出场，标记为已部署，再发放每轮收入；不清空已有的残兵。
-## 此处没有随机偏置，双方出生点绕场地中心点对称。
+## 只提交本次出场的阵营。普通波和调试增援共用进化、布阵和首次出场退款规则。
+func _deploy_roster(team: int) -> int:
+	var roster: Array = []
+	for slot in formations[team]:
+		slot.deployed = true
+		slot.erase("pending_evolutions")
+		var deployed_slot := {"kind":slot.kind,"cell":slot.cell}
+		if slot.has("member_kinds"):deployed_slot.member_kinds=slot.member_kinds.duplicate()
+		if slot.kind == "adept":deployed_slot.adept_tactic = adept_tactics[team]
+		if slot.has("member_positions"):deployed_slot.member_positions=slot.member_positions.duplicate(true)
+		roster.append(deployed_slot)
+	return _spawn_roster(team, roster)
+
+func _spawn_roster(team: int, roster: Array) -> int:
+	last_formations[team] = roster
+	var span := FormationLayout.occupied_columns(roster, int(rules.columns))
+	var count := 0
+	for slot in roster:
+		var positions := FormationLayout.spawn_positions(slot, catalog[slot.kind], rules, span)
+		for member in range(positions.size()):
+			spawn_unit(team,Catalog.member_kind(slot,member),mirror_point(team,positions[member]))
+		count += positions.size()
+	return count
+
+## 调试增援使用现有兵营，开局空营时临时出一组本族起手兵，不写入购买记录。
+## -1 为双方，0 为我方，1 为敌方。
+## 不推进时间、正常波次、首战揭示或经济结算，暂停时也立即刷新单位索引。
+func debug_spawn(team: int) -> Array:
+	if finished or team < -1 or team > 1:
+		return []
+	var temporary := {}
+	for side in range(2):
+		if (team == -1 or team == side) and formations[side].is_empty():
+			var config: Dictionary = Catalog.races()[races[side]].ai
+			var kind: String = config.get("opener",config.front)
+			if not kind_error(side, kind).is_empty():return []
+			temporary[side] = {"kind":kind, "cell":int(rules.rows / 2) * int(rules.columns)}
+	_extra_waves += 1
+	var counts := [0, 0]
+	for side in range(2):
+		if team != -1 and team != side:continue
+		counts[side] = _spawn_roster(side,[temporary[side]]) if temporary.has(side) else _deploy_roster(side)
+	_build_buckets()
+	_log(team, {"type":"debug_spawn"})
+	events = [{"type":"debug_spawn","team":team,"counts":counts,"temporary":temporary.keys()}]
+	return events
+
+## 双方定时出场，不清空已有的残兵。
 func _spawn_wave() -> void:
 	wave += 1
 	next_wave_tick = tick + wave_ticks()
 	if wave >= int(rules.wave_limit):
 		final_wave_tick = tick
 	for team in range(2):
-		last_formations[team] = []
-		for slot in formations[team]:
-			slot.deployed = true
-			slot.erase("pending_evolutions")
-			var deployed_slot := {"kind":slot.kind,"cell":slot.cell}
-			if slot.has("member_kinds"):deployed_slot.member_kinds=slot.member_kinds.duplicate()
-			if slot.kind == "adept":deployed_slot.adept_tactic = adept_tactics[team]
-			if slot.has("member_positions"):deployed_slot.member_positions=slot.member_positions.duplicate(true)
-			last_formations[team].append(deployed_slot)
+		_deploy_roster(team)
 	journal.waves.append({"tick":tick,"wave":wave,"minerals":minerals.duplicate(),"formations":last_formations.duplicate(true),"economy":economy.ledger()})
-	for team in range(2):
-		var span := FormationLayout.occupied_columns(last_formations[team], int(rules.columns))
-		for slot in last_formations[team]:
-			var positions := FormationLayout.spawn_positions(slot, catalog[slot.kind], rules, span)
-			for member in range(positions.size()):
-				spawn_unit(team,Catalog.member_kind(slot,member),mirror_point(team,positions[member]))
 	events.append({"type":"wave","wave":wave})
 
 ## rules.layout 使用我方坐标，参考图采用绕场地中心旋转180度的点对称。
@@ -1559,12 +1634,16 @@ func step() -> Array:
 				skill_system.attach(self,unit)
 			alive.append(unit)
 		elif is_structure(unit):
-			# 结构体不计击杀；宝库奖励灵核，同一座宝库只会死亡一次。
+			# 结构体不计击杀。调试重建的宝库不能再发放一次灵核。
+			var destroyed := {"type":"structure_destroyed","id":unit.id,"kind":unit.kind,"pos":unit.pos,"team":unit.team}
 			if unit.kind == "treasury":
-				economy.reward_outpost(self,1-int(unit.team))
+				if unit.get("debug_restored", false):
+					destroyed.debug_restored = true
+				else:
+					economy.reward_outpost(self,1-int(unit.team))
 			elif int(unit.id) == _built_tower_ids[unit.team]:
 				_tower_rebuild_at[unit.team] = tick + ceili(float(rules.tower_rebuild_seconds) * float(rules.tick_rate))
-			events.append({"type":"structure_destroyed","id":unit.id,"kind":unit.kind,"pos":unit.pos,"team":unit.team})
+			events.append(destroyed)
 		else:
 			var original_team := int(unit.get("neural_original_team", unit.team))
 			losses[original_team] += 1

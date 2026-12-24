@@ -353,7 +353,7 @@ func events(tick_events: Array, before: Dictionary) -> Dictionary:
 
 func sync(view, delta: float) -> void:
 	if game.sim==null:return
-	var running: bool = not (not game.started or game.paused or game.backgrounded or game.help_open or game.economy_open or game.setup_open)
+	var running: bool = not (not game.started or game.paused or game.backgrounded or game.help_open or game.economy_open or game.get("debug_open") == true or game.setup_open)
 	var dt: float = minf(delta,0.1) if running else 0.0
 	var alpha: float = clampf(float(game.accumulator)*float(game.sim.rules.tick_rate),0,1)
 	clock+=dt

@@ -34,9 +34,41 @@ static func _income_tiers(rules: Dictionary) -> String:
 static func _balance(game, x: int, icon: String, title: String, amount: int, rate: String) -> void:
 	game.hud.resource_icon(Vector2(x+17,216),icon)
 	game._text(Vector2(x+52,223),title,22,game.INK)
-	game._text(Vector2(x+52,269),str(amount),31,game.INK)
+	var unlimited: bool = icon == "minerals" and game.sim.debug_unlimited_minerals
+	game._text(Vector2(x+52,269),"无限" if unlimited else str(amount),31,GOLD if unlimited else game.INK)
 	var tint: Color = game.MINT if icon=="minerals" else (game.hud.GREEN if icon=="gas" else game.hud.VIOLET)
 	game._text(Vector2(x+172,265),rate,18,tint)
+
+static func draw_debug(game) -> void:
+	_frame(game,"战场调试","DEBUG")
+	var hud = game.hud
+	var unlimited: bool = game.sim.debug_unlimited_minerals
+	hud.plate(Rect2(218,186,1004,106),Color("103048"),Color("0b243a"),LINE)
+	hud.resource_icon(Vector2(261,239),"minerals")
+	game._text(Vector2(304,229),"无限晶体矿",25,game.INK)
+	game._text(Vector2(304,265),"仅我方生效，瓦斯和灵核照常消耗。当前实际余额 %d 矿。" % game.sim.minerals[0],17,game.MUTED)
+	var toggle := Rect2(971,207,224,64)
+	hud.button(toggle,"已开启  ·  点击关闭" if unlimited else "开启无限晶体矿","debug_minerals",unlimited,"",false,20)
+	game._text(Vector2(218,342),"立即出兵",23,game.MINT)
+	game._text(Vector2(352,341),"按当前编队增援，不影响正常波次和倒计时。",18,game.MUTED)
+	for i in 3:
+		var rect := Rect2(218 + i * 340,364,324,82)
+		var tint: Color = [GOLD,game.MINT,game.CORAL][i]
+		hud.button(rect,["双方立即出兵","我方立即出兵","对方立即出兵"][i],
+				["debug_both","debug_ally","debug_enemy"][i],false,"",false,23)
+		game.draw_rect(Rect2(rect.position.x+2,rect.position.y+18,4,46),tint)
+	_rule(game,480)
+	game._text(Vector2(218,527),"战场重置",23,game.MINT)
+	hud.button(Rect2(218,550,492,75),"战场单位全部死亡","debug_clear",false,"",false,22)
+	hud.button(Rect2(730,550,492,75),"回满双方宝库和基地","debug_restore",false,"",false,22)
+	hud.center_text(Rect2(218,633,492,32),"保留建筑和永久兵营，清除场上部队和弹道",17,game.MUTED)
+	hud.center_text(Rect2(730,633,492,32),"恢复基地防御层和宝库护盾，重建已毁宝库",17,game.MUTED)
+	if not game.debug_message.is_empty():
+		hud.center_text(Rect2(218,676,1004,40),game.debug_message,21,GOLD)
+	else:
+		hud.center_text(Rect2(218,676,1004,40),"可连续操作。兵营为空时，临时派出一组本族基础兵。",17,game.MUTED)
+	game._text(Vector2(218,786),"调试只对本局有效，关闭面板后恢复原来的计时状态。",17,game.MUTED)
+	hud.button(Rect2(980,749,242,64),"关闭面板","debug",false,"",true,22)
 
 static func draw_economy(game) -> void:
 	_frame(game,"战场经济","ECONOMY")

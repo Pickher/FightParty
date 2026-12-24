@@ -37,8 +37,8 @@ static func plan(sim, team: int, selected: Array, undo: bool = false) -> Diction
 		var current := Catalog.member_kind(slot, member)
 		if item.get("kind", current) != current:
 			return {"error":"所选成员已变化，请重新选择"}
-		var paid := int(slot.get("pending_evolutions", {}).get(member, 0))
-		if undo and (paid <= 0 or current == slot.kind):
+		var paid := int(slot.get("pending_evolutions", {}).get(member, -1))
+		if undo and (paid < 0 or current == slot.kind):
 			return {"error":"只能取消本轮尚未出场的进化"}
 		if not undo and current != slot.kind:
 			return {"error":"所选成员已经进化"}
@@ -64,7 +64,7 @@ static func plan(sim, team: int, selected: Array, undo: bool = false) -> Diction
 			slot.pending_evolutions.erase(member)
 			price.minerals += paid
 		else:
-			var fee: int = sim.evolution_cost(source).minerals
+			var fee: int = 0 if sim.free_minerals(team) else sim.evolution_cost(source).minerals
 			slot.member_kinds[member] = target
 			slot.pending_evolutions[member] = fee
 			price.minerals += fee

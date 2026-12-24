@@ -55,10 +55,12 @@ var paused := false
 var backgrounded := false
 var help_open := false
 var economy_open := false
+var debug_open := false
+var debug_message := ""
 var placing_tower := false
 var tower_preview := Vector2.ZERO
 var tower_preview_visible := false
-var tower_dialog_press := ""
+var dialog_press := ""
 var tower_notice := ""
 var tower_notice_until := 0.0
 # 累计还没有交给模拟器处理的真实时间，单位为秒。
@@ -123,7 +125,7 @@ func _design_point(point: Vector2) -> Vector2:
 	return (point-_ui_origin())/maxf(_ui_scale(),0.001)
 
 func _reset_pointer(preserve_touch: bool = false) -> void:
-	tower_dialog_press=""
+	dialog_press=""
 	desktop_camera.cancel()
 	if not preserve_touch:mobile_input.cancel()
 	battle_dragging=false
@@ -213,6 +215,8 @@ func _new_match() -> void:
 	camera_follow=false
 	combat_focus_tick=-1000
 	economy_open=false
+	debug_open=false
+	debug_message=""
 	placing_tower=false
 	tower_preview_visible=false
 	tower_notice=""
@@ -380,6 +384,7 @@ func _load_formation_preset() -> String:
 	probe_rules["structures"]=false
 	var probe = Sim.new(42,probe_rules)
 	probe.minerals[0]=sim.minerals[0]
+	probe.debug_unlimited_minerals=sim.debug_unlimited_minerals
 	probe.economy.gas[0]=sim.economy.gas[0]
 	probe.economy.cores[0]=sim.economy.cores[0]
 	# Preflight and live commit use the same current catalog and exact resolved points.
@@ -468,7 +473,7 @@ func _process(delta: float) -> void:
 	if menu.page != Page.BATTLE:
 		return
 	elapsed_ui += delta
-	if started and not paused and not backgrounded and not help_open and not economy_open and not sim.finished:
+	if started and not paused and not backgrounded and not help_open and not economy_open and not debug_open and not sim.finished:
 		# 每帧最多积累 0.25 秒，防止卡顿后瞬间补算过多步。当前节拍固定 20 Hz。
 		# 如果修改 rules.json 的 tick_rate，必须同步这里的 0.05 和下面插值、时间显示等计算。
 		accumulator += minf(delta, 0.25)
@@ -478,7 +483,7 @@ func _process(delta: float) -> void:
 	desktop_camera.update(self,delta,_desktop_camera_allowed())
 	if camera_follow and not placing_tower and not paused and not backgrounded and not _navigation_blocked():
 		camera_center=_camera_rect().get_center().lerp(_frontline_point(),1.0-exp(-minf(delta,0.25)*6.0))
-	if not paused and not backgrounded and not help_open and not economy_open:
+	if not paused and not backgrounded and not help_open and not economy_open and not debug_open:
 		rifle_visual.update(delta)
 	if formation_panel.opened:
 		formation_panel.update_line_preview()
@@ -593,7 +598,7 @@ func advance_tick() -> void:
 			if event.team == 0 and event.kind == sim.tower_kind(0):
 				_show_tower_notice("防御塔已被摧毁")
 			elif event.kind == "treasury":
-				_note("%s宝库被摧毁 · %s +1 灵核" % [side,"敌方" if event.team == 0 else "我方"])
+				_note("%s宝库被摧毁" % side if event.get("debug_restored",false) else "%s宝库被摧毁 · %s +1 灵核" % [side,"敌方" if event.team == 0 else "我方"])
 			else:
 				_note("%s%s被摧毁" % [side,names.get(event.kind,"建筑")])
 		elif event.type == "revealed":
@@ -713,6 +718,8 @@ func _draw() -> void:
 		BattleGuide.draw_help(self)
 	if economy_open:
 		BattleGuide.draw_economy(self)
+	if debug_open:
+		BattleGuide.draw_debug(self)
 	interaction_ready=true
 
 ## 相机的像素密度只影响画面。全图按宽和高共同适配，近景保持固定设计像素/格。
@@ -894,7 +901,7 @@ func _draw_editor() -> void:
 		_text(Vector2(894,602),"%d/%d" % [unit_page+1,page_count],15,MUTED)
 		_button(Rect2(927,579,30,32),">","units_next")
 	var cost: int = sim.formation_cost(sim.formations[0])
-	_text(Vector2(968,603),"兵营 %d · 可用 %d" % [cost,int(sim.minerals[0])],17,MINT)
+	_text(Vector2(968,603),"兵营 %d · 可用 %s" % [cost,"无限" if sim.debug_unlimited_minerals else str(sim.minerals[0])],17,MINT)
 	var i := 0
 	var balance: Dictionary = sim.wallet(0)
 	for kind in kinds.slice(unit_page*UNITS_PER_PAGE,(unit_page+1)*UNITS_PER_PAGE):
@@ -1058,7 +1065,7 @@ func _draw_tower_button(rect: Rect2) -> void:
 		label = "防御塔已被摧毁"
 	elif placing_tower:
 		label = "取消建造防御塔"
-	var tint := MUTED if action.is_empty() or seconds>0 or (not placing_tower and sim.minerals[0]<cost) else MINT
+	var tint := MUTED if action.is_empty() or seconds>0 or (not placing_tower and sim.wallet(0).minerals<cost) else MINT
 	hud.button_skin(rect,placing_tower,false,not action.is_empty())
 	var icon_tint := _race_color(sim.races[0]) if seconds>0 else tint
 	var batteries := UnitArt.tower_batteries(sim.catalog[kind], maxi(level, 1)) if kind == "zerg_tower_cluster" else Vector2i.ZERO
@@ -1121,7 +1128,7 @@ func _battle_point(design_position: Vector2) -> Vector2:
 	return view.position+(design_position-rect.position)*view.size/rect.size
 
 func _navigation_blocked() -> bool:
-	return menu.page != Page.BATTLE or help_open or economy_open or formation_panel.opened or pending_message!="" or tower_preview_visible or sim.finished
+	return menu.page != Page.BATTLE or help_open or economy_open or debug_open or formation_panel.opened or pending_message!="" or tower_preview_visible or sim.finished
 
 func _tower_pointer_allowed(point: Vector2) -> bool:
 	return _battle_rect().has_point(point) and not _minimap_panel().has_point(point) and point.y>=_battle_rect().position.y+38
@@ -1132,13 +1139,13 @@ func _cancel_tower_placement() -> void:
 	_reset_pointer()
 
 ## 确认框也在松开时触发，避免从按钮上开始滑动时意外扣矿。
-func _tower_dialog_input(event: InputEvent) -> void:
+func _dialog_input(event: InputEvent) -> void:
 	if not interaction_ready or event.is_canceled():
-		tower_dialog_press=""
+		dialog_press=""
 		return
 	if event is InputEventMouseMotion:
 		if tower_press_origin.distance_to(_design_point(event.position))>=TOWER_TAP_SLOP:
-			tower_dialog_press=""
+			dialog_press=""
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		var point := _design_point(event.position)
 		var action := ""
@@ -1147,11 +1154,11 @@ func _tower_dialog_input(event: InputEvent) -> void:
 				action=button.action
 				break
 		if event.pressed:
-			tower_dialog_press=action
+			dialog_press=action
 			tower_press_origin=point
 		else:
-			var activate := not action.is_empty() and action==tower_dialog_press and tower_press_origin.distance_to(point)<TOWER_TAP_SLOP
-			tower_dialog_press=""
+			var activate := not action.is_empty() and action==dialog_press and tower_press_origin.distance_to(point)<TOWER_TAP_SLOP
+			dialog_press=""
 			if activate:handle_action(action)
 
 func _gui_input(event: InputEvent) -> void:
@@ -1175,8 +1182,8 @@ func _gui_input(event: InputEvent) -> void:
 		else:
 			accept_event()
 			return
-	if tower_preview_visible:
-		_tower_dialog_input(event)
+	if tower_preview_visible or debug_open:
+		_dialog_input(event)
 		accept_event()
 		return
 	if formation_panel.opened and not setup_open and not help_open and not economy_open and pending_message=="" and not sim.finished:
@@ -1283,6 +1290,8 @@ func _desktop_camera_allowed() -> bool:
 func _go_back() -> void:
 	if menu.page != Page.BATTLE:
 		handle_action("menu_exit" if menu.page == Page.HOME else "menu_back")
+	elif debug_open:
+		handle_action("debug")
 	elif tower_preview_visible:
 		handle_action("tower_reselect")
 	elif pending_message != "":
@@ -1361,6 +1370,43 @@ func _handle_menu(action: String) -> void:
 			elif action == "menu_leave":
 				_show_page(Page.HOME)
 
+## 只在调试面板内接受指令。暂停和开局准备时也可立即执行，不推进模拟时钟。
+func _debug_action(action: String) -> void:
+	match action:
+		"debug":
+			debug_open = false
+			return
+		"debug_minerals":
+			sim.debug_set_minerals(not sim.debug_unlimited_minerals)
+			debug_message = "我方无限晶体矿已开启" if sim.debug_unlimited_minerals else "已恢复实际余额，现有 %d 矿" % sim.minerals[0]
+		"debug_both", "debug_ally", "debug_enemy":
+			var team := -1 if action == "debug_both" else (0 if action == "debug_ally" else 1)
+			var result: Array = sim.debug_spawn(team)
+			if result.is_empty():
+				debug_message = "兵营为空，请先在部队配置中招募。"
+				return
+			var counts: Array = result[0].counts
+			debug_message = "我方增援 %d 个单位，敌方增援 %d 个单位" % counts
+			var temporary: Array = result[0].temporary
+			if not temporary.is_empty():
+				var side := "双方" if temporary.size() == 2 else ("我方" if temporary[0] == 0 else "敌方")
+				debug_message += "（%s临时编组）" % side
+			rifle_visual.observe(sim.units)
+		"debug_clear":
+			var deaths: Array = sim.debug_clear_units()
+			effects.clear()
+			rifle_visual.reset()
+			hellion_visual.reset()
+			if medivac_visual != null:medivac_visual.reset()
+			combat_focus_tick = -1000
+			debug_message = "已清除 %d 个战场单位，兵营和建筑保留" % deaths.size()
+		"debug_restore":
+			sim.debug_restore_structures()
+			debug_message = "双方基地和宝库已恢复，防御塔状态不变"
+		_:
+			return
+	_save_journal()
+
 ## 把动作字符串分发到具体操作；例如 select:rifle 选择陆战队员，cell:5 编辑第 5 格。
 ## 绘制按钮和处理操作通过动作名连接，添加按钮时要在这里增加对应逻辑。
 func handle_action(action: String) -> void:
@@ -1370,6 +1416,9 @@ func handle_action(action: String) -> void:
 	# 即使同一帧连点，也不能使用切换前的布局或弹窗按钮。
 	_invalidate_interaction()
 	queue_redraw()
+	if debug_open:
+		_debug_action(action)
+		return
 	if help_open and action!="help":return
 	if not pending_message.is_empty():
 		if action in ["confirm_yes","confirm_no"]:
@@ -1417,6 +1466,11 @@ func handle_action(action: String) -> void:
 		if not error.is_empty(): _note(error)
 		_save_journal()
 		queue_redraw()
+		return
+	if action == "debug":
+		_cancel_tower_placement()
+		debug_open = true
+		debug_message = ""
 		return
 	if action=="build_tower":
 		_toggle_tower_placement()

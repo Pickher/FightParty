@@ -155,7 +155,8 @@ func _resource(x: float, kind: String, title: String, tint: Color, balance: Dict
 	game._text(Vector2(x+68,32),title,16,game.MUTED)
 	if rates.has(kind):
 		game._text(Vector2(x+114,32),"+%d / %d秒" % [int(rates[kind]),game.sim.rules.economy.income_seconds],15,tint)
-	game._text(Vector2(x+67,65),str(balance[kind]),28,ICE)
+	var unlimited: bool = kind == "minerals" and game.sim.debug_unlimited_minerals
+	game._text(Vector2(x+67,65),"无限" if unlimited else str(balance[kind]),28,GOLD if unlimited else ICE)
 
 func _wave(rect: Rect2) -> void:
 	var sim = game.sim
@@ -191,15 +192,19 @@ func header() -> void:
 		_wave(Rect2(1160,17,250,50))
 		return
 	button(Rect2(173,19,124,46),"返回主页","menu_home",false,"home",false,17)
-	button(Rect2(957,19,105,46),"%d%%" % roundi(game.volume*100),"volume",false,"volume")
-	button(Rect2(1076,19,132,46),"玩法说明","help",false,"guide")
+	button(Rect2(934,19,90,46),"%d%%" % roundi(game.volume*100),"volume",false,"volume",false,16)
+	debug_button()
+	button(Rect2(1127,19,115,46),"玩法说明","help",false,"guide",false,17)
 	var playing: bool = game.started and not game.paused
 	var label := "开始准备" if not game.started else ("暂停战斗" if playing else "继续战斗")
-	button(Rect2(1226,15,186,54),label,"start",false,"pause" if playing else "play",not playing,21)
+	button(Rect2(1252,15,160,54),label,"start",false,"pause" if playing else "play",not playing,21)
 	for team in 2:
 		_base_status(team)
 	plate(Rect2(595,88,250,42),Color("142c42"),Color("0e2134"),LINE)
 	_wave(Rect2(595,88,250,42))
+
+func debug_button() -> void:
+	button(Rect2(1034,19,83,46),"Debug","debug",game.sim.debug_unlimited_minerals)
 
 func _base_status(team: int) -> void:
 	var sim = game.sim
