@@ -15,7 +15,10 @@
 | 经济 | `scripts/economy/desert_storm_economy.gd` | 周期收入、中央井、气厂、瓦斯兑换、灵核奖励 |
 | 电脑 | `scripts/commander_ai.gd` | 只做购买与建塔决策 |
 | 布阵 | `scripts/formation_layout.gd`、`formation_panel.gd` | 纯几何排布/校验与独立配置面板；通过模拟接口调整已有成员，详见 [部队配置](MOBILE_FORMATION.md) |
-| 表现 | `scripts/main.gd`、`battle_view.gd`、`unit_art.gd`、`unit_summary.gd`、`rifle_visual.gd`、`battlecruiser_visual.gd` | 输入、界面、调度固定步、绘制快照与事件、保存设置与战报；不计算伤害 |
+| 菜单 | `scripts/main_menu.gd`、`menu_button.gd` | 主页、偏好设置、开局设置、退出与离开对局确认。按钮和滑块将操作交给 `main.gd` 处理 |
+| 表现 | `scripts/main.gd`、`battle_view.gd`、`unit_art.gd`、`unit_summary.gd`、`rifle_visual.gd`、`visuals/` | 输入、界面、调度固定步、绘制快照与事件、保存设置与战报；不计算伤害 |
+
+`main.gd` 通过 `_show_page()` 切换页面。主页、偏好设置和开局设置不推进战斗，也不更新战场视口。确认开局后进入战场，点击「开始准备」才开始计时。对局中返回主页需要确认，确认期间保留战场最后一帧，取消后恢复原来的运行或暂停状态。结算后可以直接返回主页。
 
 `main.gd` 每帧累计时间，够 0.05 秒推进一次 `BattleSim.step()`（20 Hz，单帧最多补 0.25 秒），未开始、暂停、说明页、经济面板和切后台时不推进；部队配置不暂停进行中的对局。表现层在 `prev` 与 `pos` 之间插值，绘制的形状、血条和特效不参与命中。
 
@@ -76,7 +79,8 @@
 
 ## 保存与复现
 
-- `user://settings.cfg`：音量、每个种族的最近兵营及可选单兵位置（`player/formation_<种族>`）、开局设置与种族选择（`match` 段，`economy_schema` 匹配时才读取自定义值）。
+- `user://settings.cfg` 的 `audio` 段保存音效音量，`display` 段保存帧率显示、主页动效和桌面全屏偏好。主页调整偏好时只更新这两段。确认开局后，`match` 段保存双方种族选择、开局资金和出兵间隔，`economy_schema` 匹配时才读取自定义值。
+- 只有「保存当前布阵」会更新 `player/manual_formation_<种族>`，包含购买组以及可选的单兵形态和位置。「载入已存阵容」兼容旧键 `player/formation_<种族>` 和 `player/formation`。新局从空兵营开始，返回主页不会覆盖预设。
 - `user://last_match.json`：规则版本、种子、开局设置覆盖（`settings`）、全部操作及其 tick（`actions`）、每波阵容与经济账本（`waves`）、经济事件、经济配置、初始矿物与最终结果。只保留最近一局，不上传。
 - 单兵位置按购买组保存；无坐标阵容沿用旧出生算法。恢复设置时先按经济规则购买，再校验位置；新战报的排布动作不兼容旧版本程序，详见 [部队配置兼容约定](MOBILE_FORMATION.md)。
 - `tests/replay.gd` 用相同种子和设置新建模拟，在对应 tick 前执行 `apply_action()`，推进到结束并比较结果；规则版本不一致或日志未完成时拒绝。相同引擎、相同数据版本是复现前提。

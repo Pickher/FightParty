@@ -43,7 +43,8 @@ func run() -> void:
 	root.add_child(game)
 	if DisplayServer.get_name() == "headless":game.speaker.stream = null
 	game.set_process(false)
-	game.setup_open = false
+	game._show_page(game.menu.Page.BATTLE)
+	game._set_battle_expanded(true)
 	game.started = true
 	game.sim = Sim.new(42,{"races":["protoss","zerg"],"structures":false})
 	game.sim.revealed = true

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1380" height="600" viewBox="0 0 460 200">
+  <defs>
+    <linearGradient id="ice" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".52" stop-color="#f7fcff"/><stop offset="1" stop-color="#bed9eb"/>
+    </linearGradient>
+    <linearGradient id="ion" x2="0" y2="1">
+      <stop stop-color="#92f6ff"/><stop offset=".47" stop-color="#42dafa"/><stop offset="1" stop-color="#159de8"/>
+    </linearGradient>
+    <linearGradient id="amber" x2="0" y2="1">
+      <stop stop-color="#ffdd80"/><stop offset="1" stop-color="#ff992e"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(40 3) skewX(-11)" fill-rule="evenodd">
+    <path fill="url(#ice)" d="M0 0H76L72 21H25V38H65L61 59H25V93H0Z
+      M82 0H107V93H82Z
+      M132 0H196V21H143L139 25V68L143 72H171V56H153V37H196V77L180 93H129L114 78V18Z
+      M204 0H229V36H261V0H286V93H261V58H229V93H204Z
+      M293 0H377V21H347V93H322V21H293Z"/>
+    <path fill="url(#amber)" d="M368 36H383L369 93H354Z M388 36H403L389 93H374Z M408 36H423L409 93H394Z"/>
+    <path fill="url(#ion)" d="M0 101H62L77 116V153L61 169H25V194H0Z M25 122V148H49L53 144V126L49 122Z
+      M69 194L102 101H142L168 194H142L138 177H102L96 194Z M109 157H133L124 121H121Z
+      M173 101H240L256 117V147L242 161L261 194H232L215 164H198V194H173Z M198 122V144H227L231 140V126L227 122Z
+      M261 101H339V122H312V194H287V122H261Z
+      M343 101H370L389 135L408 101H436L401 159V194H376V159Z"/>
+  </g>
+</svg>

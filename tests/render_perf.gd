@@ -11,6 +11,8 @@ func run() -> void:
 	var game=load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
+	game._new_match()
+	game._show_page(game.menu.Page.BATTLE)
 	game.started=true
 	game.sim.formations=[[],[]]
 	for team in range(2):

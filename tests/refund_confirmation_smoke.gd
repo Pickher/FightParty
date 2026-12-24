@@ -87,7 +87,7 @@ func run() -> void:
 
 func _setup() -> void:
 	if panel.opened:game.handle_action("formation:close")
-	game.handle_action("restart")
+	game.handle_action("menu_start" if game.menu.page == game.menu.Page.HOME else "restart")
 	game.handle_action("setup_reset")
 	game.handle_action("setup_race:0:zerg")
 	game.handle_action("setup_race:1:terran")

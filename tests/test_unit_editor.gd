@@ -37,7 +37,7 @@ func run() -> void:
 	var main = Main.new()
 	root.add_child(main)
 	main.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	main.setup_open = false
+	main._show_page(main.menu.Page.BATTLE)
 	main.sim.races[0] = main.sim.catalog.rifle.race
 	main.sim.catalog["assassin"] = main.sim.catalog.rifle.duplicate(true)
 	main.sim.catalog.assassin.name = "测试刺客"

@@ -9,3 +9,6 @@ data/backups/
 ~$*.xlsx
 __pycache__/
 work/
+
+# 本地生成的美术原稿，游戏使用 assets 中的副本。
+/generated_images/

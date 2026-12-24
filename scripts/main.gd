@@ -13,6 +13,9 @@ const TowerButtonIcon = preload("res://scripts/visuals/tower_button_icon.gd")
 const Medivac3D = preload("res://scripts/visuals/medivac_3d.gd")
 const MINIMAP_GROUND = preload("res://assets/maps/dry_basin/overview.webp")
 const BattleView = preload("res://scripts/battle_view.gd")
+const Menu = preload("res://scripts/main_menu.gd")
+const Page = Menu.Page
+var menu := Menu.new()
 const DesktopCamera = preload("res://scripts/input/desktop/camera_input.gd")
 const MobileInput = preload("res://scripts/input/mobile/formation_input.gd")
 var desktop_camera=DesktopCamera.new()
@@ -62,6 +65,9 @@ var buttons: Array = []
 var effects: Array = []
 var messages: Array = ["先选兵种，再点格子。绿色部队属于你。"]
 var volume := 0.4
+var show_fps := true
+var menu_motion := true
+var fullscreen := false
 var speaker := AudioStreamPlayer.new()
 var journal_error := false
 var elapsed_ui := 0.0
@@ -69,7 +75,8 @@ var elapsed_ui := 0.0
 var pending_formation: Array = []
 var pending_message := ""
 # 开局设置弹窗：每局开始前选择，双方使用同一份设置；字段与选项来自 rules.setup_options。
-var setup_open := true
+var setup_open: bool:
+	get: return menu.page == Page.SETUP
 var match_settings: Dictionary = {}
 # 玩家选了“自定义”的字段；自定义时显示 −/+ 步进。
 var custom_fields: Dictionary = {}
@@ -145,7 +152,7 @@ func _ready() -> void:
 	battle_viewport=SubViewport.new()
 	battle_viewport.size=Vector2i(_battle_rect().size)
 	battle_viewport.disable_3d=true
-	battle_viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	battle_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	add_child(battle_viewport)
 	var renderer=BattleView.new()
 	renderer.game=self
@@ -154,10 +161,26 @@ func _ready() -> void:
 	add_child(speaker)
 	race_rng.randomize()
 	_make_sound()
+	get_tree().quit_on_go_back = false
 	_load_settings()
-	_new_match()
-	setup_open = true
-	set_process(true)
+	menu.game = self
+	add_child(menu)
+	_show_page(Page.HOME)
+
+## 战前界面接管输入，关闭后台战场渲染。离开确认时只保留战场最后一帧。
+func _show_page(page: Menu.Page, focus_action := "") -> void:
+	var battle := page == Page.BATTLE
+	battle_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if battle else SubViewport.UPDATE_DISABLED
+	battle_viewport.process_mode = Node.PROCESS_MODE_INHERIT if battle else Node.PROCESS_MODE_DISABLED
+	if medivac_visual.viewport != null and not battle:
+		medivac_visual.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_invalidate_interaction()
+	if page == Page.HOME:
+		started = false
+		paused = false
+		_cancel_tower_placement()
+	menu.show_page(page,focus_action)
+	queue_redraw()
 
 ## 用衰减正弦波生成短提示音，避免依赖外部音频文件。
 ## 每个采样点写成 16 位小端字节；这段不影响游戏规则，可最后再研究。
@@ -211,6 +234,9 @@ func _new_match() -> void:
 	rifle_visual.reset()
 	messages = ["兵营永久保留；每3秒收入，中央资源井第10波开放。"]
 	pending_formation = []
+	pending_message = ""
+	help_open = false
+	unit_page = maxi(0,_shop_kinds().find(selected)) / UNITS_PER_PAGE
 	move_source = -1
 	journal_error = false
 	_invalidate_interaction()
@@ -225,12 +251,16 @@ func _resolve_race(choice: String) -> String:
 func _race_name(race: String) -> String:
 	return str(race_info[race].name) if race_info.has(race) else "随机"
 
-## 从 user://settings.cfg 读取音量；user:// 是玩家数据目录，不是源码目录。
+## 读取界面偏好、音量和开局参数。保存的阵容由玩家手动载入。
 func _load_settings() -> void:
 	var config := ConfigFile.new()
 	if config.load("user://settings.cfg") == OK:
 		volume = clampf(float(config.get_value("audio","volume",0.4)), 0.0, 1.0)
-	speaker.volume_db = linear_to_db(maxf(volume, 0.001))
+		show_fps = config.get_value("display","show_fps",true) == true
+		menu_motion = config.get_value("display","menu_motion",true) == true
+		if config.get_value("display","fullscreen",false) == true:
+			_set_fullscreen(true)
+	speaker.volume_linear = volume
 	match_settings = _recommended_settings()
 	custom_fields.clear()
 	var options: Dictionary = Catalog.rules().setup_options
@@ -238,13 +268,33 @@ func _load_settings() -> void:
 		var value = config.get_value("match", field, match_settings[field]) if int(config.get_value("match","economy_schema",0))==1 else match_settings[field]
 		if (value is int or value is float) and value >= options[field].min and value <= options[field].max:
 			match_settings[field] = int(value)
-			if not options[field].choices.has(int(value)):
+			# JSON 数值是浮点数，存档是整数。统一比较，避免推荐值被当成自定义。
+			if not options[field].choices.any(func(choice): return int(choice) == int(value)):
 				custom_fields[field] = true
 	race_choices = Catalog.rules().race_setup.recommended.duplicate()
 	for index in range(2):
 		var choice = config.get_value("match", "race_%d" % index, race_choices[index])
 		if choice is String and (Catalog.RACES.has(choice) or choice == "random"):
 			race_choices[index] = choice
+
+func _set_fullscreen(enabled: bool) -> void:
+	if OS.has_feature("mobile") or DisplayServer.get_name() == "headless":
+		return
+	fullscreen = enabled
+	get_window().mode = Window.MODE_FULLSCREEN if enabled else Window.MODE_WINDOWED
+
+## 只改显示和音效，避免在主页用空阵容覆盖玩家的兵营。
+func _save_preferences() -> void:
+	var config := ConfigFile.new()
+	var error := config.load("user://settings.cfg")
+	if error != OK and error != ERR_FILE_NOT_FOUND:
+		menu.save_error = true
+		return
+	config.set_value("audio","volume",volume)
+	config.set_value("display","show_fps",show_fps)
+	config.set_value("display","menu_motion",menu_motion)
+	config.set_value("display","fullscreen",fullscreen)
+	menu.save_error = config.save("user://settings.cfg") != OK
 
 ## 每个设置字段的推荐值。
 func _recommended_settings() -> Dictionary:
@@ -390,7 +440,9 @@ func _save_journal() -> void:
 
 ## 接收操作系统切后台/恢复通知。恢复时清空积累时间，避免把后台时间补算进战斗。
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		_go_back()
+	elif what == NOTIFICATION_APPLICATION_PAUSED:
 		backgrounded = true
 		_reset_pointer()
 		if OS.is_debug_build():
@@ -409,6 +461,8 @@ func _notification(what: int) -> void:
 ## Godot 每个画面帧调用一次，delta 是上一帧到这一帧经过的秒数。
 ## 累计够 0.05 秒才推进一步战斗；特效按画面时间更新，并请求重绘。
 func _process(delta: float) -> void:
+	if menu.page != Page.BATTLE:
+		return
 	elapsed_ui += delta
 	if started and not paused and not backgrounded and not help_open and not economy_open and not sim.finished:
 		# 每帧最多积累 0.25 秒，防止卡顿后瞬间补算过多步。当前节拍固定 20 Hz。
@@ -551,7 +605,8 @@ func advance_tick() -> void:
 			pending_message=""
 			_invalidate_interaction()
 			journal_due = true
-			speaker.play()
+			if volume > 0:
+				speaker.play()
 	_remember_combat(tick_events)
 	if shop_due and not sim.finished:
 		_ai_shop()
@@ -637,7 +692,7 @@ func _bar(rect: Rect2, ratio: float, color: Color) -> void:
 ## 按 1440×900 的设计坐标绘制整屏，再缩放到当前窗口尺寸。
 ## 这一步只表现数据；不要把扣血、出兵等游戏规则写进这里。
 func _draw() -> void:
-	if not is_node_ready():
+	if not is_node_ready() or menu.page not in [Page.BATTLE,Page.LEAVE]:
 		return
 	# 全界面等比缩放并留边；手机宽屏不会把世界格或小地图拉成矩形。
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
@@ -646,7 +701,9 @@ func _draw() -> void:
 	buttons.clear()
 	draw_rect(Rect2(0,0,1440,900),Color("091321"))
 	_text(Vector2(32,43),"FIGHT / PARTY",30,MINT)
-	_text(Vector2(33,70),"公平配兵 · 自动推进",16,MUTED)
+	_text(Vector2(33,70),Menu.TAGLINE,16,MUTED)
+	if not formation_panel.opened:
+		_button(Rect2(258,24,118,48),"返回主页","menu_home")
 	var limit: int = int(sim.rules.wave_limit)
 	if sim.wave < limit:
 		_text(Vector2(400,37),"下一波  %d / %d" % [sim.wave+1,limit],18,MUTED)
@@ -666,13 +723,14 @@ func _draw() -> void:
 		var status: String = "战斗继续" if started and not paused else ("战斗已暂停" if paused else "尚未开始")
 		_text(Vector2(1040,55),"配置中 · "+status,21,MINT)
 	else:
-		_button(Rect2(1000,24,120,48),"音量 %d" % int(volume*100),"volume")
+		_button(Rect2(1000,24,120,48),"音量 %d" % roundi(volume*100),"volume")
 		_button(Rect2(1132,24,120,48),"玩法说明","help")
 		_button(Rect2(1264,24,144,48),"开始准备" if not started else ("继续战斗" if paused else "暂停战斗"),"start",true)
 	_draw_battle()
 	if not battle_expanded:_draw_editor()
 	_text(Vector2(34,882),"v%s  /  战局 %02d:%02d  /  无击杀收入" % [str(sim.rules.version),sim.tick/int(sim.rules.tick_rate)/60,sim.tick/int(sim.rules.tick_rate)%60],16,MUTED)
-	_text(Vector2(1000,882),"%d FPS   ·   %d 个战场单位" % [Engine.get_frames_per_second(),sim.units.size()],16,MUTED)
+	var fps := "%d FPS   ·   " % Engine.get_frames_per_second() if show_fps else ""
+	_text(Vector2(1000,882),fps + "%d 个战场单位" % sim.units.size(),16,MUTED)
 	if not started and not placing_tower:
 		var intro: Vector2 = _battle_rect().get_center()-Vector2(280,65)
 		_panel(Rect2(intro,Vector2(560,130)), Color("102d32"), MINT)
@@ -693,8 +751,6 @@ func _draw() -> void:
 		_draw_result()
 	if pending_message != "":
 		_draw_confirm()
-	if setup_open:
-		_draw_setup()
 	if help_open:
 		_draw_help()
 	if economy_open:
@@ -1060,53 +1116,8 @@ func _draw_result() -> void:
 	_text(Vector2(465,425),"击破 %d    损失 %d" % [sim.kills[0],sim.losses[0]],22)
 	_text(Vector2(465,472),"战报保存失败，请检查磁盘空间。" if journal_error else "战报已保存，可用于复现配兵与战斗过程。",18,MUTED)
 	_button(Rect2(465,535,210,60),"调整阵容，再来一局","restart",true)
-	_button(Rect2(700,535,210,60),"查看玩法说明","help")
-
-## 开局设置弹层：先选双方种族（可随机，允许同族），再选数值字段。
-## 每个数值字段三个预设（★ 推荐）加自定义；自定义用 −/+ 按 step 调整。
-func _draw_setup() -> void:
-	draw_rect(Rect2(0,0,1440,900),Color(0,0,0,0.82))
-	_panel(Rect2(290,40,860,770),PANEL,MINT)
-	buttons.clear()
-	_text(Vector2(335,96),"开局设置",32,MINT)
-	_text(Vector2(500,94),"种族整局固定，首次交战后公开  ·  ★ 为推荐",18,MUTED)
-	var race_setup: Dictionary = sim.rules.race_setup
-	var row := 0
-	for index in range(2):
-		var y: float = 112 + row * 106
-		_text(Vector2(335,y+30),str(race_setup.labels[index]),22)
-		var column := 0
-		for choice in Catalog.RACES + ["random"]:
-			var label: String = _race_name(choice)
-			if choice == str(race_setup.recommended[index]):
-				label += " ★"
-			_button(Rect2(335+column*158,y+44,146,50),label,"setup_race:%d:%s" % [index,choice],race_choices[index] == choice)
-			column += 1
-		row += 1
-	var options: Dictionary = sim.rules.setup_options
-	for field in options:
-		var option: Dictionary = options[field]
-		var y: float = 112 + row * 106
-		var value: int = int(match_settings[field])
-		var custom: bool = custom_fields.has(field)
-		_text(Vector2(335,y+30),str(option.label),22)
-		var column := 0
-		for choice in option.choices:
-			var label: String = "%d %s" % [int(choice), option.unit]
-			if int(choice) == int(option.recommended):
-				label += " ★"
-			_button(Rect2(335+column*158,y+44,146,50),label,"setup_pick:%s:%d" % [field,int(choice)],not custom and value == int(choice))
-			column += 1
-		_button(Rect2(335+column*158,y+44,146,50),"自定义","setup_custom:"+field,custom)
-		if custom:
-			_button(Rect2(985,y+44,48,50),"−","setup_step:%s:-1" % field)
-			_text(Vector2(1040,y+78),"%d" % value,22,MINT)
-			_button(Rect2(1090,y+44,48,50),"+","setup_step:%s:1" % field)
-		row += 1
-	var minutes: float = (float(sim.rules.first_wave_seconds)+(float(sim.rules.wave_limit)-1.0)*float(match_settings.wave_seconds)) / 60.0
-	_text(Vector2(335,700),"共 %d 波，出满约 %d 分钟；之后先没有可攻击部队的一方失败。" % [int(sim.rules.wave_limit),int(round(minutes))],17,MUTED)
-	_button(Rect2(335,728,180,56),"恢复推荐","setup_reset")
-	_button(Rect2(880,728,224,56),"确认，开始布阵","setup_confirm",true)
+	_button(Rect2(690,535,142,60),"查看玩法说明","help")
+	_button(Rect2(847,535,128,60),"返回主页","menu_home")
 
 ## 处理开局设置弹层的按钮；确认后按新设置重建对局。
 func _handle_setup(action: String) -> void:
@@ -1121,8 +1132,9 @@ func _handle_setup(action: String) -> void:
 			race_choices[int(parts[1])] = parts[2]
 	elif parts[0] == "setup_confirm":
 		_new_match()
-		setup_open = false
+		_show_page(Page.BATTLE)
 		_save_settings()
+		return
 	elif parts.size() >= 2 and options.has(parts[1]):
 		var field: String = parts[1]
 		var option: Dictionary = options[field]
@@ -1134,6 +1146,8 @@ func _handle_setup(action: String) -> void:
 		elif parts[0] == "setup_step" and parts.size() == 3:
 			custom_fields[field] = true
 			match_settings[field] = clampi(int(match_settings[field]) + int(parts[2]) * int(option.step), int(option.min), int(option.max))
+
+	menu.show_page(Page.SETUP,action)
 
 ## 取消已出场单位的二次确认弹层；清空底层点击区域，只保留确认与取消。
 func _draw_confirm() -> void:
@@ -1236,7 +1250,7 @@ func _battle_point(design_position: Vector2) -> Vector2:
 	return view.position+(design_position-rect.position)*view.size/rect.size
 
 func _navigation_blocked() -> bool:
-	return setup_open or help_open or economy_open or formation_panel.opened or pending_message!="" or tower_preview_visible or sim.finished
+	return menu.page != Page.BATTLE or help_open or economy_open or formation_panel.opened or pending_message!="" or tower_preview_visible or sim.finished
 
 func _tower_pointer_allowed(point: Vector2) -> bool:
 	return _battle_rect().has_point(point) and not _minimap_panel().has_point(point) and point.y>=_battle_rect().position.y+38
@@ -1270,6 +1284,8 @@ func _tower_dialog_input(event: InputEvent) -> void:
 			if activate:handle_action(action)
 
 func _gui_input(event: InputEvent) -> void:
+	if menu.page != Page.BATTLE:
+		return
 	# Raw touch has one owner; discard Godot's emulated mouse duplicate (device -1).
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		if event is InputEventScreenTouch and event.pressed and mobile_input.active==-1:
@@ -1393,35 +1409,93 @@ func _gui_input(event: InputEvent) -> void:
 func _desktop_camera_allowed() -> bool:
 	return get_window().has_focus() and get_viewport().gui_get_focus_owner()==null and not OS.has_feature("mobile") and interaction_ready and not backgrounded and (not paused or placing_tower) and not _navigation_blocked() and not battle_dragging and not minimap_dragging
 
+func _go_back() -> void:
+	if menu.page != Page.BATTLE:
+		handle_action("menu_exit" if menu.page == Page.HOME else "menu_back")
+	elif tower_preview_visible:
+		handle_action("tower_reselect")
+	elif pending_message != "":
+		handle_action("confirm_no")
+	elif formation_panel.opened and not help_open and not economy_open:
+		if formation_panel.dragging or formation_panel.desktop_input.button!=0:
+			_reset_pointer()
+			_note("已取消本次布置或选择。")
+		else:
+			handle_action("formation:close")
+	else:
+		handle_action("cancel_tower" if placing_tower else ("economy" if economy_open else "help"))
+
 func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		_go_back()
+		get_viewport().set_input_as_handled()
+		return
+	if menu.page != Page.BATTLE:
+		return
 	if event is InputEventKey and desktop_camera.key(event,_desktop_camera_allowed()):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if tower_preview_visible:
-			if event.keycode==KEY_ESCAPE:handle_action("tower_reselect")
-			get_viewport().set_input_as_handled()
-			return
-		if pending_message!="":
-			if event.keycode==KEY_ESCAPE:handle_action("confirm_no")
-			get_viewport().set_input_as_handled()
-			return
-		if formation_panel.opened and not help_open and not economy_open:
-			if event.keycode==KEY_ESCAPE:
-				if formation_panel.dragging or formation_panel.desktop_input.button!=0:
-					_reset_pointer()
-					_note("已取消本次布置或选择。")
-				else:handle_action("formation:close")
-			get_viewport().set_input_as_handled()
-			return
-		if event.keycode == KEY_SPACE and not help_open and not economy_open and not setup_open and not sim.finished:
+		if event.keycode == KEY_SPACE and not _navigation_blocked():
 			handle_action("start")
-		elif event.keycode == KEY_ESCAPE:
-			handle_action("cancel_tower" if placing_tower else ("economy" if economy_open else "help"))
+
+func _handle_option(action: String) -> void:
+	var value := action.get_slice(":",1).to_int()
+	match action.get_slice(":",0):
+		"option_volume":
+			volume = clampf(value/100.0,0,1)
+			menu.slider.set_value_no_signal(roundi(volume*100))
+		"option_fps": show_fps = value == 1
+		"option_motion": menu_motion = value == 1
+		"option_fullscreen": _set_fullscreen(value == 1)
+		"option_reset":
+			volume = 0.4
+			show_fps = true
+			menu_motion = true
+			_set_fullscreen(false)
+		_: return
+	speaker.volume_linear = volume
+	_save_preferences()
+	if action.begins_with("option_volume:"):
+		menu.queue_redraw()
+	else:
+		menu.show_page(Page.OPTIONS,action)
+
+func _handle_menu(action: String) -> void:
+	match menu.page:
+		Page.HOME:
+			match action:
+				"menu_start": _show_page(Page.SETUP)
+				"menu_options": _show_page(Page.OPTIONS)
+				"menu_exit": _show_page(Page.EXIT)
+		Page.OPTIONS:
+			if action == "menu_back":
+				_show_page(Page.HOME,"menu_options")
+			elif action.begins_with("option_"):
+				_handle_option(action)
+		Page.SETUP:
+			if action == "menu_back":
+				_load_settings()
+				_show_page(Page.HOME)
+			elif action.begins_with("setup_"):
+				_handle_setup(action)
+		Page.EXIT:
+			if action == "menu_back":
+				_show_page(Page.HOME,"menu_exit")
+			elif action == "menu_quit":
+				get_tree().quit()
+		Page.LEAVE:
+			if action == "menu_back":
+				_show_page(Page.BATTLE)
+			elif action == "menu_leave":
+				_show_page(Page.HOME)
 
 ## 把动作字符串分发到具体操作；例如 select:rifle 选择特战队员，cell:5 编辑第 5 格。
 ## 绘制按钮和处理操作通过动作名连接，添加按钮时要在这里增加对应逻辑。
 func handle_action(action: String) -> void:
+	if menu.page != Page.BATTLE:
+		_handle_menu(action)
+		return
 	# 即使同一帧连点，也不能使用切换前的布局或弹窗按钮。
 	_invalidate_interaction()
 	queue_redraw()
@@ -1433,6 +1507,9 @@ func handle_action(action: String) -> void:
 			pending_formation = []
 			pending_message = ""
 			if action=="confirm_yes":_commit(formation,acknowledged_quote)
+		return
+	if action=="menu_home" and not economy_open and not tower_preview_visible and not formation_panel.opened:
+		_show_page(Page.HOME if sim.finished else Page.LEAVE)
 		return
 	if sim.finished and action not in ["restart","help"]:return
 	if tower_preview_visible:
@@ -1456,11 +1533,6 @@ func handle_action(action: String) -> void:
 		return
 	if action in ["help","economy","clear","erase","move"] or action.begins_with("select:") or action.begins_with("cell:"):
 		_cancel_tower_placement()
-	if setup_open:
-		if action.begins_with("setup"):
-			_handle_setup(action)
-		queue_redraw()
-		return
 	if action == "economy":
 		economy_open = not economy_open
 		queue_redraw()
@@ -1526,8 +1598,8 @@ func handle_action(action: String) -> void:
 		help_open = not help_open
 	elif action == "volume":
 		volume = 0.0 if volume >= 0.99 else minf(1.0, volume + 0.2)
-		speaker.volume_db = linear_to_db(maxf(volume,0.001))
-		_save_settings()
+		speaker.volume_linear = volume
+		_save_preferences()
 	elif action == "start":
 		if not started:
 			started=true
@@ -1538,7 +1610,7 @@ func handle_action(action: String) -> void:
 			paused=not paused
 	elif action == "restart":
 		_new_match()
-		setup_open = true
+		_show_page(Page.SETUP)
 	elif not sim.finished:
 		if action == "units_prev" or action == "units_next":
 			var page_count := ceili(float(_shop_kinds().size()) / UNITS_PER_PAGE)

@@ -21,8 +21,23 @@ func _capture_path() -> String:
 		if arg.begins_with("--capture="):destination=arg.trim_prefix("--capture=")
 	return destination
 
-## 加载真实游戏场景，依次模拟编辑、暂停、后台通知、完成一局和重开。
 ## 截图必须等待 RenderingServer.frame_post_draw，确保这一帧已经绘制完。
+func _capture(suffix: String) -> void:
+	game.queue_redraw()
+	await process_frame
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(_capture_path().replace(".png",suffix+".png"))
+
+## 走控件的实际焦点与键盘事件路径，覆盖按下和松开。
+func _key(code: Key) -> void:
+	for down in [true,false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.pressed = down
+		root.push_input(event,true)
+
+## 加载真实游戏场景，依次模拟主页导航、编辑、暂停、后台通知、完成一局和重开。
 func run() -> void:
 	game=load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
@@ -31,6 +46,39 @@ func run() -> void:
 	await process_frame
 	# 测试主动控制模拟时间，关闭每帧自动推进以避免时间不确定；绘图仍可按需触发。
 	game.set_process(false)
+	verify(game.menu.page==game.menu.Page.HOME and not game.setup_open,"home shown on launch")
+	await _capture("-home")
+	# 主页要拦住战场快捷操作和落在战场区域内的滚轮事件。
+	var zoom: float=game.camera_zoom
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.position = game.size*Vector2(0.5,0.35)
+	game._gui_input(wheel)
+	game.handle_action("start")
+	verify(not game.started and game.camera_zoom==zoom,"home blocks battle input")
+	_key(KEY_DOWN)
+	_key(KEY_ENTER)
+	verify(game.menu.page==game.menu.Page.OPTIONS,"arrow and enter open options")
+	var original_volume := roundi(game.volume*100)
+	game.handle_action("option_volume:70")
+	verify(is_equal_approx(game.volume,0.7),"option changes volume immediately")
+	var saved := ConfigFile.new()
+	verify(saved.load("user://settings.cfg")==OK and is_equal_approx(saved.get_value("audio","volume",0.0),0.7),"volume persisted")
+	await _capture("-options")
+	game.handle_action("option_volume:%d" % original_volume)
+	_key(KEY_ESCAPE)
+	verify(game.menu.page==game.menu.Page.HOME,"options return home")
+	game.handle_action("menu_exit")
+	verify(game.menu.page==game.menu.Page.EXIT,"exit requires confirmation")
+	verify(root.gui_get_focus_owner().action=="menu_back","exit defaults to cancel")
+	_key(KEY_ESCAPE)
+	verify(game.menu.page==game.menu.Page.HOME,"escape cancels exit")
+	game.handle_action("menu_start")
+	verify(game.setup_open,"start opens setup")
+	game.handle_action("menu_back")
+	verify(game.menu.page==game.menu.Page.HOME,"setup can be cancelled")
+	game.handle_action("menu_start")
 	# 开局设置：弹窗挡住其他操作；预设、自定义步进、确认后按设置建局；重开再弹出并可恢复推荐。
 	verify(game.setup_open,"setup popup shown before match")
 	game.handle_action("start")
@@ -131,9 +179,23 @@ func run() -> void:
 	game.handle_action("select:rifle")
 	verify(game.unit_page==0,"select keeps chosen card visible")
 	await _tower_placement_flow()
+	# 离开确认期间计时冻结，取消时继续原局；确认离开后可以重新开局。
+	game.handle_action("start")
+	game._process(0.2)
+	var leave_tick: int=game.sim.tick
+	game.handle_action("menu_home")
+	game._process(0.2)
+	verify(game.menu.page==game.menu.Page.LEAVE and game.sim.tick==leave_tick,"leave confirmation stops ticks")
+	game.handle_action("menu_back")
+	game._process(0.2)
+	verify(game.menu.page==game.menu.Page.BATTLE and game.sim.tick>leave_tick,"cancel resumes same match")
+	game.handle_action("menu_home")
+	game.handle_action("menu_leave")
+	verify(game.menu.page==game.menu.Page.HOME and not game.started,"confirm returns home")
+	game.handle_action("menu_start")
+	verify(game.setup_open,"new match after leaving")
 	# 完整对局只用会写入战报的设置：开局资金来自设置，缩短的波数与终局上限进入 settings，
 	# 因此 tests/replay.gd 能逐 tick 复现这一局。默认 64 波整局与终局规则由 test_sim 的 _final_phase 覆盖。
-	game.handle_action("restart")
 	game.handle_action("setup_pick:start_minerals:%d" % int(options.start_minerals.max))
 	game.match_settings.wave_limit = 3
 	game.match_settings.final_phase_max_seconds = 120
@@ -168,11 +230,7 @@ func run() -> void:
 	for i in range(10):game.advance_tick()
 	verify(not game.sim.revealed and game.sim.visible_enemy_formation(0).is_empty() and game.sim.visible_race(0,1)=="","enemy hidden before first engagement")
 	game.effects.clear()
-	game.queue_redraw()
-	await process_frame
-	if DisplayServer.get_name() != "headless":
-		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(_capture_path().replace(".png","-hidden.png"))
+	await _capture("-hidden")
 	while not game.sim.revealed and game.sim.wave < int(game.sim.rules.wave_limit) and not game.sim.finished:
 		game.advance_tick()
 	verify(game.sim.revealed and game.sim.visible_race(0,1)=="zerg","races revealed after engagement")
@@ -194,13 +252,7 @@ func run() -> void:
 	game.selected="rifle"
 	game.queue_redraw()
 	for i in range(90):await process_frame
-	game.queue_redraw()
-	await process_frame
-	if DisplayServer.get_name() != "headless":
-		await RenderingServer.frame_post_draw
-	var destination := _capture_path()
-	if DisplayServer.get_name() != "headless":
-		root.get_texture().get_image().save_png(destination)
+	await _capture("")
 	while not game.sim.finished:game.advance_tick()
 	verify(game.sim.journal.has("result"),"full match reaches recorded result")
 	# 后续预设检查会写入未开打的战报；保留真实结算时写出的文件供 replay.gd 使用。
@@ -209,20 +261,11 @@ func run() -> void:
 	var completed_record = JSON.parse_string(completed_journal)
 	verify(completed_record is Dictionary and completed_record.has("result"),"completed match journal was written to disk")
 	game.effects.clear()
-	game.queue_redraw()
-	await process_frame
-	if DisplayServer.get_name() != "headless":
-		await RenderingServer.frame_post_draw
-	if DisplayServer.get_name() != "headless":
-		root.get_texture().get_image().save_png(destination.replace(".png","-result.png"))
+	await _capture("-result")
 	game.handle_action("restart")
 	verify(not game.started and not game.sim.finished and game.sim.tick==0 and game.setup_open,"restart resets match and reopens setup")
 	game.handle_action("setup_pick:start_minerals:0")
-	game.queue_redraw()
-	await process_frame
-	if DisplayServer.get_name() != "headless":
-		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(destination.replace(".png","-setup.png"))
+	await _capture("-setup")
 	game.handle_action("setup_confirm")
 	verify(game.sim.minerals==[0,0] and game.sim.formations[0].is_empty(),"zero start funds leave roster empty")
 	# 不写预设文件：验证每个种族都从空兵营开始，同族预设只在显式载入时使用。
@@ -280,7 +323,9 @@ func run() -> void:
 		if replay_file != null:
 			replay_file.store_string(completed_journal)
 			replay_file.close()
-	print("UI SMOKE: ","FAIL" if failed else "PASS", " capture=",destination if DisplayServer.get_name() != "headless" else "skipped (headless)")
+	game._load_settings()
+	verify(game.custom_fields.is_empty(),"saved recommended values reopen as presets")
+	print("UI SMOKE: ","FAIL" if failed else "PASS", " capture=",_capture_path() if DisplayServer.get_name() != "headless" else "skipped (headless)")
 	game.speaker.stop()
 	game.speaker.stream = null
 	game.queue_free()
