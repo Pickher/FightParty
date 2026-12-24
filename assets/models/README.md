@@ -357,6 +357,19 @@ python tools/art/build_herc_rig.py
 godot --headless --script res://tests/heavy_ground_smoke.gd
 ```
 
+## 拦截机与被感染的人类
+
+两份 GLB 均由 Hyper3D 生成，每份含 8,000 个三角面和三张 2048 × 2048 贴图。模型正面朝 +Z，替换模型时需核对[投影尺寸](../../scripts/visuals/summon_models.gd)与[着色器](../../scripts/visuals/summon_models.gdshader)中的枪口、背刺和腿部位置。
+
+| 召唤物 | 战场表现 | 同屏 3D 上限 |
+| --- | --- | --- |
+| [航母的拦截机](interceptor/interceptor.glb) | 按掠袭航向转弯并侧倾，发射脉冲炮时机头闪光。 | 96 架 |
+| [被感染的人类](infested_terran/infested_terran.glb) | 孵化后按移动距离迈步，对地射击时步枪后坐，对空攻击时背刺发光。 | 48 个 |
+
+每种召唤物共用一个 MultiMesh。超出显示上限的单位沿用原有的几何图形，仍参与战斗。召唤数量、伤害和寿命由模拟层决定。
+
+运行 `godot --headless --import` 导入资源，再运行 `godot --headless --script res://tests/summon_models_smoke.gd` 检查朝向、开火、暂停、视野、实例复用和移除。
+
 ## 圣母舰、虫群宿主与蝗虫
 
 [显示层](../../scripts/visuals/fleet_spawn_layer.gd)读取单位快照和已发生的武器事件。原始 GLB 保留在单位目录中，战场使用各自的骨骼副本。
