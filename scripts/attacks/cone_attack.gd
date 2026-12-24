@@ -36,8 +36,15 @@ func emit(ctx: Dictionary, sequence: Dictionary) -> void:
 	var multiplier := float(ctx.damage_multiplier)
 	var secondary := multiplier * float(weapon.get("splash_multiplier",1.0))
 	ctx.impact_time = float(sim.tick - 1) * float(ctx.dt) + float(ctx.fire_offset)
+	# 扇形终点始终在最远处。另记主目标的近侧边缘，供近战动作决定要向前踏多远。
+	var target_radius := 0.0
+	if not ctx.target.is_empty():
+		target_radius = sim.body_radius(ctx.target)
+	elif target_id < 0:
+		target_radius = float(sim.rules.layout.base_radius)
 	sim.events.append({"type":"cone_attack", "kind":unit.kind, "team":unit.team, "source_id":unit.id,
 		"from":origin, "to":origin + direction * length, "angle_degrees":angle_degrees,
+		"target_edge":maxf(0.0, start.distance_to(ctx.goal) - target_radius),
 		"length":length, "mode":weapon.id, "strike":strike, "time":ctx.impact_time})
 
 	if not ctx.target.is_empty() and sim._can_hit_unit(unit, ctx.target, weapon):

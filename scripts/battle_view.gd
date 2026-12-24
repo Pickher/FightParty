@@ -51,6 +51,21 @@ func point(pos: Vector2) -> Vector2:
 func pixels(value: float) -> float:
 	return value*viewport_size().x/game._camera_rect().size.x
 
+# 3D 实例已满时，备用图形的双镰也面朝当前目标。
+func _draw_ultralisk_fallback(unit: Dictionary, pos: Vector2, radius: float, tint: Color) -> void:
+	var direction: Vector2 = unit.pos - unit.prev
+	var target_id: int = unit.attack_target_id if unit.attack_phase == "firing" else unit.locked_target_id
+	var target: Dictionary = game.sim.by_id.get(target_id, {})
+	if not target.is_empty() and game.sim.is_visible_to(0, target):
+		direction = target.pos - unit.pos
+	elif target_id < 0:
+		direction = game.sim.base_pos(1 - unit.team) - unit.pos
+	if direction.is_zero_approx():
+		direction = Vector2.RIGHT if unit.team == 0 else Vector2.LEFT
+	draw_set_transform(pos, direction.angle(), Vector2.ONE)
+	UnitArt.draw(self, Vector2.ZERO, unit.kind, tint, radius * .8)
+	draw_set_transform(Vector2.ZERO, 0., Vector2.ONE)
+
 func label(pos: Vector2, content: String, color: Color, font_size: int = 12) -> void:
 	draw_string_outline(game.FONT,pos,content,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,2,Color("15222a", 0.88))
 	draw_string(game.FONT,pos,content,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,color)
@@ -343,8 +358,15 @@ func _draw() -> void:
 					name_label += " %d级" % level
 				label(p+Vector2(-16,-dimensions.y*0.5-5),"?" if hidden else name_label,color)
 		else:
-			draw_rect(Rect2(p-dimensions*.5,dimensions),Color(tint,0.14))
+			if unit.kind != "ultralisk":
+				draw_rect(Rect2(p-dimensions*.5,dimensions),Color(tint,0.14))
 			if hidden:draw_rect(Rect2(p-dimensions*.5,dimensions),tint)
+			elif unit.kind == "ultralisk":
+				# 巨镰可以伸出碰撞圈。脚下只画实际占位，不给模型外沿再加边框。
+				var radius := pixels(sim.body_radius(unit))
+				draw_arc(p, radius, 0, TAU, 32, Color(color, 0.8), 1)
+				if game.medivac_visual == null or not game.medivac_visual.heavy_ground.has_model(unit.id):
+					_draw_ultralisk_fallback(unit, p, radius, tint)
 			elif unit.kind == "hellbat" and game.hellion_visual.has_model(int(unit.id)):
 				draw_arc(p, maxf(dimensions.x, dimensions.y) * 0.55, 0, TAU, 16, Color(color, 0.8), 1)
 			elif unit.kind == "rifle":
@@ -502,6 +524,8 @@ func _draw() -> void:
 				var flight: float = fleet.entries[unit.id].actor.flight_progress
 				# The upper wing is fully extended before the aircraft finishes rising.
 				clearance = maxf(dimensions.x, dimensions.y) * lerpf(0.72, 1.16, smoothstep(0.0, 0.85, flight))
+		elif unit.kind == "ultralisk" and game.medivac_visual != null:
+			clearance = pixels(game.medivac_visual.heavy_ground.Ultra.DISPLAY_LENGTH * .5)
 		elif unit.kind == "dark_templar":
 			clearance = maxf(dimensions.x, dimensions.y) * dark_templars.blade_bar_clearance(unit.id, dark_templars.render_time(sim, alpha))
 		elif unit.kind == "vanguard":

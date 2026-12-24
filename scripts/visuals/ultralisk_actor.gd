@@ -4,7 +4,11 @@ const Trails = preload("res://scripts/visuals/ground_trails.gd")
 const Model = preload("res://assets/models/ultralisk/ultralisk_rig.glb")
 const Shell = preload("res://scripts/visuals/ultralisk_shell.gdshader")
 const DEATH_TIME := 1.55
-const SIZE := 2.5/1.90
+# The mesh includes the blades. Its 3-cell length overhangs the 2.5-cell footprint.
+const DISPLAY_LENGTH := 3.0
+const SIZE := DISPLAY_LENGTH/1.90
+const TIP_REACH := .98 # local forward distance at the centre of a cut
+const TIP_OVERLAP := .12 # cells past the target's leading edge
 const STRIDE := 1.30
 const FLOOR := -.565
 const STANCE := .44
@@ -66,7 +70,7 @@ func _dust(origin: Vector3, t: float, force: float, n: int) -> void:
 
 # Front and rear diagonal pairs strike slightly out of phase. Fit the knee
 # around the original bend and keep the armored foot flat through stance.
-func _leg(i: int, inverse: Transform3D, cycle: float, run: float, turn: float, brace: float) -> void:
+func _leg(i: int, inverse: Transform3D, cycle: float, run: float, turn: float, brace: float, step_length: float, age: float) -> void:
 	var hip := _hips[i]
 	var knee := _knees[i]
 	var thigh := rig.get_bone_rest(knee).origin
@@ -80,6 +84,14 @@ func _leg(i: int, inverse: Transform3D, cycle: float, run: float, turn: float, b
 	var stroke := STRIDE/SIZE*run*(1.-.22*s*turn)
 	var p := Vector3(paw.x+s*(.042*lift+.032*brace),FLOOR+.148*lift,paw.z+.045*d*brace)
 	p.z += stroke*(STANCE*.5-t+smoothstep(.0,1.,step))
+	# Front feet plant before the cut. Hind legs push, then recover first.
+	if step_length > .0 and age > -.23 and age < .32:
+		var front := i < 2
+		var plant := smoothstep(-.23, -.04, age) if front else smoothstep(-.17, .01, age)
+		var recover := smoothstep(.105, .32, age) if front else smoothstep(.065, .26, age)
+		var advance := plant - recover
+		p.z += step_length * advance * (1. if front else .83)
+		p.y += minf(.09, .3 * step_length) * sin(PI * advance)
 	_dust(p,t/.36,run,3)
 	var relative := inverse*p+_base-socket
 	var calf := paw-socket-thigh
@@ -132,7 +144,8 @@ func _trail(joint: int, s: float, side: float, t: float) -> void:
 
 
 func sample(time: float, heading: float, distance: float, moving: float,
-		attack_age: float = INF, death_age: float = INF, turn: float = 0., variant: int = 0) -> void:
+		attack_age: float = INF, death_age: float = INF, turn: float = 0., variant: int = 0,
+		target_edge: float = 0.) -> void:
 	var age := death_age if is_finite(death_age) and death_age >= .0 else -1.
 	shell.visible = age < DEATH_TIME
 	_fx.begin()
@@ -140,8 +153,15 @@ func sample(time: float, heading: float, distance: float, moving: float,
 		_fx.finish()
 		return
 	_model.rotation.y = PI*.5-heading
-	var t := attack_age if age < .0 else INF
+	var contact := attack_age if age < .0 else INF
 	var side := -1. if variant == 0 else (1. if variant == 1 else .0)
+	# The existing side cuts cross the centre 49 ms before the old pose's
+	# time zero. Match each crossing to the strike without delaying windup.
+	var lead := .022 if side == .0 else .049
+	# Give the blade a little weight as it passes through the target.
+	var t := contact * (1. - .65 * _pulse(contact, -.09, .0, .10)) - lead * _pulse(contact, -.35, .0, .29)
+	var step_length := clampf((target_edge + TIP_OVERLAP) / SIZE - TIP_REACH, .0, .53)
+	var lunge := step_length * _pulse(contact, -.22, .0, .30)
 	var wind := _pulse(t,-.35,-.14,.009)
 	var thrust := _pulse(t,-.14,.016,.265)
 	var follow := _pulse(t,.0,.091,.269)
@@ -152,18 +172,18 @@ func sample(time: float, heading: float, distance: float, moving: float,
 	var sway := sin(cycle*TAU)*run
 	var bob := -cos((cycle-.098)*2.*TAU)*run
 	var inhale := sin(time*3.45+_phase)*live
-	var look := sin(time*1.89+_phase)*(1.-run)*live
+	var look := sin(time*1.89+_phase)*(1.-run)*(1.-brace)*live
 	var twist := side*(.228*wind-.214*thrust-.127*follow)
 	var stagger := _pulse(age,.0,.051,.18)
 	var root := _base+Vector3(.033*sway,.014*inhale+.034*bob-.037*wind-.026*thrust+.035*stagger,
-			-.079*wind+.139*thrust+.024*follow)
+			-.079*wind+.139*thrust+.024*follow+lunge)
 	var torso := Transform3D(Basis.from_euler(Vector3(.022*inhale-.048*bob+.086*thrust-.089*wind,
 			.069*sway+twist,.064*sway+.158*turn*live+.091*side*brace)),root)
 	rig.set_bone_pose_position(_bones.Thorax,root)
 	rig.set_bone_pose_rotation(_bones.Thorax,torso.basis.get_rotation_quaternion())
 	var inverse := torso.inverse()
 	for i in 4:
-		_leg(i,inverse,cycle,run,turn,brace)
+		_leg(i,inverse,cycle,run,turn,brace,step_length,contact)
 	rig.set_bone_pose_rotation(_bones.Haunch,Quaternion.from_euler(Vector3(-.065*inhale+.089*bob,
 			-.103*sway+.19*turn*live,-.054*sway)))
 	rig.set_bone_pose_rotation(_bones.Neck,Quaternion.from_euler(Vector3(.034*inhale-.077*wind-.094*follow,
@@ -176,7 +196,7 @@ func sample(time: float, heading: float, distance: float, moving: float,
 		var blade := Basis.from_euler(rest*(1.-brace))*_blade(s,side,t)
 		rig.set_bone_pose_rotation(joint,blade.get_rotation_quaternion())
 		_trail(joint,s,side,t)
-	_dust(Vector3(.0,FLOOR,1.),t/.21,1.2,6)
+	_dust(Vector3(.0,FLOOR,TIP_REACH+step_length),contact/.21,1.2,6)
 	if age > .0:
 		# The burst stays inside the split carapace. Most of its weight
 		# reaches the ground together, raising a low cloud around the feet.
@@ -188,5 +208,5 @@ func sample(time: float, heading: float, distance: float, moving: float,
 			var a := TAU*i/6.
 			_dust(Vector3(.53*sin(a),FLOOR,.71*cos(a)-.082),(age-.262-.021*(i%3))/.41,1.42,5)
 	_coat.set_shader_parameter("age",age)
-	_coat.set_shader_parameter("slash",_pulse(t,-.107,.0,.094))
+	_coat.set_shader_parameter("slash",_pulse(contact,-.107,.0,.094))
 	_fx.finish()

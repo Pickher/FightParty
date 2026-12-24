@@ -110,7 +110,7 @@ func _ensure(unit: Dictionary, pos: Vector2) -> Dictionary:
 		heading = motion.angle()
 	entries[id] = {"kind":unit.kind, "actor":actor, "shadow":_shadow(actor), "team":unit.team,
 			"pos":pos, "heading":heading, "distance":0.0, "moving":0.0, "turn":0.0,
-			"attack_time":-INF, "attack_age":INF, "attack_goal":pos, "variant":0, "death_time":INF,
+			"attack_time":-INF, "attack_age":INF, "attack_goal":pos, "target_edge":0., "variant":0, "death_time":INF,
 			"deployed":1. if unit.get("siege_state") == "deployed" else 0., "laser":null,
 			"recovery":null, "cable":null, "jump_time":-INF, "launch":pos, "anchor":pos}
 	return entries[id]
@@ -208,6 +208,8 @@ func _strike(event: Dictionary, before: Dictionary, game, area: Rect2, native: D
 		return
 	entry.attack_time = event.time
 	entry.attack_goal = event.to
+	if source.kind == "ultralisk":
+		entry.target_edge = event.get("target_edge", source.pos.distance_to(event.to))
 	entry.variant = variant
 	entry.heading = event.from.angle_to_point(event.to)
 	entry.turn = 0.
@@ -341,6 +343,13 @@ func _move(entry: Dictionary, unit: Dictionary, pos: Vector2, seq: Dictionary, g
 			entry.attack_age = minf(-.00001, float(seq.elapsed) - due + (_time - end) * rate)
 			entry.variant = _next.get(unit.id, 0)
 			aim = seq.goal if target.is_empty() else target.prev.lerp(target.pos, alpha)
+			if unit.kind == "ultralisk":
+				var radius := 0.
+				if not target.is_empty():
+					radius = sim.catalog[target.kind].collision_radius
+				elif seq.target_id < 0:
+					radius = sim.rules.layout.base_radius
+				entry.target_edge = maxf(0., pos.distance_to(aim) - radius)
 			lock = unit.kind == "widow_mine" and unit.get("siege_state") == "deployed"
 			air = _air(sim, target)
 	var casting: bool = entry.attack_age < .18
@@ -417,7 +426,7 @@ func _pose(entry: Dictionary, age: float) -> void:
 	match entry.kind:
 		"ultralisk":
 			actor.sample(_time, entry.heading, entry.distance, entry.moving,
-					entry.attack_age, age, entry.turn, entry.variant)
+					entry.attack_age, age, entry.turn, entry.variant, entry.target_edge)
 		"widow_mine":
 			actor.sample(_time, entry.heading, entry.distance, entry.moving,
 					entry.attack_age, age, entry.turn, entry.deployed)

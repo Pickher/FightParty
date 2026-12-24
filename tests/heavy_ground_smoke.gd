@@ -65,14 +65,41 @@ func _frame(tick: int, events: Array = []) -> void:
 	before = view.sim.by_id.duplicate(true)
 
 
+# Sample the uploaded blade tips, not the trail particle or the cone graphic.
+func _blade_contact(actor) -> void:
+	var stats: Dictionary = view.sim.catalog.ultralisk
+	var radius: float = stats.collision_radius
+	var reach: float = stats.attack_modes[0].range
+	var victim: float = view.sim.catalog.zergling.collision_radius
+	var vertices: PackedVector3Array = actor.shell.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	_check(Layer.Ultra.DISPLAY_LENGTH > radius * 2., "Blades overhang the collision ring")
+	for side in [-1, 1]:
+		var bone: int = actor.rig.find_bone("LBlade" if side < 0 else "RBlade")
+		var tip := Vector3.ZERO
+		for v in vertices:
+			if v.x * side > 0. and v.z > tip.z:
+				tip = v
+		var local: Vector3 = actor.rig.get_bone_global_rest(bone).affine_inverse() * tip
+		for variant in [0 if side < 0 else 1, 2]:
+			for heading in [0., PI, 1.1]:
+				for edge in [radius, radius + reach * .5, radius + reach]:
+					actor.sample(.1, heading, .0, .0, .0, INF, .0, variant, edge)
+					var point: Vector3 = actor.to_local(actor.rig.to_global(actor.rig.get_bone_global_pose(bone) * local))
+					var centre := Vector2.from_angle(heading) * (float(edge) + victim)
+					_check(Vector2(point.x, point.z).distance_to(centre) <= victim,
+							"Blade intersects small target at impact: %s, %s, %s" % [variant, heading, edge])
+
+
 func _slash(unit: Dictionary) -> void:
-	var start: Vector2 = unit.pos + Vector2.RIGHT * 1.25
+	_blade_contact(layer.entries[unit.id].actor)
+	var start: Vector2 = unit.pos + Vector2.RIGHT * float(view.sim.catalog.ultralisk.collision_radius)
 	var slash := {"type":"cone_attack", "kind":unit.kind, "source_id":unit.id, "team":0,
 			"mode":"kaiser_blades", "from":start, "to":start + Vector2.RIGHT,
-			"angle_degrees":90., "length":1., "strike":0, "time":.1}
+			"angle_degrees":90., "length":1., "target_edge":1.8, "strike":0, "time":.1}
 	_frame(2, [slash])
 	_check(layer.owns_effect(slash) and is_zero_approx(layer.entries[unit.id].attack_age),
 			"One native cone triggers one slash")
+	_check(layer.entries[unit.id].target_edge == slash.target_edge, "Use the actual distance to the target's near edge")
 	units.erase(unit)
 	view.sim.by_id.erase(unit.id)
 	_frame(3, [{"type":"death", "id":unit.id, "team":0, "pos":unit.pos}])
