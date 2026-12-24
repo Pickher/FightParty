@@ -50,6 +50,8 @@ function Invoke-Suite([string]$Name, [int]$TimeoutSeconds, [string]$File, [strin
 Invoke-Suite 'import' 600 $Godot @('--headless', '--path', $projectPath, '--editor', '--import', '--quit')
 Invoke-Suite 'test_sim' 900 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/test_sim.gd')
 Invoke-Suite 'visual_events' 120 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/test_visual_events.gd')
+Invoke-Suite 'heavy_ground_smoke' 120 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/heavy_ground_smoke.gd')
+Invoke-Suite 'heavy_ground_native' 120 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/heavy_ground_native.gd')
 Invoke-Suite 'skill_snapshots' 120 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/test_skill_snapshots.gd')
 Invoke-Suite 'fungal_growth' 120 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/fungal_growth.gd')
 Invoke-Suite 'neural_parasite' 120 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/neural_parasite.gd')
