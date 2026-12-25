@@ -1,5 +1,6 @@
 {
   "unit_files": {
+    "expedition_demolisher": "res://data/forces/远征军/爆破手/unit.json",
     "expedition_assault": "res://data/forces/远征军/突击部队/unit.json"
   },
   "units": {

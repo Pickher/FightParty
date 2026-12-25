@@ -1,6 +1,6 @@
 # 势力兵种目录
 
-远征军已接入突击部队，其余目录预留。兵种数值和技能写在各自目录的 `unit.json`，由 [front_units.json](../front_units.json) 的 `unit_files` 注册。每波增援的组成和出生位置由 [front_forces.json](../front_forces.json) 配置。
+远征军已接入爆破手和突击部队，其余目录预留。兵种数值和技能写在各自目录的 `unit.json`，由 [front_units.json](../front_units.json) 的 `unit_files` 注册。每波增援的组成和出生位置由 [front_forces.json](../front_forces.json) 配置。
 
 | 势力 | 设定 |
 | --- | --- |
@@ -10,7 +10,7 @@
 
 ## 远征军
 
-1. [爆破手](远征军/爆破手/)
+1. [爆破手](远征军/爆破手/unit.json)（每波 1 组，每组 4 人）
 2. [防卫运输机](远征军/防卫运输机/)
 3. [高射炮小队](远征军/高射炮小队/)
 4. [破阵战车](远征军/破阵战车/)

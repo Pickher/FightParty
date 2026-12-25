@@ -19,10 +19,10 @@
   "primary_mode": "assault_rifle",
   "attack_modes": [{
     "id": "assault_rifle", "label": "突击步枪",
-    "damage": 6, "hit_count": 1, "bonus": {}, "bonus_tags": {},
+    "damage": 9, "hit_count": 1, "bonus": {}, "bonus_tags": {},
     "damage_type": "physical", "shield_bonus": 0,
     "range_from_edge": false, "range": 5,
-    "interval": 0.65, "attack_duration": 0.1, "windup": 0, "backswing": 0,
+    "interval": 0.54, "attack_duration": 0.1, "windup": 0, "backswing": 0,
     "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
     "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true,
     "continue_on_target_death": false,

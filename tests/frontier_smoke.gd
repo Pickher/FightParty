@@ -29,9 +29,10 @@ func _check_assault() -> void:
 	if squad.size() != 3:return
 	var soldier: Dictionary = squad[0]
 	var stats: Dictionary = sim.catalog[soldier.kind]
-	check(stats.spawn_count == 3 and not stats.skills.has("stimulant"),"No stimulant on expedition troops")
-	check(stats.hp == 50 and stats.damage == 6 and stats.range == 5,"Assault rifle and health")
-	check(is_equal_approx(stats.interval + stats.attack_duration,0.75),"Four shots per three seconds")
+	check(stats.spawn_count == 3 and not stats.skills.has("stimulant"),"No stimulant on assault troops")
+	check(stats.hp == 50 and stats.damage == 9 and stats.range == 5,"Assault rifle and health")
+	var cycle := float(stats.interval) + float(stats.attack_duration)
+	check(is_equal_approx(cycle,0.64),"Assault rifle matches the boosted rifle cycle")
 	sim.debug_spawn(0)
 	var ids := squad.map(func(u):return u.id)
 	check(squad.all(func(u):return u.squad_ids == ids),"Later reinforcements keep separate squads")
@@ -66,6 +67,7 @@ func _check_assault() -> void:
 	injury.on_survived(ctx)
 	injury.publish()
 	check(soldier.get("injured",false) and sim.skill_system.attack_rate(sim,soldier) == 0.5 and sim._movement_speed(soldier) == 1.125,"Five continuous seconds below half")
+	check(is_equal_approx(cycle / sim.skill_system.attack_rate(sim,soldier),1.28),"Injury halves the new fire rate")
 	check(sim._movement_speed(squad[1]) == 2.25 and sim.skill_system.attack_rate(sim,squad[1]) == 1.0,"Unaffected squad mates")
 	soldier.hp = 25
 	injury.on_survived(ctx)
@@ -73,8 +75,40 @@ func _check_assault() -> void:
 	check(not soldier.get("injured",false) and sim._movement_speed(soldier) == 2.25 and injury.attack_rate(sim) == 1.0,"Recover at half health")
 	check(sim.tick == 0,"No combat steps during skill checks")
 
+func _check_demolisher() -> void:
+	var sim = Sim.new(42,{"frontier":true,"forces":["expedition","expedition"]})
+	sim.debug_spawn(0)
+	var troops: Array = sim.units.filter(func(u):return u.kind == "expedition_demolisher")
+	check(troops.size() == 4,"Four demolishers per expedition wave")
+	if troops.is_empty():return
+	var unit: Dictionary = troops[0]
+	var weapon: Dictionary = sim._weapon_stats(unit)
+	check(sim.kind_error(0,unit.kind) != "" and unit.hp == 125,"Free force unit only")
+	check(weapon.target_layers == ["ground"] and weapon.range == 6 and weapon.splash == 0,"Single-target ground grenade")
+	var ctx := {"sim":sim,"unit":unit,"can_act":true,"armed":true,"weapon_engaged":true,"self_costs":{},"handled":false}
+	unit.hp = 40
+	sim.skill_system.before_action(ctx)
+	check(ctx.self_costs.is_empty(),"Overload requires more than 40 HP")
+	unit.hp = 41
+	sim.skill_system.before_action(ctx)
+	check(ctx.self_costs.get(unit.id) == 20 and sim.skill_system.attack_rate(sim,unit) == 1.5 and sim._movement_speed(unit) == 3.375,"Overload cost and speed")
+	check(unit.get("stim_until_tick") == 15 * sim.rules.tick_rate,"Overload lasts 15 seconds")
+	# 按射弹发射时保存的技能配置判定，重甲加伤和命中减速互相独立。
+	var impact := {"source_id":unit.id,"kind":unit.kind,"team":0,"source":unit.pos,
+		"weapon":weapon,"impact_skills":sim.skill_system.impact_configs(unit)}
+	for kind in ["expedition_assault","expedition_demolisher","ultralisk"]:
+		var victim: Dictionary = sim.spawn_unit(1,kind,Vector2(80,36))
+		var slows := {}
+		sim.skill_system.wave_hit(sim,impact,victim,{},slows)
+		check(sim.raw_damage(weapon,kind) == (12 if kind == "expedition_assault" else 26),"Armor bonus: "+kind)
+		if kind == "expedition_demolisher":
+			check(slows.get(victim.id,{}).get("multiplier") == 0.5 and slows[victim.id].until_tick == 2 * sim.rules.tick_rate + 1,"Heavy targets slowed for two seconds")
+		else:
+			check(slows.is_empty(),"No slow on light or massive targets: "+kind)
+
 func _run() -> void:
 	_check_assault()
+	_check_demolisher()
 	var factions := Catalog.races(true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 18
@@ -84,7 +118,7 @@ func _run() -> void:
 			check(ids[0]!=ids[1],"Exclusive draw")
 			if choices[1]=="prism":check(ids[1]=="prism","Reserve the explicit second choice")
 	var rosters := {}
-	var expected := {"expedition":3,"breakwater":3,"courier":5,"lantern":3}
+	var expected := {"expedition":7,"breakwater":3,"courier":5,"lantern":3}
 	for faction in factions:
 		var ai = AI.new(42,faction)
 		var plan: Dictionary = ai.plan_turn({"wallet":{"minerals":600},"own_roster":[],"enemy_public":false,"waves_remaining":30})

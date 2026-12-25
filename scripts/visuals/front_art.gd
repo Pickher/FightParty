@@ -71,6 +71,16 @@ static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float
 		"gunner","assault":
 			_plate(c,t,[1,-2,11,-2,11,2,1,2],dark)
 			_plate(c,t,[4,-1,10,-1,10,0.6,4,0.6],hi)
+		"demolisher":
+			# 加宽肩甲，中央是带金色箍环的短粗榴弹发射器。
+			for sign_y in [-1,1]:
+				var side := t.scaled_local(Vector2(1,sign_y))
+				_plate(c,side,[-7,3,5,3,7,7,3,10,-5,10,-8,7],dark)
+				_plate(c,side,[-6,4,4,4,5,7,2,9,-4,9,-7,7],color)
+				_plate(c,side,[-4,5,-2,5,-3,8,-5,8],hi)
+			_plate(c,t,[1,-3.5,10,-3.5,10,3.5,1,3.5],dark)
+			_plate(c,t,[3,-2.5,9,-2.5,9,2.5,3,2.5],low)
+			_plate(c,t,[6,-2.5,8,-2.5,8,2.5,6,2.5],light)
 		"raider":
 			_plate(c,t,[-4,-5,11,0,-4,5,1,0],dark)
 			_plate(c,t,[-1,-3,10,0,-1,3,2,0],light)

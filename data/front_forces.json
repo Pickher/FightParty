@@ -1,7 +1,8 @@
 {
   "expedition": {
-    "name":"远征军", "color":"75e0ac", "specialty":"协同", "flavor":"三人协同射击，持续低血量会受伤",
+    "name":"远征军", "color":"75e0ac", "specialty":"协同", "flavor":"爆破手压制重甲，突击部队掩护",
     "squads":[
+      {"kind":"expedition_demolisher","offsets":[[1.8,-2.1],[1.8,-0.7],[1.8,0.7],[1.8,2.1]]},
       {"kind":"expedition_assault","offsets":[[0,0],[-1.1,-0.95],[-1.1,0.95]]}
     ]
   },

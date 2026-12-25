@@ -1,0 +1,41 @@
+{
+  "name": "爆破手",
+  "symbol": "D",
+  "race": "neutral",
+  "status": "force",
+  "color": "c39be8",
+  "role": "重甲前排 · 对地反装甲",
+  "counter": "压制重甲目标，机体过载消耗生命，无法对空",
+  "cost": 560, "gas_cost": 0, "core_cost": 0, "food": 2,
+  "spawn_count": 4,
+  "hp": 125, "armor_type": "heavy", "armor": 4,
+  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "health_regen": 0, "health_regen_delay": 0,
+  "shield_regen": 0, "shield_regen_delay": 0,
+  "energy_regen": 0, "energy_regen_delay": 0,
+  "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+  "size": [1.2, 1.2], "collision_radius": 0.6,
+  "speed": 2.25,
+  "primary_mode": "concussive_grenade",
+  "attack_modes": [{
+    "id": "concussive_grenade", "label": "震荡榴弹",
+    "damage": 12, "hit_count": 1, "bonus": {"heavy": 14}, "bonus_tags": {},
+    "damage_type": "physical", "shield_bonus": 0,
+    "range_from_edge": false, "range": 6,
+    "interval": 1.5, "attack_duration": 0.18, "windup": 0, "backswing": 0,
+    "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+    "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true,
+    "continue_on_target_death": false,
+    "delivery": {"type": "projectile", "flight": "distance", "speed": 20, "tracking": true}
+  }],
+  "skills": {
+    "stimulant": {
+      "display_name": "机体过载", "health_cost": 20, "min_health_cost_multiplier": 2,
+      "duration": 15, "cooldown": 15, "attack_multiplier": 1.5, "speed_multiplier": 1.5
+    },
+    "on_hit_slow": {
+      "display_name": "命中减速", "speed_multiplier": 0.5, "duration": 2,
+      "required_armor": "heavy", "exclude_tags": ["massive", "structure"]
+    }
+  }
+}
