@@ -1,13 +1,15 @@
 extends SceneTree
-## 只验证调试面板、资源和指令，时钟停在第 0 步。请使用隔离的 user://。
+## 验证第 0 步调试面板及真实计时交战、正常波次、战报重放。请使用隔离的 user://。
 const Sim = preload("res://scripts/battle_sim.gd")
 var game
 var failures := 0
+var checks := 0
 
 func _initialize() -> void:
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
+	checks += 1
 	if not ok:
 		failures += 1
 		printerr("FAIL: ", label)
@@ -114,7 +116,88 @@ func _run() -> void:
 	check(game.paused and not game.debug_open,"Keep preexisting pause")
 	game._new_match()
 	check(not game.sim.debug_unlimited_minerals and not game.debug_open,"New match resets debug options")
-	print("Debug panel failures: ",failures)
+	game.queue_free()
+	await process_frame
+	await _native_run()
+	print("RESULT Debug panel ",checks," checks, ",failures," failures")
 	game.queue_free()
 	await process_frame
 	quit(1 if failures else 0)
+
+## 正常运行时间内的真实交战及下一波增援。与无 Debug 的 ui_smoke 分开。
+func _native_run() -> void:
+	game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	game.set_process(false)
+	game.handle_action("menu_start")
+	game.handle_action("setup_reset")
+	game.handle_action("setup_race:0:zerg")
+	game.handle_action("setup_race:1:terran")
+	game.handle_action("setup_pick:start_minerals:600")
+	# Scratch-only preparation window: allow staged armies to meet before wave one.
+	game.match_settings.first_wave_seconds = 45
+	game.handle_action("setup_confirm")
+	var sim = game.sim
+	check(not sim.debug_unlimited_minerals and not game.started and sim.tick == 0, "Fresh paid setup")
+	var cell := 54
+	check(sim.buy(0,"zergling",cell) == "", "Buy paid zergling pack")
+	check(sim.evolve_recruit(0,cell,0) == "", "Evolve one paid member")
+	var paid: int = sim.refund_value(0,cell)
+	check(paid > 0 and not sim.is_deployed(0,cell),"Paid group refundable before any spawn")
+	var selected := [{"cell":cell,"member":0}]
+	check(sim.cancel_evolution(0,selected) == "" and sim.evolve_recruit(0,cell,0) == "", "Paid evolution reversible before appearance")
+	var funds: int = sim.minerals[0]
+	var first_wave: int = sim.next_wave_tick
+	await _tap("debug")
+	await _tap("debug_enemy")
+	check(sim.refund_value(0,cell) == paid and not sim.is_deployed(0,cell), "Enemy-only spawn preserves paid refund")
+	await _tap("debug_ally")
+	check(sim.is_deployed(0,cell) and sim.refund_value(0,cell) == 0, "Player appearance locks refund")
+	check(sim.cancel_evolution(0,selected) != "" and sim.minerals[0] == funds,"Player appearance locks evolution refund")
+	await _tap("debug_clear")
+	check(sim.is_deployed(0,cell) and sim.refund_value(0,cell) == 0,"Debug clearing cannot restore refund rights")
+	await _tap("debug_both")
+	check(sim.tick == 0 and sim.wave == 0 and sim.next_wave_tick == first_wave and sim.minerals[0] == funds, "Immediate deployment does not advance scheduled economy")
+	check(not sim.revealed and sim.visible_enemy_formation(1).is_empty(), "Staged enemy roster hidden before contact")
+	await _tap("debug")
+	game.handle_action("start")
+	check(game.started and not game.debug_open,"Close panel and start actual battle")
+	var reveal_tick := -1
+	var hit_tick := -1
+	var wave_events := 0
+	var cap: int = first_wave + sim.wave_ticks() - 1
+	while sim.tick < cap and not sim.finished:
+		game.advance_tick()
+		for event in sim.events:
+			if event.type == "revealed":reveal_tick = sim.tick
+			if event.type == "damage" and hit_tick < 0:hit_tick = sim.tick
+			if event.type == "wave":wave_events += 1
+		if sim.wave >= 1 and sim.revealed and hit_tick > 0:break
+	check(sim.tick > 0 and sim.revealed and reveal_tick > 0 and hit_tick > 0,"Native combat reaches contact and damages a target")
+	check(reveal_tick < first_wave and hit_tick < first_wave,"Staged combat can reveal intel before the first scheduled wave")
+	check(sim.journal.waves.size() == 1 and sim.wave == 1 and wave_events == 1, "Exactly one ordinary wave after debug staging")
+	if not sim.journal.waves.is_empty():
+		check(int(sim.journal.waves[0].tick) == first_wave,"Ordinary wave retains original schedule")
+	check(not sim.visible_enemy_formation(1).is_empty(),"Native encounter reveals spawned roster")
+
+	# Replay the actual positive-tick command stream, not just the tick-zero actions.
+	var journal: Dictionary = JSON.parse_string(JSON.stringify(sim.journal))
+	var replay = Sim.new(int(journal.seed),journal.settings)
+	var index := 0
+	var actions: Array = journal.actions
+	while replay.tick <= sim.tick and not replay.finished:
+		while index < actions.size() and int(actions[index].tick) == replay.tick:
+			check(replay.apply_action(actions[index]) == "", "Native replay action %d" % index)
+			index += 1
+		if replay.tick == sim.tick:break
+		replay.step()
+	check(index == actions.size() and replay.tick == sim.tick and replay.wave == sim.wave,"Replay consumes commands through same tick and wave")
+	check(replay.minerals == sim.minerals and replay.formations == sim.formations and replay.units.size() == sim.units.size(), "Replay reproduces economy, roster and troop count")
+	var same := true
+	for u in sim.units:
+		var other: Dictionary = replay.by_id.get(u.id,{})
+		if other.is_empty() or not is_equal_approx(float(other.hp),float(u.hp)) or not other.pos.is_equal_approx(u.pos):
+			same = false
+			break
+	check(same, "Replay reproduces all live troop positions and HP")
+	print("Debug native: reveal=",reveal_tick," hit=",hit_tick," regular wave=",first_wave," replay tick=",replay.tick)

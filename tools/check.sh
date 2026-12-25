@@ -52,6 +52,7 @@ run neural_parasite 120 "$GODOT" --headless --path . --script res://tests/neural
 run infested_hatch 120 "$GODOT" --headless --path . --script res://tests/infested_hatch.gd
 run infestor_resolution 120 "$GODOT" --headless --path . --script res://tests/infestor_resolution.gd
 run unit_editor 300 "$GODOT" --headless --path . --script res://tests/test_unit_editor.gd
+run debug_panel_smoke 120 "$GODOT" --headless --path . --script res://tests/debug_panel_smoke.gd
 run ui_smoke 600 "$GODOT" --headless --path . --script res://tests/ui_smoke.gd
 run replay 600 "$GODOT" --headless --path . --script res://tests/replay.gd
 run importer 300 "$PYTHON" -m unittest discover -s tests -p 'test_*.py'

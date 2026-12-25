@@ -130,6 +130,40 @@ func test_herc(team: int) -> void:
 	print("HERC team=",team," nonlethal=",nonlethal_tick," guard=",guard_tick," expires=",expiry_tick," hp=",herc.hp)
 	teardown()
 
+## Real cone strike against a stationary small body near the legal edge reach.
+## Static blade geometry at the exact contact frame lives in heavy_ground_smoke.
+func test_ultra(team: int) -> void:
+	var dummy := DUMMY.duplicate(true)
+	dummy.collision_radius = .375
+	dummy.armor_type = "light"
+	Catalog.extra_units = {"dummy":dummy}
+	setup()
+	var sim = view.sim
+	var beast: Dictionary = sim.spawn_unit(team,"ultralisk",CENTER)
+	var mode: Dictionary = sim.catalog.ultralisk.attack_modes[0]
+	var direction := Vector2.RIGHT if team == 0 else Vector2.LEFT
+	var limit: float = sim.body_radius(beast) + float(mode.range) + .375
+	var target: Dictionary = sim.spawn_unit(1-team,"dummy",CENTER + direction * (limit - .03))
+	var landed := false
+	var prior: float = target.hp
+	for i in range(100):
+		var events := step()
+		for e in events:
+			if e.type != "cone_attack" or e.source_id != beast.id:continue
+			var actor: Dictionary = layer.entries.get(beast.id,{})
+			check(not actor.is_empty() and layer.owns_effect(e),"Real cone routed to Ultralisk actor")
+			check(is_equal_approx(float(actor.get("target_edge",-1.)),float(e.target_edge)),"Actor consumes native near-edge measurement")
+			check(e.target_edge <= sim.body_radius(beast)+float(mode.range)+.001 and e.target_edge > sim.body_radius(beast)+float(mode.range)-.15,"Strike near upper legal edge")
+			check(absf(float(actor.get("attack_age",INF))) <= .051,"Native contact age matches strike tick")
+			check(target.hp < prior and events.any(func(x):return x.type == "damage" and x.id == target.id),"Native primary strike deals actual damage")
+			print("ULTRA team=",team," hit=",sim.tick," target edge=",e.target_edge," hp delta=",prior-target.hp)
+			landed = true
+			break
+		if landed:break
+		prior = target.hp
+	check(landed,"Native Ultralisk strike completes")
+	teardown()
+
 func _initialize() -> void:
 	call_deferred("run")
 func run() -> void:
@@ -138,5 +172,7 @@ func run() -> void:
 	test_mine(1)
 	test_herc(0)
 	test_herc(1)
+	test_ultra(0)
+	test_ultra(1)
 	print("RESULT heavy ground native ",checks," checks, ",failures," failures")
 	quit(1 if failures else 0)
