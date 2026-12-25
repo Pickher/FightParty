@@ -33,9 +33,17 @@ static func deploy(sim, team: int) -> int:
 	var origin: Vector2 = sim.layout_pos(0, "force")
 	var count := 0
 	for squad in sim.force_info[force_id].squads:
+		# 每次出兵创建独立小组，只共享成员编号，不保留已阵亡成员的实体。
+		var grouped: bool = sim.catalog[squad.kind].skills.has("squad_march")
+		var members: Array[int] = []
 		for offset in squad.offsets:
 			var pos := origin + Vector2(offset[0], offset[1])
 			var unit: Dictionary = sim.spawn_unit(team, squad.kind, sim.mirror_point(team, pos))
 			unit.force_id = force_id
+			if grouped:
+				if members.size() == int(sim.catalog[squad.kind].spawn_count):
+					members = []
+				members.append(unit.id)
+				unit.squad_ids = members
 			count += 1
 	return count

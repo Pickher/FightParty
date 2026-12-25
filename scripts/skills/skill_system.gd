@@ -33,6 +33,8 @@ const TYPES := {
 	"void_ray":preload("res://scripts/skills/void_ray.gd"),
 	"transfusion":preload("res://scripts/skills/transfusion.gd"),
 	"proximity_morph":preload("res://scripts/skills/proximity_morph.gd"),
+	"injury":preload("res://scripts/skills/injury.gd"),
+	"squad_march":preload("res://scripts/skills/squad_march.gd"),
 	"formation_pace":preload("res://scripts/skills/formation_pace.gd"),
 	"combat_mobility":preload("res://scripts/skills/combat_mobility.gd"),
 	"mobility_burst":preload("res://scripts/skills/mobility_burst.gd"),

@@ -21,7 +21,60 @@ func _manifest(sim, team: int) -> Array:
 			troops.append([unit.kind,sim.mirror_point(1-team,unit.pos),unit.hp,unit.shield])
 	return troops
 
+func _check_assault() -> void:
+	var sim = Sim.new(42,{"frontier":true,"forces":["expedition","expedition"]})
+	sim.debug_spawn(0)
+	var squad: Array = sim.units.filter(func(u):return u.kind == "expedition_assault")
+	check(squad.size() == 3,"Three assault troops")
+	if squad.size() != 3:return
+	var soldier: Dictionary = squad[0]
+	var stats: Dictionary = sim.catalog[soldier.kind]
+	check(stats.spawn_count == 3 and not stats.skills.has("stimulant"),"No stimulant on expedition troops")
+	check(stats.hp == 50 and stats.damage == 6 and stats.range == 5,"Assault rifle and health")
+	check(is_equal_approx(stats.interval + stats.attack_duration,0.75),"Four shots per three seconds")
+	sim.debug_spawn(0)
+	var ids := squad.map(func(u):return u.id)
+	check(squad.all(func(u):return u.squad_ids == ids),"Later reinforcements keep separate squads")
+	var goal: Vector2 = soldier.pos + Vector2.RIGHT * 0.1
+	var march := {"sim":sim,"unit":soldier,"moves":{soldier.id:goal},"target":{},"weapon_engaged":false}
+	squad[1].pos = soldier.pos - Vector2.RIGHT * 5
+	sim.skill_system.after_action(march)
+	check(soldier.pos.x < march.moves[soldier.id].x and march.moves[soldier.id].x < goal.x,"Leader slows for stragglers")
+	march.target = {"id":-2}
+	march.moves[soldier.id] = goal
+	sim.skill_system.after_action(march)
+	check(march.moves[soldier.id] == goal,"Independent target pursuit")
+
+	# 只给受伤组件传入独立时钟，战场保持在第 0 步。
+	var injury = sim.skill_system.get_component(soldier,"injury")
+	var clock := {"catalog":sim.catalog,"rules":sim.rules,"tick":0}
+	var ctx := {"sim":clock,"unit":soldier}
+	var delay := int(5 * sim.rules.tick_rate)
+	soldier.hp = 24
+	injury.on_survived(ctx)
+	clock.tick = delay - 1
+	soldier.hp = 25
+	injury.on_survived(ctx)
+	soldier.hp = 23
+	clock.tick = delay
+	injury.on_survived(ctx)
+	clock.tick = 2 * delay - 1
+	soldier.hp = 20
+	injury.on_survived(ctx)
+	check(injury.attack_rate(sim) == 1.0 and sim._movement_speed(soldier) == 2.25,"Healing interrupts the countdown")
+	clock.tick += 1
+	injury.on_survived(ctx)
+	injury.publish()
+	check(soldier.get("injured",false) and sim.skill_system.attack_rate(sim,soldier) == 0.5 and sim._movement_speed(soldier) == 1.125,"Five continuous seconds below half")
+	check(sim._movement_speed(squad[1]) == 2.25 and sim.skill_system.attack_rate(sim,squad[1]) == 1.0,"Unaffected squad mates")
+	soldier.hp = 25
+	injury.on_survived(ctx)
+	injury.publish()
+	check(not soldier.get("injured",false) and sim._movement_speed(soldier) == 2.25 and injury.attack_rate(sim) == 1.0,"Recover at half health")
+	check(sim.tick == 0,"No combat steps during skill checks")
+
 func _run() -> void:
+	_check_assault()
 	var factions := Catalog.races(true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 18
@@ -31,7 +84,7 @@ func _run() -> void:
 			check(ids[0]!=ids[1],"Exclusive draw")
 			if choices[1]=="prism":check(ids[1]=="prism","Reserve the explicit second choice")
 	var rosters := {}
-	var expected := {"breakwater":3,"courier":5,"lantern":3}
+	var expected := {"expedition":3,"breakwater":3,"courier":5,"lantern":3}
 	for faction in factions:
 		var ai = AI.new(42,faction)
 		var plan: Dictionary = ai.plan_turn({"wallet":{"minerals":600},"own_roster":[],"enemy_public":false,"waves_remaining":30})
@@ -101,5 +154,5 @@ func _run() -> void:
 	check(game.sim.units.size()==8 and game.sim.tick==0,"Two empty barracks still field both forces")
 	game.queue_free()
 	await process_frame
-	print("Frontier checks: 12 pairs, failures: ",failures)
+	print("Frontier checks: ", factions.size() * expected.size(), " pairs, failures: ",failures)
 	quit(1 if failures else 0)

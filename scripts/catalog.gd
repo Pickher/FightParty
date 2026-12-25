@@ -28,7 +28,10 @@ static func rules(frontier: bool = false) -> Dictionary:
 static func units(frontier: bool = false) -> Dictionary:
 	var result: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/units.json"))["units"]
 	if frontier:
-		result.merge(JSON.parse_string(FileAccess.get_file_as_string("res://data/front_units.json")).units)
+		var front: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/front_units.json"))
+		result.merge(front.units)
+		for kind in front.get("unit_files", {}):
+			result[kind] = JSON.parse_string(FileAccess.get_file_as_string(front.unit_files[kind]))
 	result.merge(extra_units.duplicate(true), true)
 	var game_rules := rules(frontier)
 	for kind in result:

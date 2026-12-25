@@ -1,0 +1,35 @@
+{
+  "name": "突击部队",
+  "symbol": "A",
+  "race": "neutral",
+  "status": "force",
+  "color": "75e0ac",
+  "role": "基础步兵 · 对空对地",
+  "counter": "三人协同行军，怕溅射与反轻甲",
+  "cost": 220, "gas_cost": 0, "core_cost": 0, "food": 1,
+  "spawn_count": 3,
+  "hp": 50, "armor_type": "light", "armor": 3,
+  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "health_regen": 0, "health_regen_delay": 0,
+  "shield_regen": 0, "shield_regen_delay": 0,
+  "energy_regen": 0, "energy_regen_delay": 0,
+  "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+  "size": [1, 1], "collision_radius": 0.3, "separate_when_stopped": true,
+  "speed": 2.25,
+  "primary_mode": "assault_rifle",
+  "attack_modes": [{
+    "id": "assault_rifle", "label": "突击步枪",
+    "damage": 6, "hit_count": 1, "bonus": {}, "bonus_tags": {},
+    "damage_type": "physical", "shield_bonus": 0,
+    "range_from_edge": false, "range": 5,
+    "interval": 0.65, "attack_duration": 0.1, "windup": 0, "backswing": 0,
+    "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+    "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true,
+    "continue_on_target_death": false,
+    "delivery": {"type": "projectile", "flight": "fixed", "seconds": 0, "tracking": true}
+  }],
+  "skills": {
+    "squad_march": {"display_name": "小组行军", "spacing": 2.5},
+    "injury": {"display_name": "受伤", "hp_ratio": 0.5, "delay": 5, "attack_multiplier": 0.5, "speed_multiplier": 0.5}
+  }
+}

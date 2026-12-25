@@ -11,7 +11,7 @@ const DarkTemplarLayer = preload("res://scripts/visuals/dark_templar_layer.gd")
 const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
-const NO_ATTACK_TRACER_KINDS := ["rifle","mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
+const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault","mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
 ## 独立的战场画布由 SubViewport 裁剪；缩放只影响显示，不改模拟单位。
 var game
 @onready var liberators: LiberatorLayer = game.medivac_visual.liberators if game != null and game.medivac_visual != null else LiberatorLayer.new()
@@ -494,7 +494,12 @@ func _draw() -> void:
 			elif frontier:
 				var art_size := minf(dimensions.x,dimensions.y)
 				draw_arc(p,art_size*0.54,0,TAU,16,Color(color,0.73),1.0)
-				UnitArt.draw_front(self,p,unit.kind,tint,art_size/3.0,_front_heading(unit,position))
+				var heading := _front_heading(unit,position)
+				UnitArt.draw_front(self,p,unit.kind,tint,art_size/3.0,heading)
+				if unit.kind == "expedition_assault" and unit.attack_phase == "firing":
+					var muzzle := p + Vector2.from_angle(heading) * art_size * 0.57
+					draw_circle(muzzle,maxf(1.5,art_size*0.105),Color("ffb654",0.72))
+					draw_circle(muzzle,maxf(0.8,art_size*0.055),Color("fff8bf"))
 			elif unit.kind == "ultralisk":
 				# 巨镰可以伸出碰撞圈。脚下只画实际占位，不给模型外沿再加边框。
 				var radius := pixels(sim.body_radius(unit))
@@ -679,6 +684,11 @@ func _draw() -> void:
 		if unit.kind == "medivac" and p.y >= 0.0:
 			bar_origin = _medivac_bar_origin(bar_origin, medivac_rows)
 		bar(bar_origin + Vector2.UP * 5, dimensions.x, float(unit.hp) / float(stats.hp), color)
+		if unit.get("injured", false):
+			var marker := bar_origin + Vector2(-5,-4)
+			draw_circle(marker,4.5,Color("511d22"))
+			draw_line(marker+Vector2(-3,0),marker+Vector2(3,0),Color("ff9276"),2)
+			draw_line(marker+Vector2(0,-3),marker+Vector2(0,3),Color("ff9276"),2)
 		if float(stats.get("shield",0))>0:
 			bar(bar_origin + Vector2.UP * 9, dimensions.x, float(unit.shield) / float(stats.shield), game.SHIELD)
 		if float(stats.get("energy",0))>0:

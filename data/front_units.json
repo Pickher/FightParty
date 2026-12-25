@@ -1,4 +1,7 @@
 {
+  "unit_files": {
+    "expedition_assault": "res://data/forces/远征军/突击部队/unit.json"
+  },
   "units": {
     "forge_guard": {
       "name": "炉门卫", "symbol": "G", "race": "forge", "status": "ready", "color": "d68b55",

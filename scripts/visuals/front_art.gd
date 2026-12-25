@@ -4,7 +4,7 @@ extends RefCounted
 const FRAME := Color("0b1b29")
 const STEEL := Color("37475b")
 const LAMP := Color("fff0af")
-const FAMILIES := ["forge","shoal","prism","gale","levy"]
+const FAMILIES := ["forge","shoal","prism","gale","levy","expedition"]
 const JOBS := {
 	"wall":"guard","bolt":"gunner","scout":"raider","rider":"special","lamp":"lamp","arc":"elite"
 }
@@ -38,6 +38,11 @@ static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float
 			var half := t.scaled_local(Vector2(1,sign_y))
 			var shell := color if sign_y < 0 else color.darkened(0.18)
 			match family:
+				"expedition":
+					_plate(c,half,[-8,0,-8,4,-5,5,-5,7,-2,9,3,8,5,4,3,0],dark)
+					_plate(c,half,[-4,0,-4,6,-2,8,2,7,4,4,2,0],shell)
+					_plate(c,half,[-3,4,-3,6,1,6,2,4],hi)
+					_plate(c,half,[-7,0,-7,3,-5,4,-5,0],low)
 				"forge":
 					_plate(c,half,[-8,1,7,1,8,6,5,8,-7,8,-9,6],dark)
 					_plate(c,half,[-7,2,5,2,6,6,4,7,-6,7],shell)
@@ -63,7 +68,7 @@ static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float
 			_plate(c,t,[2,-9,7,-8,10,0,7,8,2,9,4,0],dark)
 			_plate(c,t,[3,-8,6,-7,9,0,6,7,3,8,5,0],hi)
 			_plate(c,t,[6,-7,9,0,6,7,6,0],color)
-		"gunner":
+		"gunner","assault":
 			_plate(c,t,[1,-2,11,-2,11,2,1,2],dark)
 			_plate(c,t,[4,-1,10,-1,10,0.6,4,0.6],hi)
 		"raider":

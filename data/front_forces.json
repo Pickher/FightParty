@@ -1,4 +1,10 @@
 {
+  "expedition": {
+    "name":"远征军", "color":"75e0ac", "specialty":"协同", "flavor":"三人协同射击，持续低血量会受伤",
+    "squads":[
+      {"kind":"expedition_assault","offsets":[[0,0],[-1.1,-0.95],[-1.1,0.95]]}
+    ]
+  },
   "breakwater": {
     "name":"堤防署", "color":"f2b86d", "specialty":"坚守", "flavor":"重盾掩护后排，推进较慢",
     "squads":[
