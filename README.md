@@ -1,5 +1,13 @@
 # FightParty 新手使用与修改指南
 
+## 新分支 · 潮汐枢纽 0.15.0
+
+本分支默认进入 [潮汐枢纽](docs/TIDAL_NEXUS.md)。双方先选互斥阵营，再选可重复的势力。阵营提供 5 种专属招募兵，势力每波免费派出固定编队。地图中南北两井交替启用，只有阵营兵能占井。
+
+用 Godot 打开根目录的 `project.godot`，按 F5 后选择「开始游戏」。新兵种在 [front_units.json](data/front_units.json)，势力编队在 [front_forces.json](data/front_forces.json)。旧版兵种 Excel 只对应下方原型。
+
+## 旧版 0.14.4 原型与通用工程说明
+
 项目后续安排见 [项目规划](docs/PROJECT_PLAN.md) 和 [待完成任务清单](docs/PROJECT_BACKLOG.md)。两份文档以 v0.11.3 为评估基线，区分已有功能、待验证内容与后续工作。
 
 战场提供可折叠的部队配置面板，支持按实际人数选兵、点按布阵、拖线和自动排布。[战场视图](docs/V01_BATTLEFIELD_CAMERA.md) · [部队配置说明](docs/MOBILE_FORMATION.md)

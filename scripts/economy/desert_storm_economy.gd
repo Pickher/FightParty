@@ -5,6 +5,7 @@ var gas: Array = [0, 0]
 var cores: Array = [0, 0]
 var gasworks: Array = [0, 0]
 var center_owner: int = -1
+var tide_site := 0
 var last_income_tick: int = 0
 var last_scan_tick: int = -1
 var last_tier: int = 0
@@ -63,13 +64,31 @@ func exchange_gas(sim, team: int) -> String:
 	return ""
 
 func reward_outpost(sim, team: int) -> void:
+	if config.has("outpost_minerals"):
+		sim.minerals[team] += int(config.outpost_minerals)
+		sim.events.append({"type":"outpost_reward","team":team,"amount":int(config.outpost_minerals)})
+		return
 	cores[team] += int(config.outpost_core_reward)
 	sim.events.append({"type":"core_reward", "team":team, "amount":int(config.outpost_core_reward)})
 
 func center_active(wave: int) -> bool:
 	return wave >= int(config.center_unlock_wave)
 
+## 第一波走北井，每个周期换边并清空旧归属。手动增援不改变潮汐。
+func begin_wave(sim) -> void:
+	if not config.has("tide_sites") or stopped(sim):return
+	var index: int = floori(float(sim.wave - 1) / int(config.tide_period)) % config.tide_sites.size()
+	if tide_site == index:return
+	tide_site = index
+	center_owner = -1
+	last_scan_tick = -1
+	sim.events.append({"type":"tide_shift","site":tide_site})
+	sim.journal.economy_events.append({"tick":sim.tick,"type":"tide_shift","site":tide_site})
+
 func center_pos() -> Vector2:
+	if config.has("tide_sites"):
+		var site: Array = config.tide_sites[tide_site]
+		return Vector2(site[0], site[1])
 	return Vector2(float(config.center_x),float(config.center_y))
 
 func _capture(sim) -> void:
@@ -78,6 +97,8 @@ func _capture(sim) -> void:
 	var radius_squared := pow(float(config.center_capture_radius),2)
 	for unit in sim.units:
 		if float(unit.hp)<=0 or sim.is_structure(unit) or bool(unit.get("summoned",false)) or sim.has_tag(unit,"worker"): continue
+		# 势力兵可以掩护占领，但不会独自争得额外收入。
+		if unit.has("force_id"):continue
 		var distance: float = unit.pos.distance_squared_to(center_pos())
 		if distance <= radius_squared:
 			nearest[int(unit.team)] = minf(float(nearest[int(unit.team)]),distance)
@@ -113,7 +134,7 @@ func stopped(sim) -> bool:
 
 func snapshot(team: int, wave: int) -> Dictionary:
 	return {"gas":gas[team],"cores":cores[team],"gasworks":gasworks[team],"gasworks_limit":gasworks_limit(wave),
-		"income":rates(team,wave),"center_owner":center_owner,"center_active":center_active(wave)}
+		"tide_site":tide_site,"income":rates(team,wave),"center_owner":center_owner,"center_active":center_active(wave)}
 
 func ledger() -> Dictionary:
 	return {"gas":gas.duplicate(),"cores":cores.duplicate(),"gasworks":gasworks.duplicate(),"center_owner":center_owner}

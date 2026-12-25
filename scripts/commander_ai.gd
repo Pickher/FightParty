@@ -6,18 +6,18 @@ const DetectorPlacement = preload("res://scripts/ai/detector_placement.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Sim = preload("res://scripts/battle_sim.gd")
 const AttackTypes = preload("res://scripts/attacks/attack_registry.gd")
-var catalog: Dictionary = Catalog.units()
-var rules: Dictionary = Catalog.rules()
+var catalog: Dictionary
+var rules: Dictionary
 var rng := RandomNumberGenerator.new()
 var race: String = "terran"
 # 本种族可选兵种（已实装、非结构体），顺序与 units.json 一致。
 var pool: Array = []
 var config: Dictionary = {}
 # 只用来调用护甲公式，不推进战斗。
-var calculator = Sim.new(0, {"structures": false})
+var calculator: Sim
 # 射程低于此值的单位视为前排，优先放在最靠前的空格；其余放在后方空格。
 const FRONT_RANGE := 2.2
-var intel := CombatProfile.new(catalog, calculator.definitions)
+var intel: CombatProfile
 var _pending_kind := ""
 var _pending_enemies := {}
 var _matchups := {}
@@ -26,8 +26,13 @@ var _matchups := {}
 func _init(seed_value: int = 42, race_id: String = "terran") -> void:
 	rng.seed = seed_value
 	race = race_id
+	var frontier := not Catalog.RACES.has(race)
+	calculator = Sim.new(0, {"structures":false, "frontier":frontier})
+	catalog = calculator.catalog
+	rules = calculator.rules
+	intel = CombatProfile.new(catalog, calculator.definitions)
 	pool = Catalog.race_units(catalog, race)
-	config = Catalog.races()[race].get("ai", {})
+	config = Catalog.races(frontier)[race].get("ai", {})
 
 ## 只比较真实伤害效率。侦测等让部队获得目标的能力单独规划。
 func counter_for(enemy_kind: String) -> String:

@@ -4,6 +4,7 @@
 # 当前每秒计算 20 次，每次 step() 是一个 tick；画面帧率不决定攻击速度。
 extends RefCounted
 ## 独立的固定步战斗模拟：不依赖场景节点或渲染器。
+const Frontier = preload("res://scripts/frontier.gd")
 const DebugBattle = preload("res://scripts/debug_battle.gd")
 const Economy = preload("res://scripts/economy/desert_storm_economy.gd")
 const WaveMarch = preload("res://scripts/skills/services/wave_march.gd")
@@ -37,9 +38,11 @@ var aura_modifiers: Dictionary = {}
 var teleports: Dictionary = {}
 var self_destruct: Dictionary = {}
 
-var rules: Dictionary = Catalog.rules()
-var catalog: Dictionary = Catalog.units()
-var evolution_sources: Dictionary = Catalog.evolution_sources(catalog)
+var rules: Dictionary
+var catalog: Dictionary
+var forces: Array = []
+var force_info: Dictionary = {}
+var evolution_sources: Dictionary
 var definitions: Dictionary = {}
 # id → Unit 实例。units/by_id/技能持有 Unit.state 的同一引用，只有一份可变状态。
 var unit_instances: Dictionary = {}
@@ -111,7 +114,18 @@ var max_body_radius := 0.5
 
 ## 创建一局新的战斗数据。overrides 覆盖 rules 中的同名字段（开局设置），并写入战报以便重放。
 func _init(seed_value: int = 42, overrides: Dictionary = {}) -> void:
+	var frontier := bool(overrides.get("frontier", false))
+	rules = Catalog.rules(frontier)
+	catalog = Catalog.units(frontier)
+	evolution_sources = Catalog.evolution_sources(catalog)
 	rules.merge(overrides, true)
+	if frontier:
+		force_info = Frontier.forces(catalog)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_value
+		rules.races = Frontier.resolve(rules.races, Catalog.races(true).keys(), true, rng)
+		forces = Frontier.resolve(rules.forces, force_info.keys(), false, rng)
+		rules.forces = forces.duplicate()
 	engage_radius = float(rules.get("engage_radius",0.0))
 	economy = Economy.new(rules.economy)
 	next_wave_tick = int(float(rules.first_wave_seconds)*float(rules.tick_rate))
@@ -120,12 +134,15 @@ func _init(seed_value: int = 42, overrides: Dictionary = {}) -> void:
 		catalog[kind] = definitions[kind].to_data()
 	races = rules.races.duplicate()
 	for team in range(2):
-		if not Catalog.RACES.has(races[team]):
+		if not frontier and not Catalog.RACES.has(races[team]):
 			races[team] = "terran"
 	base_defenses = [BaseDefense.create(bool(rules.get("structures", true))), BaseDefense.create(bool(rules.get("structures", true)))]
 	bases = [base_max_hp(0), base_max_hp(1)]
 	minerals = [int(rules.start_minerals), int(rules.start_minerals)]
 	journal = {"rules_version":rules.version,"seed":seed_value,"settings":overrides.duplicate(true),"actions":[],"waves":[],"economy_events":[],"economy_config":rules.economy.duplicate(true),"initial_minerals":minerals.duplicate(),"separate_evolution_refund":true}
+	if frontier:
+		journal.settings.races = races.duplicate()
+		journal.settings.forces = forces.duplicate()
 	if bool(rules.get("structures", true)):
 		for team in range(2):
 			_place_structure(team, "treasury", "treasury")
@@ -248,9 +265,9 @@ func formation_cost(formation: Array) -> int:
 	return total
 
 func _buyable(kind) -> bool:
-	return kind is String and catalog.has(kind) and not bool(catalog[kind].get("structure", false))
+	return kind is String and catalog.has(kind) and not bool(catalog[kind].get("structure", false)) and catalog[kind].get("status") != "force"
 
-## 某方能否购买该兵种：未知兵种、结构体、未实装（stub）或不属于本方种族都会被拒绝。
+## 某方能否购买该兵种：未知兵种、结构体、未实装（stub）或不属于本方阵营都会被拒绝。
 func kind_error(team: int, kind, evolving: bool = false) -> String:
 	if not _buyable(kind):
 		return "未知兵种"
@@ -857,7 +874,10 @@ func _deploy_roster(team: int) -> int:
 		if slot.kind == "adept":deployed_slot.adept_tactic = adept_tactics[team]
 		if slot.has("member_positions"):deployed_slot.member_positions=slot.member_positions.duplicate(true)
 		roster.append(deployed_slot)
-	return _spawn_roster(team, roster)
+	var count := _spawn_roster(team, roster)
+	if not forces.is_empty():
+		count += Frontier.deploy(self, team)
+	return count
 
 func _spawn_roster(team: int, roster: Array) -> int:
 	last_formations[team] = roster
@@ -870,7 +890,7 @@ func _spawn_roster(team: int, roster: Array) -> int:
 		count += positions.size()
 	return count
 
-## 调试增援使用现有兵营，开局空营时临时出一组本族起手兵，不写入购买记录。
+## 新模式调试出兵也附带势力兵，空兵营只出势力兵。旧战报仍临时派遣起手兵。
 ## -1 为双方，0 为我方，1 为敌方。
 ## 不推进时间、正常波次、首战揭示或经济结算，暂停时也立即刷新单位索引。
 func debug_spawn(team: int) -> Array:
@@ -878,7 +898,7 @@ func debug_spawn(team: int) -> Array:
 		return []
 	var temporary := {}
 	for side in range(2):
-		if (team == -1 or team == side) and formations[side].is_empty():
+		if forces.is_empty() and (team == -1 or team == side) and formations[side].is_empty():
 			var config: Dictionary = Catalog.races()[races[side]].ai
 			var kind: String = config.get("opener",config.front)
 			if not kind_error(side, kind).is_empty():return []
@@ -899,9 +919,12 @@ func _spawn_wave() -> void:
 	next_wave_tick = tick + wave_ticks()
 	if wave >= int(rules.wave_limit):
 		final_wave_tick = tick
+	economy.begin_wave(self)
 	for team in range(2):
 		_deploy_roster(team)
 	journal.waves.append({"tick":tick,"wave":wave,"minerals":minerals.duplicate(),"formations":last_formations.duplicate(true),"economy":economy.ledger()})
+	if not forces.is_empty():
+		journal.waves.back()["forces"] = forces.duplicate()
 	events.append({"type":"wave","wave":wave})
 
 ## rules.layout 使用我方坐标，参考图采用绕场地中心旋转180度的点对称。
@@ -1634,7 +1657,7 @@ func step() -> Array:
 				skill_system.attach(self,unit)
 			alive.append(unit)
 		elif is_structure(unit):
-			# 结构体不计击杀。调试重建的宝库不能再发放一次灵核。
+			# 结构体不计击杀。调试重建的宝库不能再发放一次奖励。
 			var destroyed := {"type":"structure_destroyed","id":unit.id,"kind":unit.kind,"pos":unit.pos,"team":unit.team}
 			if unit.kind == "treasury":
 				if unit.get("debug_restored", false):
@@ -1701,6 +1724,10 @@ func visible_enemy_formation(viewer: int) -> Array:
 func visible_race(viewer: int, team: int) -> String:
 	return str(races[team]) if revealed or team == viewer else ""
 
+func visible_force(viewer: int, team: int) -> String:
+	if forces.is_empty() or (not revealed and viewer != team):return ""
+	return forces[team]
+
 ## 基地以负编号作为光束端点；普通单位的端点沿用对应阵营的侦测结果。
 func beam_endpoint_visible(viewer: int, unit_id: int) -> bool:
 	if unit_id < 0:
@@ -1722,5 +1749,6 @@ func get_snapshot(viewer: int = 0) -> Dictionary:
 		"projectiles":projectiles.duplicate(true),"next_projectile_id":next_projectile_id,
 		"base_max_hp":[base_max_hp(0),base_max_hp(1)],"base_defenses":base_defenses.duplicate(true),
 		"units":units.filter(func(unit): return is_visible_to(viewer, unit)).map(func(unit): return unit_model(unit).snapshot()),"attack_waves":attack_waves.duplicate(true),"skill_areas":skill_areas.duplicate(true),"last_formations":public_formations,
+		"forces":[visible_force(viewer, 0), visible_force(viewer, 1)],
 		"races":[visible_race(viewer, 0), visible_race(viewer, 1)],"revealed":revealed,
 		"own_formation":formations[viewer].duplicate(true),"finished":finished,"winner":winner}

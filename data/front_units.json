@@ -1,0 +1,553 @@
+{
+  "units": {
+    "forge_guard": {
+      "name": "炉门卫", "symbol": "G", "race": "forge", "status": "ready", "color": "d68b55",
+      "role": "前排 · 吸收首轮火力", "counter": "擅挡短促爆发，挡不住持续重击",
+      "cost": 260, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 248, "armor_type": "heavy", "armor": 3, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "ground",
+      "speed": 1.88, "size": [1.26, 1.26], "collision_radius": 0.63, "separate_when_stopped": true,
+      "primary_mode": "forge_guard_weapon",
+      "attack_modes": [{
+        "id": "forge_guard_weapon", "label": "楔锤", "damage": 17, "hit_count": 1,
+        "bonus": {"heavy": 5}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": true, "range": 0.35, "interval": 1.05, "windup": 0,
+        "backswing": 0, "attack_duration": 0.2,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "contact"}
+      }],
+      "skills": {"barrier": {"display_name": "炉门闭锁", "amount": 42, "duration": 2.4, "cooldown": 11}}
+    },
+    "forge_gunner": {
+      "name": "铆钉手", "symbol": "F", "race": "forge", "status": "ready", "color": "f3ba70",
+      "role": "中排 · 贯穿重甲", "counter": "同价对射克制重甲，易被小兽缠住",
+      "cost": 300, "gas_cost": 0, "core_cost": 0, "spawn_count": 2,
+      "hp": 88, "armor_type": "light", "armor": 2, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "ground",
+      "speed": 2.04, "size": [0.86, 0.86], "collision_radius": 0.43, "separate_when_stopped": true,
+      "primary_mode": "forge_gunner_weapon",
+      "attack_modes": [{
+        "id": "forge_gunner_weapon", "label": "冲铆铳", "damage": 17, "hit_count": 1,
+        "bonus": {"heavy": 8}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 5.45, "interval": 1.05, "windup": 0,
+        "backswing": 0, "attack_duration": 0.15,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 26}
+      }],
+      "skills": {}
+    },
+    "forge_raider": {
+      "name": "飞轮车", "symbol": "R", "race": "forge", "status": "ready", "color": "ffa551",
+      "role": "突进 · 碾压轻甲", "counter": "能迅速扑向薄弱的前排，怕长枪和飞行单位",
+      "cost": 340, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 182, "armor_type": "heavy", "armor": 2, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "ground",
+      "speed": 2.75, "size": [1.18, 1.18], "collision_radius": 0.59, "separate_when_stopped": true,
+      "primary_mode": "forge_raider_weapon",
+      "attack_modes": [{
+        "id": "forge_raider_weapon", "label": "锯齿飞轮", "damage": 12, "hit_count": 2,
+        "bonus": {"light": 4}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": true, "range": 0.3, "interval": 0.65, "windup": 0,
+        "backswing": 0, "attack_duration": 0.25,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "contact"},
+        "strike_offsets": [0.1, 0.25]
+      }],
+      "skills": {"charge": {"display_name": "飞轮加压", "range": 5.25, "duration": 1.1, "cooldown": 7.5, "speed_multiplier": 2.1}}
+    },
+    "forge_special": {
+      "name": "绞盘师", "symbol": "W", "race": "forge", "status": "ready", "color": "cc7854",
+      "role": "中排 · 缚索减速", "counter": "专拦高速目标，单独作战输出有限",
+      "cost": 465, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 218, "armor_type": "heavy", "armor": 2, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "ground",
+      "speed": 2.05, "size": [1.06, 1.06], "collision_radius": 0.53, "separate_when_stopped": true,
+      "primary_mode": "forge_special_weapon",
+      "attack_modes": [{
+        "id": "forge_special_weapon", "label": "连索矛", "damage": 26, "hit_count": 1,
+        "bonus": {"heavy": 6}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 6.25, "interval": 0.85, "windup": 0,
+        "backswing": 0, "attack_duration": 0.2,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 23}
+      }],
+      "skills": {"on_hit_slow": {"display_name": "锁链牵制", "duration": 1.65, "speed_multiplier": 0.58}}
+    },
+    "forge_elite": {
+      "name": "破堰机", "symbol": "B", "race": "forge", "status": "ready", "color": "ffcb89",
+      "role": "后排 · 重炮溅射", "counter": "震碎密集重甲阵线，无法攻击空中目标",
+      "cost": 845, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 425, "armor_type": "heavy", "armor": 4, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "ground",
+      "speed": 1.66, "size": [1.85, 1.85], "collision_radius": 0.925, "separate_when_stopped": true,
+      "primary_mode": "forge_elite_weapon",
+      "attack_modes": [{
+        "id": "forge_elite_weapon", "label": "蒸压裂地炮", "damage": 79, "hit_count": 1,
+        "bonus": {"heavy": 26}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 7.4, "interval": 1.6, "windup": 0,
+        "backswing": 0, "attack_duration": 0.35,
+        "splash": 1.75, "splash_multiplier": 0.48, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": true,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 16}
+      }],
+      "skills": {}
+    },
+    "shoal_guard": {
+      "name": "盐甲兽", "symbol": "G", "race": "shoal", "status": "ready", "color": "85b959",
+      "role": "前排 · 群体再生", "counter": "擅长分担单发重击，畏惧密集炮火",
+      "cost": 220, "gas_cost": 0, "core_cost": 0, "spawn_count": 3,
+      "hp": 77, "armor_type": "light", "armor": 1, "shield": 0, "shield_armor": 0,
+      "health_regen": 3, "health_regen_delay": 3, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+      "speed": 3.1, "size": [0.72, 0.72], "collision_radius": 0.36, "separate_when_stopped": true,
+      "primary_mode": "shoal_guard_weapon",
+      "attack_modes": [{
+        "id": "shoal_guard_weapon", "label": "盐壳顶撞", "damage": 8, "hit_count": 1,
+        "bonus": {}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": true, "range": 0.16, "interval": 0.7, "windup": 0,
+        "backswing": 0, "attack_duration": 0.1,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "contact"}
+      }],
+      "skills": {}
+    },
+    "shoal_gunner": {
+      "name": "刺籽虫", "symbol": "F", "race": "shoal", "status": "ready", "color": "a1da76",
+      "role": "中排 · 密集射击", "counter": "以数量压制轻装空军，怕厚甲和范围火力",
+      "cost": 280, "gas_cost": 0, "core_cost": 0, "spawn_count": 4,
+      "hp": 41, "armor_type": "light", "armor": 0, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+      "speed": 2.95, "size": [0.6, 0.6], "collision_radius": 0.3, "separate_when_stopped": true,
+      "primary_mode": "shoal_gunner_weapon",
+      "attack_modes": [{
+        "id": "shoal_gunner_weapon", "label": "刺籽", "damage": 8, "hit_count": 1,
+        "bonus": {"light": 2}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 5.15, "interval": 0.8, "windup": 0,
+        "backswing": 0, "attack_duration": 0.1,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 21}
+      }],
+      "skills": {}
+    },
+    "shoal_raider": {
+      "name": "跳鳍", "symbol": "R", "race": "shoal", "status": "ready", "color": "c0e671",
+      "role": "快攻 · 成群扑杀", "counter": "迅速包围孤立单位，难以突破厚甲",
+      "cost": 295, "gas_cost": 0, "core_cost": 0, "spawn_count": 5,
+      "hp": 42, "armor_type": "light", "armor": 0, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+      "speed": 3.95, "size": [0.54, 0.54], "collision_radius": 0.27, "separate_when_stopped": true,
+      "primary_mode": "shoal_raider_weapon",
+      "attack_modes": [{
+        "id": "shoal_raider_weapon", "label": "鳍刃", "damage": 7, "hit_count": 1,
+        "bonus": {}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": true, "range": 0.12, "interval": 0.65, "windup": 0,
+        "backswing": 0, "attack_duration": 0.1,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "contact"}
+      }],
+      "skills": {"charge": {"display_name": "跃潮", "range": 3.5, "duration": 0.65, "cooldown": 6, "speed_multiplier": 1.85}}
+    },
+    "shoal_special": {
+      "name": "针囊", "symbol": "S", "race": "shoal", "status": "ready", "color": "83ce90",
+      "role": "中排 · 叠加毒伤", "counter": "擅长持续蚀甲，怕高速贴身",
+      "cost": 430, "gas_cost": 0, "core_cost": 0, "spawn_count": 2,
+      "hp": 85, "armor_type": "light", "armor": 0, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+      "speed": 2.88, "size": [0.86, 0.86], "collision_radius": 0.43, "separate_when_stopped": true,
+      "primary_mode": "shoal_special_weapon",
+      "attack_modes": [{
+        "id": "shoal_special_weapon", "label": "盐毒针", "damage": 14, "hit_count": 1,
+        "bonus": {"heavy": 5}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 5.6, "interval": 1, "windup": 0,
+        "backswing": 0, "attack_duration": 0.15,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 19}
+      }],
+      "skills": {"dot": {"display_name": "盐毒", "per_second": 4, "duration": 3.5, "max_stacks": 4}}
+    },
+    "shoal_elite": {
+      "name": "绞根母兽", "symbol": "B", "race": "shoal", "status": "ready", "color": "9cb543",
+      "role": "前排 · 扫倒成群轻甲", "counter": "一击扫倒小型目标，缺少对空能力",
+      "cost": 710, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 416, "armor_type": "heavy", "armor": 2, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+      "speed": 2.62, "size": [1.64, 1.64], "collision_radius": 0.82, "separate_when_stopped": true,
+      "primary_mode": "shoal_elite_weapon",
+      "attack_modes": [{
+        "id": "shoal_elite_weapon", "label": "绞根鞭", "damage": 37, "hit_count": 1,
+        "bonus": {"light": 12}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": true, "range": 1.0, "interval": 0.85, "windup": 0,
+        "backswing": 0, "attack_duration": 0.25,
+        "splash": 1.5, "splash_multiplier": 0.54, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": true,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "contact"}
+      }],
+      "skills": {"regen": {"display_name": "根系愈合", "per_second": 12, "delay": 1.2, "max_health_ratio": 0.65}}
+    },
+    "prism_guard": {
+      "name": "叠镜卫", "symbol": "G", "race": "prism", "status": "ready", "color": "9385e6",
+      "role": "前排 · 临时加固护盾", "counter": "擅挡多段轻击，失盾后容易阵亡",
+      "cost": 255, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 89, "armor_type": "heavy", "armor": 1, "shield": 145, "shield_armor": 1,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 6, "shield_regen_delay": 4,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "ground",
+      "speed": 2.42, "size": [1.08, 1.08], "collision_radius": 0.54, "separate_when_stopped": true,
+      "primary_mode": "prism_guard_weapon",
+      "attack_modes": [{
+        "id": "prism_guard_weapon", "label": "叠影杖", "damage": 16, "hit_count": 1,
+        "bonus": {}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": true, "range": 1.2, "interval": 0.95, "windup": 0,
+        "backswing": 0, "attack_duration": 0.15,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "contact"}
+      }],
+      "skills": {"shield_armor_buff": {"display_name": "错层折射", "duration": 3.5, "cooldown": 12, "amount": 3}}
+    },
+    "prism_gunner": {
+      "name": "折光使", "symbol": "F", "race": "prism", "status": "ready", "color": "c7acff",
+      "role": "后排 · 远距离点射", "counter": "射程占优，贴身时无法持久",
+      "cost": 300, "gas_cost": 0, "core_cost": 0, "spawn_count": 2,
+      "hp": 35, "armor_type": "light", "armor": 0, "shield": 34, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 6, "shield_regen_delay": 4,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "ground",
+      "speed": 2.22, "size": [0.82, 0.82], "collision_radius": 0.41, "separate_when_stopped": true,
+      "primary_mode": "prism_gunner_weapon",
+      "attack_modes": [{
+        "id": "prism_gunner_weapon", "label": "折光锥", "damage": 20, "hit_count": 1,
+        "bonus": {}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 5,
+        "range_from_edge": false, "range": 7.35, "interval": 1.2, "windup": 0,
+        "backswing": 0, "attack_duration": 0.15,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 34}
+      }],
+      "skills": {}
+    },
+    "prism_raider": {
+      "name": "弯月梭", "symbol": "R", "race": "prism", "status": "ready", "color": "dbafff",
+      "role": "空袭 · 破盾折返", "counter": "能反复袭扰带盾敌军，怕防空集火",
+      "cost": 385, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 64, "armor_type": "light", "armor": 0, "shield": 84, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 6, "shield_regen_delay": 4,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "air",
+      "speed": 3.34, "size": [1.18, 1.18], "collision_radius": 0.472, "separate_when_stopped": true,
+      "primary_mode": "prism_raider_weapon",
+      "attack_modes": [{
+        "id": "prism_raider_weapon", "label": "月刃", "damage": 31, "hit_count": 1,
+        "bonus": {}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 13,
+        "range_from_edge": false, "range": 5.75, "interval": 1.1, "windup": 0,
+        "backswing": 0, "attack_duration": 0.15,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 25}
+      }],
+      "skills": {"hit_and_run": {"display_name": "回弧", "retreat_distance": 1.5}}
+    },
+    "prism_special": {
+      "name": "滞光师", "symbol": "S", "race": "prism", "status": "ready", "color": "9daaff",
+      "role": "后排 · 折射减速", "counter": "能拖住成群突进者，怕高伤害点射",
+      "cost": 495, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 82, "armor_type": "light", "armor": 0, "shield": 82, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 6, "shield_regen_delay": 4,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "ground",
+      "speed": 2.2, "size": [1.1, 1.1], "collision_radius": 0.55, "separate_when_stopped": true,
+      "primary_mode": "prism_special_weapon",
+      "attack_modes": [{
+        "id": "prism_special_weapon", "label": "流光束", "damage": 23, "hit_count": 1,
+        "bonus": {}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 7.05, "interval": 1.05, "windup": 0,
+        "backswing": 0, "attack_duration": 0.15,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 27}
+      }],
+      "skills": {"chain_attack": {"display_name": "镜间折跃", "bounces": 2, "radius": 2.75, "falloff": 0.6}, "on_hit_slow": {"display_name": "滞光", "duration": 1.55, "speed_multiplier": 0.72}}
+    },
+    "prism_elite": {
+      "name": "映日台", "symbol": "B", "race": "prism", "status": "ready", "color": "ebcfff",
+      "role": "后排 · 聚焦单体", "counter": "持续聚焦逐步增伤，易被大量单位分散火力",
+      "cost": 865, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 102, "armor_type": "heavy", "armor": 1, "shield": 190, "shield_armor": 1,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 6, "shield_regen_delay": 4,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "ground",
+      "speed": 1.94, "size": [1.57, 1.57], "collision_radius": 0.785, "separate_when_stopped": true,
+      "primary_mode": "prism_elite_weapon",
+      "attack_modes": [{
+        "id": "prism_elite_weapon", "label": "聚日镜", "damage": 34, "hit_count": 1,
+        "bonus": {"heavy": 6}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 8.85, "interval": 0.7, "windup": 0,
+        "backswing": 0, "attack_duration": 0.15,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 38}
+      }],
+      "skills": {"ramp_damage": {"display_name": "聚日升温", "per_second": 0.18, "max_multiplier": 1.9}}
+    },
+    "gale_guard": {
+      "name": "缆甲兵", "symbol": "G", "race": "gale", "status": "ready", "color": "47abb3",
+      "role": "前排 · 绊缆阻击", "counter": "可以绊住突进目标，无法抵挡重炮",
+      "cost": 210, "gas_cost": 0, "core_cost": 0, "spawn_count": 2,
+      "hp": 82, "armor_type": "light", "armor": 1, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+      "speed": 2.95, "size": [0.74, 0.74], "collision_radius": 0.37, "separate_when_stopped": true,
+      "primary_mode": "gale_guard_weapon",
+      "attack_modes": [{
+        "id": "gale_guard_weapon", "label": "倒钩刀", "damage": 11, "hit_count": 1,
+        "bonus": {"light": 3}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": true, "range": 0.45, "interval": 0.85, "windup": 0,
+        "backswing": 0, "attack_duration": 0.15,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "contact"}
+      }],
+      "skills": {"on_hit_slow": {"display_name": "绊缆", "duration": 1.35, "speed_multiplier": 0.7}}
+    },
+    "gale_gunner": {
+      "name": "索弩手", "symbol": "F", "race": "gale", "status": "ready", "color": "88d9ff",
+      "role": "中排 · 快速连射", "counter": "连射克制轻甲部队，怕重型防护",
+      "cost": 265, "gas_cost": 0, "core_cost": 0, "spawn_count": 2,
+      "hp": 66, "armor_type": "light", "armor": 0, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+      "speed": 3.03, "size": [0.78, 0.78], "collision_radius": 0.39, "separate_when_stopped": true,
+      "primary_mode": "gale_gunner_weapon",
+      "attack_modes": [{
+        "id": "gale_gunner_weapon", "label": "双索弩", "damage": 9, "hit_count": 2,
+        "bonus": {"light": 2}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 5.65, "interval": 0.85, "windup": 0,
+        "backswing": 0, "attack_duration": 0.25,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 26},
+        "strike_offsets": [0.1, 0.25]
+      }],
+      "skills": {}
+    },
+    "gale_raider": {
+      "name": "风筝艇", "symbol": "R", "race": "gale", "status": "ready", "color": "4dd2dc",
+      "role": "空袭 · 轻艇游击", "counter": "对地投弹后折返，无法应对敌方空军",
+      "cost": 340, "gas_cost": 0, "core_cost": 0, "spawn_count": 2,
+      "hp": 58, "armor_type": "light", "armor": 0, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "air",
+      "speed": 4.15, "size": [0.94, 0.94], "collision_radius": 0.376, "separate_when_stopped": true,
+      "primary_mode": "gale_raider_weapon",
+      "attack_modes": [{
+        "id": "gale_raider_weapon", "label": "风坠弹", "damage": 18, "hit_count": 1,
+        "bonus": {"heavy": 5}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 4.25, "interval": 0.95, "windup": 0,
+        "backswing": 0, "attack_duration": 0.15,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 19}
+      }],
+      "skills": {"hit_and_run": {"display_name": "借风回旋", "retreat_distance": 1.8}}
+    },
+    "gale_special": {
+      "name": "鸣笛船", "symbol": "S", "race": "gale", "status": "ready", "color": "61c0f0",
+      "role": "空援 · 追击与减速", "counter": "减速并追击落单的敌兵，怕密集对空火力",
+      "cost": 525, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 188, "armor_type": "light", "armor": 1, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "air",
+      "speed": 3.35, "size": [1.36, 1.36], "collision_radius": 0.544, "separate_when_stopped": true,
+      "primary_mode": "gale_special_weapon",
+      "attack_modes": [{
+        "id": "gale_special_weapon", "label": "啸音箭", "damage": 25, "hit_count": 1,
+        "bonus": {}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 5.8, "interval": 0.8, "windup": 0,
+        "backswing": 0, "attack_duration": 0.15,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 24}
+      }],
+      "skills": {"mobile_attack": {"display_name": "随风追击", "preferred_distance": 5.15, "single_target_limit": 1}, "on_hit_slow": {"display_name": "逆风", "duration": 1.5, "speed_multiplier": 0.67}}
+    },
+    "gale_elite": {
+      "name": "巡云舟", "symbol": "B", "race": "gale", "status": "ready", "color": "a1ebf9",
+      "role": "空援 · 巡航齐射", "counter": "游动中轰击密集阵列，怕长距防空火力",
+      "cost": 895, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 344, "armor_type": "heavy", "armor": 2, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "air",
+      "speed": 2.83, "size": [1.92, 1.92], "collision_radius": 0.768, "separate_when_stopped": true,
+      "primary_mode": "gale_elite_weapon",
+      "attack_modes": [{
+        "id": "gale_elite_weapon", "label": "舷炮齐射", "damage": 19, "hit_count": 3,
+        "bonus": {"heavy": 5}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 6.65, "interval": 1.05, "windup": 0,
+        "backswing": 0, "attack_duration": 0.45,
+        "splash": 1.18, "splash_multiplier": 0.35, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": true,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 24},
+        "strike_offsets": [0.15, 0.3, 0.45]
+      }],
+      "skills": {"mobile_attack": {"display_name": "巡航炮击", "preferred_distance": 6.05, "single_target_limit": 2}}
+    },
+    "levy_wall": {
+      "name": "闸盾兵", "symbol": "D", "race": "neutral", "status": "force", "color": "cc915d",
+      "role": "堤防署 · 抵挡冲击", "counter": "擅长坚守，移动缓慢",
+      "cost": 0, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 105, "armor_type": "heavy", "armor": 2, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+      "speed": 2.16, "size": [0.9, 0.9], "collision_radius": 0.45, "separate_when_stopped": true,
+      "primary_mode": "levy_wall_weapon",
+      "attack_modes": [{
+        "id": "levy_wall_weapon", "label": "盾撞", "damage": 9, "hit_count": 1,
+        "bonus": {}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": true, "range": 0.23, "interval": 1, "windup": 0,
+        "backswing": 0, "attack_duration": 0.15,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "contact"}
+      }],
+      "skills": {}
+    },
+    "levy_bolt": {
+      "name": "堤铳手", "symbol": "C", "race": "neutral", "status": "force", "color": "e5ad79",
+      "role": "堤防署 · 重铳掩护", "counter": "适合跟随盾兵，单独容易被包围",
+      "cost": 0, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 64, "armor_type": "light", "armor": 1, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+      "speed": 2.16, "size": [0.8, 0.8], "collision_radius": 0.4, "separate_when_stopped": true,
+      "primary_mode": "levy_bolt_weapon",
+      "attack_modes": [{
+        "id": "levy_bolt_weapon", "label": "岸铳", "damage": 15, "hit_count": 1,
+        "bonus": {"heavy": 4}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 5.1, "interval": 1.05, "windup": 0,
+        "backswing": 0, "attack_duration": 0.15,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 22}
+      }],
+      "skills": {}
+    },
+    "levy_scout": {
+      "name": "探路卒", "symbol": "P", "race": "neutral", "status": "force", "color": "88cd8a",
+      "role": "驿路盟 · 抢占先机", "counter": "群体围攻，怕范围伤害",
+      "cost": 0, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 37, "armor_type": "light", "armor": 0, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+      "speed": 3.53, "size": [0.54, 0.54], "collision_radius": 0.27, "separate_when_stopped": true,
+      "primary_mode": "levy_scout_weapon",
+      "attack_modes": [{
+        "id": "levy_scout_weapon", "label": "探路钩", "damage": 6, "hit_count": 1,
+        "bonus": {}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": true, "range": 0.16, "interval": 0.8, "windup": 0,
+        "backswing": 0, "attack_duration": 0.1,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "contact"}
+      }],
+      "skills": {}
+    },
+    "levy_rider": {
+      "name": "信骑", "symbol": "Q", "race": "neutral", "status": "force", "color": "b0dc8f",
+      "role": "驿路盟 · 骑射", "counter": "能跟上前军，输出有限",
+      "cost": 0, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 59, "armor_type": "light", "armor": 0, "shield": 0, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 0, "shield_regen_delay": 0,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+      "speed": 3.46, "size": [0.86, 0.86], "collision_radius": 0.43, "separate_when_stopped": true,
+      "primary_mode": "levy_rider_weapon",
+      "attack_modes": [{
+        "id": "levy_rider_weapon", "label": "响箭", "damage": 10, "hit_count": 1,
+        "bonus": {}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 4.4, "interval": 0.85, "windup": 0,
+        "backswing": 0, "attack_duration": 0.1,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 24}
+      }],
+      "skills": {}
+    },
+    "levy_lamp": {
+      "name": "引灯人", "symbol": "L", "race": "neutral", "status": "force", "color": "94baff",
+      "role": "灯塔社 · 远射防空", "counter": "有少量护盾，怕贴身",
+      "cost": 0, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 39, "armor_type": "light", "armor": 0, "shield": 20, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 6, "shield_regen_delay": 4,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+      "speed": 2.55, "size": [0.74, 0.74], "collision_radius": 0.37, "separate_when_stopped": true,
+      "primary_mode": "levy_lamp_weapon",
+      "attack_modes": [{
+        "id": "levy_lamp_weapon", "label": "灯火", "damage": 11, "hit_count": 1,
+        "bonus": {}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 6.1, "interval": 0.95, "windup": 0,
+        "backswing": 0, "attack_duration": 0.15,
+        "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": false,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 24}
+      }],
+      "skills": {}
+    },
+    "levy_arc": {
+      "name": "弧炮手", "symbol": "A", "race": "neutral", "status": "force", "color": "adcfff",
+      "role": "灯塔社 · 范围炮击", "counter": "擅打密集阵列，难以对付防护严密的单位",
+      "cost": 0, "gas_cost": 0, "core_cost": 0, "spawn_count": 1,
+      "hp": 52, "armor_type": "light", "armor": 0, "shield": 25, "shield_armor": 0,
+      "health_regen": 0, "health_regen_delay": 0, "shield_regen": 6, "shield_regen_delay": 4,
+      "energy": 0, "initial_energy": 0, "energy_regen": 0, "energy_regen_delay": 0,
+      "unit_type": "unit", "tags": ["mechanical"], "layer": "ground",
+      "speed": 2.55, "size": [0.91, 0.91], "collision_radius": 0.455, "separate_when_stopped": true,
+      "primary_mode": "levy_arc_weapon",
+      "attack_modes": [{
+        "id": "levy_arc_weapon", "label": "弧炮", "damage": 17, "hit_count": 1,
+        "bonus": {}, "bonus_tags": {}, "damage_type": "physical", "shield_bonus": 0,
+        "range_from_edge": false, "range": 6.45, "interval": 1.25, "windup": 0,
+        "backswing": 0, "attack_duration": 0.2,
+        "splash": 1.22, "splash_multiplier": 0.48, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+        "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true, "continue_on_target_death": true,
+        "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 17}
+      }],
+      "skills": {}
+    }
+  }
+}

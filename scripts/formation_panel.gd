@@ -686,7 +686,7 @@ func handle_action(action: String) -> void:
 		else:_message(error,true)
 	elif verb=="save_preset":
 		var error: String=game._save_formation_preset()
-		_message("已保存本种族布阵；新局仍从空兵营开始。" if error.is_empty() else error,not error.is_empty())
+		_message("已保存本阵营布阵；新局仍从空兵营开始。" if error.is_empty() else error,not error.is_empty())
 	elif verb=="buy" and parts.size()==3:_buy_group(parts[2])
 	game.queue_redraw()
 

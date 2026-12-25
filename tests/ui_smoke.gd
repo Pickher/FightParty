@@ -7,6 +7,7 @@ var failed := false
 
 ## 延后到场景树准备好后运行测试。
 func _initialize() -> void:
+	preload("res://tests/legacy_front_fixture.gd").install()
 	call_deferred("run")
 
 ## 记录界面测试是否失败，结束时统一返回退出码。
@@ -487,9 +488,9 @@ func _saved_medic_migration() -> void:
 func _empty_starts_all_races() -> void:
 	var choices: Array=game.race_choices.duplicate()
 	for race in ["terran","zerg","protoss","blight"]:
-		game.race_choices=[race,race]
+		game.race_choices=[race,"random"]
 		game._new_match()
-		verify(game.sim.races==[race,race] and game.sim.formations==[[],[]],race+" has no system starter for either side")
+		verify(game.sim.races[0]==race and game.sim.races[1]!=race and game.sim.formations==[[],[]],race+" has no system starter for either side")
 		verify(game.sim.minerals==[int(game.sim.rules.start_minerals),int(game.sim.rules.start_minerals)],race+" starts without purchases")
 	game.race_choices=choices
 	game._new_match()

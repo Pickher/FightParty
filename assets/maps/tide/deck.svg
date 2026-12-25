@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384" width="384" height="384">
+  <defs>
+    <linearGradient id="steel" x2=".2" y2="1">
+      <stop stop-color="#284653"/>
+      <stop offset="1" stop-color="#203944"/>
+    </linearGradient>
+    <linearGradient id="titanium" x2=".2" y2="1">
+      <stop stop-color="#27434e"/>
+      <stop offset="1" stop-color="#223d48"/>
+    </linearGradient>
+  </defs>
+  <rect width="384" height="384" fill="#152f39"/>
+  <!-- Plates are offset to keep seams out of the deployment grid. -->
+  <path fill="url(#steel)" d="M2 1H234L252 19V126H2Z M2 129H102L126 153V249H2Z M129 129H252V249H129Z M255 129H382V249H272L255 232Z M129 252H382V382H151L129 360Z"/>
+  <path fill="url(#titanium)" d="M255 1H382V126H255Z M2 252H126V382H2Z"/>
+  <g fill="none" stroke-width="2">
+    <path stroke="#41606a" opacity=".7" d="M2 2H234L252 20M255 2H382 M2 130H102L126 154 M129 130H252M255 130H382 M2 253H126M129 253H382"/>
+    <path stroke="#19343f" d="M4 119H245V21M262 118H376V5M10 242H120V156M137 242H246V137M264 230L277 243H375V136M136 258V356L156 375H374"/>
+    <path stroke="#162f3a" opacity=".7" d="M104 128L126 150V128ZM251 2H238L251 15ZM128 366V382H144Z M269 249H255V235Z"/>
+    <path stroke="#39606a" stroke-width="3" d="M9 12H34M218 12H228M268 12H276M9 140H17M138 140H146M270 140H278M12 265H42M139 265H162"/>
+    <path stroke="#1c3540" stroke-width="5" d="M95 0V3M171 0V3M189 124V130M307 124V130M80 248V254M187 248V254M318 248V254M126 55V69"/>
+  </g>
+  <path fill="#1a333c" d="M25 276H92L102 286V348H31L25 342Z"/>
+  <path fill="#27414b" d="M29 280H91L98 287V344H34L29 339Z"/>
+  <path fill="none" stroke="#1a3340" stroke-width="5" d="M39 291H89 M39 300H89 M39 309H89 M39 318H89 M39 327H89 M39 336H89"/>
+  <path fill="none" stroke="#37505b" stroke-width="2" d="M39 294H89 M39 303H89 M39 312H89 M39 321H89 M39 330H89 M39 339H89"/>
+  <g fill="#152f3a">
+    <circle cx="18" cy="108" r="3"/><circle cx="233" cy="108" r="3"/>
+    <circle cx="270" cy="108" r="3"/><circle cx="365" cy="108" r="3"/>
+    <circle cx="18" cy="230" r="3"/><circle cx="109" cy="230" r="3"/>
+    <circle cx="143" cy="230" r="3"/><circle cx="232" cy="230" r="3"/>
+    <circle cx="364" cy="230" r="3"/><circle cx="115" cy="368" r="3"/>
+    <circle cx="166" cy="363" r="3"/><circle cx="365" cy="363" r="3"/>
+  </g>
+  <path stroke="#a58f65" stroke-width="4" opacity=".4" d="M327 266L319 277M337 266L329 277M347 266L339 277M357 266L349 277"/>
+  <path stroke="#44606b" stroke-width="2" opacity=".4" d="M171 168L187 152M168 176L190 154M56 73L86 43M55 83L80 58M253 327L267 313"/>
+</svg>

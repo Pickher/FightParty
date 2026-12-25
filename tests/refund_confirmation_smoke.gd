@@ -7,6 +7,7 @@ var panel
 var failures := 0
 
 func _initialize() -> void:
+	preload("res://tests/legacy_front_fixture.gd").install()
 	call_deferred("run")
 
 func check(ok: bool, message: String) -> void:

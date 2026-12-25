@@ -12,6 +12,7 @@ var action: String
 var selected := false
 var primary := false
 var highlight_focus := false
+var accent := CYAN
 
 func _ready() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -19,7 +20,14 @@ func _ready() -> void:
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(queue_redraw)
 
+func mark_taken() -> void:
+	disabled = true
+	focus_mode = Control.FOCUS_NONE
+	mouse_default_cursor_shape = Control.CURSOR_ARROW
+	queue_redraw()
+
 func _gui_input(event: InputEvent) -> void:
+	if disabled:return
 	if event is InputEventMouseMotion and not has_focus() and event.relative != Vector2.ZERO:
 		grab_focus()
 
@@ -43,11 +51,16 @@ func _draw() -> void:
 		left = Color("ffe194")
 		right = Color("ffa632")
 		border = Color("ffe6a2")
+	elif disabled:
+		border = Color("33485a")
+		left = Color("111f2c")
+		right = Color("0b1621")
+		ink = Color("8ea5b7")
 	elif selected:
-		ink = CYAN
-		left = Color("164865")
-		right = Color("103149")
-		border = CYAN
+		ink = accent
+		left = Color("0a1c31").lerp(accent,0.23)
+		right = Color("0a1c31").lerp(accent,0.11)
+		border = accent
 	if focus and not bright:
 		border = GOLD
 	if button_pressed:
@@ -76,8 +89,12 @@ func _draw() -> void:
 	else:
 		if focus and not highlight_focus:
 			draw_rect(Rect2(12,4,size.x-24,2), DARK if primary else GOLD)
+		if disabled:
+			draw_string(FONT,Vector2(0,size.y*0.5-4),caption,HORIZONTAL_ALIGNMENT_CENTER,size.x,18,ink)
+			draw_string(FONT,Vector2(0,size.y*0.5+19),"已占用",HORIZONTAL_ALIGNMENT_CENTER,size.x,16,ink)
+			return
 		if selected:
-			draw_rect(Rect2(size.x*0.5-14,size.y-4,28,3), CYAN)
+			draw_rect(Rect2(size.x*0.5-14,size.y-4,28,3),accent)
 		draw_string(FONT,Vector2(0,size.y*0.5+7),caption,HORIZONTAL_ALIGNMENT_CENTER,size.x,21,ink)
 
 func _icon(center: Vector2, ink: Color) -> void:

@@ -1,0 +1,40 @@
+{
+  "races": {
+    "forge": {
+      "name": "铆炉工团",
+      "color": "e9a15c",
+      "flavor": "盾卫挡住火力，重铳与攻城机械逐层破甲。",
+      "strength": "装甲厚，擅长破重甲",
+      "weakness": "行进慢，怕远程牵制",
+      "starter": [{"kind":"forge_guard","cell":84},{"kind":"forge_gunner","cell":80}],
+      "ai": {"opener":"forge_gunner","front":"forge_guard","front_min":2}
+    },
+    "shoal": {
+      "name": "棘潮部落",
+      "color": "9acb69",
+      "flavor": "成群的小兽抢先贴身，靠包围和持续毒伤取胜。",
+      "strength": "数量多，能快速包围",
+      "weakness": "个体脆弱，怕范围伤害",
+      "starter": [{"kind":"shoal_guard","cell":84},{"kind":"shoal_gunner","cell":80}],
+      "ai": {"opener":"shoal_gunner","front":"shoal_guard","front_min":1}
+    },
+    "prism": {
+      "name": "镜庭议会",
+      "color": "b398ff",
+      "flavor": "在折光盾后远射，拖慢敌军并集中火力。",
+      "strength": "射程远，护盾可再生",
+      "weakness": "破盾后怕近身围攻",
+      "starter": [{"kind":"prism_guard","cell":84},{"kind":"prism_gunner","cell":80}],
+      "ai": {"opener":"prism_gunner","front":"prism_guard","front_min":2}
+    },
+    "gale": {
+      "name": "逐风商团",
+      "color": "5bd1e8",
+      "flavor": "索弩掩护小艇游击，巡航舰在移动中开火。",
+      "strength": "空中游击，机动灵活",
+      "weakness": "地面薄弱，怕集中防空",
+      "starter": [{"kind":"gale_guard","cell":84},{"kind":"gale_gunner","cell":80}],
+      "ai": {"opener":"gale_gunner","front":"gale_guard","front_min":1}
+    }
+  }
+}

@@ -6,6 +6,7 @@ var failures := 0
 var checks := 0
 
 func _initialize() -> void:
+	preload("res://tests/legacy_front_fixture.gd").install()
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -52,7 +53,7 @@ func _run() -> void:
 	game.handle_action("start")
 	check(not game.started, "Covered start button cannot activate")
 	await _tap("debug_both")
-	check(_troops(0)==4 and _troops(1)==3 and sim.formations==[[],[]],"Empty rosters give temporary starter packs")
+	check(_troops(0)==3 and _troops(1)==3 and sim.formations==[[],[]],"Empty rosters give only their chosen force")
 	await _tap("debug_clear")
 	check(sim.units.size()==2 and sim.by_id.size()==2,"Keep only treasuries")
 	await _tap("debug_minerals")
@@ -77,12 +78,12 @@ func _run() -> void:
 	await _tap("debug_minerals")
 	check(sim.buy(0,"zergling",54)=="" and sim.evolve_recruit(0,54,1)=="","Prepare a mixed roster")
 	await _tap("debug_ally")
-	check(_troops(0)==4 and _troops(1)==0 and sim.is_deployed(0,54),"Ally only")
+	check(_troops(0)==7 and _troops(1)==0 and sim.is_deployed(0,54),"Ally only")
 	check(sim.units.any(func(u):return u.kind=="baneling"),"Preserve evolution")
 	await _tap("debug_enemy")
-	check(_troops(0)==4 and _troops(1)==3,"Enemy only")
+	check(_troops(0)==7 and _troops(1)==3,"Enemy only")
 	await _tap("debug_both")
-	check(_troops(0)==8 and _troops(1)==6,"Add both without removing survivors")
+	check(_troops(0)==14 and _troops(1)==6,"Add both without removing survivors")
 	check(sim.next_wave_tick==next_wave and sim.wave==0 and sim.tick==0 and sim.journal.waves.is_empty(),"No clock or economy advancement")
 	var recorded: Array = JSON.parse_string(JSON.stringify(sim.journal.actions))
 	var copy = Sim.new(42,sim.journal.settings)

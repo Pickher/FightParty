@@ -1,4 +1,5 @@
 extends RefCounted
+const FrontArt = preload("res://scripts/visuals/front_art.gd")
 const RosterSilhouettes = preload("res://scripts/visuals/roster_silhouettes.gd")
 const WalkerSprites = preload("res://scripts/visuals/protoss_walker_sprites.gd")
 const INK := Color("e4edf8")
@@ -78,6 +79,8 @@ static func structure(canvas: CanvasItem, p: Vector2, kind: String, race: String
 	var dark := Color(Color("162334"), tint.a)
 	var detail := Color(INK, tint.a)
 	match race:
+		"forge","shoal","prism","gale":
+			FrontArt.site(canvas,p,kind,tint,radius)
 		"terran":
 			draw(canvas,p,kind,tint,radius)
 		"zerg":
@@ -126,7 +129,13 @@ static func structure(canvas: CanvasItem, p: Vector2, kind: String, race: String
 			canvas.draw_string(ThemeDB.fallback_font,p+Vector2(-5,6),"?",HORIZONTAL_ALIGNMENT_LEFT,-1,16,INK)
 
 
+static func draw_front(canvas: CanvasItem, p: Vector2, kind: String, tint: Color, radius: float, angle: float) -> void:
+	FrontArt.draw(canvas,p,kind,tint,radius,angle)
+
 static func draw(canvas: CanvasItem, p: Vector2, kind: String, color: Color, radius: float, symbol: String = "?") -> void:
+	if kind.get_slice("_",0) in FrontArt.FAMILIES:
+		draw_front(canvas,p,kind,color,radius,0.0)
+		return
 	match kind:
 		"gate_tower":
 			canvas.draw_rect(Rect2(p-Vector2(radius*0.9,radius*0.6),Vector2(radius*1.8,radius*1.5)),color)

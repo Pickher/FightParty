@@ -8,19 +8,29 @@ const RACES := ["terran","zerg","protoss","blight"]
 ## 仅供测试脚本注入额外兵种（例如训练假人）；游戏运行时始终为空。
 static var extra_units: Dictionary = {}
 
+## 阵营与规则包只读一次。使用时复制，建局设置和格阵编辑不回写模板。
+static var front_rules: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/front_rules.json"))
+static var front_factions: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/front_factions.json")).races
+
 ## 不同种族使用各自的建造塔；虫族爬虫防御群共用一个可升级的建筑实体。
 static func tower_kind(race: String) -> String:
 	return str({"terran":"terran_bunker","protoss":"protoss_photon_cannon","zerg":"zerg_tower_cluster"}.get(race,"tower"))
 
 ## 读取 data/rules.json，把 JSON 文本转换成 Dictionary（键值对字典）。
-static func rules() -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+static func rules(frontier: bool = false) -> Dictionary:
+	var result: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+	if frontier:
+		result.erase("map_reference")
+		result.merge(front_rules.duplicate(true), true)
+	return result
 
 ## 读取兵种配置里的 units 字典；例如返回值["rifle"]["hp"] 是陆战队员生命值。
-static func units() -> Dictionary:
+static func units(frontier: bool = false) -> Dictionary:
 	var result: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/units.json"))["units"]
+	if frontier:
+		result.merge(JSON.parse_string(FileAccess.get_file_as_string("res://data/front_units.json")).units)
 	result.merge(extra_units.duplicate(true), true)
-	var game_rules := rules()
+	var game_rules := rules(frontier)
 	for kind in result:
 		result[kind] = UnitDefinition.new(str(kind),result[kind],game_rules).to_data()
 	return result
@@ -33,7 +43,8 @@ static func definitions(source: Dictionary, game_rules: Dictionary) -> Dictionar
 	return result
 
 ## 读取 data/races.json 的种族表：中文名、主题色、开局阵容与电脑配兵参数。
-static func races() -> Dictionary:
+static func races(frontier: bool = false) -> Dictionary:
+	if frontier:return front_factions.duplicate(true)
 	return JSON.parse_string(FileAccess.get_file_as_string("res://data/races.json"))["races"]
 
 ## 读入历史阵容或战报时映射已改名的单位。商店、战场和新存档始终使用当前 ID。
@@ -79,7 +90,7 @@ static func recruitable_units(catalog: Dictionary, race: String, include_stubs: 
 
 ## 全部兵种 ID，含进化形态。招募入口使用 recruitable_units。
 static func race_units(catalog: Dictionary, race: String, include_stubs: bool = false) -> Array:
-	return catalog.keys().filter(func(kind): return bool(catalog[kind].get("available", true)) and str(catalog[kind].get("race", "")) == race and not bool(catalog[kind].get("structure", false)) and str(catalog[kind].get("status","")) != "summoned" and (include_stubs or is_ready(catalog[kind])))
+	return catalog.keys().filter(func(kind): return bool(catalog[kind].get("available", true)) and str(catalog[kind].get("race", "")) == race and not bool(catalog[kind].get("structure", false)) and str(catalog[kind].get("status","")) not in ["summoned", "force"] and (include_stubs or is_ready(catalog[kind])))
 
 ## 历史示例阵容供测试与平衡对照使用；正常对局不自动购买。
 ## kind 为兵种内部 ID，cell 为格子编号：18 列时第 0 行是 0～17，第 1 行是 18～35，以此类推。

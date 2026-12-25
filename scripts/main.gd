@@ -11,7 +11,8 @@ const UnitSummary = preload("res://scripts/unit_summary.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
 const TowerButtonIcon = preload("res://scripts/visuals/tower_button_icon.gd")
 const Medivac3D = preload("res://scripts/visuals/medivac_3d.gd")
-const MINIMAP_GROUND = preload("res://assets/maps/dry_basin/overview.webp")
+const TideGround = preload("res://scripts/visuals/tide_ground.gd")
+const Frontier = preload("res://scripts/frontier.gd")
 const BattleView = preload("res://scripts/battle_view.gd")
 const BattleHud = preload("res://scripts/battle_hud.gd")
 const BattleGuide = preload("res://scripts/battle_guide.gd")
@@ -41,11 +42,11 @@ const CORAL := Color("ff826b")
 const PANEL := Color("0c2031")
 const SHIELD := Color("6fb6ff")
 const FONT = preload("res://assets/NotoSansSC.ttf")
-var sim = Sim.new()
+var sim = Sim.new(42, {"frontier":true})
 var saved_formation_preset: Array = []
-var ai = AI.new()
+var ai = AI.new(42, sim.races[1])
 # selected 是当前选中的兵种 ID，也可能是 erase（删除）或 move（移动）工具。
-var selected := "rifle"
+var selected := ""
 const UNITS_PER_PAGE := 6
 var unit_page := 0
 # 移动模式第一次点击的来源格；-1 表示还没选来源。
@@ -85,11 +86,13 @@ var setup_open: bool:
 var match_settings: Dictionary = {}
 # 玩家选了“自定义”的字段；自定义时显示 −/+ 步进。
 var custom_fields: Dictionary = {}
-# 开局弹窗的种族选择：[我方, 电脑]，可为 random；建局时把 random 换成具体种族再交给模拟器并写入战报。
-var race_choices: Array = ["terran", "random"]
+# 选择与最终抽取分开保存。随机选项下次开局仍然随机，战报固定记录实际结果。
+var race_choices: Array = sim.rules.race_setup.recommended.duplicate()
+var force_choices: Array = sim.rules.force_setup.recommended.duplicate()
 var race_rng := RandomNumberGenerator.new()
-# races.json 的种族表（名称、主题色），只用于界面显示。
-var race_info: Dictionary = Catalog.races()
+var race_info: Dictionary = Catalog.races(true)
+var faction_ids: Array = race_info.keys()
+var force_info: Dictionary = sim.force_info
 
 ## 节点进入场景后初始化：接管点击、准备音效、读取设置、建立对局、开启每帧更新。
 var medivac_visual
@@ -205,7 +208,9 @@ func _make_sound() -> void:
 ## 重置开始、暂停和特效状态。进入游戏后仍要点击“开始准备”才会计时。
 func _new_match() -> void:
 	var overrides: Dictionary = match_settings.duplicate()
-	overrides["races"] = [_resolve_race(race_choices[0]), _resolve_race(race_choices[1])]
+	overrides.frontier = true
+	overrides.races = Frontier.resolve(race_choices, faction_ids, true, race_rng)
+	overrides.forces = Frontier.resolve(force_choices, force_info.keys(), false, race_rng)
 	sim = Sim.new(42, overrides)
 	if medivac_visual!=null:medivac_visual.reset()
 	formation_panel.reset()
@@ -240,7 +245,7 @@ func _new_match() -> void:
 	accumulator = 0.0
 	effects.clear()
 	rifle_visual.reset()
-	messages = ["兵营永久保留，每波出场。"]
+	messages = ["%s每波增援  %s" % [force_info[sim.forces[0]].name, force_info[sim.forces[0]].description]]
 	pending_formation = []
 	pending_message = ""
 	help_open = false
@@ -249,12 +254,6 @@ func _new_match() -> void:
 	journal_error = false
 	_invalidate_interaction()
 	queue_redraw()
-
-## random 在建局时随机成具体种族；结果写入战报，重放时不再随机。
-func _resolve_race(choice: String) -> String:
-	if Catalog.RACES.has(choice):
-		return choice
-	return Catalog.RACES[race_rng.randi_range(0, Catalog.RACES.size() - 1)]
 
 func _race_name(race: String) -> String:
 	return str(race_info[race].name) if race_info.has(race) else "随机"
@@ -271,19 +270,25 @@ func _load_settings() -> void:
 	speaker.volume_linear = volume
 	match_settings = _recommended_settings()
 	custom_fields.clear()
-	var options: Dictionary = Catalog.rules().setup_options
+	var options: Dictionary = sim.rules.setup_options
 	for field in options:
-		var value = config.get_value("match", field, match_settings[field]) if int(config.get_value("match","economy_schema",0))==1 else match_settings[field]
+		var value = config.get_value("frontier", field, match_settings[field])
 		if (value is int or value is float) and value >= options[field].min and value <= options[field].max:
 			match_settings[field] = int(value)
 			# JSON 数值是浮点数，存档是整数。统一比较，避免推荐值被当成自定义。
 			if not options[field].choices.any(func(choice): return int(choice) == int(value)):
 				custom_fields[field] = true
-	race_choices = Catalog.rules().race_setup.recommended.duplicate()
+	race_choices = sim.rules.race_setup.recommended.duplicate()
+	force_choices = sim.rules.force_setup.recommended.duplicate()
 	for index in range(2):
-		var choice = config.get_value("match", "race_%d" % index, race_choices[index])
-		if choice is String and (Catalog.RACES.has(choice) or choice == "random"):
-			race_choices[index] = choice
+		var faction = config.get_value("frontier", "faction_%d" % index, race_choices[index])
+		var force = config.get_value("frontier", "force_%d" % index, force_choices[index])
+		if faction is String and (faction_ids.has(faction) or faction == "random"):
+			race_choices[index] = faction
+		if force is String and (force_info.has(force) or force == "random"):
+			force_choices[index] = force
+	if race_choices[0] == race_choices[1]:
+		race_choices[1] = "random"
 
 func _set_fullscreen(enabled: bool) -> void:
 	if OS.has_feature("mobile") or DisplayServer.get_name() == "headless":
@@ -307,7 +312,7 @@ func _save_preferences() -> void:
 ## 每个设置字段的推荐值。
 func _recommended_settings() -> Dictionary:
 	var result: Dictionary = {}
-	var options: Dictionary = Catalog.rules().setup_options
+	var options: Dictionary = sim.rules.setup_options
 	for field in options:
 		result[field] = int(options[field].recommended)
 	return result
@@ -430,11 +435,11 @@ func _save_settings() -> void:
 	var old_tactics_key := "unit_tactics_"+str(sim.races[0])
 	if config.has_section_key("player",old_tactics_key):
 		config.erase_section_key("player",old_tactics_key)
-	config.set_value("match","economy_schema",1)
 	for field in match_settings:
-		config.set_value("match",field,match_settings[field])
+		config.set_value("frontier",field,match_settings[field])
 	for index in range(2):
-		config.set_value("match","race_%d" % index,race_choices[index])
+		config.set_value("frontier","faction_%d" % index,race_choices[index])
+		config.set_value("frontier","force_%d" % index,force_choices[index])
 	if config.save("user://settings.cfg") != OK:
 		_note("设置保存失败；本局仍可继续。")
 
@@ -578,7 +583,7 @@ func advance_tick() -> void:
 			event.ttl = 0.5 if event.type == "yamato" else (0.24 if event.type == "line_attack" else 0.16)
 			effects.append(event)
 		elif event.type == "wave":
-			_note("第 %d 波出兵 · 我方 %d / 敌方 %d" % [sim.wave,sim.last_formations[0].size(),sim.last_formations[1].size()])
+			_note("第 %d 波 · 我方 %d 组 + %s援军 · %s井" % [sim.wave,sim.last_formations[0].size(),force_info[sim.forces[0]].name,"北" if sim.economy.tide_site==0 else "南"])
 			shop_due = true
 			journal_due = true
 			if volume > 0:
@@ -586,7 +591,7 @@ func advance_tick() -> void:
 		elif event.type == "income":
 			shop_due = true
 		elif event.type == "center_captured":
-			_note("%s占领中央资源井 · 每3秒额外+3矿" % ("我方" if event.team==0 else "敌方"))
+			_note("%s占领%s井 · 每%d秒额外 +%d 矿" % ["我方" if event.team==0 else "敌方","北" if sim.economy.tide_site==0 else "南",sim.rules.economy.income_seconds,sim.rules.economy.center_bonus])
 		elif event.type == "income_tier" and sim.wave>0:
 			_note("基础收入提高至 %d 矿/3秒" % int(event.amount))
 		elif event.type == "base_defense_lost":
@@ -598,12 +603,12 @@ func advance_tick() -> void:
 			if event.team == 0 and event.kind == sim.tower_kind(0):
 				_show_tower_notice("防御塔已被摧毁")
 			elif event.kind == "treasury":
-				_note("%s宝库被摧毁" % side if event.get("debug_restored",false) else "%s宝库被摧毁 · %s +1 灵核" % [side,"敌方" if event.team == 0 else "我方"])
+				_note("%s宝库被摧毁" % side if event.get("debug_restored",false) else "%s宝库被摧毁 · %s +%d 矿" % [side,"敌方" if event.team == 0 else "我方",sim.rules.economy.outpost_minerals])
 			else:
 				_note("%s%s被摧毁" % [side,names.get(event.kind,"建筑")])
 		elif event.type == "revealed":
 			shop_due = true
-			_note("首次交战 · 敌方种族：%s" % _race_name(str(sim.races[1])))
+			_note("首次交战 · 敌方 %s / %s" % [_race_name(sim.races[1]),force_info[sim.forces[1]].name])
 		elif event.type == "tower_built" and event.team == 1:
 			_note("敌方建造了防御塔")
 		elif event.type == "ended":
@@ -813,7 +818,7 @@ func _draw_minimap() -> void:
 	draw_circle(panel.position+Vector2(15,15),3.5,MINT)
 	_text(panel.position+Vector2(26,20),"小地图",15,INK)
 	_text(panel.position+Vector2(173,20),"点按定位",14,MUTED)
-	draw_texture_rect(MINIMAP_GROUND,field,false,Color(0.51,0.65,0.75))
+	TideGround.draw_minimap(self,field,sim)
 	hud.brackets(field,Color("9eb4bf"),8)
 	var middle: Vector2 = _minimap_point(Vector2(float(sim.rules.world_width)*0.5,0))
 	draw_line(middle,middle+Vector2(0,field.size.y),Color("3a5969"),1)
@@ -927,11 +932,11 @@ func _draw_editor() -> void:
 			counts[kind] = int(counts.get(kind,0)) + 1
 	if not sim.revealed:
 		_text(Vector2(1226,636),"尚未交战",16,MUTED)
-		_text(Vector2(1226,658),"种族与阵容未知",14,MUTED)
+		_text(Vector2(1226,658),"阵营与势力未知",14,MUTED)
 	else:
-		_text(Vector2(1226,632),"敌方种族：%s" % _race_name(str(sim.races[1])),15,_race_color(str(sim.races[1])))
+		_text(Vector2(1226,632),"%s · %s" % [_race_name(sim.races[1]),force_info[sim.forces[1]].name],15,_race_color(str(sim.races[1])))
 		if counts.is_empty():
-			_text(Vector2(1226,654),"上一波没有兵",14,MUTED)
+			_text(Vector2(1226,654),"上波只有势力增援",14,MUTED)
 		var n := 0
 		for kind in counts:
 			var label: String = "%s×%d" % [sim.catalog[kind].name,counts[kind]]
@@ -1013,9 +1018,16 @@ func _handle_setup(action: String) -> void:
 		match_settings = _recommended_settings()
 		custom_fields.clear()
 		race_choices = sim.rules.race_setup.recommended.duplicate()
+		force_choices = sim.rules.force_setup.recommended.duplicate()
 	elif parts[0] == "setup_race" and parts.size() == 3:
-		if int(parts[1]) in [0, 1] and (Catalog.RACES.has(parts[2]) or parts[2] == "random"):
-			race_choices[int(parts[1])] = parts[2]
+		var team := int(parts[1])
+		if team not in [0, 1]:return
+		if parts[2] == "random" or (parts[2] in faction_ids and parts[2] != race_choices[1-team]):
+			race_choices[team] = parts[2]
+		else:return
+	elif parts[0] == "setup_force" and parts.size() == 3:
+		if int(parts[1]) in [0, 1] and (force_info.has(parts[2]) or parts[2] == "random"):
+			force_choices[int(parts[1])] = parts[2]
 	elif parts[0] == "setup_confirm":
 		_new_match()
 		_show_page(Page.BATTLE)

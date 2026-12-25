@@ -6,7 +6,15 @@ const MenuButtonView = preload("res://scripts/menu_button.gd")
 const FONT = preload("res://assets/NotoSansSC.ttf")
 const ART = preload("res://assets/menu/orbit.png")
 const LOGO = preload("res://assets/menu/wordmark.svg")
-const TAGLINE := "3v3自走棋大战场"
+const TAGLINE := "阵营博弈·势力增援"
+# 阵营、势力与开局参数使用相同的两列。开局参数对双方共同生效。
+const PANEL_LEFT := 66.0
+const PANEL_WIDTH := 642.0
+const COLUMN_STEP := 666.0
+const PANEL_INSET := 22.0
+const ROW_WIDTH := PANEL_WIDTH - 2 * PANEL_INSET
+const GAP := 8.0
+const RIVAL := Color("ff9a86")
 const ICE := MenuButtonView.ICE
 const CYAN := MenuButtonView.CYAN
 const GOLD := MenuButtonView.GOLD
@@ -61,13 +69,13 @@ func show_page(next: Page, focus_action := "") -> void:
 			_button(Rect2(744,489,247,62),"退出游戏" if page==Page.EXIT else "返回主页",
 				"menu_quit" if page==Page.EXIT else "menu_leave",true)
 	for child in get_children():
-		if child is MenuButtonView and child.action == focus_action:
+		if child is MenuButtonView and not child.disabled and child.action == focus_action:
 			initial = child
 			break
 	initial.grab_focus()
 	queue_redraw()
 
-func _button(rect: Rect2, caption: String, action: String, primary := false, selected := false) -> BaseButton:
+func _button(rect: Rect2, caption: String, action: String, primary := false, selected := false) -> MenuButtonView:
 	var btn := MenuButtonView.new()
 	btn.caption = caption
 	btn.action = action
@@ -108,36 +116,53 @@ func _toggle(y: float, action: String, on: bool) -> void:
 	_button(Rect2(475,y,170,58),"开启",action+":1",false,on)
 
 func _build_setup() -> Control:
-	var rules: Dictionary = game.sim.rules
-	var races: Dictionary = rules.race_setup
 	for team in 2:
-		var col := 0
-		for race in game.Catalog.RACES + ["random"]:
-			var caption: String = game._race_name(race)
-			if race == races.recommended[team]: caption += " ★"
-			_button(Rect2(96+col*155,220+team*121,142,58),caption,
-				"setup_race:%d:%s" % [team,race],false,game.race_choices[team]==race)
-			col += 1
-	var y := 462
-	for field in rules.setup_options:
-		var option: Dictionary = rules.setup_options[field]
-		var value := int(game.match_settings[field])
-		var custom: bool = game.custom_fields.has(field)
-		var col := 0
-		for choice in option.choices:
-			var caption := "%d %s" % [int(choice),option.unit]
-			if choice == option.recommended: caption += " ★"
-			_button(Rect2(96+col*155,y,142,58),caption,"setup_pick:%s:%d" % [field,choice],
-				false,not custom and value==int(choice))
-			col += 1
-		_button(Rect2(561,y,124,58),"自定义","setup_custom:"+field,false,custom)
-		if custom:
-			_button(Rect2(698,y,48,58),"−","setup_step:%s:-1" % field)
-			_button(Rect2(819,y,48,58),"+","setup_step:%s:1" % field)
-		y += 121
-	_button(Rect2(96,737,171,64),"返回主页","menu_back")
-	_button(Rect2(281,737,171,64),"恢复推荐","setup_reset")
-	return _button(Rect2(564,737,302,64),"确认，开始布阵","setup_confirm",true)
+		var x := PANEL_LEFT + team * COLUMN_STEP + PANEL_INSET
+		_choice_row(Vector2(x,202),team,true)
+		_choice_row(Vector2(x,398),team,false)
+	var options: Dictionary = game.sim.rules.setup_options
+	var column := 0
+	for field in options:
+		_setting_row(PANEL_LEFT + column * COLUMN_STEP + PANEL_INSET,field,options[field])
+		column += 1
+	_button(Rect2(66,763,171,67),"返回主页","menu_back")
+	_button(Rect2(251,763,171,67),"恢复推荐","setup_reset")
+	return _button(Rect2(1064,763,310,67),"确认，开始布阵","setup_confirm",true)
+
+func _choice_row(origin: Vector2, team: int, faction: bool) -> void:
+	var ids: Array = game.faction_ids if faction else game.force_info.keys()
+	var choices: Array = game.race_choices if faction else game.force_choices
+	var info: Dictionary = game.race_info if faction else game.force_info
+	var prefix := "setup_race" if faction else "setup_force"
+	var width := (ROW_WIDTH - ids.size() * GAP) / (ids.size() + 1)
+	# 不写入共享的 ID 数组。随机是选择方式，不是一个被双方争抢的阵营。
+	for col in ids.size() + 1:
+		var id: String = ids[col] if col < ids.size() else "random"
+		var caption: String = "随机" if id == "random" else info[id].name
+		var rect := Rect2(origin + Vector2(col * (width + GAP),0),Vector2(width,65))
+		var btn := _button(rect,caption,"%s:%d:%s" % [prefix,team,id],false,choices[team] == id)
+		if id != "random":
+			btn.accent = Color(info[id].color).lightened(0.2)
+		if faction and id != "random" and choices[1-team] == id:
+			btn.mark_taken()
+
+func _setting_row(x: float, field: String, option: Dictionary) -> void:
+	var value := int(game.match_settings[field])
+	var custom: bool = game.custom_fields.has(field)
+	var col := 0
+	var presets: Array = option.choices
+	var width := (ROW_WIDTH - 2 * 54 - GAP * (presets.size()+2)) / (presets.size()+1)
+	for choice in presets:
+		var caption := "%d %s" % [int(choice),option.unit]
+		if choice == option.recommended: caption += " ★"
+		_button(Rect2(x+col*(width+GAP),623,width,61),caption,"setup_pick:%s:%d" % [field,choice],
+			false,not custom and value == int(choice))
+		col += 1
+	var left := x + col * (width + GAP)
+	_button(Rect2(left,623,54,61),"−","setup_step:%s:-1" % field)
+	var label := "%d %s" % [value,option.unit] if custom else "自定义"
+	_button(Rect2(left+54+GAP,623,width,61),label,"setup_custom:"+field,false,custom)
+	_button(Rect2(x+ROW_WIDTH-54,623,54,61),"+","setup_step:%s:1" % field)
 
 func _process(delta: float) -> void:
 	if game.backgrounded: return
@@ -171,8 +196,9 @@ func _draw_home() -> void:
 	draw_texture_rect(LOGO,Rect2(98,132,406,183),false)
 	draw_line(Vector2(104,354),Vector2(156,354),Color(CYAN,0.75),1.5)
 	draw_line(Vector2(452,354),Vector2(504,354),Color(CYAN,0.75),1.5)
-	_text(Vector2(184,362),TAGLINE.left(3),25,GOLD)
-	_tracked(Vector2(242,361),TAGLINE.substr(3),21,32,ICE)
+	_tracked(Vector2(177,362),TAGLINE.left(4),23,30,GOLD)
+	draw_circle(Vector2(304,354),3,MUTED)
+	_tracked(Vector2(321,362),TAGLINE.right(4),23,30,ICE)
 	# 屏底快捷键只在使用桌面输入的设备上提示。
 	draw_line(Vector2(100,804),Vector2(1340,804),Color("78bbe455"),1)
 	draw_rect(Rect2(100,803,44,3),CYAN)
@@ -227,19 +253,56 @@ func _draw_options() -> void:
 		_text(Vector2(100,782),"设置保存失败",18,GOLD)
 
 func _draw_setup() -> void:
-	_header("开局设置","MATCH SETUP",106,869)
 	var rules: Dictionary = game.sim.rules
-	_text(Vector2(549,101),"首次交战后公开种族   ·   ★ 推荐",19,MUTED)
+	draw_rect(CANVAS,Color("04111ee6"))
+	_text(Vector2(PANEL_LEFT,73),rules.map_name,42)
+	_tracked(Vector2(268,67),"TIDAL NEXUS",17,14,CYAN)
+	_text(Vector2(1048,66),"每 %d 波，潮汐井在南北两处切换" % int(rules.economy.tide_period),21,MUTED)
+	draw_line(Vector2(66,100),Vector2(1374,100),Color("37637d"),1.5)
+	draw_rect(Rect2(66,98,74,4),GOLD)
 	for team in 2:
-		_text(Vector2(96,201+team*121),rules.race_setup.labels[team],22)
-	var y := 443
+		_draw_side(team)
+	var column := 0
 	for field in rules.setup_options:
-		_text(Vector2(96,y),rules.setup_options[field].label,22)
-		if game.custom_fields.has(field):
-			draw_string(FONT,Vector2(746,y+55),str(game.match_settings[field]),HORIZONTAL_ALIGNMENT_CENTER,73,21,CYAN)
-		y += 121
+		var x := PANEL_LEFT + column * COLUMN_STEP + PANEL_INSET
+		_text(Vector2(x,598),rules.setup_options[field].label,24)
+		_text(Vector2(x+116,597),"双方相同",18,MUTED)
+		column += 1
+	draw_line(Vector2(66,725),Vector2(1374,725),Color("37637d"),1.5)
 	var minutes := roundi((rules.first_wave_seconds + (rules.wave_limit-1)*game.match_settings.wave_seconds)/60.0)
-	_text(Vector2(96,691),"共 %d 波，出满约 %d 分钟。之后先没有可攻击部队的一方失败。" % [rules.wave_limit,minutes],19,MUTED)
+	var summary := "%d 秒后出首波   ·   共 %d 波   ·   约 %d 分钟出满" % [rules.first_wave_seconds,rules.wave_limit,minutes]
+	draw_string(FONT,Vector2(422,803),summary,HORIZONTAL_ALIGNMENT_CENTER,642,20,MUTED)
+
+func _draw_side(team: int) -> void:
+	var left := PANEL_LEFT + team * COLUMN_STEP
+	var x := left + PANEL_INSET
+	var side := "我方" if team == 0 else "电脑"
+	var accent := CYAN if team == 0 else RIVAL
+	var panel := MenuButtonView.outline(Rect2(left,130,PANEL_WIDTH,415),17)
+	draw_colored_polygon(panel,Color("0a1d2ff3"))
+	draw_polyline(panel,Color(accent,0.38),1.5,true)
+	draw_rect(Rect2(left,128,80,4),accent)
+	_text(Vector2(x,179),side+"阵营",26,accent)
+	_text(Vector2(x+123,178),"决定可招募的兵种",20,MUTED)
+	_text(Vector2(x+ROW_WIDTH-84,178),"不可重复",20,ICE)
+	var race: String = game.race_choices[team]
+	if race == "random":
+		_text(Vector2(x,309),"随机选择一个未被对方占用的阵营。",20,MUTED)
+	else:
+		var profile: Dictionary = game.race_info[race]
+		_text(Vector2(x,309),"优势",19,Color("73e6b4"))
+		_text(Vector2(x+54,309),profile.strength,20)
+		_text(Vector2(x+302,309),"短板",19,RIVAL)
+		_text(Vector2(x+356,309),profile.weakness,20)
+	draw_line(Vector2(x,336),Vector2(x+ROW_WIDTH,336),Color("304d65"),1.25)
+	var force: String = game.force_choices[team]
+	var info: Dictionary = game.force_info.get(force,{})
+	_text(Vector2(x,377),side+"势力",26,accent)
+	_text(Vector2(x+123,376),info.get("flavor","每波自动派出援军"),20,MUTED)
+	_text(Vector2(x+ROW_WIDTH-84,376),"可以相同",20,ICE)
+	var description: String = info.get("description","随机选择一种势力，本局固定。")
+	_text(Vector2(x,507),"每波免费增援",19,GOLD)
+	_text(Vector2(x+132,507),description,20)
 
 func _draw_confirm() -> void:
 	var exit := page == Page.EXIT

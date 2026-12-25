@@ -1,0 +1,102 @@
+extends RefCounted
+## 新版的俯视棋子。轮廓体现出身，武器及护板表示兵种；布阵与作战共用同一套图形。
+## 局部原点是碰撞中心，+X 是瞄准方向，外廓半径约为 10。
+const FRAME := Color("0b1b29")
+const STEEL := Color("37475b")
+const LAMP := Color("fff0af")
+const FAMILIES := ["forge","shoal","prism","gale","levy"]
+const JOBS := {
+	"wall":"guard","bolt":"gunner","scout":"raider","rider":"special","lamp":"lamp","arc":"elite"
+}
+
+static func _plate(c: CanvasItem, tr: Transform2D, xy: Array, ink: Color) -> void:
+	var polygon := PackedVector2Array()
+	for i in range(0,xy.size(),2):
+		polygon.append(tr * Vector2(xy[i],xy[i+1]))
+	c.draw_colored_polygon(polygon,ink)
+
+static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float, angle: float) -> void:
+	var family := kind.get_slice("_",0)
+	var role := kind.get_slice("_",1)
+	if family == "levy":role = JOBS.get(role,role)
+	var scale := r * 0.145
+	var t := Transform2D(angle,Vector2.ONE * scale,0,p)
+	var dark := Color(FRAME,color.a)
+	var low := color.darkened(0.48)
+	var hi := color.lightened(0.47)
+	var light := Color(LAMP,color.a)
+	c.draw_circle(p+Vector2.DOWN*scale*1.6,scale*8.0,Color(0.01,0.025,0.05,0.58*color.a))
+	if family == "levy":
+		# 势力兵统一使用圆形金属底盘和白色识别带。
+		c.draw_circle(p,8.1*scale,dark)
+		c.draw_circle(p,7.1*scale,low)
+		c.draw_circle(p,5.9*scale,color)
+		c.draw_arc(p,scale*6.8,angle+2.15,angle+4.13,10,Color(Color.WHITE,color.a),maxf(1.0,scale*1.3))
+	else:
+		# 镜像绘制两侧部件，保证武器和载具始终沿同一方向转动。
+		for sign_y in [-1,1]:
+			var half := t.scaled_local(Vector2(1,sign_y))
+			var shell := color if sign_y < 0 else color.darkened(0.18)
+			match family:
+				"forge":
+					_plate(c,half,[-8,1,7,1,8,6,5,8,-7,8,-9,6],dark)
+					_plate(c,half,[-7,2,5,2,6,6,4,7,-6,7],shell)
+					_plate(c,half,[-4,3,-2,3,-3,7,-5,7],low)
+					_plate(c,half,[2,3,4,3,4,6,3,6],hi)
+				"shoal":
+					_plate(c,half,[-10,0,-4,5,-6,9,1,6,6,8,4,3,9,0],dark)
+					_plate(c,half,[-8,0,-3,4,0,2,4,6,3,2,8,0],shell)
+					_plate(c,half,[-3,1,-4,7,0,4,2,1],shell)
+					_plate(c,half,[-5,0,-3,3,-1,2,1,0],hi)
+				"prism":
+					_plate(c,half,[-10,0,-4,4,-7,10,5,6,10,0],dark)
+					_plate(c,half,[-9,0,-3,3,6,0],hi)
+					_plate(c,half,[-5,9,-1,3,8,1,4,5],shell)
+					_plate(c,half,[-5,9,4,5,2,4],low)
+				"gale":
+					_plate(c,half,[-10,9,-7,2,-10,0,10,0,4,5],dark)
+					_plate(c,half,[-8,8,-5,3,7,1,2,5],shell)
+					_plate(c,half,[-7,7,1,4,2,5],hi)
+					_plate(c,half,[-8,0,-4,2,9,0],hi)
+	match role:
+		"guard":
+			_plate(c,t,[2,-9,7,-8,10,0,7,8,2,9,4,0],dark)
+			_plate(c,t,[3,-8,6,-7,9,0,6,7,3,8,5,0],hi)
+			_plate(c,t,[6,-7,9,0,6,7,6,0],color)
+		"gunner":
+			_plate(c,t,[1,-2,11,-2,11,2,1,2],dark)
+			_plate(c,t,[4,-1,10,-1,10,0.6,4,0.6],hi)
+		"raider":
+			_plate(c,t,[-4,-5,11,0,-4,5,1,0],dark)
+			_plate(c,t,[-1,-3,10,0,-1,3,2,0],light)
+		"special","lamp":
+			c.draw_circle(p,scale*5.6,dark)
+			c.draw_arc(p,scale*5,angle-2.55,angle+2.55,16,hi,maxf(0.8,scale*1.15))
+			if role == "lamp":
+				c.draw_arc(p,scale*9,0,TAU,20,hi,maxf(0.7,scale*0.8))
+			else:
+				_plate(c,t,[4,-2,10,-4,7,0,10,4,4,2],hi)
+		"elite":
+			for sign_y in [-1,1]:
+				var side := t.scaled_local(Vector2(1,sign_y))
+				_plate(c,side,[-5,1,10,1,10,5,-3,5],dark)
+				_plate(c,side,[-3,2,9,2,9,3.5,-2,3.5],hi)
+				_plate(c,side,[-6,1,-3,2,-3,5,-6,4],light)
+	c.draw_circle(p,scale*3.65,dark)
+	_plate(c,t,[-3,0,-1,-2.7,3,0,-1,2.7],hi)
+	c.draw_circle(t * Vector2(0.7,-0.55),scale*1.3,light)
+
+static func site(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float) -> void:
+	var t := Transform2D(0,Vector2.ONE*(r/10.0),0,p)
+	_plate(c,t,[-10,-5,-5,-10,5,-10,10,-5,10,5,5,10,-5,10,-10,5],Color(FRAME,color.a))
+	_plate(c,t,[-8,-4,-4,-8,4,-8,8,-4,8,4,4,8,-4,8,-8,4],color)
+	c.draw_circle(p,r*0.65,Color(STEEL,color.a))
+	if kind == "treasury":
+		_plate(c,t,[-5,0,0,-7,5,0,0,7],color.lightened(.42))
+		_plate(c,t,[0,-7,5,0,0,7],color.darkened(.24))
+	else:
+		for sign_y in [-1,1]:
+			var half := t.scaled_local(Vector2(1,sign_y))
+			_plate(c,half,[-6,1,10,1,10,4,-4,4],Color(FRAME,color.a))
+			_plate(c,half,[0,2,10,2,10,3.2,0,3.2],color.lightened(.55))
+		c.draw_circle(p,r*.35,color)

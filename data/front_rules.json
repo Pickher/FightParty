@@ -1,0 +1,39 @@
+{
+  "frontier": true,
+  "version": "0.15.0",
+  "map_name": "潮汐枢纽",
+  "races": ["forge", "shoal"],
+  "forces": ["breakwater", "courier"],
+  "race_setup": {"recommended": ["forge", "random"]},
+  "force_setup": {"recommended": ["breakwater", "random"]},
+  "start_minerals": 600,
+  "first_wave_seconds": 15,
+  "wave_seconds": 30,
+  "wave_limit": 30,
+  "final_phase_max_seconds": 180,
+  "setup_options": {
+    "start_minerals": {"label":"开局资金", "unit":"矿", "choices":[300,600,1000], "recommended":600, "step":100, "min":0, "max":5000},
+    "wave_seconds": {"label":"出兵间隔", "unit":"秒", "choices":[20,30,45], "recommended":30, "step":5, "min":10, "max":120}
+  },
+  "world_width": 148,
+  "world_height": 72,
+  "layout": {
+    "base_x":11, "base_y":36, "base_radius":1.75,
+    "treasury_x":46, "treasury_y":36,
+    "tower_x":52, "tower_y":36,
+    "spawn_x":23, "spawn_y":36,
+    "spawn_width":20, "spawn_height":24, "spawn_column_spacing":2,
+    "force_x":36, "force_y":36,
+    "bounds":{"left":0.5, "top":0.5, "right":147.5, "bottom":71.5},
+    "point_symmetry":false
+  },
+  "economy": {
+    "income_seconds":3,
+    "income_tiers":[{"wave":0,"minerals":30},{"wave":11,"minerals":45},{"wave":21,"minerals":60}],
+    "income_stop_wave":30,
+    "gasworks_fraction":0, "gasworks_initial_limit":0, "gasworks_expanded_limit":0, "gasworks_unlock_wave":0,
+    "center_unlock_wave":1, "center_scan_seconds":1, "center_capture_radius":5, "center_bonus":4,
+    "tide_sites":[[74,26],[74,46]], "tide_period":3,
+    "outpost_minerals":180
+  }
+}

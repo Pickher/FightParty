@@ -2,6 +2,7 @@ extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const InfestedEggs = preload("res://scripts/visuals/infested_eggs.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
+const TideGround = preload("res://scripts/visuals/tide_ground.gd")
 const DryBasinGround = preload("res://scripts/visuals/dry_basin_ground.gd")
 const AdeptTempestLayer = preload("res://scripts/visuals/adept_tempest_layer.gd")
 const CycloneBansheeSprites = preload("res://scripts/visuals/cyclone_banshee_sprites.gd")
@@ -178,14 +179,16 @@ func _draw_staging(origin: Vector2, target: Vector2, tint: Color) -> void:
 	for i in 4:
 		var a := i*PI*0.5-0.4
 		draw_arc(start,radius-5,a,a+0.8,14,Color(tint,0.82),2.5,true)
-	draw_dashed_line(start+direction*radius,goal-direction*pixels(2.5),Color(tint,0.68),2,12)
-	for distance in range(ceili(radius+45),int(length-pixels(2.5)),144):
-		var anchor := start+direction*distance
-		for step in 2:
-			var tip := anchor+direction*step*10
-			var arrow := PackedVector2Array([tip-direction*7-side*8,tip,tip-direction*7+side*8])
-			draw_polyline(arrow,Color("081b2fb0"),5,true)
-			draw_polyline(arrow,Color(tint,0.7+step*0.3),2.8,true)
+	if not game.sim.rules.get("frontier",false):
+		var edge := pixels(float(game.sim.rules.economy.center_capture_radius))
+		draw_dashed_line(start+direction*radius,goal-direction*edge,Color(tint,0.68),2,12)
+		for distance in range(ceili(radius+45),int(length-edge),144):
+			var anchor := start+direction*distance
+			for step in 2:
+				var tip := anchor+direction*step*10
+				var arrow := PackedVector2Array([tip-direction*7-side*8,tip,tip-direction*7+side*8])
+				draw_polyline(arrow,Color("081b2fb0"),5,true)
+				draw_polyline(arrow,Color(tint,0.7+step*0.3),2.8,true)
 	var members: Array = game.sim.deployment_members(0)
 	if members.is_empty():
 		_draw_spawn(start,pixels(0.4),0,tint)
@@ -262,24 +265,42 @@ func _draw_neural_link(sim, unit: Dictionary, p: Vector2, radius: float, alpha: 
 		var mote := p.lerp(end,t) + side * sin(t * TAU)
 		draw_circle(mote, 2.4 - 0.35 * i, Color(tint, sin(PI * t) * (1.0 - 0.18 * i)), true, -1, true)
 
+## 已锁定时朝向交战目标，目标消失后沿行进方向。永远不借朝向泄漏隐藏目标位置。
+func _front_heading(unit: Dictionary, pos: Vector2) -> float:
+	var target_id: int = unit.attack_target_id if unit.attack_phase == "firing" else unit.locked_target_id
+	var direction: Vector2 = unit.pos - unit.prev
+	if target_id < 0:
+		direction = game.sim.base_pos(1 - unit.team) - pos
+	elif target_id > 0:
+		var target: Dictionary = game.sim.by_id.get(target_id, {})
+		if not target.is_empty() and game._unit_visible(target):
+			direction = target.pos - pos
+	if direction.is_zero_approx():
+		return 0.0 if unit.team == 0 else PI
+	return direction.angle()
+
 func _draw() -> void:
 	if game==null:return
 	var sim = game.sim
 	var view: Rect2 = game._camera_rect()
 	var world_size := Vector2(sim.rules.world_width, sim.rules.world_height)
-	DryBasinGround.draw(self, view, viewport_size(), world_size, game.placing_tower)
-	# 原图中央战区40×40、环半径18；实际占领范围仅2.5格。
 	var center: Vector2 = sim.economy.center_pos()
-	var center_color: Color = game.MUTED if sim.economy.center_owner<0 else (game.MINT if sim.economy.center_owner==0 else game.CORAL)
-	draw_rect(Rect2(point(center-Vector2(20,20)),Vector2(pixels(40),pixels(40))),Color(center_color,0.035))
-	ring(center,float(sim.rules.map_reference.central_circle_radius),Color(center_color,0.18))
-	ring(center,float(sim.rules.economy.center_capture_radius),Color(center_color,0.8))
-	var cp := point(center)
-	var crystal := PackedVector2Array([cp+Vector2(0,-6),cp+Vector2(5,0),cp+Vector2(0,6),cp+Vector2(-5,0)])
-	draw_colored_polygon(crystal,center_color)
-	if not sim.revealed or sim.wave==0 or pixels(1.0)<10.0:
-		var caption := "中央资源井" if sim.economy.center_active(sim.wave) else "第%d波开放" % int(sim.rules.economy.center_unlock_wave)
-		_draw_site_label(cp-Vector2(0,pixels(sim.rules.economy.center_capture_radius)+18),caption,center_color)
+	var frontier := bool(sim.rules.get("frontier", false))
+	if frontier:
+		TideGround.draw(self, view, world_size, sim)
+	else:
+		DryBasinGround.draw(self, view, viewport_size(), world_size, game.placing_tower)
+		# 原图中央战区40×40、环半径18；实际占领范围仅2.5格。
+		var center_color: Color = game.MUTED if sim.economy.center_owner<0 else (game.MINT if sim.economy.center_owner==0 else game.CORAL)
+		draw_rect(Rect2(point(center-Vector2(20,20)),Vector2(pixels(40),pixels(40))),Color(center_color,0.035))
+		ring(center,float(sim.rules.map_reference.central_circle_radius),Color(center_color,0.18))
+		ring(center,float(sim.rules.economy.center_capture_radius),Color(center_color,0.8))
+		var cp := point(center)
+		var crystal := PackedVector2Array([cp+Vector2(0,-6),cp+Vector2(5,0),cp+Vector2(0,6),cp+Vector2(-5,0)])
+		draw_colored_polygon(crystal,center_color)
+		if not sim.revealed or sim.wave==0 or pixels(1.0)<10.0:
+			var caption := "中央资源井" if sim.economy.center_active(sim.wave) else "第%d波开放" % int(sim.rules.economy.center_unlock_wave)
+			_draw_site_label(cp-Vector2(0,pixels(sim.rules.economy.center_capture_radius)+18),caption,center_color)
 	for scan in sim.radar_scans:
 		if game._hidden_team(scan.team) or not view.grow(scan.radius).has_point(scan.pos):
 			continue
@@ -467,9 +488,13 @@ func _draw() -> void:
 					name_label += " %d级" % level
 				label(p+Vector2(-16,-dimensions.y*0.5-5),"?" if hidden else name_label,color)
 		else:
-			if unit.kind != "ultralisk":
+			if not frontier and unit.kind != "ultralisk":
 				draw_rect(Rect2(p-dimensions*.5,dimensions),Color(tint,0.14))
 			if hidden:draw_rect(Rect2(p-dimensions*.5,dimensions),tint)
+			elif frontier:
+				var art_size := minf(dimensions.x,dimensions.y)
+				draw_arc(p,art_size*0.54,0,TAU,16,Color(color,0.73),1.0)
+				UnitArt.draw_front(self,p,unit.kind,tint,art_size/3.0,_front_heading(unit,position))
 			elif unit.kind == "ultralisk":
 				# 巨镰可以伸出碰撞圈。脚下只画实际占位，不给模型外沿再加边框。
 				var radius := pixels(sim.body_radius(unit))

@@ -58,6 +58,7 @@ Invoke-Suite 'neural_parasite' 120 $Godot @('--headless', '--path', $projectPath
 Invoke-Suite 'infested_hatch' 120 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/infested_hatch.gd')
 Invoke-Suite 'infestor_resolution' 120 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/infestor_resolution.gd')
 Invoke-Suite 'unit_editor' 300 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/test_unit_editor.gd')
+Invoke-Suite 'frontier_smoke' 120 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/frontier_smoke.gd')
 Invoke-Suite 'debug_panel_smoke' 120 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/debug_panel_smoke.gd')
 Invoke-Suite 'ui_smoke' 600 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/ui_smoke.gd')
 Invoke-Suite 'replay' 600 $Godot @('--headless', '--path', $projectPath, '--script', 'res://tests/replay.gd')

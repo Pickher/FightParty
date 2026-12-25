@@ -13,6 +13,8 @@ func _initialize() -> void:
 		printerr("Replay requires a complete match journal")
 		quit(1)
 		return
+	if record.get("settings",{}).get("frontier",false) and record.settings.races[0] in preload("res://scripts/catalog.gd").RACES:
+		preload("res://tests/legacy_front_fixture.gd").install()
 	var sim=Sim.new(int(record.seed),record.get("settings",{}))
 	if record.rules_version!=sim.rules.version:
 		printerr("Rules version mismatch")
