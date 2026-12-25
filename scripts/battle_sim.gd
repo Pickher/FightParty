@@ -5,6 +5,7 @@
 extends RefCounted
 ## 独立的固定步战斗模拟：不依赖场景节点或渲染器。
 const Frontier = preload("res://scripts/frontier.gd")
+const ForceStrategy = preload("res://scripts/force_strategy.gd")
 const DebugBattle = preload("res://scripts/debug_battle.gd")
 const Economy = preload("res://scripts/economy/desert_storm_economy.gd")
 const WaveMarch = preload("res://scripts/skills/services/wave_march.gd")
@@ -42,6 +43,7 @@ var rules: Dictionary
 var catalog: Dictionary
 var forces: Array = []
 var force_info: Dictionary = {}
+var force_modes: Array[String] = [ForceStrategy.DEFAULT, ForceStrategy.DEFAULT]
 var evolution_sources: Dictionary
 var definitions: Dictionary = {}
 # id → Unit 实例。units/by_id/技能持有 Unit.state 的同一引用，只有一份可变状态。
@@ -342,6 +344,18 @@ func _log(team: int, action: Dictionary) -> void:
 	action.tick = tick
 	action.team = team
 	journal.actions.append(action)
+
+## 选择只对本局有效。后续势力配兵在出兵时读取，不改玩家兵营或场上单位。
+func set_force_strategy(team: int, mode: String) -> String:
+	var error := _editable(team)
+	if not error.is_empty():return error
+	if forces.is_empty():return "本局没有势力增援"
+	if wave >= int(rules.wave_limit):return "最后一波已出兵"
+	if not ForceStrategy.LABELS.has(mode):return "未知的势力策略"
+	if force_modes[team] != mode:
+		force_modes[team] = mode
+		_log(team, {"type":"force_strategy", "mode":mode})
+	return ""
 
 func set_adept_tactic(team: int, tactic: String) -> String:
 	var error := _editable(team)
@@ -699,6 +713,8 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 	match str(action.get("type", "")):
 		"debug_spawn":
 			return "调试出兵无效" if debug_spawn(int(action.get("team", -2))).is_empty() else ""
+		"force_strategy":
+			return set_force_strategy(int(action.get("team",-1)), str(action.get("mode","")))
 		"adept_tactic":
 			return set_adept_tactic(int(action.get("team",-1)), str(action.get("tactic","")))
 		"buy":
@@ -925,6 +941,7 @@ func _spawn_wave() -> void:
 	journal.waves.append({"tick":tick,"wave":wave,"minerals":minerals.duplicate(),"formations":last_formations.duplicate(true),"economy":economy.ledger()})
 	if not forces.is_empty():
 		journal.waves.back()["forces"] = forces.duplicate()
+		journal.waves.back()["force_modes"] = force_modes.duplicate()
 	events.append({"type":"wave","wave":wave})
 
 ## rules.layout 使用我方坐标，参考图采用绕场地中心旋转180度的点对称。

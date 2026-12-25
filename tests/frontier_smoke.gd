@@ -123,7 +123,20 @@ func _run() -> void:
 			check(_manifest(sim,0)==arrivals and sim.formations[0].size()==1,"Force returns after defeat without stacking")
 			check(sim.tick==0,"Clock stays stopped")
 	var level = Sim.new(7, {"frontier":true})
+	check(level.force_modes == ["auto","auto"],"Both forces default to automatic")
+	check(level.set_force_strategy(0,"unknown") != "" and level.journal.actions.is_empty(),"Reject an unknown preference")
+	var funds: Array = level.minerals.duplicate()
+	for mode in ["save","firepower","defense","emergency","auto","defense"]:
+		check(level.set_force_strategy(0,mode) == "" and level.force_modes == [mode,"auto"],"Own force preference only")
+	check(level.minerals == funds and level.formations == [[],[]],"Preferences do not purchase or deploy troops")
+	var restored = Sim.new(7, level.journal.settings)
+	for action in level.journal.actions:
+		check(restored.apply_action(action) == "","Replay strategy choice")
+	check(restored.force_modes == level.force_modes,"Restore selected strategy")
 	level._spawn_wave()
+	check(_manifest(level,0).size() == expected[level.forces[0]],"Preference keeps the current free reinforcement roster")
+	level.set_force_strategy(0,"auto")
+	check(level.journal.waves[0].force_modes == ["defense","auto"],"Past wave keeps its own strategy snapshot")
 	var well: Vector2 = level.economy.center_pos()
 	check(well==Vector2(74,26),"North first")
 	for unit in level.units:

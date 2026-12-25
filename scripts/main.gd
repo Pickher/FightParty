@@ -56,6 +56,7 @@ var paused := false
 var backgrounded := false
 var help_open := false
 var economy_open := false
+var force_tab := false
 var debug_open := false
 var debug_message := ""
 var placing_tower := false
@@ -220,6 +221,7 @@ func _new_match() -> void:
 	camera_follow=false
 	combat_focus_tick=-1000
 	economy_open=false
+	force_tab = false
 	debug_open=false
 	debug_message=""
 	placing_tower=false
@@ -722,7 +724,8 @@ func _draw() -> void:
 	if help_open:
 		BattleGuide.draw_help(self)
 	if economy_open:
-		BattleGuide.draw_economy(self)
+		if force_tab:BattleGuide.draw_force(self)
+		else:BattleGuide.draw_economy(self)
 	if debug_open:
 		BattleGuide.draw_debug(self)
 	interaction_ready=true
@@ -1194,7 +1197,7 @@ func _gui_input(event: InputEvent) -> void:
 		else:
 			accept_event()
 			return
-	if tower_preview_visible or debug_open:
+	if tower_preview_visible or debug_open or force_tab:
 		_dialog_input(event)
 		accept_event()
 		return
@@ -1463,10 +1466,27 @@ func handle_action(action: String) -> void:
 		_cancel_tower_placement()
 		queue_redraw()
 		return
+	# 两页共用经济面板的暂停、返回键及镜头输入边界，只记录我方本局的策略偏好。
+	if action == "force_panel" and not sim.forces.is_empty() and not formation_panel.opened:
+		_cancel_tower_placement()
+		economy_open = true
+		force_tab = true
+		return
+	if force_tab and action != "economy":
+		if action == "economy_panel":
+			force_tab = false
+		elif action.begins_with("force_mode:") and sim.wave < sim.rules.wave_limit:
+			var mode := action.trim_prefix("force_mode:")
+			if mode == sim.force_modes[0]:return
+			var error: String = sim.set_force_strategy(0,mode)
+			if error.is_empty():_save_journal()
+			else:_note(error)
+		return
 	if action in ["help","economy","clear","erase","move"] or action.begins_with("select:") or action.begins_with("cell:"):
 		_cancel_tower_placement()
 	if action == "economy":
 		economy_open = not economy_open
+		force_tab = false
 		queue_redraw()
 		return
 	if economy_open:

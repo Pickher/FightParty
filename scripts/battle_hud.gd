@@ -184,13 +184,21 @@ func header() -> void:
 	var rates: Dictionary = {"minerals":0,"gas":0} if sim.economy.stopped(sim) else sim.economy.rates(0,sim.wave)
 	_resource(322,"minerals","矿物",CYAN,balance,rates)
 	var faction: Dictionary = game.race_info[sim.races[0]]
-	var force: Dictionary = game.force_info[sim.forces[0]]
 	for x in [538,734]:
 		game.draw_line(Vector2(x,18),Vector2(x,65),LINE)
 	game._text(Vector2(562,33),"我方阵营",16,game.MUTED)
 	game._text(Vector2(562,65),faction.name,24,Color(faction.color))
-	game._text(Vector2(757,33),"势力  ·  每波增援",16,game.MUTED)
-	game._text(Vector2(757,65),force.name,24,Color(force.color))
+	if not sim.forces.is_empty():
+		var force: Dictionary = game.force_info[sim.forces[0]]
+		var title := "我方势力"
+		if not game.formation_panel.opened and not sim.finished:
+			title = "势力策略"
+			var rect := Rect2(746,9,174,64)
+			var ink := button_skin(rect,game.force_tab)
+			game.buttons.append({"rect":rect,"action":"force_panel"})
+			_shape(Vector2(895,41),[-4,-7,3,0,-4,7],ink,2)
+		game._text(Vector2(762,32),title,16,game.MUTED)
+		game._text(Vector2(762,61),force.name,23,Color(force.color))
 	if game.formation_panel.opened:
 		var status := "战斗继续" if game.started and not game.paused else ("已暂停" if game.paused else "尚未开始")
 		game.draw_circle(Vector2(200,42),4,CYAN if game.started and not game.paused else GOLD)
@@ -258,8 +266,9 @@ func _briefing(rect: Rect2) -> void:
 		heading = "准备出战"
 		message = "点击右上角「开始准备」获取收入。"
 		detail = "矿物足够后，打开「部队配置」招募。"
-	var force: Dictionary = game.force_info[sim.forces[0]]
-	detail = "%s   %s" % [force.name,force.description]
+	if not sim.forces.is_empty():
+		var force: Dictionary = game.force_info[sim.forces[0]]
+		detail = "%s   %s" % [force.name,force.description]
 	plate(rect,Color("102b40f5"),Color("041321ed"),Color("63879f"),14)
 	var p := rect.position
 	var picture := Rect2(p+Vector2(12,12),Vector2(88,88))

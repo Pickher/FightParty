@@ -3,6 +3,7 @@ extends RefCounted
 
 const GOLD := Color("ffc25f")
 const LINE := Color("31536b")
+const ForceStrategy = preload("res://scripts/force_strategy.gd")
 
 static func _frame(game, title: String, subtitle: String) -> void:
 	game.buttons.clear()
@@ -91,12 +92,44 @@ static func draw_economy(game) -> void:
 		if not visible:
 			game._text(Vector2(x+24,560),"首次交战后公开阵营和势力。",20,game.MUTED)
 			continue
+		if sim.forces.is_empty():continue
 		var force: Dictionary = game.force_info[sim.forces[team]]
 		game._text(Vector2(x+24,548),force.name+"   ·   每波免费增援",21,GOLD)
 		game._text(Vector2(x+24,599),force.description,23,game.INK)
 		game._text(Vector2(x+24,656),force.flavor,19,game.MUTED)
-	game._text(Vector2(218,791),"势力兵不占兵营格，不受招募、退款和布阵影响。",19,game.MUTED)
+	if not sim.forces.is_empty():
+		game._text(Vector2(218,791),"势力兵不占兵营格，不受招募、退款和布阵影响。",19,game.MUTED)
+		game.hud.button(Rect2(776,754,212,58),"势力策略","force_panel",false,"troops",false,21)
 	game._button(Rect2(1014,754,208,58),"返回战场","economy",true)
+
+static func draw_force(game) -> void:
+	var sim = game.sim
+	var hud = game.hud
+	var force: Dictionary = game.force_info[sim.forces[0]]
+	var selected: String = sim.force_modes[0]
+	var final_wave: bool = sim.wave >= sim.rules.wave_limit
+	_frame(game,"势力策略","我方  /  " + str(force.name))
+	game._text(Vector2(218,214),"每波基础援军",21,game.MUTED)
+	game._text(Vector2(380,215),force.description,23,game.INK)
+	game._text(Vector2(956,214),"当前选择   " + str(ForceStrategy.LABELS[selected]),21,game.MINT)
+	var y := 244
+	for mode in ForceStrategy.LABELS:
+		var rect := Rect2(218,y,1004,78)
+		var active: bool = mode == selected
+		var ink: Color = hud.button_skin(rect,active,false,not final_wave)
+		if not final_wave:
+			game.buttons.append({"rect":rect,"action":"force_mode:"+str(mode)})
+		var center := Vector2(259,y+39)
+		game.draw_arc(center,11,0,TAU,24,ink if active else game.MUTED,2,true)
+		if active:game.draw_circle(center,6,ink)
+		game._text(Vector2(296,y+48),ForceStrategy.LABELS[mode],24,ink)
+		game._text(Vector2(467,y+47),ForceStrategy.DESCRIPTIONS[mode],21,game.INK if active else game.MUTED)
+		y += 88
+	var notice := "最终决战已开始，援军已全部出发。" if final_wave else "当前仅记录策略选择，援军仍按基础编组免费出兵。"
+	hud.center_text(Rect2(218,680,1004,40),notice,20,GOLD)
+	game._text(Vector2(218,791),"势力兵自动作战，无法单独招募或指挥。",19,game.MUTED)
+	hud.button(Rect2(776,754,212,58),"经济概览","economy_panel",false,"economy",false,21)
+	hud.button(Rect2(1014,754,208,58),"返回战场","economy",false,"",true,21)
 
 static func _section(game, index: int, title: String, lines: Array) -> void:
 	var y := 203 + (index-1)*141
@@ -115,7 +148,7 @@ static func draw_help(game) -> void:
 	_section(game,1,"阵营与势力",[
 		"阵营决定可招募的兵种，双方不能选同一阵营。势力可以相同。",
 		"每波势力自动增援，不花矿，也不占兵营格。空兵营仍有援军。",
-		"首次交战后点「经济」查看对方阵营和势力。"
+		"顶部「势力策略」可预选出兵倾向。交战后点「经济」查看敌方势力。"
 	])
 	_section(game,2,"招募布阵",[
 		"在「部队配置」招募，选好人数后点放、拖线或一键排布。",
