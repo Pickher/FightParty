@@ -1,7 +1,7 @@
 extends SceneTree
 ## Sweep the paired 3D actors and the hatch in isolation, including backward
 ## seeks. Does not load match state or instantiate units.
-const Boarding := preload("res://tools/art/assault/boarding.gd")
+const Boarding := preload("res://scripts/visuals/assault/boarding.gd")
 const FPS := 60.
 const HEADROOM := Boarding.Ship.HEADROOM*Boarding.SIZE
 const CLEAR_WIDTH := Boarding.Ship.CLEAR_WIDTH*Boarding.SIZE

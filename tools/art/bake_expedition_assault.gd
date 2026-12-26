@@ -1,8 +1,7 @@
 extends SceneTree
-## Run with a graphics context after importing the GLB. The runtime only needs the atlases.
-const Actor := preload("res://tools/art/expedition_assault_actor.gd")
+## Run with a graphics context after importing the GLB. Field infantry uses the atlases, boarding uses the rig.
+const Actor := preload("res://scripts/visuals/assault/trooper.gd")
 const TILE := 192
-const DENSITY := 45.5
 const OUT := "res://assets/units/expedition_assault/"
 var stage := SubViewport.new()
 var actor := Actor.new()
@@ -19,6 +18,7 @@ func _light(angles: Vector3, color: Color, energy: float) -> void:
 
 func _bake() -> void:
 	var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OUT+"manifest.json"))
+	var density := float(spec.pixels_per_metre)
 	stage.size = Vector2i.ONE*TILE*2
 	stage.own_world_3d = true
 	stage.transparent_bg = true
@@ -34,10 +34,10 @@ func _bake() -> void:
 	_light(Vector3(-37,-62,0),Color("ecf5ff"),.55)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = TILE/DENSITY
+	camera.size = TILE/density
 	stage.add_child(camera)
 	var view := Vector3(0.,8.,7.).normalized()
-	var focus := Vector3.UP*(float(spec.anchor[1])-TILE*.5)/(view.z*DENSITY)
+	var focus := Vector3.UP*(float(spec.anchor[1])-TILE*.5)/(view.z*density)
 	camera.position = focus+view*10.
 	camera.look_at(focus)
 	stage.add_child(actor)

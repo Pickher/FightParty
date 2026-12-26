@@ -1,6 +1,6 @@
 extends SceneTree
 ## Isolated skin, grip and sprite checks. No game or battle scene is loaded.
-const Actor := preload("res://tools/art/expedition_assault_actor.gd")
+const Actor := preload("res://scripts/visuals/assault/trooper.gd")
 const Portrait := preload("res://scripts/recruit_portrait.gd")
 const Visual := preload("res://scripts/rifle_visual.gd")
 const DIRECTORY := "res://assets/units/expedition_assault/"

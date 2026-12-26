@@ -1,7 +1,11 @@
 # Presentation only: observes units/events, never writes simulation state.
 extends RefCounted
 const ASSAULT := "expedition_assault"
-const FRAME_SCALE := 3.0 # 透明留白与枪口焰计入整帧，主体约占三分之一。
+const FRAME_SCALE := 3.0 # 原枪兵的图集倍率。
+# 远征军按站立模型高度标定。整帧另含透明边距、脱手武器与枪口焰。
+const ASSAULT_HEIGHT := 1.90
+const ASSAULT_DENSITY := 45.5
+const ASSAULT_FRAME_SCALE := 192.0 / (ASSAULT_HEIGHT * ASSAULT_DENSITY)
 const ASSAULT_COUNTS := {"idle":6, "move":10, "limp":14, "fire":8, "death":16, "burn":34, "corrode":27}
 const ASSAULT_FPS := {"idle":6.0, "move":10.0/0.56, "limp":14.0/0.88, "fire":24.0, "death":16.0, "burn":10.0, "corrode":10.0}
 const STRIDES := {"move":1.26, "limp":0.99}
@@ -31,6 +35,9 @@ const IMPACT_CELL := 4.0
 var _event_before: Dictionary = {}
 var _impact_buckets: Dictionary = {}
 var _max_impact_radius := 0.0
+
+static func frame_scale(kind: String) -> float:
+	return ASSAULT_FRAME_SCALE if kind == ASSAULT else FRAME_SCALE
 
 static func supports(kind: String) -> bool:
 	return kind == "rifle" or kind == ASSAULT

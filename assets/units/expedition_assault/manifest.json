@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "frame_size": [
     192,
     192
@@ -9,13 +9,16 @@
     114.5
   ],
   "display_size": [
-    66,
-    66
+    39,
+    39
   ],
+  "display_pixels_per_cell": 22,
+  "model_height": 1.9,
+  "pixels_per_metre": 45.5,
   "source": "res://tools/art/build_expedition_assault.py",
   "character": "res://data/forces/\u8fdc\u5f81\u519b/\u7a81\u51fb\u90e8\u961f/source/model_source.glb",
   "weapon": "res://tools/art/build_dot_carbine.py",
-  "pose": "res://tools/art/expedition_assault_actor.gd",
+  "pose": "res://scripts/visuals/assault/trooper.gd",
   "bake": "res://tools/art/bake_expedition_assault.gd",
   "model": "res://assets/models/expedition_assault/expedition_assault.glb",
   "directions": [

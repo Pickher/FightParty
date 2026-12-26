@@ -1,7 +1,7 @@
 extends Node3D
 ## Standalone, seekable model viewer. No game scene or simulation is loaded.
-const Actor = preload("res://tools/art/expedition_assault_actor.gd")
-const Boarding = preload("res://tools/art/assault/boarding.gd")
+const Actor = preload("res://scripts/visuals/assault/trooper.gd")
+const Boarding = preload("res://scripts/visuals/assault/boarding.gd")
 const FontFace = preload("res://assets/NotoSansSC.ttf")
 const FLOOR = preload("res://tools/art/assault/floor.gdshader")
 const CLIPS := ["idle","move","limp","fire","death","burn","corrode","board","exit"]

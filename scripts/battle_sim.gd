@@ -700,28 +700,42 @@ func debug_set_minerals(enabled: bool) -> void:
 
 ## 单独试用未编入常规增援的势力兵，不触发波次、经济或兵营出场结算。
 func debug_firebike() -> String:
-	if finished or forces.is_empty() or forces[0] != "expedition":
-		return "本局无法派出纵火狂徒"
-	var kind := "expedition_firebike"
-	var radius: float = definitions[kind].collision_radius
-	var origin := layout_pos(0, "force") + Vector2(3.2, 0)
-	# 在固定编组前方由中央向两侧找空位，暂停连点也不会叠车。
-	for i in range(21):
+	return _debug_expedition("expedition_firebike", "debug_firebike")
+
+func debug_transport() -> String:
+	return _debug_expedition("expedition_transport", "debug_transport")
+
+func _debug_expedition(kind: String, action: String) -> String:
+	var transport := kind == "expedition_transport"
+	if finished or forces.is_empty() or forces[0] != "expedition" or not definitions.has(kind):
+		return "本局无法派出防卫运输机" if transport else "本局无法派出纵火狂徒"
+	var unit_def = definitions[kind]
+	var radius: float = unit_def.collision_radius
+	# 运输机在固定编组斜后方，另为跳板和进出舱人员预留空间。只生成飞机实体。
+	var margin := maxf(radius, unit_def.size.x * 1.35) if transport else radius
+	var spacing := 2.0 * (maxf(radius, unit_def.size.x) if transport else radius)
+	var origin := layout_pos(0, "force") + Vector2(-0.8 if transport else 3.2, 0)
+	var bounds: Dictionary = rules.layout.bounds
+	for i in range(1 if transport else 0, 21):
 		var slot := ceili(i * 0.5) * (1 if i % 2 == 0 else -1)
-		var point := origin + Vector2(0, slot * (2.0 * radius + 0.1))
+		var point := origin + Vector2(0, slot * (spacing + 0.1))
+		if point.x-margin < bounds.left or point.x+margin > bounds.right or point.y-margin < bounds.top or point.y+margin > bounds.bottom:
+			continue
 		var free := true
 		for other in units:
-			if definitions[other.kind].layer == "ground" and point.distance_to(other.pos) < radius + body_radius(other):
+			if definitions[other.kind].layer != unit_def.layer:continue
+			var clearance := spacing if transport and other.kind == kind else radius + body_radius(other)
+			if point.distance_to(other.pos) < clearance:
 				free = false
 				break
 		if free:
-			var bike := spawn_unit(0, kind, point)
-			bike.force_id = forces[0]
+			var unit := spawn_unit(0, kind, point)
+			unit.force_id = forces[0]
 			_build_buckets()
-			_log(0, {"type":"debug_firebike"})
+			_log(0, {"type":action})
 			events = []
 			return ""
-	return "集结点已满，请等部队离开后再试"
+	return "集结点已满，请先清场" if transport else "集结点已满，请等部队离开后再试"
 
 func debug_clear_units() -> Array:
 	if finished:return []
@@ -739,6 +753,8 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 	match str(action.get("type", "")):
 		"debug_firebike":
 			return debug_firebike()
+		"debug_transport":
+			return debug_transport()
 		"debug_spawn":
 			return "调试出兵无效" if debug_spawn(int(action.get("team", -2))).is_empty() else ""
 		"force_strategy":

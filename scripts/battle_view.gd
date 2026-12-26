@@ -2,6 +2,7 @@ extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const InfestedEggs = preload("res://scripts/visuals/infested_eggs.gd")
 const RifleVisual = preload("res://scripts/rifle_visual.gd")
+const TransportLayer := preload("res://scripts/visuals/assault/transport_layer.gd")
 const FirebikeVisual = preload("res://scripts/visuals/firebike_visual.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
 const TideGround = preload("res://scripts/visuals/tide_ground.gd")
@@ -449,7 +450,7 @@ func _draw() -> void:
 		FirebikeVisual.draw_incendiaries(self, view, alpha, false)
 	for corpse in game.rifle_visual.corpses:
 		var rifle_body: Array = sim.catalog[corpse.get("kind","rifle")]["size"]
-		var rifle_frame_world := maxf(float(rifle_body[0]),float(rifle_body[1])) * RifleVisual.FRAME_SCALE
+		var rifle_frame_world := maxf(float(rifle_body[0]),float(rifle_body[1])) * RifleVisual.frame_scale(corpse.get("kind","rifle"))
 		if view.grow(rifle_frame_world*2.0).has_point(corpse.pos):
 			game.rifle_visual.draw_corpse(self,point(corpse.pos),corpse,pixels(rifle_frame_world))
 	for unit in sim.units:
@@ -463,7 +464,7 @@ func _draw() -> void:
 			var shade: Vector2 = unit.shade_previous.lerp(unit.shade_position,alpha)
 			if view.grow(float(body[0])).has_point(shade):
 				adepts.projection.draw_shade(self, self, unit, maxf(float(body[0]), float(body[1])), alpha, adepts.render_time(sim, alpha))
-		if not view.grow(maxf(float(body[0]),float(body[1]))*(RifleVisual.FRAME_SCALE if RifleVisual.supports(unit.kind) else 1.0)).has_point(position):continue
+		if not view.grow(maxf(float(body[0]),float(body[1]))*(RifleVisual.frame_scale(unit.kind) if RifleVisual.supports(unit.kind) else 1.0)).has_point(position):continue
 		var p := point(position)
 		var dimensions := Vector2(pixels(float(body[0])),pixels(float(body[1])))
 		var color: Color = game.MINT if unit.team==0 else game.CORAL
@@ -496,11 +497,16 @@ func _draw() -> void:
 			if hidden:draw_rect(Rect2(p-dimensions*.5,dimensions),tint)
 			elif frontier:
 				var art_size := minf(dimensions.x,dimensions.y)
-				draw_arc(p,art_size*0.54,0,TAU,16,Color(color,0.73),1.0)
+				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT, TransportLayer.KIND] else art_size*0.54
+				draw_arc(p,team_radius,0,TAU,16,Color(color,0.73),1.0)
 				if unit.kind == RifleVisual.ASSAULT:
 					var aiming: bool = unit.attack_phase == "firing" or unit.locked_target_id != 0
 					var heading := _front_heading(unit,position) if aiming else NAN
-					game.rifle_visual.draw_unit(self,p,unit,art_size * RifleVisual.FRAME_SCALE,heading)
+					game.rifle_visual.draw_unit(self,p,unit,art_size * RifleVisual.frame_scale(unit.kind),heading)
+				elif unit.kind == TransportLayer.KIND:
+					# The shared viewport draws the aircraft and its three visual passengers.
+					if game.medivac_visual == null or not game.medivac_visual.has_model(unit.id):
+						draw_rect(Rect2(p-dimensions*.5,dimensions),tint,false,1.)
 				elif unit.kind == FirebikeVisual.KIND:
 					FirebikeVisual.draw_unit(self,unit,p,dimensions.x,tint.a)
 				else:
@@ -515,7 +521,7 @@ func _draw() -> void:
 				draw_arc(p, maxf(dimensions.x, dimensions.y) * 0.55, 0, TAU, 16, Color(color, 0.8), 1)
 			elif RifleVisual.supports(unit.kind):
 				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,16,Color(color,0.8),1)
-				game.rifle_visual.draw_unit(self,p,unit,maxf(dimensions.x,dimensions.y) * RifleVisual.FRAME_SCALE)
+				game.rifle_visual.draw_unit(self,p,unit,maxf(dimensions.x,dimensions.y) * RifleVisual.frame_scale(unit.kind))
 			elif unit.kind == "mortar":
 				var diameter := maxf(dimensions.x, dimensions.y)
 				draw_arc(p, diameter * 0.55, 0, TAU, 20, Color(color, 0.8), 1)
@@ -622,7 +628,7 @@ func _draw() -> void:
 		var position: Vector2 = _unit_position(unit, alpha, sim.tick)
 		var stats: Dictionary = sim.catalog[unit.kind]
 		var body: Array = stats.get("size",[1.0,1.0])
-		if not view.grow(maxf(float(body[0]),float(body[1]))*(RifleVisual.FRAME_SCALE if RifleVisual.supports(unit.kind) else 1.0)).has_point(position):continue
+		if not view.grow(maxf(float(body[0]),float(body[1]))*(RifleVisual.frame_scale(unit.kind) if RifleVisual.supports(unit.kind) else 1.0)).has_point(position):continue
 		var p := point(position)
 		var dimensions := Vector2(pixels(float(body[0])),pixels(float(body[1])))
 		var color: Color = game.MINT if unit.team==0 else game.CORAL
@@ -663,8 +669,13 @@ func _draw() -> void:
 				draw_arc(p,maxf(4,dimensions.x*.6),-PI*.5,-PI*.5+TAU*charge,24,Color("ffb347"),2)
 				var locked = sim.by_id.get(int(unit.yamato_target))
 				if locked!=null:draw_line(p,point(locked.pos),Color(Color("ffb347"),0.35),1)
+		# The unarmed debug transport has no gameplay health bar.
+		if unit.kind == TransportLayer.KIND:continue
 		var clearance := dimensions.y * 0.5
-		if game.medivac_visual != null and unit.kind in ["viking", "viking_assault"]:
+		if unit.kind == RifleVisual.ASSAULT:
+			# 脚底锚点到头盔约占整帧的三分之一。
+			clearance = dimensions.y * RifleVisual.ASSAULT_FRAME_SCALE / 3.0
+		elif game.medivac_visual != null and unit.kind in ["viking", "viking_assault"]:
 			var fleet = game.medivac_visual.vikings if unit.kind == "viking" else game.medivac_visual.assault_vikings
 			if fleet.has_model(unit.id):
 				var flight: float = fleet.entries[unit.id].actor.flight_progress

@@ -14,7 +14,7 @@
   "shield_regen": 0, "shield_regen_delay": 0,
   "energy_regen": 0, "energy_regen_delay": 0,
   "unit_type": "unit", "tags": ["biological"], "layer": "ground",
-  "size": [1, 1], "collision_radius": 0.3, "separate_when_stopped": true,
+  "size": [0.8, 0.8], "collision_radius": 0.4, "separate_when_stopped": true,
   "speed": 2.25,
   "primary_mode": "assault_rifle",
   "attack_modes": [{

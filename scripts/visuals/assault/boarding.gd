@@ -2,7 +2,7 @@ extends Node3D
 ## Seconds on a reversible, seekable visual timeline, independent of troop ownership.
 ## Local +Z is the ship's nose. All deck measurements come from the animated hatch.
 const Ship = preload("res://scripts/visuals/assault_transport.gd")
-const Actor = preload("res://tools/art/expedition_assault_actor.gd")
+const Actor = preload("res://scripts/visuals/assault/trooper.gd")
 const Trails = preload("res://scripts/visuals/ground_trails.gd")
 const SIZE := 4.
 const HINGE := Ship.HINGE*SIZE
@@ -44,6 +44,13 @@ func setup() -> void:
 		add_child(member)
 		member.setup()
 		crew.append(member)
+
+## Scrub from the spawn tick so pausing or moving the camera cannot restart the sequence.
+func sample_passage(seconds: float) -> void:
+	if seconds < BOARD_DURATION:
+		sample(true,seconds)
+	else:
+		sample(false,seconds-BOARD_DURATION)
 
 func sample(entering: bool, seconds: float) -> void:
 	var t := maxf(seconds,0.)
