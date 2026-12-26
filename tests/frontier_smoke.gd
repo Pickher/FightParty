@@ -118,7 +118,11 @@ func _run() -> void:
 			check(ids[0]!=ids[1],"Exclusive draw")
 			if choices[1]=="prism":check(ids[1]=="prism","Reserve the explicit second choice")
 	var rosters := {}
-	var expected := {"expedition":7,"breakwater":3,"courier":5,"lantern":3}
+	var expected := {"expedition":7}
+	var defaults = Sim.new(3,{"frontier":true})
+	check(defaults.force_info.keys() == expected.keys(),"Only implemented forces are selectable")
+	check(defaults.forces == ["expedition","expedition"],"Both sides default to expedition")
+	check(Frontier.resolve(["random","missing"],defaults.force_info.keys(),false,rng) == defaults.forces,"Random and obsolete choices resolve to an available force")
 	for faction in factions:
 		var ai = AI.new(42,faction)
 		var plan: Dictionary = ai.plan_turn({"wallet":{"minerals":600},"own_roster":[],"enemy_public":false,"waves_remaining":30})
@@ -131,7 +135,7 @@ func _run() -> void:
 			check(sim.races[0]==faction and sim.races[0]!=sim.races[1],"Exclusive factions")
 			check(sim.forces==[force,force],"Mirror forces permitted")
 			check(sim.visible_force(0,1)=="" and sim.visible_force(0,0)==force,"Unrevealed opponent")
-			check(sim.kind_error(0, "levy_wall")!="" and sim.kind_error(0,factions[sim.races[1]].ai.opener)!="","No paid force or cross recruitment")
+			check(sim.kind_error(0, "expedition_assault")!="" and sim.kind_error(0,factions[sim.races[1]].ai.opener)!="","No paid force or cross recruitment")
 			check(sim.buy(0, factions[faction].ai.opener, 54)=="","Buy opener")
 			var wallet: Array = sim.minerals.duplicate()
 			var next: int = sim.next_wave_tick
@@ -193,12 +197,14 @@ func _run() -> void:
 	game.handle_action("setup_race:1:prism")
 	game.handle_action("setup_race:0:prism")
 	check(game.race_choices==["forge","prism"],"Cannot steal a locked faction")
-	game.handle_action("setup_force:0:lantern")
-	game.handle_action("setup_force:1:lantern")
+	game.handle_action("setup_force:0:random")
+	game.handle_action("setup_force:1:missing")
+	check(game.force_choices == defaults.forces,"Only the available force remains selected")
 	game._new_match()
-	check(game.sim.forces==["lantern","lantern"] and game.sim.races==["forge","prism"],"Actual draft reaches battle")
+	check(game.sim.forces==defaults.forces and game.sim.races==["forge","prism"],"Actual draft reaches battle")
 	game.sim.debug_spawn(-1)
-	check(game.sim.units.size()==8 and game.sim.tick==0,"Two empty barracks still field both forces")
+	for team in 2:
+		check(_manifest(game.sim,team).size()==expected[game.sim.forces[team]] and game.sim.tick==0,"Empty barracks still field the selected force")
 	game.queue_free()
 	await process_frame
 	print("Frontier checks: ", factions.size() * expected.size(), " pairs, failures: ",failures)

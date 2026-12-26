@@ -130,14 +130,15 @@ func _build_setup() -> Control:
 	return _button(Rect2(1064,763,310,67),"确认，开始布阵","setup_confirm",true)
 
 func _choice_row(origin: Vector2, team: int, faction: bool) -> void:
-	var ids: Array = game.faction_ids if faction else game.force_info.keys()
+	var ids: Array = game.faction_ids.duplicate() if faction else game.force_info.keys()
 	var choices: Array = game.race_choices if faction else game.force_choices
 	var info: Dictionary = game.race_info if faction else game.force_info
 	var prefix := "setup_race" if faction else "setup_force"
-	var width := (ROW_WIDTH - ids.size() * GAP) / (ids.size() + 1)
-	# 不写入共享的 ID 数组。随机是选择方式，不是一个被双方争抢的阵营。
-	for col in ids.size() + 1:
-		var id: String = ids[col] if col < ids.size() else "random"
+	# 只有一种可用势力时，双方直接显示该势力。
+	if ids.size() > 1:ids.append("random")
+	var width := (ROW_WIDTH - (ids.size() - 1) * GAP) / ids.size()
+	for col in ids.size():
+		var id: String = ids[col]
 		var caption: String = "随机" if id == "random" else info[id].name
 		var rect := Rect2(origin + Vector2(col * (width + GAP),0),Vector2(width,65))
 		var btn := _button(rect,caption,"%s:%d:%s" % [prefix,team,id],false,choices[team] == id)

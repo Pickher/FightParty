@@ -20,6 +20,10 @@ func _initialize() -> void:
 		printerr("Rules version mismatch")
 		quit(1)
 		return
+	if not sim.forces.is_empty() and record.settings.get("forces",sim.forces) != sim.forces:
+		printerr("Recorded forces are no longer available")
+		quit(1)
+		return
 	var index:=0
 	while not sim.finished:
 		# 原对局的操作发生在第 tick 步结束之后、下一步开始之前。

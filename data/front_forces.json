@@ -5,26 +5,5 @@
       {"kind":"expedition_demolisher","offsets":[[1.8,-2.1],[1.8,-0.7],[1.8,0.7],[1.8,2.1]]},
       {"kind":"expedition_assault","offsets":[[0,0],[-1.1,-0.95],[-1.1,0.95]]}
     ]
-  },
-  "breakwater": {
-    "name":"堤防署", "color":"f2b86d", "specialty":"坚守", "flavor":"重盾掩护后排，推进较慢",
-    "squads":[
-      {"kind":"levy_wall","offsets":[[0,-1.2],[0,1.2]]},
-      {"kind":"levy_bolt","offsets":[[-1.8,0]]}
-    ]
-  },
-  "courier": {
-    "name":"驿路盟", "color":"91d477", "specialty":"抢攻", "flavor":"快速抢占接敌位置，怕范围伤害",
-    "squads":[
-      {"kind":"levy_scout","offsets":[[0,-2.1],[0,-0.7],[0,0.7],[0,2.1]]},
-      {"kind":"levy_rider","offsets":[[-1.8,0]]}
-    ]
-  },
-  "lantern": {
-    "name":"灯塔社", "color":"94baff", "specialty":"火力", "flavor":"防空与范围火力，缺少坚实前排",
-    "squads":[
-      {"kind":"levy_lamp","offsets":[[0,-1.5],[0,1.5]]},
-      {"kind":"levy_arc","offsets":[[-1.8,0]]}
-    ]
   }
 }

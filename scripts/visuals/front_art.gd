@@ -4,10 +4,7 @@ extends RefCounted
 const FRAME := Color("0b1b29")
 const STEEL := Color("37475b")
 const LAMP := Color("fff0af")
-const FAMILIES := ["forge","shoal","prism","gale","levy","expedition"]
-const JOBS := {
-	"wall":"guard","bolt":"gunner","scout":"raider","rider":"special","lamp":"lamp","arc":"elite"
-}
+const FAMILIES := ["forge","shoal","prism","gale","expedition"]
 
 static func _plate(c: CanvasItem, tr: Transform2D, xy: Array, ink: Color) -> void:
 	var polygon := PackedVector2Array()
@@ -18,7 +15,6 @@ static func _plate(c: CanvasItem, tr: Transform2D, xy: Array, ink: Color) -> voi
 static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float, angle: float) -> void:
 	var family := kind.get_slice("_",0)
 	var role := kind.get_slice("_",1)
-	if family == "levy":role = JOBS.get(role,role)
 	var scale := r * 0.145
 	var t := Transform2D(angle,Vector2.ONE * scale,0,p)
 	var dark := Color(FRAME,color.a)
@@ -26,43 +22,36 @@ static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float
 	var hi := color.lightened(0.47)
 	var light := Color(LAMP,color.a)
 	c.draw_circle(p+Vector2.DOWN*scale*1.6,scale*8.0,Color(0.01,0.025,0.05,0.58*color.a))
-	if family == "levy":
-		# 势力兵统一使用圆形金属底盘和白色识别带。
-		c.draw_circle(p,8.1*scale,dark)
-		c.draw_circle(p,7.1*scale,low)
-		c.draw_circle(p,5.9*scale,color)
-		c.draw_arc(p,scale*6.8,angle+2.15,angle+4.13,10,Color(Color.WHITE,color.a),maxf(1.0,scale*1.3))
-	else:
-		# 镜像绘制两侧部件，保证武器和载具始终沿同一方向转动。
-		for sign_y in [-1,1]:
-			var half := t.scaled_local(Vector2(1,sign_y))
-			var shell := color if sign_y < 0 else color.darkened(0.18)
-			match family:
-				"expedition":
-					_plate(c,half,[-8,0,-8,4,-5,5,-5,7,-2,9,3,8,5,4,3,0],dark)
-					_plate(c,half,[-4,0,-4,6,-2,8,2,7,4,4,2,0],shell)
-					_plate(c,half,[-3,4,-3,6,1,6,2,4],hi)
-					_plate(c,half,[-7,0,-7,3,-5,4,-5,0],low)
-				"forge":
-					_plate(c,half,[-8,1,7,1,8,6,5,8,-7,8,-9,6],dark)
-					_plate(c,half,[-7,2,5,2,6,6,4,7,-6,7],shell)
-					_plate(c,half,[-4,3,-2,3,-3,7,-5,7],low)
-					_plate(c,half,[2,3,4,3,4,6,3,6],hi)
-				"shoal":
-					_plate(c,half,[-10,0,-4,5,-6,9,1,6,6,8,4,3,9,0],dark)
-					_plate(c,half,[-8,0,-3,4,0,2,4,6,3,2,8,0],shell)
-					_plate(c,half,[-3,1,-4,7,0,4,2,1],shell)
-					_plate(c,half,[-5,0,-3,3,-1,2,1,0],hi)
-				"prism":
-					_plate(c,half,[-10,0,-4,4,-7,10,5,6,10,0],dark)
-					_plate(c,half,[-9,0,-3,3,6,0],hi)
-					_plate(c,half,[-5,9,-1,3,8,1,4,5],shell)
-					_plate(c,half,[-5,9,4,5,2,4],low)
-				"gale":
-					_plate(c,half,[-10,9,-7,2,-10,0,10,0,4,5],dark)
-					_plate(c,half,[-8,8,-5,3,7,1,2,5],shell)
-					_plate(c,half,[-7,7,1,4,2,5],hi)
-					_plate(c,half,[-8,0,-4,2,9,0],hi)
+	# 镜像绘制两侧部件，保证武器和载具始终沿同一方向转动。
+	for sign_y in [-1,1]:
+		var half := t.scaled_local(Vector2(1,sign_y))
+		var shell := color if sign_y < 0 else color.darkened(0.18)
+		match family:
+			"expedition":
+				_plate(c,half,[-8,0,-8,4,-5,5,-5,7,-2,9,3,8,5,4,3,0],dark)
+				_plate(c,half,[-4,0,-4,6,-2,8,2,7,4,4,2,0],shell)
+				_plate(c,half,[-3,4,-3,6,1,6,2,4],hi)
+				_plate(c,half,[-7,0,-7,3,-5,4,-5,0],low)
+			"forge":
+				_plate(c,half,[-8,1,7,1,8,6,5,8,-7,8,-9,6],dark)
+				_plate(c,half,[-7,2,5,2,6,6,4,7,-6,7],shell)
+				_plate(c,half,[-4,3,-2,3,-3,7,-5,7],low)
+				_plate(c,half,[2,3,4,3,4,6,3,6],hi)
+			"shoal":
+				_plate(c,half,[-10,0,-4,5,-6,9,1,6,6,8,4,3,9,0],dark)
+				_plate(c,half,[-8,0,-3,4,0,2,4,6,3,2,8,0],shell)
+				_plate(c,half,[-3,1,-4,7,0,4,2,1],shell)
+				_plate(c,half,[-5,0,-3,3,-1,2,1,0],hi)
+			"prism":
+				_plate(c,half,[-10,0,-4,4,-7,10,5,6,10,0],dark)
+				_plate(c,half,[-9,0,-3,3,6,0],hi)
+				_plate(c,half,[-5,9,-1,3,8,1,4,5],shell)
+				_plate(c,half,[-5,9,4,5,2,4],low)
+			"gale":
+				_plate(c,half,[-10,9,-7,2,-10,0,10,0,4,5],dark)
+				_plate(c,half,[-8,8,-5,3,7,1,2,5],shell)
+				_plate(c,half,[-7,7,1,4,2,5],hi)
+				_plate(c,half,[-8,0,-4,2,9,0],hi)
 	match role:
 		"guard":
 			_plate(c,t,[2,-9,7,-8,10,0,7,8,2,9,4,0],dark)
@@ -84,13 +73,10 @@ static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float
 		"raider":
 			_plate(c,t,[-4,-5,11,0,-4,5,1,0],dark)
 			_plate(c,t,[-1,-3,10,0,-1,3,2,0],light)
-		"special","lamp":
+		"special":
 			c.draw_circle(p,scale*5.6,dark)
 			c.draw_arc(p,scale*5,angle-2.55,angle+2.55,16,hi,maxf(0.8,scale*1.15))
-			if role == "lamp":
-				c.draw_arc(p,scale*9,0,TAU,20,hi,maxf(0.7,scale*0.8))
-			else:
-				_plate(c,t,[4,-2,10,-4,7,0,10,4,4,2],hi)
+			_plate(c,t,[4,-2,10,-4,7,0,10,4,4,2],hi)
 		"elite":
 			for sign_y in [-1,1]:
 				var side := t.scaled_local(Vector2(1,sign_y))

@@ -10,4 +10,3 @@ static func install() -> void:
 		entry.weakness = "回归测试"
 	Catalog.front_rules.races = ["terran","zerg"]
 	Catalog.front_rules.race_setup.recommended = ["terran","random"]
-	Catalog.front_rules.force_setup.recommended = ["breakwater","breakwater"]

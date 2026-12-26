@@ -260,6 +260,9 @@ func _new_match() -> void:
 func _race_name(race: String) -> String:
 	return str(race_info[race].name) if race_info.has(race) else "随机"
 
+func _valid_force_choice(choice: String) -> bool:
+	return force_info.has(choice) or (choice == "random" and force_info.size() > 1)
+
 ## 读取界面偏好、音量和开局参数。保存的阵容由玩家手动载入。
 func _load_settings() -> void:
 	var config := ConfigFile.new()
@@ -287,7 +290,7 @@ func _load_settings() -> void:
 		var force = config.get_value("frontier", "force_%d" % index, force_choices[index])
 		if faction is String and (faction_ids.has(faction) or faction == "random"):
 			race_choices[index] = faction
-		if force is String and (force_info.has(force) or force == "random"):
+		if force is String and _valid_force_choice(force):
 			force_choices[index] = force
 	if race_choices[0] == race_choices[1]:
 		race_choices[1] = "random"
@@ -1029,7 +1032,7 @@ func _handle_setup(action: String) -> void:
 			race_choices[team] = parts[2]
 		else:return
 	elif parts[0] == "setup_force" and parts.size() == 3:
-		if int(parts[1]) in [0, 1] and (force_info.has(parts[2]) or parts[2] == "random"):
+		if int(parts[1]) in [0, 1] and _valid_force_choice(parts[2]):
 			force_choices[int(parts[1])] = parts[2]
 	elif parts[0] == "setup_confirm":
 		_new_match()
