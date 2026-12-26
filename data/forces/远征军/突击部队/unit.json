@@ -6,7 +6,7 @@
   "color": "75e0ac",
   "role": "基础步兵 · 对空对地",
   "counter": "三人协同行军，怕溅射与反轻甲",
-  "cost": 220, "gas_cost": 0, "core_cost": 0, "food": 1,
+  "cost": 300, "gas_cost": 0, "core_cost": 0, "food": 1,
   "spawn_count": 3,
   "hp": 50, "armor_type": "light", "armor": 3,
   "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,

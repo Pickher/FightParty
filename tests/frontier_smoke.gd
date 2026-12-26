@@ -29,7 +29,8 @@ func _check_assault() -> void:
 	if squad.size() != 3:return
 	var soldier: Dictionary = squad[0]
 	var stats: Dictionary = sim.catalog[soldier.kind]
-	check(stats.spawn_count == 3 and not stats.skills.has("stimulant"),"No stimulant on assault troops")
+	check(stats.cost == 300 and stats.spawn_count == 3, "Assault pack price and size")
+	check(not stats.skills.has("stimulant"), "No stimulant on assault troops")
 	check(stats.hp == 50 and stats.damage == 9 and stats.range == 5,"Assault rifle and health")
 	var cycle := float(stats.interval) + float(stats.attack_duration)
 	check(is_equal_approx(cycle,0.64),"Assault rifle matches the boosted rifle cycle")
@@ -79,6 +80,8 @@ func _check_demolisher() -> void:
 	var sim = Sim.new(42,{"frontier":true,"forces":["expedition","expedition"]})
 	sim.debug_spawn(0)
 	var troops: Array = sim.units.filter(func(u):return u.kind == "expedition_demolisher")
+	var stats: Dictionary = sim.catalog.expedition_demolisher
+	check(stats.cost == 560 and stats.spawn_count == 2, "Demolisher pack price and size")
 	check(troops.size() == 4,"Four demolishers per expedition wave")
 	if troops.is_empty():return
 	var unit: Dictionary = troops[0]
@@ -109,6 +112,8 @@ func _check_demolisher() -> void:
 func _check_firebike() -> void:
 	var sim = Sim.new(42, {"frontier":true,"structures":false})
 	const KIND := "expedition_firebike"
+	var stats: Dictionary = sim.catalog[KIND]
+	check(stats.cost == 440 and stats.spawn_count == 2, "Firebike pack price and size")
 	check(not sim.kind_error(0,KIND).is_empty(), "No paid firebikes")
 	check(sim.debug_firebike().is_empty(), "Spawn one temporary firebike")
 	var bike: Dictionary = sim.units.back()
