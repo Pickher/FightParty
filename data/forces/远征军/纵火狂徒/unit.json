@@ -1,0 +1,38 @@
+{
+  "name": "纵火狂徒",
+  "symbol": "F",
+  "race": "neutral",
+  "status": "force",
+  "color": "ff9846",
+  "role": "机动支援 · 地面骚扰",
+  "counter": "沿弧线投掷燃烧瓶，擅长压制密集轻甲，快速移动能躲开火区",
+  "cost": 0, "gas_cost": 0, "core_cost": 0, "food": 1,
+  "spawn_count": 1,
+  "hp": 80, "armor_type": "light", "armor": 1,
+  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "health_regen": 0, "health_regen_delay": 0,
+  "shield_regen": 0, "shield_regen_delay": 0,
+  "energy_regen": 0, "energy_regen_delay": 0,
+  "unit_type": "unit", "tags": ["mechanical"], "layer": "ground",
+  "size": [1.3, 1.1], "collision_radius": 0.5, "separate_when_stopped": false,
+  "speed": 4.25,
+  "primary_mode": "firebomb",
+  "attack_modes": [{
+    "id": "firebomb", "label": "燃烧瓶",
+    "damage": 10, "hit_count": 1, "bonus": {"light": 20}, "bonus_tags": {},
+    "damage_type": "true", "shield_bonus": 0,
+    "range_from_edge": false, "range": 3,
+    "interval": 2.5, "attack_duration": 0, "windup": 0, "backswing": 0,
+    "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true,
+    "delivery": {
+      "type": "incendiary", "tracking": false, "seconds": 0.4,
+      "radius": 1.5, "duration": 3, "tick_interval": 0.25
+    }
+  }],
+  "skills": {
+    "arc_drive": {
+      "display_name": "弧线驾驶", "turn_degrees": 135, "lead_seconds": 0.2,
+      "min_distance": 5, "range_margin": 1, "cruise_speed": 2.25
+    }
+  }
+}

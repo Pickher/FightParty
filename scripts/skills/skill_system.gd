@@ -1,6 +1,7 @@
 extends RefCounted
 ## 配置键 → 独立组件类。新增技能只注册一次，兵种只需挂参数。
 const TYPES := {
+	"arc_drive":preload("res://scripts/skills/arc_drive.gd"),
 	"fungal_growth":preload("res://scripts/skills/fungal_growth.gd"),
 	"neural_parasite":preload("res://scripts/skills/neural_parasite.gd"),
 	"infested_hatch":preload("res://scripts/skills/infested_hatch.gd"),
@@ -147,6 +148,10 @@ func select_target(sim, unit: Dictionary, target: Dictionary) -> Dictionary:
 	return target
 func after_action(ctx: Dictionary) -> void:
 	for component in components(ctx.unit):component.after_action(ctx)
+	_publish_view(ctx.unit)
+## 干扰期间仍需遵守车辆的转弯和通行限制，跳过普通行动技能。
+func drive_interfered(ctx: Dictionary, destination: Vector2, stop: float) -> void:
+	for component in components(ctx.unit):component.drive_interfered(ctx,destination,stop)
 	_publish_view(ctx.unit)
 func moves_while_attacking(unit: Dictionary) -> bool:
 	for component in components(unit):

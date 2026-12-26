@@ -106,9 +106,64 @@ func _check_demolisher() -> void:
 		else:
 			check(slows.is_empty(),"No slow on light or massive targets: "+kind)
 
+func _check_firebike() -> void:
+	var sim = Sim.new(42, {"frontier":true,"structures":false})
+	const KIND := "expedition_firebike"
+	check(not sim.kind_error(0,KIND).is_empty(), "No paid firebikes")
+	check(sim.debug_firebike().is_empty(), "Spawn one temporary firebike")
+	var bike: Dictionary = sim.units.back()
+	var weapon: Dictionary = sim._weapon_stats(bike)
+	check(weapon.range == 3 and weapon.interval == 2.5 and weapon.attack_duration == 0, "Instant release starts its cooldown")
+	check(bike.hp == 80 and sim.body_radius(bike) == 0.5 and sim._movement_speed(bike) == 4.25, "Firebike stats")
+	var center := Vector2(60,36)
+	bike.pos = center - Vector2(3.8,0)
+	var target: Dictionary = sim.spawn_unit(1,"expedition_assault",center)
+	var heavy: Dictionary = sim.spawn_unit(1,"expedition_demolisher",center + Vector2.DOWN)
+	var friendly: Dictionary = sim.spawn_unit(0,"expedition_assault",center)
+	var flyer: Dictionary = sim.spawn_unit(1,"banshee",center)
+	sim._build_buckets()
+	var frame := {"sim":sim,"unit":bike,"dt":0.05,"goal":center,"target":target,"weapon":weapon,
+		"reach":3.0,"distance":3.8,"moves":{},"motion":{},"combat_detour_goals":{},"spacing_only":{},
+		"hits":{},"base_hits":[0.0,0.0],"motion_margin":0.0}
+	sim.skill_system.after_action(frame)
+	var turn := absf(Vector2.RIGHT.angle_to(bike.bike_heading))
+	check(turn > 0.0 and turn <= deg_to_rad(135.0)*frame.dt + 0.00001, "Begin an arc before weapon range")
+	bike.pos = center - Vector2(3,0)
+	frame.distance = 3.0
+	sim._tick_attack_clock(bike,frame.dt)
+	check(sim.unit_model(bike).ready_to_fire(weapon,target.id,true), "Passenger ready")
+	sim.skill_system.after_action(frame)
+	check(frame.moves.has(bike.id) and frame.moves[bike.id] != bike.pos, "Moves on release")
+	Sim.AttackSequences.launch(frame,bike)
+	Sim.AttackSequences.advance(sim,frame)
+	check(sim.incendiaries.size() == 1 and frame.hits.is_empty(), "No direct impact")
+	if sim.incendiaries.is_empty():return
+	# 单独推进武器计时，车辆离场、主目标跑开，重甲留在落点，轻甲随后重新进入。
+	var fire = Sim.AttackTypes.for_weapon(weapon)
+	sim.units.erase(bike)
+	sim.skill_system.prune(sim,sim.units)
+	sim._prune_unit_instances()
+	target.pos = center + Vector2.RIGHT * 2.0
+	sim._build_buckets()
+	frame.moves.clear()
+	for i in 12:fire.advance(sim,frame)
+	check(frame.hits.is_empty() and sim.incendiaries[0].center == center, "Fixed landing point and no immediate damage")
+	fire.advance(sim,frame)
+	check(frame.hits.has(heavy.id) and not frame.hits.has(target.id), "Escaped unit dodges the first pulse")
+	target.pos = center
+	sim._build_buckets()
+	for i in 55:fire.advance(sim,frame)
+	check(sim.incendiaries.is_empty() and sim.tick == 0, "Expires after 3s without advancing battle")
+	check(not frame.hits.has(friendly.id) and not frame.hits.has(flyer.id), "No friendly or air damage")
+	var light_hits: Array = frame.hits.get(target.id,[])
+	var heavy_hits: Array = frame.hits.get(heavy.id,[])
+	check(light_hits.size()==11 and light_hits.all(func(h):return h.raw==7.5 and h.ignore_armor), "Only remaining pulses after reentry")
+	check(heavy_hits.size()==12 and heavy_hits.all(func(h):return h.raw==2.5 and h.ignore_armor), "Twelve armor-bypassing pulses")
+
 func _run() -> void:
 	_check_assault()
 	_check_demolisher()
+	_check_firebike()
 	var factions := Catalog.races(true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 18

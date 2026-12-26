@@ -29,6 +29,8 @@
 
 援军不花钱、不可招募、不可退款、不能手动摆放，也不会进入下一波的永久编组。兵营全空、矿量为零时仍会按时抵达。残兵和新兵共存。双方阵营选择不会改变势力的兵种、人数、属性或出生位置。随着阵营兵营扩张，固定援军所占比重自然下降。
 
+[纵火狂徒（火摩托）](../data/forces/远征军/纵火狂徒/DESIGN.md)已接入战斗，暂时仅供单独调试。打开 Debug 面板点「我方派出纵火狂徒」，一次派出一辆。它会在行驶中投瓶，沿弧线脱离火线，冷却后再次接敌。调试车辆不会进入商店、兵营或后续波次。
+
 ### 势力策略
 
 点击战场顶部的「势力策略」，或从「经济」面板进入。选择只保留在本局，随战报记录。重新开局时双方默认「自动研判」。目前只开放选择入口，远征军按上表免费出兵，选择不会扣矿、增减兵力或改变已出场单位的行动。
@@ -73,9 +75,10 @@
 | [front_rules.json](../data/front_rules.json) | 玩法、地图、收入、推荐值。其余通用战斗参数沿用 rules.json |
 | [front_factions.json](../data/front_factions.json) | 阵营名称、强弱项、开局购买策略 |
 | [front_forces.json](../data/front_forces.json) | 势力描述与编队。每个坐标偏移对应一个援军个体 |
-| [front_units.json](../data/front_units.json) | 20 种可招募兵和 2 种势力兵，含由 `unit_files` 注册的独立兵种配置 |
+| [front_units.json](../data/front_units.json) | 20 种可招募兵和 3 种势力兵（2 种固定增援、1 种调试派遣），含由 `unit_files` 注册的独立兵种配置 |
 | [爆破手](../data/forces/远征军/爆破手/unit.json) | 震荡榴弹、机体过载、命中减速的护甲和标签条件 |
 | [突击部队](../data/forces/远征军/突击部队/unit.json) | 突击步枪、小组行军、受伤血线与速度倍率 |
+| [纵火狂徒](../data/forces/远征军/纵火狂徒/unit.json) | 转向速度、预转时机、巡航速度及燃烧瓶参数 |
 | [frontier.gd](../scripts/frontier.gd) | 选择互斥、随机抽取、增援派遣 |
 | [frontier_smoke.gd](../tests/frontier_smoke.gd) | 不进行战斗的开局、出兵、换井及记录检查 |
 

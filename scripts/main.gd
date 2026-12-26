@@ -1397,6 +1397,9 @@ func _debug_action(action: String) -> void:
 		"debug_minerals":
 			sim.debug_set_minerals(not sim.debug_unlimited_minerals)
 			debug_message = "我方无限晶体矿已开启" if sim.debug_unlimited_minerals else "已恢复实际余额，现有 %d 矿" % sim.minerals[0]
+		"debug_firebike":
+			var error: String = sim.debug_firebike()
+			debug_message = "我方已派出 1 辆纵火狂徒，仅本次生效" if error.is_empty() else error
 		"debug_both", "debug_ally", "debug_enemy":
 			var team := -1 if action == "debug_both" else (0 if action == "debug_ally" else 1)
 			var result: Array = sim.debug_spawn(team)

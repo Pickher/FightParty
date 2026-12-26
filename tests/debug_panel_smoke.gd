@@ -58,6 +58,10 @@ func _run() -> void:
 		for squad in sim.force_info[sim.forces[side]].squads:
 			reinforcements[side] += squad.offsets.size()
 	check([_troops(0),_troops(1)]==reinforcements and sim.formations==[[],[]],"Empty rosters give only their chosen force")
+	await _tap("debug_firebike")
+	check(_troops(0) == reinforcements[0] + 1 and _troops(1) == reinforcements[1], "One temporary ally firebike")
+	check(sim.units.back().kind == "expedition_firebike" and sim.units.back().force_id == "expedition", "Firebike belongs to force")
+	check(sim.formations == [[], []] and sim.minerals == funds and sim.next_wave_tick == next_wave, "Trial costs no minerals, slots or time")
 	await _tap("debug_clear")
 	check(sim.units.size()==2 and sim.by_id.size()==2,"Keep only treasuries")
 	await _tap("debug_minerals")
@@ -95,10 +99,11 @@ func _run() -> void:
 	for action in recorded:
 		check(copy.apply_action(action)=="","Replay command " + action.type)
 	check(copy.units.size()==sim.units.size() and copy.minerals==sim.minerals and copy.formations==sim.formations,"Same command results")
+	sim.incendiaries.append({"debug":true})
 	sim.projectiles.append({"debug":true})
 	sim.spawn_queue.append({"debug":true})
 	game.handle_action("debug_clear")
-	check(sim.projectiles.is_empty() and sim.spawn_queue.is_empty() and sim.units.size()==3,"Clear pending attacks and summons")
+	check(sim.incendiaries.is_empty() and sim.projectiles.is_empty() and sim.spawn_queue.is_empty() and sim.units.size()==3,"Clear pending attacks and summons")
 	check(sim.tower_level(0)==2 and sim.formations[0].size()==1,"Tower and barracks preserved")
 	for team in 2:
 		sim.bases[team]=100

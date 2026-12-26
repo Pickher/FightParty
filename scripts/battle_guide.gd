@@ -61,6 +61,8 @@ static func draw_debug(game) -> void:
 	else:
 		hud.center_text(Rect2(218,676,1004,40),"可连续操作。增援包含势力兵，空兵营也能出兵。",17,game.MUTED)
 	game._text(Vector2(218,786),"调试只对本局有效，关闭面板后恢复原来的计时状态。",17,game.MUTED)
+	if not game.sim.forces.is_empty() and game.sim.forces[0] == "expedition":
+		hud.button(Rect2(676,749,284,64),"我方派出纵火狂徒","debug_firebike",false,"",false,21)
 	hud.button(Rect2(980,749,242,64),"关闭面板","debug",false,"",true,22)
 
 static func draw_economy(game) -> void:

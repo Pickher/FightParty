@@ -43,7 +43,8 @@ func _init(parameters: Dictionary = {}, weapon_id: String = "primary") -> void:
 	damage = maxf(0.0, float(parameters.get("damage", 0)))
 	healing = maxf(0.0,float(parameters.get("healing",0)))
 	hit_count = maxi(1,int(parameters.get("hit_count",1)))
-	attack_duration = maxf(0.001,float(parameters.get("attack_duration",0.1)))
+	# 单段武器允许即刻出手，飞行和持续区域不占用攻击周期。
+	attack_duration = maxf(0.0 if hit_count == 1 else 0.001,float(parameters.get("attack_duration",0.1)))
 	strike_offsets=parameters.get("strike_offsets",[]).duplicate()
 	delivery = AttackTypes.normalize_delivery(parameters.get("delivery",{"type":"instant"}))
 	shield_bonus = maxf(0.0,float(parameters.get("shield_bonus",0)))

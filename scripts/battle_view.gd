@@ -2,6 +2,7 @@ extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const InfestedEggs = preload("res://scripts/visuals/infested_eggs.gd")
 const RifleVisual = preload("res://scripts/rifle_visual.gd")
+const FirebikeVisual = preload("res://scripts/visuals/firebike_visual.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
 const TideGround = preload("res://scripts/visuals/tide_ground.gd")
 const DryBasinGround = preload("res://scripts/visuals/dry_basin_ground.gd")
@@ -12,7 +13,7 @@ const DarkTemplarLayer = preload("res://scripts/visuals/dark_templar_layer.gd")
 const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
-const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault","mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
+const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault",FirebikeVisual.KIND,"mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
 ## 独立的战场画布由 SubViewport 裁剪；缩放只影响显示，不改模拟单位。
 var game
 @onready var liberators: LiberatorLayer = game.medivac_visual.liberators if game != null and game.medivac_visual != null else LiberatorLayer.new()
@@ -444,6 +445,8 @@ func _draw() -> void:
 			if float(effect.get("splash",0))>0:
 				ring(effect.to,float(effect.splash),Color(color,color.a*0.5))
 	var alpha: float = clampf(float(game.accumulator)*float(sim.rules.tick_rate),0,1)
+	if not sim.incendiaries.is_empty():
+		FirebikeVisual.draw_incendiaries(self, view, alpha, false)
 	for corpse in game.rifle_visual.corpses:
 		var rifle_body: Array = sim.catalog[corpse.get("kind","rifle")]["size"]
 		var rifle_frame_world := maxf(float(rifle_body[0]),float(rifle_body[1])) * RifleVisual.FRAME_SCALE
@@ -498,6 +501,8 @@ func _draw() -> void:
 					var aiming: bool = unit.attack_phase == "firing" or unit.locked_target_id != 0
 					var heading := _front_heading(unit,position) if aiming else NAN
 					game.rifle_visual.draw_unit(self,p,unit,art_size * RifleVisual.FRAME_SCALE,heading)
+				elif unit.kind == FirebikeVisual.KIND:
+					FirebikeVisual.draw_unit(self,unit,p,dimensions.x,tint.a)
 				else:
 					UnitArt.draw_front(self,p,unit.kind,tint,art_size/3.0,_front_heading(unit,position))
 			elif unit.kind == "ultralisk":
@@ -593,6 +598,8 @@ func _draw() -> void:
 		for effect in game.effects:
 			if effect.type == "cone_attack" and effect.kind == "hellbat_mech" and not game._hidden_team(int(effect.team)) and view.grow(float(effect.length)).has_point(effect.from):
 				game.medivac_visual.hellbat_mechs.draw_fallback_flame(self, self, effect)
+	if not sim.incendiaries.is_empty():
+		FirebikeVisual.draw_incendiaries(self, view, alpha, true)
 	_draw_oracle_beams(sim, alpha)
 	_draw_infestor_eggs(alpha)
 	# 雷兽与恶蝠共用命中几何，不共用喷火画法。

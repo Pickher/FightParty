@@ -75,6 +75,7 @@ var units: Array = []
 var ground_detours: Dictionary = {}
 # 已发出的传播攻击独立于发射者存活，按固定步推进。
 var attack_waves: Array = []
+var incendiaries: Array[Dictionary] = []
 var attack_sequences: Array = []
 var point_defenses: Array[Dictionary] = [{}, {}]
 var projectiles: Array = []
@@ -697,6 +698,31 @@ func debug_set_minerals(enabled: bool) -> void:
 	debug_unlimited_minerals = enabled
 	_log(0, {"type":"debug_minerals","enabled":enabled})
 
+## 单独试用未编入常规增援的势力兵，不触发波次、经济或兵营出场结算。
+func debug_firebike() -> String:
+	if finished or forces.is_empty() or forces[0] != "expedition":
+		return "本局无法派出纵火狂徒"
+	var kind := "expedition_firebike"
+	var radius: float = definitions[kind].collision_radius
+	var origin := layout_pos(0, "force") + Vector2(3.2, 0)
+	# 在固定编组前方由中央向两侧找空位，暂停连点也不会叠车。
+	for i in range(21):
+		var slot := ceili(i * 0.5) * (1 if i % 2 == 0 else -1)
+		var point := origin + Vector2(0, slot * (2.0 * radius + 0.1))
+		var free := true
+		for other in units:
+			if definitions[other.kind].layer == "ground" and point.distance_to(other.pos) < radius + body_radius(other):
+				free = false
+				break
+		if free:
+			var bike := spawn_unit(0, kind, point)
+			bike.force_id = forces[0]
+			_build_buckets()
+			_log(0, {"type":"debug_firebike"})
+			events = []
+			return ""
+	return "集结点已满，请等部队离开后再试"
+
 func debug_clear_units() -> Array:
 	if finished:return []
 	_log(0, {"type":"debug_clear"})
@@ -711,6 +737,8 @@ func debug_restore_structures() -> void:
 ## 重放战报中的一个操作；返回值与原操作相同。
 func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> String:
 	match str(action.get("type", "")):
+		"debug_firebike":
+			return debug_firebike()
 		"debug_spawn":
 			return "调试出兵无效" if debug_spawn(int(action.get("team", -2))).is_empty() else ""
 		"force_strategy":
@@ -1480,6 +1508,7 @@ func step() -> Array:
 	var form_changes: Dictionary = {}
 	frame.form_changes = form_changes
 	frame.combat_detour_goals = combat_detour_goals
+	frame.spacing_only = spacing_only
 	ZergSupportEffects.advance(self,frame)
 	skill_system.frame(frame)
 	StatusService.tick(self,dt,hits)
@@ -1509,6 +1538,7 @@ func step() -> Array:
 				stop = 0.0
 			var distance: float = maxf(0.0, unit.pos.distance_to(destination) - stop)
 			moves[unit.id] = clamp_to_field(unit.pos.move_toward(destination, minf(_march_speed(unit) * dt, distance)))
+			skill_system.drive_interfered(ctx, destination, stop)
 			continue
 		if skill_system.before_target(ctx):
 			unit_model(unit).cancel_attack()
@@ -1764,6 +1794,7 @@ func get_snapshot(viewer: int = 0) -> Dictionary:
 		# 未发射的出手序列含有攻击者的精确坐标。已发射的弹体与地刺继续独立显示。
 		"attack_sequences":attack_sequences.filter(func(seq): return seq.team==viewer or beam_endpoint_visible(viewer,seq.source_id)).duplicate(true),
 		"projectiles":projectiles.duplicate(true),"next_projectile_id":next_projectile_id,
+		"incendiaries":incendiaries.duplicate(true),
 		"base_max_hp":[base_max_hp(0),base_max_hp(1)],"base_defenses":base_defenses.duplicate(true),
 		"units":units.filter(func(unit): return is_visible_to(viewer, unit)).map(func(unit): return unit_model(unit).snapshot()),"attack_waves":attack_waves.duplicate(true),"skill_areas":skill_areas.duplicate(true),"last_formations":public_formations,
 		"forces":[visible_force(viewer, 0), visible_force(viewer, 1)],

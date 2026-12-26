@@ -44,6 +44,7 @@ static func clear_units(sim) -> Array:
 	sim.attack_sequences.clear()
 	sim.projectiles.clear()
 	sim.attack_waves.clear()
+	sim.incendiaries.clear()
 	sim.active_beams.clear()
 	sim.skill_areas.clear()
 	sim.support_fields.clear()

@@ -5,6 +5,7 @@ const TYPE_SCRIPTS := [
 	preload("res://scripts/attacks/projectile_attack.gd"),
 	preload("res://scripts/attacks/beam_attack.gd"),
 	preload("res://scripts/attacks/line_attack.gd"),
+	preload("res://scripts/attacks/incendiary_attack.gd"),
 	preload("res://scripts/attacks/cone_attack.gd")
 ]
 const ALIASES := {"instant":"projectile","fixed":"projectile","distance":"projectile","wave":"line"}
