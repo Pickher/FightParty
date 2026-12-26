@@ -1,5 +1,4 @@
 extends Node
-const TransportLayer := preload("res://scripts/visuals/assault/transport_layer.gd")
 const RigBounds = preload("res://scripts/visuals/rig_bounds.gd")
 ## Presentation only. One shared transparent world; no physics or simulation writes.
 const BattlecruiserLayer = preload("res://scripts/visuals/battlecruiser_layer.gd")
@@ -32,7 +31,6 @@ const MAX_LIVE := 32
 const MAX_WRECKS := 12
 const MAX_TARGET_EDGE := 1024
 var game
-var transports := TransportLayer.new()
 var battlecruisers = BattlecruiserLayer.new()
 var assault_vikings = VikingAssaultLayer.new()
 var thors = ThorLayer.new()
@@ -119,7 +117,7 @@ func _ready() -> void:
 	terran_bunkers.load_model()
 	zerg_towers.load_model()
 	brood_lords.load_model()
-	if brood_lords.model == null and adepts.model == null and tempests.model == null and ghosts.model == null and dark_templars.model == null and vanguards.model == null and stalkers.model == null and cyclones.model == null and banshees.model == null and protoss.models.is_empty() and photon_cannons.model == null and terran_bunkers.model == null and zerg_towers.model == null and packed == null and flagship == null and walker == null and infantry == null and mech == null and tank == null and fighter == null and gunship == null and not ResourceLoader.exists(TransportLayer.BOARDING):return
+	if brood_lords.model == null and adepts.model == null and tempests.model == null and ghosts.model == null and dark_templars.model == null and vanguards.model == null and stalkers.model == null and cyclones.model == null and banshees.model == null and protoss.models.is_empty() and photon_cannons.model == null and terran_bunkers.model == null and zerg_towers.model == null and packed == null and flagship == null and walker == null and infantry == null and mech == null and tank == null and fighter == null and gunship == null:return
 	viewport=SubViewport.new()
 	viewport.transparent_bg=true
 	viewport.own_world_3d=true
@@ -189,7 +187,6 @@ func reset() -> void:
 		entry.root.queue_free()
 	entries.clear()
 	bursts.clear()
-	transports.reset()
 	battlecruisers.reset()
 	assault_vikings.reset()
 	thors.reset()
@@ -381,7 +378,6 @@ func sync(view, delta: float) -> void:
 		if bool(beam.get("healing",false)):healing[beam.source_id]=true
 	var retained: Dictionary = {}
 	var count := 0
-	var transport_units: Array = []
 	var cannon_units: Array = []
 	var bunker_units: Array = []
 	var zerg_tower_units: Array = []
@@ -391,9 +387,7 @@ func sync(view, delta: float) -> void:
 	var fleet_units: Array = []
 	var summoned_units: Array = []
 	for unit in game.sim.units:
-		if unit.kind == TransportLayer.KIND:
-			transport_units.append(unit)
-		elif unit.kind == PhotonCannonLayer.KIND:
+		if unit.kind == PhotonCannonLayer.KIND:
 			cannon_units.append(unit)
 		elif unit.kind == TerranBunkerLayer.KIND:
 			bunker_units.append(unit)
@@ -460,7 +454,6 @@ func sync(view, delta: float) -> void:
 			entry.root.queue_free()
 			entries.erase(id)
 	bursts=bursts.filter(func(b):return clock-float(b.at)<1.0 and not game._hidden_team(int(b.team)))
-	transports.sync(scene,transport_units,game,view,alpha)
 	battlecruisers.sync(game, view, dt, clock, alpha)
 	assault_vikings.sync(game, view, dt, clock, alpha)
 	thors.sync(game, view, dt, clock, alpha)
@@ -485,10 +478,10 @@ func sync(view, delta: float) -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _has_actors() else SubViewport.UPDATE_DISABLED
 
 func _has_actors() -> bool:
-	return not transports.entries.is_empty() or not entries.is_empty() or not battlecruisers.entries.is_empty() or not thors.entries.is_empty() or not marauders.entries.is_empty() or not hellbat_mechs.entries.is_empty() or not tanks.entries.is_empty() or not liberators.entries.is_empty() or not vikings.entries.is_empty() or not assault_vikings.entries.is_empty() or not protoss.entries.is_empty() or not photon_cannons.entries.is_empty() or not terran_bunkers.entries.is_empty() or not zerg_towers.entries.is_empty() or brood_lords.active() or piercers.active() or swarm_units.active() or heavy_ground.active() or fleet_spawn.active() or summons.active() or eggs.active() or not adepts.entries.is_empty() or not adepts.projection.entries.is_empty() or not tempests.entries.is_empty() or not ghosts.entries.is_empty() or not cyclones.entries.is_empty() or not banshees.entries.is_empty() or not dark_templars.entries.is_empty() or not vanguards.entries.is_empty() or not stalkers.entries.is_empty()
+	return not entries.is_empty() or not battlecruisers.entries.is_empty() or not thors.entries.is_empty() or not marauders.entries.is_empty() or not hellbat_mechs.entries.is_empty() or not tanks.entries.is_empty() or not liberators.entries.is_empty() or not vikings.entries.is_empty() or not assault_vikings.entries.is_empty() or not protoss.entries.is_empty() or not photon_cannons.entries.is_empty() or not terran_bunkers.entries.is_empty() or not zerg_towers.entries.is_empty() or brood_lords.active() or piercers.active() or swarm_units.active() or heavy_ground.active() or fleet_spawn.active() or summons.active() or eggs.active() or not adepts.entries.is_empty() or not adepts.projection.entries.is_empty() or not tempests.entries.is_empty() or not ghosts.entries.is_empty() or not cyclones.entries.is_empty() or not banshees.entries.is_empty() or not dark_templars.entries.is_empty() or not vanguards.entries.is_empty() or not stalkers.entries.is_empty()
 
 func has_model(id: int) -> bool:
-	return ready_model and (transports.entries.has(id) or (entries.has(id) and not bool(entries[id].dead)) or battlecruisers.has_model(id) or thors.has_model(id) or marauders.has_model(id) or hellbat_mechs.has_model(id) or tanks.has_model(id) or liberators.has_model(id) or vikings.has_model(id) or assault_vikings.has_model(id) or protoss.entries.has(id) or adepts.has_model(id) or tempests.has_model(id) or brood_lords.has_model(id) or piercers.has_model(id) or swarm_units.has_model(id) or heavy_ground.has_model(id) or fleet_spawn.has_model(id) or summons.has_model(id) or ghosts.has_model(id) or cyclones.has_model(id) or banshees.has_model(id) or dark_templars.has_model(id) or vanguards.has_model(id) or stalkers.has_model(id))
+	return ready_model and ((entries.has(id) and not bool(entries[id].dead)) or battlecruisers.has_model(id) or thors.has_model(id) or marauders.has_model(id) or hellbat_mechs.has_model(id) or tanks.has_model(id) or liberators.has_model(id) or vikings.has_model(id) or assault_vikings.has_model(id) or protoss.entries.has(id) or adepts.has_model(id) or tempests.has_model(id) or brood_lords.has_model(id) or piercers.has_model(id) or swarm_units.has_model(id) or heavy_ground.has_model(id) or fleet_spawn.has_model(id) or summons.has_model(id) or ghosts.has_model(id) or cyclones.has_model(id) or banshees.has_model(id) or dark_templars.has_model(id) or vanguards.has_model(id) or stalkers.has_model(id))
 
 func draw_layer(canvas: CanvasItem, view) -> void:
 	if not ready_model:return

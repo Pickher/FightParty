@@ -2,7 +2,6 @@ extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const InfestedEggs = preload("res://scripts/visuals/infested_eggs.gd")
 const RifleVisual = preload("res://scripts/rifle_visual.gd")
-const TransportLayer := preload("res://scripts/visuals/assault/transport_layer.gd")
 const FirebikeVisual = preload("res://scripts/visuals/firebike_visual.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
 const TideGround = preload("res://scripts/visuals/tide_ground.gd")
@@ -497,16 +496,12 @@ func _draw() -> void:
 			if hidden:draw_rect(Rect2(p-dimensions*.5,dimensions),tint)
 			elif frontier:
 				var art_size := minf(dimensions.x,dimensions.y)
-				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT, TransportLayer.KIND] else art_size*0.54
+				var team_radius := pixels(sim.body_radius(unit)) if unit.kind == RifleVisual.ASSAULT else art_size*0.54
 				draw_arc(p,team_radius,0,TAU,16,Color(color,0.73),1.0)
 				if unit.kind == RifleVisual.ASSAULT:
 					var aiming: bool = unit.attack_phase == "firing" or unit.locked_target_id != 0
 					var heading := _front_heading(unit,position) if aiming else NAN
 					game.rifle_visual.draw_unit(self,p,unit,art_size * RifleVisual.frame_scale(unit.kind),heading)
-				elif unit.kind == TransportLayer.KIND:
-					# The shared viewport draws the aircraft and its three visual passengers.
-					if game.medivac_visual == null or not game.medivac_visual.has_model(unit.id):
-						draw_rect(Rect2(p-dimensions*.5,dimensions),tint,false,1.)
 				elif unit.kind == FirebikeVisual.KIND:
 					FirebikeVisual.draw_unit(self,unit,p,dimensions.x,tint.a)
 				else:
@@ -669,8 +664,6 @@ func _draw() -> void:
 				draw_arc(p,maxf(4,dimensions.x*.6),-PI*.5,-PI*.5+TAU*charge,24,Color("ffb347"),2)
 				var locked = sim.by_id.get(int(unit.yamato_target))
 				if locked!=null:draw_line(p,point(locked.pos),Color(Color("ffb347"),0.35),1)
-		# The unarmed debug transport has no gameplay health bar.
-		if unit.kind == TransportLayer.KIND:continue
 		var clearance := dimensions.y * 0.5
 		if unit.kind == RifleVisual.ASSAULT:
 			# 脚底锚点到头盔约占整帧的三分之一。

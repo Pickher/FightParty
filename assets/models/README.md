@@ -4,7 +4,7 @@
 
 远征军突击部队的 [Dot 原稿](../../data/forces/远征军/突击部队/source/model_source.glb)保存在势力目录，`.gdignore` 跳过原稿导入。[绑定模型](expedition_assault/expedition_assault.glb)包含步枪、待机、小跑、跛行、开火、冲击倒地、燃烧挣扎、毒蚀倒地和进出舱动作。战场按每名队员的 ID 独立播放[八方向图集](../units/expedition_assault/manifest.json)，每帧 192 × 192，脚底锚点 (96, 114.5)。
 
-[防卫运输机](expedition_transport/expedition_transport.glb)与三名队员共用[单人通行时间轴](../../scripts/visuals/assault/boarding.gd)。战场中的队员图集与运输机旁的三维人物采用同一比例，1.90 米对应 0.8 格。[预览与检查](../../tools/art/assault/README.md)可独立运行。
+[防卫运输机](expedition_transport/expedition_transport.glb)与三名队员共用[单人通行时间轴](../../scripts/visuals/assault/boarding.gd)。战场中的队员图集与独立预览中的三维乘员采用同一比例，1.90 米对应 0.8 格。[预览与检查](../../tools/art/assault/README.md)可独立运行。
 
 在仓库根目录依次执行以下命令可重建枪械、绑定模型和图集。Python 需要 NumPy、SciPy，烘焙图集需要图形环境。
 

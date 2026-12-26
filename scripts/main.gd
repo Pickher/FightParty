@@ -1400,14 +1400,6 @@ func _debug_action(action: String) -> void:
 		"debug_firebike":
 			var error: String = sim.debug_firebike()
 			debug_message = "我方已派出 1 辆纵火狂徒，仅本次生效" if error.is_empty() else error
-		"debug_transport":
-			debug_message = sim.debug_transport()
-			if debug_message.is_empty():
-				var ship_position: Vector2 = sim.units.back().pos
-				if not _camera_rect().has_point(ship_position):
-					camera_follow = false
-					camera_center = ship_position
-				debug_message = "我方已派出 1 架防卫运输机，开始或继续战斗可查看上下机动画"
 		"debug_both", "debug_ally", "debug_enemy":
 			var team := -1 if action == "debug_both" else (0 if action == "debug_ally" else 1)
 			var result: Array = sim.debug_spawn(team)

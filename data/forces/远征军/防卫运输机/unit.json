@@ -1,18 +1,6 @@
 {
-  "name": "防卫运输机", "symbol": "T",
-  "race": "neutral", "status": "force", "color": "75e0ac",
-  "role": "调试 · 单人通行动画",
-  "counter": "仅展示突击队员逐人登机和出舱",
-  "cost": 0, "gas_cost": 0, "core_cost": 0, "food": 0, "spawn_count": 1,
-  "unit_type": "unit", "tags": ["mechanical"], "layer": "air",
-  "size": [3.2, 2.48], "collision_radius": 1.28,
-  "hp": 1, "armor": 0, "armor_type": "none", "shield": 0, "energy": 0,
-  "speed": 0, "targetable_layers": [],
-  "primary_mode": "unarmed",
-  "attack_modes": [{
-    "id": "unarmed", "label": "无武器", "damage": 0, "range": 0,
-    "target_layers": [], "attacks_base": false, "attacks_structures": false,
-    "delivery": {"type": "instant"}
-  }],
-  "skills": {}
+  "name": "防卫运输机",
+  "layer": "air",
+  "size": [3.2, 2.48],
+  "collision_radius": 1.28
 }
