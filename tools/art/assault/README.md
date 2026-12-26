@@ -20,7 +20,8 @@
 - `expedition_assault` 复用步兵绘制入口。普通和受伤步态按实际位移播放，每周期分别走 1.26 和 0.99 格。只读取队员的 `injured`，不在表现层重新判断血量。开火时枪口节点带火光和短促后坐，战场继续使用已有的无曳光设置。
 - 死亡事件未标注时使用冲击倒地。命中来源可以提供 `death_style`。结算依次处理伤害，仅将真正使生命降至零的那次命中的标记写入死亡事件。纵火狂徒火区使用 `burn`。为后续毒液来源预留 `corrode`，也可直接由死亡事件提供该标记。
 - `RifleVisual.take_corroded(id)` 在 2.6 秒后移交遗体的位置、朝向、队伍和编号，首次取走后再次调用返回空字典。未移交时末帧保持不透明，重置战场时清理。预览自动切换到下一章不会改变游戏中的保留逻辑。
-- `boarding.gd` 的 `setup()` 创建运输机及三名乘员，`sample(true, seconds)` 登机，`sample(false, seconds)` 出舱。局部 +Z 指向机头。机体倍率 4，按原队员站高 1.90 米换算，停机收梯时长约 7.61 米、翼展 5.90 米。降低门槛、抬高尾舱内部后，通道净宽约 1.02 米，灯下净高约 1.94 米，跳板水平跨度约 1.43 米。三段循环 `board`、`exit` 和 `cabin` 接在地面跑步上，跟随实际路径同步脚步。登机时前一人完全进入舱内，下一人才开始跑向跳板。出舱时待前一人双脚落地并让开入口，下一人才出发。演示保留三名队员，载员上限、搭载时机与乘员归属由后续玩法提供。GLB 只保存骨骼动作，舱门、坡道、粒子和腐蚀材质由 Godot 叠加。
+- 战场中的 `expedition_transport` 只通过远征军 Debug 面板的「防卫运输机动画」派出。共用视口按单位出生时间调用 `sample_passage(seconds)`，用同一比例绘制机身、跳板和乘员。每名队员的高度基准对应 0.8 格，整帧宽度由图集的烘焙密度换算，透明边距不计入碰撞。
+- [boarding.gd](../../../scripts/visuals/assault/boarding.gd) 的 `setup()` 创建运输机及三名乘员，`sample(true, seconds)` 登机，`sample(false, seconds)` 出舱。局部 +Z 指向机头。机体倍率 4，按原队员站高 1.90 米换算，停机收梯时长约 7.61 米、翼展 5.90 米。降低门槛、抬高尾舱内部后，通道净宽约 1.02 米，灯下净高约 1.94 米，跳板水平跨度约 1.43 米。三段循环 `board`、`exit` 和 `cabin` 接在地面跑步上，跟随实际路径同步脚步。登机时前一人完全进入舱内，下一人才开始跑向跳板。出舱时待前一人双脚落地并让开入口，下一人才出发。演示保留三名队员，载员上限、搭载时机与乘员归属由后续玩法提供。GLB 只保存骨骼动作，舱门、坡道、粒子和腐蚀材质由 Godot 叠加。
 
 ## 在完整项目中重建
 
@@ -33,10 +34,11 @@ godot --script res://tools/art/bake_expedition_assault.gd
 godot --headless --import
 ```
 
-只改火焰时可将烘焙命令换成 `godot --script res://tools/art/bake_expedition_assault.gd -- burn`。完整项目的下列检查只访问美术资源和表现事件。
+只改火焰时可将烘焙命令换成 `godot --script res://tools/art/bake_expedition_assault.gd -- burn`。完整项目的下列检查只读取单位配置、美术资源和表现事件。
 
 ```sh
 godot --headless --script res://tests/expedition_assault_visual_smoke.gd
+godot --headless --script res://tests/assault_scale_check.gd
 godot --headless --script res://tests/assault_boarding_check.gd
 godot --headless --script res://tests/assault_presentation_check.gd
 godot --headless --script res://tests/test_visual_events.gd
