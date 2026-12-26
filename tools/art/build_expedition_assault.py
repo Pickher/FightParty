@@ -1,10 +1,11 @@
-"""Rig the supplied A-pose in metres, fit the two hands, and bake four glTF clips.
+"""Rig the supplied A-pose in metres, fit the two hands, and bake the assault clips.
 
 Coordinates after import are +X downrange, +Z to the wearer's right and +Y up.
 Source texture buffers, UV islands and the triangle topology are retained.
 """
 from math import pi, cos, sin, tau, acos
 import json
+import sys
 from pathlib import Path
 import struct
 import numpy as np
@@ -135,22 +136,21 @@ def reach(pose,names,target,pole,orient):
 
 
 def pose(clip,t):
-    """Return absolute joint frames for a normalised cycle or the impact timeline."""
-    walking=clip=='move'
+    """World-space joint poses, in the original weapon coordinate system."""
+    if clip in ('move','limp','cabin','board','exit'):
+        from assault_pace import stride
+        return stride(sys.modules[__name__],clip,t)
+    if clip in ('death','burn','corrode'):
+        from assault_falls import fall
+        return fall(sys.modules[__name__],clip,t)
+    if clip not in ('idle','fire'):
+        raise ValueError(clip)
     firing=clip=='fire'
-    dead=clip=='death'
     wave=sin(tau*t)
     sway=cos(tau*t)
     beat=(.5+.5*cos(3*tau*t))**2 if firing else 0.
     pelvis=S['Hips'].copy()
-    if walking:
-        pelvis+=np.array([0,-.055-.043*wave**2,.034*wave])
-        hip=rot(.028*sway,.153*sway,0)
-        chest=rot(.038*wave,-.105*sway-.192,-.15+.018*cos(2*tau*t))
-        head=rot(.014*wave,-.017*wave,.013)
-        grip=np.array([.249+.022*wave,-.012+.026*wave,.077-.032*sway])
-        rifle=rot(-.052,.62-.155*sway,-.265+.085*wave)
-    elif firing:
+    if firing:
         pelvis+=np.array([-.007,-.060,-.014])
         hip=rot(0,-.126,0)
         chest=rot(.043,-.375,-.136+.053*beat)
@@ -164,56 +164,18 @@ def pose(clip,t):
         head=rot(.016*wave,.155*wave,.015*sway)
         grip=np.array([.243,-.007+.006*sway,.087-.008*wave])
         rifle=rot(y=1.166+.026*wave)@rot(-.053,0.,-.422+.017*sway)
-    if dead:
-        fly=min(1.,t/.695)
-        twist=smooth(.0,.744,t)
-        throw=sin(pi*fly)
-        bounce=sin(pi*np.clip((t-.695)/.255,0,1))
-        pelvis=np.array([0,1.026-.842*fly**2+.152*throw+.065*bounce,0])
-        hip=rot(-.096*twist,.034*twist,1.542*twist-.061*bounce)
-        chest=hip@rot(.138*twist,.025*twist,.574*throw+.005*twist)
-        head=chest@rot(-.084,.635*twist,-.275*throw+.081*twist)
     torso=pelvis+hip@(S['Chest']-S['Hips'])
     neck=torso+chest@(S['Head']-S['Chest'])
     weapon=torso+grip
-    if dead:
-        drop=smooth(.07,.812,t)
-        weapon=weapon*(1-drop)+np.array([-.122,.053,.828])*drop+.39*sin(pi*drop)*Y
-        rifle=rot(y=1.166-.86*drop)@rot(-.053+1.63*drop,0.,-.422*(1-drop)+.925*sin(pi*drop))
     result={'Root':(np.zeros(3),I),'Hips':(pelvis,hip),'Chest':(torso,chest),'Head':(neck,head),'Carbine':(weapon,rifle)}
-    if dead:
-        release=smooth(.015,.32,t)
-        start=pose('idle',0.)
     for side,s in (('R',1),('L',-1)):
         leg=['Thigh'+side,'Shin'+side,'Boot'+side]
         arm=['Upper'+side,'Fore'+side,'Hand'+side]
-        if dead:
-            for names,rots in [(leg,[rot(-s*.225*twist,-s*.063*twist,throw*(.89+.4*s)+(.194+.072*s)*twist),
-                                     rot(0,0,-.854*throw-(.288+.135*s)*twist),rot(0,0,-.27*throw+.061*twist)]),
-                               (arm,[rot(-s*(.37+.14*s)*twist,-.084*s,.827*throw-.044*twist),
-                                     rot(s*.34*twist,-.20*s*twist,.63*throw-(.215+.051*s)*twist),rot(0.,0.,-.41*throw-.082*twist)])]:
-                for name,r in zip(names,rots):
-                    parent=PARENT[name]
-                    origin,spin=result[parent]
-                    if release<1.:
-                        initial=start[parent][1].T@start[name][1]
-                        delta=Rotation.from_matrix(initial.T@r).as_rotvec()
-                        r=initial@Rotation.from_rotvec(delta*release).as_matrix()
-                    result[name]=(origin+spin@(S[name]-S[parent]),spin@r)
-            continue
         boot=S[leg[-1]].copy()
-        pitch=0.
-        if walking:
-            phase=(t+(.5 if s<0 else 0.))%1
-            lift=max(0.,-sin(tau*phase))
-            boot[0]=.318-1.368*phase if phase<.5 else -.024-.342*cos(tau*(phase-.5))
-            boot[1]+=.205*lift
-            boot[2]=.116*s
-            pitch=-.69*lift*(1.-smooth(.645,.94,phase))+.116*lift
-        elif firing:
+        if firing:
             boot[0]-=s*.238
             boot[2]=.192*s
-        reach(result,leg,boot,np.array([1.,.0,.104*s]),rot(0.,-.101*s if firing else 0.,pitch))
+        reach(result,leg,boot,np.array([1.,.0,.104*s]),rot(y=-.101*s if firing else 0.))
         if s>0:
             wrist,hand=np.array([-.088,.0,.04]),I
         else:
@@ -325,7 +287,11 @@ def build():
         nodes.append(node)
 
     doc['animations']=[]
-    for state,duration,count in [('idle',1.,32),('move',2/3,32),('fire',1/3,32),('death',15/16,45)]:
+    spec=json.loads((PROJECT/'assets/units/expedition_assault/manifest.json').read_text())
+    for state,entry in {**spec['animations'],**spec['transport']}.items():
+        duration=entry['seconds']
+        count=max(32,round(duration*60))
+
         anim={'name':state,'samplers':[],'channels':[]}
         time=block(np.linspace(0,duration,count+1,dtype='<f4'),'SCALAR')
         frames=[local_frames(pose(state,i/count)) for i in range(count+1)]

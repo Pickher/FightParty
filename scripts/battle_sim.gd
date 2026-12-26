@@ -1373,10 +1373,11 @@ func queue_hit(hits: Dictionary, victim: Dictionary, raw: float, ranged: bool = 
 		hits[victim.id] = []
 	var track_source: bool = direct_source_id!=0 and victim.has("direct_hit_sources")
 	var scan := _triggers_radar(victim.team, source)
-	if scan or track_source or ignore_armor or shield_bonus>0 or armor_multiplier!=1.0:
+	if scan or track_source or ignore_armor or shield_bonus>0 or armor_multiplier!=1.0 or source.has("death_style"):
 		var hit := {"raw":raw,"ignore_armor":ignore_armor,"shield_bonus":shield_bonus,"armor_multiplier":armor_multiplier}
 		if track_source:hit.direct_source_id=direct_source_id
 		if scan:hit.cloaked_attack=true
+		if source.has("death_style"):hit.death_style=source.death_style
 		hits[victim.id].append(hit)
 	else:hits[victim.id].append(raw)
 
@@ -1649,6 +1650,7 @@ func step() -> Array:
 			unit.shield = minf(float(catalog[unit.kind].get("shield", 0.0)), float(unit.shield) + float(shield_gains[unit.id]))
 		# 同一步的多次命中按发生顺序逐发结算：先扣护盾，再按生命护甲减免（见 shield.gd）。
 		var lost: float = float(self_costs.get(unit.id,0.0))
+		var death_style := ""
 		if hits.has(unit.id):
 			var shield_before: float = float(unit.shield)
 			var hp_loss := 0.0
@@ -1678,6 +1680,9 @@ func step() -> Array:
 				var lost_hp := Shield.absorb(self, unit, raw, ignore_armor,shield_bonus,armor_multiplier)
 				if guard != null:
 					lost_hp = guard.prevent_fatal(self,float(unit.hp)-lost-hp_loss,lost_hp)
+				# 仅传递致死一击的表现标记，护盾吸收和免死结算完才取值。
+				if hit is Dictionary and hit.has("death_style") and lost+hp_loss < float(unit.hp) and lost+(hp_loss+lost_hp) >= float(unit.hp):
+					death_style = hit.death_style
 				hp_loss += lost_hp
 				if hit is Dictionary and hit.get("cloaked_attack", false) and (lost_hp > 0 or unit.shield < prior_shield or hit.get("barrier_absorbed", false)):
 					hit_by_cloaked_enemy = true
@@ -1719,7 +1724,9 @@ func step() -> Array:
 			losses[original_team] += 1
 			if not sacrifices.has(unit.id):
 				kills[1 - original_team] += 1
-			events.append({"type":"death","id":unit.id,"pos":unit.pos,"team":unit.team})
+			var death := {"type":"death","id":unit.id,"pos":unit.pos,"team":unit.team}
+			if not death_style.is_empty():death.death_style=death_style
+			events.append(death)
 	for dead in deaths:
 		AttackSequences.target_died(self,dead)
 		AttackTypes.target_died(self,dead)
