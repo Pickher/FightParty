@@ -18,3 +18,16 @@
 6. [远征之星](远征军/远征之星/)
 7. [阵地医疗兵](远征军/阵地医疗兵/)
 8. [纵火狂徒](远征军/纵火狂徒/)
+
+## 已选定的原创模型源文件（2026-12-26）
+
+以下为 Hyper3D Rodin Gen-2.5 Medium 导出的独立原创静态模型，8K 三角面目标、2K PBR。每款保留未修改的 GLB 与原始发光贴图，供动画设计使用。尚未绑定骨骼、制作动画或接入战场；不改变现有兵种规则。源目录的 `.gdignore` 让原稿不被游戏自动导入，正式资产制作后再由美术设计师接入。
+
+| 选定方案 | 模型 | 发光贴图 | 实际三角面 |
+| --- | --- | --- | ---: |
+| 爆破手 A | [GLB 源模型](远征军/爆破手/source/model_source.glb) | [发光贴图](远征军/爆破手/source/texture_emissive.png) | 7,576 |
+| 防卫运输机 A | [GLB 源模型](远征军/防卫运输机/source/model_source.glb) | [发光贴图](远征军/防卫运输机/source/texture_emissive.png) | 7,285 |
+| 破阵战车 B | [GLB 源模型](远征军/破阵战车/source/model_source.glb) | [发光贴图](远征军/破阵战车/source/texture_emissive.png) | 7,772 |
+| 远征之星 B2 | [GLB 源模型](远征军/远征之星/source/model_source.glb) | [发光贴图](远征军/远征之星/source/texture_emissive.png) | 7,964 |
+| 阵地医疗兵 B | [GLB 源模型](远征军/阵地医疗兵/source/model_source.glb) | [发光贴图](远征军/阵地医疗兵/source/texture_emissive.png) | 8,466 |
+| 纵火狂徒 B | [GLB 源模型](远征军/纵火狂徒/source/model_source.glb) | [发光贴图](远征军/纵火狂徒/source/texture_emissive.png) | 8,925 |
