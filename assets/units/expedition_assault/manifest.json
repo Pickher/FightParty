@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "frame_size": [
     192,
     192
@@ -13,7 +13,7 @@
     66
   ],
   "source": "res://tools/art/build_expedition_assault.py",
-  "character": "res://data/forces/远征军/突击部队/source/model_source.glb",
+  "character": "res://data/forces/\u8fdc\u5f81\u519b/\u7a81\u51fb\u90e8\u961f/source/model_source.glb",
   "weapon": "res://tools/art/build_dot_carbine.py",
   "pose": "res://tools/art/expedition_assault_actor.gd",
   "bake": "res://tools/art/bake_expedition_assault.gd",
@@ -32,26 +32,71 @@
     "idle": {
       "texture": "idle.png",
       "frames": 6,
-      "fps": 6,
+      "fps": 6.0,
+      "seconds": 1.0,
       "loop": true
     },
     "move": {
       "texture": "move.png",
-      "frames": 8,
-      "fps": 12,
-      "loop": true
+      "frames": 10,
+      "fps": 17.857142857142854,
+      "seconds": 0.56,
+      "loop": true,
+      "stride": 1.26
+    },
+    "limp": {
+      "texture": "limp.png",
+      "frames": 14,
+      "fps": 15.909090909090908,
+      "seconds": 0.88,
+      "loop": true,
+      "stride": 0.99
     },
     "fire": {
       "texture": "fire.png",
       "frames": 8,
-      "fps": 24,
+      "fps": 24.0,
+      "seconds": 0.3333333333333333,
       "loop": true
     },
     "death": {
       "texture": "death.png",
       "frames": 16,
-      "fps": 16,
+      "fps": 16.0,
+      "seconds": 0.9375,
       "loop": false
+    },
+    "burn": {
+      "texture": "burn.png",
+      "frames": 34,
+      "fps": 10.0,
+      "seconds": 3.3,
+      "loop": false
+    },
+    "corrode": {
+      "texture": "corrode.png",
+      "frames": 27,
+      "fps": 10.0,
+      "seconds": 2.6,
+      "loop": false,
+      "hold_last_frame": true
+    }
+  },
+  "transport": {
+    "board": {
+      "seconds": 0.64,
+      "loop": true,
+      "stride": 1.26
+    },
+    "exit": {
+      "seconds": 0.56,
+      "loop": true,
+      "stride": 1.26
+    },
+    "cabin": {
+      "seconds": 0.64,
+      "loop": true,
+      "stride": 1.26
     }
   }
 }

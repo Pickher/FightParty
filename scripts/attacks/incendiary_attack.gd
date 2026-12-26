@@ -18,7 +18,7 @@ func emit(ctx: Dictionary, sequence: Dictionary) -> void:
 	ctx.sim.incendiaries.append({
 		"source_id": sequence.source_id, "kind": sequence.kind, "team": sequence.team,
 		"source": ctx.source_position, "center": ctx.goal, "cloaked": ctx.sim.is_cloaked(ctx.unit),
-		"projectile": true, "weapon": sequence.weapon, "multiplier": sequence.damage_multiplier,
+		"projectile": true, "death_style": "burn", "weapon": sequence.weapon, "multiplier": sequence.damage_multiplier,
 		"age": -float(ctx.fire_offset), "flight": float(delivery.seconds),
 		"radius": float(delivery.radius), "duration": float(delivery.duration), "pulse": 0
 	})

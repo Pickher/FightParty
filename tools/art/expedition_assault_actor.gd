@@ -2,6 +2,8 @@ extends Node3D
 ## Sample the GLB clips at exact atlas times. +X is forward, +Y is up.
 const Model := preload("res://assets/models/expedition_assault/expedition_assault.glb")
 const Sparks := preload("res://scripts/visuals/ground_trails.gd")
+const Wounds := preload("res://scripts/visuals/assault/wounds.gd")
+var wounds: Wounds
 var player: AnimationPlayer
 var skeleton: Skeleton3D
 var muzzle: Node3D
@@ -17,6 +19,7 @@ func setup() -> void:
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	muzzle.add_child(sparks)
 	sparks.setup(16)
+	sparks.custom_aabb = AABB(Vector3(-.2,-.3,-.3),Vector3(1.,.6,.6))
 	muzzle.add_child(flash)
 	flash.position.x = .073
 	flash.light_color = Color("ff8b32")
@@ -28,6 +31,11 @@ func pose(state: String, u: float, heading := 0.) -> void:
 	if player.assigned_animation != state:
 		player.play(state)
 	player.seek(clampf(u, 0., 1.) * player.current_animation_length, true)
+	if not wounds and state in ["death","burn","corrode"]:
+		wounds = Wounds.new()
+		add_child(wounds)
+		wounds.setup(skeleton)
+	if wounds: wounds.display(state,u)
 	sparks.begin()
 	flash.visible = state == "fire"
 	if flash.visible:
@@ -47,3 +55,21 @@ func _burst(u: float, kick: float) -> void:
 		sparks.streak(Vector3(.03,0.,0.),edge,.035,amber)
 		sparks.streak(Vector3(.023,0.,0.),edge*.67,.028,core)
 	flash.light_energy = .50+1.27*kick
+
+
+## All three travel clips share a foot phase. Blend the same contact across
+## threshold, incline and flat deck without sliding a planted boot.
+func blend_stride(first: String, second: String, weight: float, t: float, heading: float) -> void:
+	if weight <= .001 or first==second:
+		pose(first,t,heading)
+		return
+	if weight >= .999:
+		pose(second,t,heading)
+		return
+	pose(first,t,heading)
+	var initial: Array[Transform3D] = []
+	for i in skeleton.get_bone_count():
+		initial.append(skeleton.get_bone_pose(i))
+	pose(second,t,heading)
+	for i in skeleton.get_bone_count():
+		skeleton.set_bone_pose(i,initial[i].interpolate_with(skeleton.get_bone_pose(i),weight))

@@ -2,9 +2,13 @@
 extends RefCounted
 const ASSAULT := "expedition_assault"
 const FRAME_SCALE := 3.0 # 透明留白与枪口焰计入整帧，主体约占三分之一。
+const ASSAULT_COUNTS := {"idle":6, "move":10, "limp":14, "fire":8, "death":16, "burn":34, "corrode":27}
+const ASSAULT_FPS := {"idle":6.0, "move":10.0/0.56, "limp":14.0/0.88, "fire":24.0, "death":16.0, "burn":10.0, "corrode":10.0}
+const STRIDES := {"move":1.26, "limp":0.99}
 const ASSAULT_TEXTURES := {
 	"idle": preload("res://assets/units/expedition_assault/idle.png"),
 	"move": preload("res://assets/units/expedition_assault/move.png"),
+	"limp": preload("res://assets/units/expedition_assault/limp.png"),
 	"fire": preload("res://assets/units/expedition_assault/fire.png"),
 	"death": preload("res://assets/units/expedition_assault/death.png")
 }
@@ -20,6 +24,8 @@ const MIN_BURST := 0.66
 var clock := 0.0
 var poses: Dictionary = {}
 var corpses: Array = []
+# 两张较大的死亡图集在首次绘制时分别加载，离开战斗后释放。
+var _death_textures: Dictionary = {}
 # 只索引本步的表现快照，不能使用已移动/删去死者的模拟器空间桶。
 const IMPACT_CELL := 4.0
 var _event_before: Dictionary = {}
@@ -33,13 +39,29 @@ func reset() -> void:
 	clock = 0.0
 	poses.clear()
 	corpses.clear()
+	_death_textures.clear()
 	_event_before = {}
 	_impact_buckets.clear()
 	_max_impact_radius = 0.0
 
 func update(delta: float) -> void:
 	clock += delta
-	corpses = corpses.filter(func(c): return clock - c.at < 1.4)
+	corpses = corpses.filter(func(c):
+		match c.get("death_style","death"):
+			"corrode": return true
+			"burn": return clock - c.at < 3.7
+			_: return clock - c.at < 1.4
+	)
+
+## 只移交已完成腐蚀的身体。返回朝向和位置供转化衔接，不改变单位或战斗状态。
+func take_corroded(id: int) -> Dictionary:
+	for i in corpses.size():
+		var corpse: Dictionary = corpses[i]
+		if corpse.get("death_style") == "corrode" and corpse.id == id:
+			if frame_for(ASSAULT,"corrode",clock-corpse.at) == ASSAULT_COUNTS.corrode-1:
+				return corpses.pop_at(i)
+			break
+	return {}
 
 func observe(units: Array, prune_missing: bool = true) -> void:
 	var living: Dictionary = {}
@@ -54,7 +76,7 @@ func observe(units: Array, prune_missing: bool = true) -> void:
 		var next_state := "idle"
 		var shooting: bool = unit.kind == ASSAULT and unit.get("attack_phase", "") == "firing" and pose.state == "fire"
 		if motion.length_squared() > 0.0001 and not shooting:
-			next_state = "move"
+			next_state = "limp" if unit.kind == ASSAULT and unit.get("injured", false) else "move"
 			pose.direction = direction(motion)
 		elif pose.state == "fire":
 			var hold := MIN_BURST
@@ -72,11 +94,12 @@ func observe(units: Array, prune_missing: bool = true) -> void:
 			pose.state = next_state
 			pose.since = clock
 		if unit.kind == ASSAULT:
-			# 一个完整步态走 1.5 格。按实际位移调整步频，涵盖行军减速和受伤。
+			# 从实际位移换算步频，受伤和小组行军的速度修正已在位移内。
 			var rate := 1.0
 			var dt := float(unit.get("attack_frame_dt", 0.0))
-			if next_state == "move" and dt > 0.0:
-				rate = clampf(motion.length() / (dt * 1.5) * COUNTS.move / FPS.move, 0.1, 1.6)
+			if STRIDES.has(next_state) and dt > 0.0:
+				var cycles := motion.length() / (dt * float(STRIDES[next_state]))
+				rate = clampf(cycles * ASSAULT_COUNTS[next_state] / ASSAULT_FPS[next_state], 0.1, 1.6)
 			elif next_state == "fire":
 				rate = maxf(0.0, float(unit.get("attack_rate", 1.0)))
 			# 变速时保持当前帧。同一个时刻重复采样不会推进动画。
@@ -148,6 +171,12 @@ func event(event_data: Dictionary, before: Dictionary, _units: Array, revealed: 
 		var corpse := {"pos":event_data.pos,"direction":facing,"at":clock,"impulse":impulse}
 		if unit.kind == ASSAULT:
 			corpse.kind = ASSAULT
+			corpse.id = unit.id
+			corpse.team = unit.team
+			var style: String = event_data.get("death_style","death")
+			corpse.death_style = style if style in ["burn","corrode"] else "death"
+			if corpse.death_style != "death":
+				corpse.impulse = Vector2.ZERO
 		corpses.append(corpse)
 	if event_data.type == "attack" and supports(event_data.kind):
 		var unit := _attack_source(event_data,before)
@@ -159,19 +188,28 @@ func event(event_data: Dictionary, before: Dictionary, _units: Array, revealed: 
 				pose.since = clock
 			pose.state = "fire"
 
+func assault_texture(state: String) -> Texture2D:
+	if ASSAULT_TEXTURES.has(state):
+		return ASSAULT_TEXTURES[state]
+	if not _death_textures.has(state):
+		_death_textures[state] = load("res://assets/units/expedition_assault/%s.png" % state)
+	return _death_textures[state]
+
+static func frame_for(kind: String, state: String, age: float) -> int:
+	var count := int(ASSAULT_COUNTS[state] if kind == ASSAULT else COUNTS[state])
+	var fps := float(ASSAULT_FPS[state] if kind == ASSAULT else FPS[state])
+	var frame := int(maxf(0,age) * fps)
+	return mini(frame,count-1) if state in ["death","burn","corrode"] else frame % count
+
 func draw_frame(canvas: CanvasItem, point: Vector2, state: String, facing: int, age: float, size := 66.0, kind := "rifle") -> void:
-	var frame := int(maxf(0,age) * float(FPS[state]))
-	if state == "idle" or state == "move" or state == "fire":
-		frame = frame % int(COUNTS[state])
-	else:
-		frame = mini(frame,int(COUNTS[state])-1)
-	var textures := ASSAULT_TEXTURES if kind == ASSAULT else TEXTURES
-	canvas.draw_texture_rect_region(textures[state],Rect2(point-Vector2(96,114.5)*size/192.0,Vector2.ONE*size),Rect2(frame*192,facing*192,192,192))
+	var frame := frame_for(kind,state,age)
+	var texture: Texture2D = assault_texture(state) if kind == ASSAULT else TEXTURES[state]
+	canvas.draw_texture_rect_region(texture,Rect2(point-Vector2(96,114.5)*size/192.0,Vector2.ONE*size),Rect2(frame*192,facing*192,192,192))
 
 func draw_unit(canvas: CanvasItem, point: Vector2, unit: Dictionary, size: float = 66.0, heading := NAN) -> void:
 	var pose: Dictionary = poses.get(unit.id,{"state":"idle","direction":0 if unit.team == 0 else 4,"since":clock})
 	var facing := int(pose.direction)
-	if not is_nan(heading) and pose.state != "move":
+	if not is_nan(heading) and not STRIDES.has(pose.state):
 		facing = direction(Vector2.from_angle(heading))
 	var age := (clock - float(pose.since)) * float(pose.get("rate", 1.0))
 	draw_frame(canvas,point,pose.state,facing,age,size,unit.kind)
@@ -182,4 +220,4 @@ func draw_corpse(canvas: CanvasItem, point: Vector2, corpse: Dictionary, size: f
 	var scale: float = size/66.0
 	var offset: Vector2 = corpse.impulse * 32.0 * scale * (1.0-pow(1.0-progress,2))
 	canvas.draw_circle(point+offset+Vector2(0,4)*scale,7.0*scale,Color(0.02,0.03,0.04,0.3))
-	draw_frame(canvas,point+offset,"death",corpse.direction,age,size,corpse.get("kind","rifle"))
+	draw_frame(canvas,point+offset,corpse.get("death_style","death"),corpse.direction,age,size,corpse.get("kind","rifle"))

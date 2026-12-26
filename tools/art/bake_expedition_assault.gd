@@ -44,6 +44,8 @@ func _bake() -> void:
 	actor.setup()
 	await RenderingServer.frame_post_draw
 	for state in spec.animations:
+		if not OS.get_cmdline_user_args().is_empty() and not state in OS.get_cmdline_user_args():
+			continue
 		var anim: Dictionary = spec.animations[state]
 		var count := int(anim.frames)
 		var sheet := Image.create_empty(TILE*count,TILE*spec.directions.size(),false,Image.FORMAT_RGBA8)
