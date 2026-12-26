@@ -46,3 +46,7 @@
 | 远征之星 B2 | [GLB 源模型](远征军/远征之星/source/model_source.glb) | [发光贴图](远征军/远征之星/source/texture_emissive.png) | 7,964 |
 | 阵地医疗兵 B | [GLB 源模型](远征军/阵地医疗兵/source/model_source.glb) | [发光贴图](远征军/阵地医疗兵/source/texture_emissive.png) | 8,466 |
 | 纵火狂徒 B | [GLB 源模型](远征军/纵火狂徒/source/model_source.glb) | [发光贴图](远征军/纵火狂徒/source/texture_emissive.png) | 8,925 |
+
+## 同化者
+
+- [蚀泥兽](同化者/蚀泥兽/source/model_source.glb) · 已选定的原创静态源模型（Hyper3D Rodin Gen-2.5 Medium，7,144 三角面，2K PBR，约 6.75 MiB）。GLB 内含基础色、法线与金属粗糙度贴图；未导出独立发光贴图。待制作动画与确认淤泥机制，不参与现有增援或招募。源目录使用 `.gdignore`，不自动导入战场。
