@@ -1,6 +1,7 @@
 extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const InfestedEggs = preload("res://scripts/visuals/infested_eggs.gd")
+const RifleVisual = preload("res://scripts/rifle_visual.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
 const TideGround = preload("res://scripts/visuals/tide_ground.gd")
 const DryBasinGround = preload("res://scripts/visuals/dry_basin_ground.gd")
@@ -443,10 +444,9 @@ func _draw() -> void:
 			if float(effect.get("splash",0))>0:
 				ring(effect.to,float(effect.splash),Color(color,color.a*0.5))
 	var alpha: float = clampf(float(game.accumulator)*float(sim.rules.tick_rate),0,1)
-	var rifle_body: Array = sim.catalog["rifle"].get("size",[0.8,0.8])
-	# 图集含透明留白，整帧约为主体三倍；跟随世界尺寸和相机缩放。
-	var rifle_frame_world: float = maxf(float(rifle_body[0]),float(rifle_body[1]))*3.0
 	for corpse in game.rifle_visual.corpses:
+		var rifle_body: Array = sim.catalog[corpse.get("kind","rifle")]["size"]
+		var rifle_frame_world := maxf(float(rifle_body[0]),float(rifle_body[1])) * RifleVisual.FRAME_SCALE
 		if view.grow(rifle_frame_world*2.0).has_point(corpse.pos):
 			game.rifle_visual.draw_corpse(self,point(corpse.pos),corpse,pixels(rifle_frame_world))
 	for unit in sim.units:
@@ -460,7 +460,7 @@ func _draw() -> void:
 			var shade: Vector2 = unit.shade_previous.lerp(unit.shade_position,alpha)
 			if view.grow(float(body[0])).has_point(shade):
 				adepts.projection.draw_shade(self, self, unit, maxf(float(body[0]), float(body[1])), alpha, adepts.render_time(sim, alpha))
-		if not view.grow(maxf(float(body[0]),float(body[1]))*(3.0 if unit.kind=="rifle" else 1.0)).has_point(position):continue
+		if not view.grow(maxf(float(body[0]),float(body[1]))*(RifleVisual.FRAME_SCALE if RifleVisual.supports(unit.kind) else 1.0)).has_point(position):continue
 		var p := point(position)
 		var dimensions := Vector2(pixels(float(body[0])),pixels(float(body[1])))
 		var color: Color = game.MINT if unit.team==0 else game.CORAL
@@ -494,12 +494,12 @@ func _draw() -> void:
 			elif frontier:
 				var art_size := minf(dimensions.x,dimensions.y)
 				draw_arc(p,art_size*0.54,0,TAU,16,Color(color,0.73),1.0)
-				var heading := _front_heading(unit,position)
-				UnitArt.draw_front(self,p,unit.kind,tint,art_size/3.0,heading)
-				if unit.kind == "expedition_assault" and unit.attack_phase == "firing":
-					var muzzle := p + Vector2.from_angle(heading) * art_size * 0.57
-					draw_circle(muzzle,maxf(1.5,art_size*0.105),Color("ffb654",0.72))
-					draw_circle(muzzle,maxf(0.8,art_size*0.055),Color("fff8bf"))
+				if unit.kind == RifleVisual.ASSAULT:
+					var aiming: bool = unit.attack_phase == "firing" or unit.locked_target_id != 0
+					var heading := _front_heading(unit,position) if aiming else NAN
+					game.rifle_visual.draw_unit(self,p,unit,art_size * RifleVisual.FRAME_SCALE,heading)
+				else:
+					UnitArt.draw_front(self,p,unit.kind,tint,art_size/3.0,_front_heading(unit,position))
 			elif unit.kind == "ultralisk":
 				# 巨镰可以伸出碰撞圈。脚下只画实际占位，不给模型外沿再加边框。
 				var radius := pixels(sim.body_radius(unit))
@@ -508,9 +508,9 @@ func _draw() -> void:
 					_draw_ultralisk_fallback(unit, p, radius, tint)
 			elif unit.kind == "hellbat" and game.hellion_visual.has_model(int(unit.id)):
 				draw_arc(p, maxf(dimensions.x, dimensions.y) * 0.55, 0, TAU, 16, Color(color, 0.8), 1)
-			elif unit.kind == "rifle":
+			elif RifleVisual.supports(unit.kind):
 				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,16,Color(color,0.8),1)
-				game.rifle_visual.draw_unit(self,p,unit,pixels(rifle_frame_world))
+				game.rifle_visual.draw_unit(self,p,unit,maxf(dimensions.x,dimensions.y) * RifleVisual.FRAME_SCALE)
 			elif unit.kind == "mortar":
 				var diameter := maxf(dimensions.x, dimensions.y)
 				draw_arc(p, diameter * 0.55, 0, TAU, 20, Color(color, 0.8), 1)
@@ -615,7 +615,7 @@ func _draw() -> void:
 		var position: Vector2 = _unit_position(unit, alpha, sim.tick)
 		var stats: Dictionary = sim.catalog[unit.kind]
 		var body: Array = stats.get("size",[1.0,1.0])
-		if not view.grow(maxf(float(body[0]),float(body[1]))*(3.0 if unit.kind=="rifle" else 1.0)).has_point(position):continue
+		if not view.grow(maxf(float(body[0]),float(body[1]))*(RifleVisual.FRAME_SCALE if RifleVisual.supports(unit.kind) else 1.0)).has_point(position):continue
 		var p := point(position)
 		var dimensions := Vector2(pixels(float(body[0])),pixels(float(body[1])))
 		var color: Color = game.MINT if unit.team==0 else game.CORAL

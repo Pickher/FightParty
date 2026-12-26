@@ -505,7 +505,7 @@ func advance_tick() -> void:
 	var hellion_waves: Array = hellion_visual.before_step(sim)
 	var rifle_before: Dictionary = {}
 	for unit in sim.units:
-		if unit.kind == "rifle":
+		if RifleVisual.supports(unit.kind):
 			rifle_before[unit.id] = unit.duplicate()
 			rifle_before[unit.id]["body_radius"] = sim.body_radius(unit)
 	rifle_visual.observe(sim.units)
@@ -515,7 +515,7 @@ func advance_tick() -> void:
 	# 新出场单位也可接收本步动画事件，同时保留刚死亡单位的姿态供死亡动画使用。
 	rifle_visual.observe(sim.units, false)
 	for unit in sim.units:
-		if unit.kind == "rifle" and not rifle_before.has(unit.id):
+		if RifleVisual.supports(unit.kind) and not rifle_before.has(unit.id):
 			rifle_before[unit.id] = unit.duplicate()
 			rifle_before[unit.id]["body_radius"] = sim.body_radius(unit)
 	var line_sources: Dictionary = hellion_visual.observe_step(self, hellion_waves, tick_events)
@@ -527,7 +527,7 @@ func advance_tick() -> void:
 			var line: Dictionary = tick_events[index].duplicate()
 			line["colossus_source" if line.kind == "colossus" else "hellion_source"] = line_sources[index]
 			tick_events[index] = line
-	# 每步一次建立步初快照索引，攻击事件仅检查附近的陆战队员。
+	# 每步一次建立步初快照索引，攻击事件仅检查附近使用步枪图集的单位。
 	rifle_visual.prepare_events(rifle_before, sim.units)
 	var shop_due := false
 	var journal_due := false
@@ -859,8 +859,8 @@ func _draw_structure_shape(p: Vector2, kind: String, race: String, radius: float
 	UnitArt.structure(self,p,kind,race,radius,_race_color(race))
 
 func _draw_unit(p: Vector2, kind: String, color: Color, radius: float) -> void:
-	if kind == "rifle":
-		rifle_visual.draw_frame(self,p,"idle",0,rifle_visual.clock,radius*6.0)
+	if RifleVisual.supports(kind):
+		rifle_visual.draw_frame(self,p,"idle",0,rifle_visual.clock,radius*6.0,kind)
 		return
 	UnitArt.draw(self,p,kind,color,radius,str(sim.catalog[kind].get("symbol","?")))
 

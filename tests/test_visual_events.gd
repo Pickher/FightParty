@@ -66,6 +66,7 @@ func run() -> void:
 	test_rifle_sources()
 	test_rifle_impacts()
 	test_rifle_lifecycle()
+	test_expedition_squad()
 	print("Visual event checks: ",checks,", failures: ",failures)
 	quit(0 if failures==0 else 1)
 
@@ -180,3 +181,41 @@ func test_rifle_lifecycle() -> void:
 	var next_before:=snapshots(live)
 	current.prepare_events(next_before,live)
 	same_event(current,reference,attack,next_before,live,"rifle next-step index replaces old snapshot")
+
+func test_expedition_squad() -> void:
+	var visual := RifleVisual.new()
+	var legacy := unit(1,"rifle",0,Vector2.ZERO)
+	var shooter := unit(2,RifleVisual.ASSAULT,0,Vector2.ZERO)
+	shooter.merge({"attack_target_id":5,"locked_target_id":5,"attack_interval":0.54,"attack_rate":0.5})
+	var runner := unit(3,RifleVisual.ASSAULT,0,Vector2(0.1125,1))
+	runner.prev = Vector2(0,1)
+	runner.attack_frame_dt = 0.1
+	var guard := unit(4,RifleVisual.ASSAULT,0,Vector2(0,-1))
+	var enemy := unit(5,RifleVisual.ASSAULT,1,Vector2(3,3))
+	var live := [legacy,shooter,runner,guard,enemy]
+	var before := snapshots(live)
+	visual.observe(live)
+	visual.prepare_events(before,live)
+	var shot := {"type":"attack","kind":RifleVisual.ASSAULT,"team":0,"source_id":1,"from":shooter.pos,"to":enemy.pos}
+	visual.event(shot,before,live,true)
+	check(visual.poses[1].state=="idle", "A matching ID cannot cross weapon owners")
+	shot.source_id = shooter.id
+	visual.event(shot,before,live,true)
+	visual.observe(live)
+	check(visual.poses[2].state=="fire" and visual.poses[2].direction==1, "Only the shooter aims southeast")
+	check(visual.poses[3].state=="move" and visual.poses[4].state=="idle", "Squad members animate independently")
+	check(is_equal_approx(visual.poses[3].rate,0.5), "March cadence follows distance")
+	visual.update(0.8)
+	visual.observe(live)
+	check(visual.poses[2].state=="fire" and visual.poses[2].rate==0.5, "Injured shooter keeps aiming between bursts")
+	shot.erase("source_id")
+	visual.event(shot,before,live,true)
+	check(visual.poses[1].state=="idle" and visual.poses[2].fire_at==visual.clock, "Legacy positional event respects unit kind")
+	var death := {"type":"death","id":enemy.id,"pos":enemy.pos,"team":1}
+	visual.event(death,before,live,false)
+	check(visual.corpses.is_empty(), "Unrevealed assault stays hidden")
+	visual.event(death,before,live,true)
+	check(visual.corpses.size()==1 and visual.corpses[0].kind==RifleVisual.ASSAULT and visual.corpses[0].impulse==enemy.pos.normalized(), "Assault death keeps its own atlas and impact")
+	check(snapshots(live)==before, "Presentation leaves squad data intact")
+	visual.update(1.5)
+	check(visual.corpses.is_empty(), "Assault death expires")

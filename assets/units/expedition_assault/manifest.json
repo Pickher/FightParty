@@ -1,0 +1,57 @@
+{
+  "version": 7,
+  "frame_size": [
+    192,
+    192
+  ],
+  "anchor": [
+    96.0,
+    114.5
+  ],
+  "display_size": [
+    66,
+    66
+  ],
+  "source": "res://tools/art/build_expedition_assault.py",
+  "character": "res://data/forces/远征军/突击部队/source/model_source.glb",
+  "weapon": "res://tools/art/build_dot_carbine.py",
+  "pose": "res://tools/art/expedition_assault_actor.gd",
+  "bake": "res://tools/art/bake_expedition_assault.gd",
+  "model": "res://assets/models/expedition_assault/expedition_assault.glb",
+  "directions": [
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE"
+  ],
+  "animations": {
+    "idle": {
+      "texture": "idle.png",
+      "frames": 6,
+      "fps": 6,
+      "loop": true
+    },
+    "move": {
+      "texture": "move.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": true
+    },
+    "fire": {
+      "texture": "fire.png",
+      "frames": 8,
+      "fps": 24,
+      "loop": true
+    },
+    "death": {
+      "texture": "death.png",
+      "frames": 16,
+      "fps": 16,
+      "loop": false
+    }
+  }
+}

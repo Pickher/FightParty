@@ -1,5 +1,13 @@
 # Presentation only: observes units/events, never writes simulation state.
 extends RefCounted
+const ASSAULT := "expedition_assault"
+const FRAME_SCALE := 3.0 # 透明留白与枪口焰计入整帧，主体约占三分之一。
+const ASSAULT_TEXTURES := {
+	"idle": preload("res://assets/units/expedition_assault/idle.png"),
+	"move": preload("res://assets/units/expedition_assault/move.png"),
+	"fire": preload("res://assets/units/expedition_assault/fire.png"),
+	"death": preload("res://assets/units/expedition_assault/death.png")
+}
 const TEXTURES := {
 	"idle": preload("res://assets/units/rifle/idle.png"),
 	"move": preload("res://assets/units/rifle/move.png"),
@@ -18,6 +26,9 @@ var _event_before: Dictionary = {}
 var _impact_buckets: Dictionary = {}
 var _max_impact_radius := 0.0
 
+static func supports(kind: String) -> bool:
+	return kind == "rifle" or kind == ASSAULT
+
 func reset() -> void:
 	clock = 0.0
 	poses.clear()
@@ -33,7 +44,7 @@ func update(delta: float) -> void:
 func observe(units: Array, prune_missing: bool = true) -> void:
 	var living: Dictionary = {}
 	for unit in units:
-		if unit.kind != "rifle":
+		if not supports(unit.kind):
 			continue
 		living[unit.id] = true
 		if not poses.has(unit.id):
@@ -41,7 +52,8 @@ func observe(units: Array, prune_missing: bool = true) -> void:
 		var pose: Dictionary = poses[unit.id]
 		var motion: Vector2 = unit.pos - unit.prev
 		var next_state := "idle"
-		if motion.length_squared() > 0.0001:
+		var shooting: bool = unit.kind == ASSAULT and unit.get("attack_phase", "") == "firing" and pose.state == "fire"
+		if motion.length_squared() > 0.0001 and not shooting:
 			next_state = "move"
 			pose.direction = direction(motion)
 		elif pose.state == "fire":
@@ -59,6 +71,19 @@ func observe(units: Array, prune_missing: bool = true) -> void:
 		if pose.state != next_state:
 			pose.state = next_state
 			pose.since = clock
+		if unit.kind == ASSAULT:
+			# 一个完整步态走 1.5 格。按实际位移调整步频，涵盖行军减速和受伤。
+			var rate := 1.0
+			var dt := float(unit.get("attack_frame_dt", 0.0))
+			if next_state == "move" and dt > 0.0:
+				rate = clampf(motion.length() / (dt * 1.5) * COUNTS.move / FPS.move, 0.1, 1.6)
+			elif next_state == "fire":
+				rate = maxf(0.0, float(unit.get("attack_rate", 1.0)))
+			# 变速时保持当前帧。同一个时刻重复采样不会推进动画。
+			var previous := float(pose.get("rate", 1.0))
+			if not is_equal_approx(previous, rate):
+				pose.since = clock - (clock - float(pose.since)) * previous / rate if rate > 0.0 else clock
+				pose.rate = rate
 	if prune_missing:
 		for id in poses.keys():
 			if not living.has(id):
@@ -102,12 +127,12 @@ func _record_impacts(event_data: Dictionary, before: Dictionary) -> void:
 func _attack_source(event_data: Dictionary, before: Dictionary) -> Dictionary:
 	if event_data.has("source_id"):
 		var unit: Dictionary = before.get(int(event_data.source_id),{})
-		if not unit.is_empty() and unit.kind == "rifle" and unit.team == event_data.team and poses.has(unit.id):return unit
+		if not unit.is_empty() and unit.kind == event_data.kind and unit.team == event_data.team and poses.has(unit.id):return unit
 		return {}
 	# 旧战报按近似位置匹配，保留快照插入顺序及同位单位的选择规则。
 	for id in before:
 		var unit: Dictionary = before[id]
-		if unit.kind == "rifle" and unit.team == event_data.team and unit.pos.is_equal_approx(event_data.from) and poses.has(unit.id):return unit
+		if unit.kind == event_data.kind and unit.team == event_data.team and unit.pos.is_equal_approx(event_data.from) and poses.has(unit.id):return unit
 	return {}
 
 func event(event_data: Dictionary, before: Dictionary, _units: Array, revealed: bool) -> void:
@@ -120,8 +145,11 @@ func event(event_data: Dictionary, before: Dictionary, _units: Array, revealed: 
 		var pose: Dictionary = poses.get(unit.id,{})
 		var facing := int(pose.get("direction",0 if unit.team == 0 else 4))
 		var impulse: Vector2 = pose.get("impact",-Vector2.from_angle(facing*PI/4.0))
-		corpses.append({"pos":event_data.pos,"direction":poses.get(unit.id,{}).get("direction",0 if unit.team == 0 else 4),"at":clock,"impulse":impulse})
-	if event_data.type == "attack" and event_data.kind == "rifle":
+		var corpse := {"pos":event_data.pos,"direction":facing,"at":clock,"impulse":impulse}
+		if unit.kind == ASSAULT:
+			corpse.kind = ASSAULT
+		corpses.append(corpse)
+	if event_data.type == "attack" and supports(event_data.kind):
 		var unit := _attack_source(event_data,before)
 		if not unit.is_empty():
 			var pose: Dictionary = poses[unit.id]
@@ -131,17 +159,22 @@ func event(event_data: Dictionary, before: Dictionary, _units: Array, revealed: 
 				pose.since = clock
 			pose.state = "fire"
 
-func draw_frame(canvas: CanvasItem, point: Vector2, state: String, facing: int, age: float, size := 66.0) -> void:
+func draw_frame(canvas: CanvasItem, point: Vector2, state: String, facing: int, age: float, size := 66.0, kind := "rifle") -> void:
 	var frame := int(maxf(0,age) * float(FPS[state]))
 	if state == "idle" or state == "move" or state == "fire":
 		frame = frame % int(COUNTS[state])
 	else:
 		frame = mini(frame,int(COUNTS[state])-1)
-	canvas.draw_texture_rect_region(TEXTURES[state],Rect2(point-Vector2(96,114.5)*size/192.0,Vector2.ONE*size),Rect2(frame*192,facing*192,192,192))
+	var textures := ASSAULT_TEXTURES if kind == ASSAULT else TEXTURES
+	canvas.draw_texture_rect_region(textures[state],Rect2(point-Vector2(96,114.5)*size/192.0,Vector2.ONE*size),Rect2(frame*192,facing*192,192,192))
 
-func draw_unit(canvas: CanvasItem, point: Vector2, unit: Dictionary, size: float = 66.0) -> void:
+func draw_unit(canvas: CanvasItem, point: Vector2, unit: Dictionary, size: float = 66.0, heading := NAN) -> void:
 	var pose: Dictionary = poses.get(unit.id,{"state":"idle","direction":0 if unit.team == 0 else 4,"since":clock})
-	draw_frame(canvas,point,pose.state,pose.direction,clock-float(pose.since),size)
+	var facing := int(pose.direction)
+	if not is_nan(heading) and pose.state != "move":
+		facing = direction(Vector2.from_angle(heading))
+	var age := (clock - float(pose.since)) * float(pose.get("rate", 1.0))
+	draw_frame(canvas,point,pose.state,facing,age,size,unit.kind)
 
 func draw_corpse(canvas: CanvasItem, point: Vector2, corpse: Dictionary, size: float = 66.0) -> void:
 	var age: float = clock-float(corpse.at)
@@ -149,4 +182,4 @@ func draw_corpse(canvas: CanvasItem, point: Vector2, corpse: Dictionary, size: f
 	var scale: float = size/66.0
 	var offset: Vector2 = corpse.impulse * 32.0 * scale * (1.0-pow(1.0-progress,2))
 	canvas.draw_circle(point+offset+Vector2(0,4)*scale,7.0*scale,Color(0.02,0.03,0.04,0.3))
-	draw_frame(canvas,point+offset,"death",corpse.direction,age,size)
+	draw_frame(canvas,point+offset,"death",corpse.direction,age,size,corpse.get("kind","rifle"))

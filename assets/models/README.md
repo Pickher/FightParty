@@ -1,6 +1,19 @@
 # 单位 3D 模型
 
-每个单位使用一个子目录，目录名与 `data/units.json` 中的单位 ID 一致。例如陆战队员使用 `assets/models/rifle/`。
+每个单位使用一个子目录，目录名与单位 ID 一致。远征军突击部队使用 `expedition_assault`，旧版陆战队员使用 `rifle`。
+
+远征军突击部队的 [Dot 原稿](../../data/forces/远征军/突击部队/source/model_source.glb)保存在势力目录，`.gdignore` 跳过原稿导入。[绑定模型](expedition_assault/expedition_assault.glb)包含步枪、待机、行军、连续开火和受击倒地动作。战场按每名队员的 ID 独立播放[八方向图集](../units/expedition_assault/manifest.json)，每帧 192 × 192，脚底锚点 (96, 114.5)。
+
+在仓库根目录依次执行以下命令可重建枪械、绑定模型和图集。Python 需要 NumPy、SciPy，烘焙图集需要图形环境。
+
+```sh
+python3 tools/art/build_dot_carbine.py
+python3 tools/art/build_expedition_assault.py
+godot --headless --import
+godot --script res://tools/art/bake_expedition_assault.gd
+godot --headless --import
+godot --headless --script res://tests/expedition_assault_visual_smoke.gd
+```
 
 陆战队员的[枪兵源模型](rifle/rifle.glb)采用红白装甲和金色面罩。战场播放由[带骨骼的 Blender 工程](../units/rifle/source/special_ops.blend)渲染的[八方向动画](../units/rifle/preview.png)。修改模型后，按[美术规范](../../docs/unit-art-spec.md)重建动画图集和招募头像。
 
