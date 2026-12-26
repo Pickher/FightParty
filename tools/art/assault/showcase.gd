@@ -163,18 +163,24 @@ func _airfield() -> void:
 	for soldier in team.crew:
 		feet.append(soldier.position if soldier.visible else Vector3.UP*20.)
 	floor_mat.set_shader_parameter("boots",feet)
-	floor_mat.set_shader_parameter("radius",Vector2(4.1,5.75))
+	floor_mat.set_shader_parameter("radius",Vector2(.68,.96)*Boarding.SIZE)
+	floor_mat.set_shader_parameter("pad_scale",Boarding.SIZE)
+	floor_mat.set_shader_parameter("toe",Boarding.TOE.z)
 	floor_mat.set_shader_parameter("center",Vector2.ZERO)
 	floor_mat.set_shader_parameter("contact",.95-.57*team.lift)
-	var wide := smoothstep(4.69,7.14,elapsed) if board else 1.-smoothstep(.95,3.26,elapsed)
-	var approach := 1.-smoothstep(.0,2.,elapsed) if board else 0.
-	var fan := 0. if board else smoothstep(4.41,7.82,elapsed)
-	var target := Vector3(0,1.32,-5.68-2.27*approach)
-	target = target.lerp(Vector3(0,1.20,-10.24),fan)
-	target = target.lerp(Vector3(0,2.04+team.lift*1.09,-1.05),wide)
-	var size := lerpf(4.98+3.6*approach+2.44*fan,10.3,wide)
-	var angle := 2.3+.30*sin(elapsed*.48) if board else -2.22-.39*sin(elapsed*.367)
-	_view(target,size,angle,.29+.17*wide+.15*fan+.11*approach)
+	var wide := smoothstep(Boarding.BOARD_CLEAR-.84,Boarding.BOARD_CLEAR+.91,elapsed) if board else 1.-smoothstep(.98,2.93,elapsed)
+	var approach := 1.-smoothstep(.24,2.42,elapsed) if board else 0.
+	var fan := 0. if board else smoothstep(2.97,5.16,elapsed)
+	var target := Vector3(0,1.35,Boarding.TOE.z-.18)
+	target = target.lerp(Vector3(0,1.39,-2.3),approach)
+	target = target.lerp(Vector3(0,1.20,Boarding.TOE.z-1.63),fan)
+	target = target.lerp(Vector3(0,1.48+team.lift*.87,-.5),wide)
+	var size := lerpf(5.52+2.33*approach+1.08*fan,7.37,wide)
+	var angle := 2.12+.36*sin(elapsed*.37) if board else -2.11-.39*sin(elapsed*.385)
+	var finish := 0. if board else smoothstep(Boarding.EXIT_CLEAR-.29,Boarding.EXIT_DURATION-.33,elapsed)
+	target = target.lerp(Vector3(0,1.22,-2.81),finish)
+	angle = lerpf(angle,-2.39,finish)
+	_view(target,lerpf(size,9.83,finish),angle,.32+.16*wide+.14*fan+.095*approach+.045*finish)
 
 func _save_frame() -> void:
 	if done: return

@@ -1,12 +1,15 @@
 extends Node3D
 ## The cargo bay follows the original transport's Hull joint, including the VTOL flare.
-## Local Y is up, +Z is the nose. Scale this node by 6 to match a standing rifleman.
+## Local Y is up, +Z is the nose. Scale by 4 for the single-file gangway. The original aircraft mesh stays uniform.
 const SHIP = preload("res://assets/models/expedition_transport/expedition_transport.glb")
-const HINGE := Vector3(0,.158,-.72)
-const TOE := Vector3(0,0,-1.198)
+const HINGE := Vector3(0,.1185,-.72)
+const TOE := Vector3(0,0,-1.0785)
+const DOOR_TOP := .548
+const LIP := HINGE.y-.078
+const HEADROOM := DOOR_TOP-.022-LIP
+const CLEAR_WIDTH := .254
 const BIND := Transform3D(Basis.IDENTITY,Vector3(0,.32,-.085))
-const LIP := .08
-const STROKE := .199
+const STROKE := .09
 const DARK := Color("1a2330")
 const FRAME := Color("424951")
 const PLATE := Color("69737c")
@@ -48,7 +51,7 @@ func setup() -> void:
 	_bay.add_child(_visor)
 	_bay.add_child(_gear)
 	_ramp.position = Vector3(0,LIP,HINGE.z)
-	_visor.position = Vector3(0,.427,HINGE.z-.024)
+	_visor.position = Vector3(0,DOOR_TOP+.001,HINGE.z-.024)
 	_steel.shader = Shader.new()
 	_steel.shader.code = """
 shader_type spatial;
@@ -104,10 +107,11 @@ uniform sampler2D panel_map;
 uniform sampler2D relief : hint_normal;
 uniform sampler2D lamps : source_color;
 uniform mat4 hull_inv;
+uniform float cut_height;
 varying vec3 hull;
 void vertex(){ hull=(hull_inv*vec4(VERTEX,1.)).xyz; }
 void fragment(){
-	if(hull.z < -.137 && abs(hull.x)<.15 && hull.y<.433) discard;
+	if(hull.z < -.137 && abs(hull.x)<.15 && hull.y<cut_height) discard;
 	ALBEDO=texture(paint_map,UV).rgb;
 	vec3 p=texture(panel_map,UV).rgb;
 	ROUGHNESS=p.g;
@@ -115,6 +119,7 @@ void fragment(){
 	NORMAL_MAP=texture(relief,UV).rgb;
 	EMISSION=texture(lamps,UV).rgb;
 }"""
+	_shell.set_shader_parameter("cut_height",DOOR_TOP+.007)
 	_shell.set_shader_parameter("paint_map",paint.albedo_texture)
 	_shell.set_shader_parameter("panel_map",paint.metallic_texture)
 	_shell.set_shader_parameter("relief",paint.normal_texture)
@@ -164,7 +169,7 @@ func _loop(z: float,x: float,y0: float,y1: float,corner: float) -> PackedVector3
 func _join(a: PackedVector3Array,b: PackedVector3Array,color: Color,paint := false) -> void:
 	for i in 8:
 		var j := (i+1)%8
-		_face(a[i],a[j],b[j],b[i],BONE if paint and i in [3,4,5] else color)
+		_face(a[i],a[j],b[j],b[i],Color("736856") if paint and i in [3,4,5] else color)
 
 # A chamfered cheek follows the side taper instead of intersecting the engine pylons.
 func _cheek(side: float,outline: Array,rise: float,top: Color) -> void:
@@ -187,36 +192,72 @@ func _cheek(side: float,outline: Array,rise: float,top: Color) -> void:
 		else:
 			_face(rim[j],rim[i],center+axis,center+axis,top)
 
+# Follow the roof taper between the tail fins. Recessed grilles and separate
+# spine panels break up the raised hatch housing without widening the body.
+func _roof() -> void:
+	var spine := Color("837562")
+	var rim := Color("605b54")
+	var fore := Basis(Vector3.RIGHT,.097)
+	var aft := Basis(Vector3.RIGHT,.037)
+	for side in [-1.,1.]:
+		var s := float(side)
+		_plate(Vector3(s*.108,.610,-.553),Vector3(.045,.011,.239),rim,aft)
+		_plate(Vector3(s*.107,.616,-.552),Vector3(.022,.004,.187),spine,aft)
+		_plate(Vector3(s*.113,.589,-.273),Vector3(.063,.012,.257),spine,fore)
+		_plate(Vector3(s*.061,.613,-.54),Vector3(.041,.016,.213),FRAME,aft)
+		_plate(Vector3(s*.061,.622,-.55),Vector3(.025,.004,.152),DARK,aft)
+		for i in 6:
+			_plate(Vector3(s*.061,.627-.0009*i,-.612+.024*i),Vector3(.023,.006,.011),PLATE,aft)
+		_plate(Vector3(s*.061,.631,-.652),Vector3(.024,.004,.01),BLUE,aft)
+	_plate(Vector3(0,.602,-.27),Vector3(.146,.024,.247),rim,fore)
+	_plate(Vector3(0,.616,-.27),Vector3(.129,.006,.213),spine,fore)
+	_plate(Vector3(0,.621,-.48),Vector3(.072,.026,.268),spine,aft)
+	_plate(Vector3(0,.636,-.493),Vector3(.039,.006,.168),FRAME,aft)
+	_plate(Vector3(0,.64,-.5),Vector3(.014,.004,.1),BLUE,aft)
+	_plate(Vector3(0,.621,-.656),Vector3(.081,.027,.054),PLATE,aft)
+
 func _fuselage() -> void:
 	_begin()
-	var mouth := _loop(-.72,.14,.08,.426,.019)
-	var sides := _loop(-.72,.164,.053,.451,.033)
+	# A lowered sill and a raised lintel preserve helmet clearance. Only the
+	# enclosed passage rises between the fins, not the wings or the hull.
+	var mouth := _loop(-.72,.14,LIP,DOOR_TOP,.019)
+	var sides := _loop(-.72,.164,.017,.571,.033)
 	_join(mouth,sides,PLATE)
-	_join(_loop(-.719,.17,.046,.482,.042),sides,DARK)
-	var stern := _loop(-.681,.192,.031,.475,.055)
-	_join(_loop(-.719,.17,.046,.482,.042),stern,BONE)
-	var middle := _loop(-.41,.22,.024,.519,.061)
+	_join(_loop(-.719,.17,.012,.59,.042),sides,DARK)
+	var stern := _loop(-.681,.192,.008,.61,.055)
+	_join(_loop(-.719,.17,.012,.59,.042),stern,BONE)
+	var middle := _loop(-.41,.22,.009,.6,.061)
 	_join(stern,middle,FRAME,true)
-	_join(middle,_loop(.15,.164,.12,.39,.056),FRAME,true)
-	_join(_loop(-.152,.14,.08,.426,.019),mouth,DARK)
-	_plate(Vector3(0,.25,-.139),Vector3(.301,.36,.031),DARK)
-	_plate(Vector3(0,.26,-.159),Vector3(.206,.23,.013),FRAME)
-	_plate(Vector3(0,.26,-.167),Vector3(.186,.218,.012),DARK)
-	_plate(Vector3(0,.26,-.174),Vector3(.004,.211,.004),FRAME)
-	_plate(Vector3(0,.435,-.718),Vector3(.113,.009,.012),BLUE)
+	_join(middle,_loop(-.122,.209,.015,.572,.043),FRAME,true)
+	_join(_loop(-.122,.209,.015,.572,.043),_loop(.15,.164,.12,.39,.056),FRAME,true)
+	_roof()
+	_join(_loop(-.152,.14,LIP,DOOR_TOP,.019),mouth,DARK)
+	_plate(Vector3(0,.29,-.139),Vector3(.301,.535,.031),DARK)
+	_plate(Vector3(0,.29,-.159),Vector3(.206,.412,.013),FRAME)
+	_plate(Vector3(0,.29,-.167),Vector3(.186,.395,.012),DARK)
+	_plate(Vector3(0,.29,-.174),Vector3(.004,.39,.004),FRAME)
+	_plate(Vector3(0,DOOR_TOP+.012,-.718),Vector3(.113,.009,.012),BLUE)
 	for i in 4:
 		var z := -.688+i*.129
-		var outer := _loop(z,.141,.079,.426,.018)
-		var inner := _loop(z,.131,.08,.412,.031)
+		var outer := _loop(z,.141,LIP-.001,DOOR_TOP,.018)
+		var inner := _loop(z,.131,LIP,DOOR_TOP-.014,.031)
 		_join(inner,outer,FRAME)
-		_join(_loop(z+.011,.131,.08,.412,.031),inner,PLATE)
-		_join(_loop(z+.011,.141,.079,.426,.018),_loop(z+.011,.131,.08,.412,.031),FRAME)
-		_plate(Vector3(0,.409,z),Vector3(.12,.004,.01),BLUE)
+		_join(_loop(z+.011,.131,LIP,DOOR_TOP-.014,.031),inner,PLATE)
+		_join(_loop(z+.011,.141,LIP-.001,DOOR_TOP,.018),_loop(z+.011,.131,LIP,DOOR_TOP-.014,.031),FRAME)
+		_plate(Vector3(0,DOOR_TOP-.02,z),Vector3(.12,.004,.01),BLUE)
 		for sign_x in [-1.,1.]:
-			_plate(Vector3(sign_x*.129,.29,z),Vector3(.004,.08,.006),BLUE)
+			_plate(Vector3((CLEAR_WIDTH*.5+.002)*sign_x,.32,z),Vector3(.004,.08,.006),BLUE)
 	for s in [-1.,1.]:
 		var side := float(s)
 		var sweep := Basis(Vector3.UP,.103*side)
+		var forward := Basis(Vector3.UP,-.038*side)
+		_plate(Vector3(.219*side,.207,-.275),Vector3(.012,.255,.241),DARK,forward)
+		_plate(Vector3(.226*side,.217,-.275),Vector3(.008,.21,.213),PLATE,forward)
+		_plate(Vector3(.232*side,.217,-.275),Vector3(.01,.178,.195),FRAME,forward)
+		_plate(Vector3(.239*side,.196,-.276),Vector3(.006,.048,.155),DARK,forward)
+		for j in 3:
+			_plate(Vector3(.245*side,.196,-.318+.04*j),Vector3(.008,.035,.018),BONE,forward*Basis(Vector3.RIGHT,-.42))
+		_plate(Vector3(.235*side,.097,-.275),Vector3(.01,.015,.18),PLATE,forward)
 		_cheek(side,[[-.68,.345],[-.627,.386],[-.409,.386],[-.409,.146],[-.572,.128],[-.68,.194]],.01,DARK)
 		_cheek(side,[[-.68,.343],[-.615,.379],[-.418,.379],[-.418,.322],[-.63,.302],[-.68,.318]],.024,BONE)
 		_cheek(side,[[-.666,.291],[-.413,.307],[-.413,.155],[-.574,.141],[-.666,.204]],.019,FRAME)
@@ -224,8 +265,8 @@ func _fuselage() -> void:
 		_plate(Vector3(.234*side,.252,-.547),Vector3(.004,.009,.145),BLUE,sweep)
 		for i in 4:
 			_plate(Vector3((.225+i*.003)*side,.193,-.569+.027*i),Vector3(.006,.038,.014),DARK,sweep*Basis(Vector3.RIGHT,-.42))
-		_plate(Vector3(.154*side,.293,-.722),Vector3(.009,.095,.005),BLUE)
-		_plate(Vector3(.105*side,.081,-.441),Vector3(.007,.003,.55),SIGNAL)
+		_plate(Vector3(.154*side,.312,-.722),Vector3(.009,.18,.005),BLUE)
+		_plate(Vector3(.105*side,LIP+.001,-.441),Vector3(.007,.003,.55),SIGNAL)
 	_finish(_bay)
 
 func _entry() -> void:
@@ -260,9 +301,13 @@ func _entry() -> void:
 	_plate(Vector3(0,0,-length+.007),Vector3(.236,.005,.012),SIGNAL)
 	_finish(_slide)
 	_begin()
-	_plate(Vector3(0,.001,-.026),Vector3(.27,.016,.062),FRAME)
-	_plate(Vector3(0,.01,-.026),Vector3(.247,.012,.06),BONE)
-	_plate(Vector3(0,-.009,-.051),Vector3(.178,.006,.006),BLUE)
+	# The upper leaf closes over the shorter ramp, then lifts into an awning.
+	var span := DOOR_TOP-LIP-.316
+	_plate(Vector3(0,.001,-span*.5),Vector3(.273,.016,span),FRAME)
+	_plate(Vector3(0,.01,-span*.5),Vector3(.247,.012,span-.018),BONE)
+	_plate(Vector3(0,.018,-span*.52),Vector3(.138,.007,.056),PLATE)
+	_plate(Vector3(0,.023,-span*.52),Vector3(.094,.004,.012),BLUE)
+	_plate(Vector3(0,-.009,-span+.01),Vector3(.178,.006,.006),BLUE)
 	_finish(_visor)
 
 func _jacks() -> void:
@@ -282,7 +327,7 @@ func _jacks() -> void:
 	_finish(_gear)
 	for s in [-1.,1.]:
 		var ram := Node3D.new()
-		ram.position = Vector3(.152*s,.341,-.726)
+		ram.position = Vector3(.152*s,.303,-.726)
 		_bay.add_child(ram)
 		_pistons.append(ram)
 		_begin()

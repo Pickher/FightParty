@@ -4,6 +4,8 @@ uniform float scroll;
 uniform float motion;
 uniform float contact;
 uniform bool airfield;
+uniform float pad_scale;
+uniform float toe;
 uniform vec2 center;
 uniform vec3 boots[3];
 uniform vec2 radius;
@@ -28,14 +30,14 @@ void fragment(){
 	c+=motion*vec3(.122,.11,.071)*hair(abs(p.x)-1.16,.014)*step(.45,fract(q.y*1.5));
 	c+=.003*(fract(sin(dot(FRAGCOORD.xy, vec2(12.9898,78.233)))*43758.5)-.5);
 	if(airfield){
-		vec2 g=vec2(.25,.21)*(p-vec2(0.,-5.));
+		vec2 g=vec2(.25,.21)*(p-vec2(0.,toe));
 		c=mix(lo,hi,exp(-.192*dot(g,g)));
 		c-=.035*hair(min(line.x,line.y),.007);
 		c+=.065*hair(max(line.x,line.y),.036);
-		c+=vec3(.145,.103,.048)*hair(abs(p.x)-1.4,.026)*step(.28,fract(p.y))*step(p.y,-6.);
-		c+=vec3(.19,.154,.11)*hair(p.y+7.4,.044)*step(abs(p.x),1.37);
+		c+=vec3(.145,.103,.048)*hair(abs(p.x)-.96,.026)*step(.28,fract(p.y))*step(p.y,toe);
+		c+=vec3(.19,.154,.11)*hair(p.y-toe+.16,.036)*step(abs(p.x),.94);
 		float pad=length(p);
-		c+=vec3(.13,.159,.17)*(hair(pad-5.7,.023)+hair(pad-5.5,.047))*step(.25,fract(a*5.09));
+		c+=vec3(.13,.159,.17)*(hair(pad-pad_scale*.98,.023)+hair(pad-pad_scale*.94,.047))*step(.25,fract(a*5.09));
 		for (int i=0; i<3; i++){
 			vec2 delta=p-boots[i].xz;
 			c*=1.-.68*exp(-dot(delta,delta)*8.)*(1.-smoothstep(0.,.33,boots[i].y));
