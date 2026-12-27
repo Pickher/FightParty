@@ -75,6 +75,18 @@ func mount(socket: String) -> Transform3D:
 	var bind: Array = _sockets[socket]
 	return _plane.transform * _rig.get_bone_global_pose(bind[0]) * bind[1]
 
+## Turn just the chin mount to the ground target without changing the flight direction.
+func aim_cannon(target: Vector3, recoil: float) -> Transform3D:
+	var gimbal := _rig.find_bone("Gimbal")
+	var gun := _rig.find_bone("Cannon")
+	var hull := _plane.transform * _rig.get_bone_global_pose(_hull)
+	var aim := hull.affine_inverse() * target - _rig.get_bone_pose_position(gimbal)
+	var pitch := atan2(-aim.y,Vector2(aim.x,aim.z).length())
+	var yaw := atan2(aim.x,aim.z)
+	_rig.set_bone_pose_rotation(gimbal,Quaternion(Vector3.UP,yaw)*Quaternion(Vector3.RIGHT,pitch))
+	_rig.set_bone_pose_position(gun,_rig.get_bone_rest(gun).origin - Vector3.BACK * (.035*recoil))
+	return mount("Muzzle")
+
 func sample(door: float, flight: float = 0.) -> void:
 	var lift := clampf(flight,0.,1.)
 	if _player.assigned_animation != "land": _player.play("land")

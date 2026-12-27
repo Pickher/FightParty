@@ -1,135 +1,164 @@
 extends SceneTree
-## Isolated drop clips. The carrier adds the free-fall height outside each rig.
-const Carrier := preload("res://scripts/visuals/assault/airlift.gd")
-const Drop := preload("res://scripts/visuals/assault/air_drop.gd")
-const Trooper := preload("res://scripts/visuals/assault/trooper.gd")
-const Demolisher := preload("res://scripts/visuals/assault/demolisher.gd")
-const WRISTS := {"R":Vector3(-.088,0.,.04),"L":Vector3(.24,-.047,-.078)}
-# Toe and heel points in the local ankle frame of each mesh.
-const LIGHT_SOLE := [Vector3(-.0998,-.1591,0),Vector3(-.0842,-.163,0),
-	Vector3(.1773,-.163,0),Vector3(.2281,-.1552,0),Vector3(.2398,-.1474,0)]
-const HEAVY_SOLE := [Vector3(-.375,-.291,0),Vector3(.2065,-.296,0),Vector3(.59584,-.296,0)]
-var errors: Array[String] = []
+## 只装配部队和推进运输调度器。全程不进入战斗循环，不让普通武器影响载员断言。
+const Sim = preload("res://scripts/battle_sim.gd")
+const Planner = preload("res://scripts/skills/services/airlift_planner.gd")
+const SHIP := "expedition_transport"
+const ASSAULT := "expedition_assault"
+const HEAVY := "expedition_demolisher"
+var failures := 0
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("Airlift: ", message)
 
 func _initialize() -> void:
-	call_deferred("_inspect")
+	_check_roster()
+	_check_planner()
+	_check_flight()
+	_check_pickup_and_evacuation()
+	_check_crash()
+	_check_clear()
+	if failures == 0: print("PASS expedition airlift")
+	quit(int(failures != 0))
 
-func _check(ok: bool, reason: String) -> void:
-	if not ok and not errors.has(reason): errors.append(reason)
+func _check_roster() -> void:
+	var sim = Sim.new(42, {"frontier":true})
+	var stats: Dictionary = sim.catalog[SHIP]
+	check(stats.status == "force" and sim.kind_error(0, SHIP) != "", "Force transport stays out of the shop")
+	check(stats.layer == "air" and stats.hp == 300 and stats.armor_type == "heavy" and stats.armor == 4, "Transport protection")
+	check(stats.speed == 2.5 and stats.energy == 0 and stats.initial_energy == 0, "Flight speed and energy")
+	check(stats.damage == 10 and stats.target_layers == ["ground"] and stats.range == 5, "Ground-only machine gun")
+	check(stats.attack_duration == 0 and stats.interval == 0.5, "Two shots per second")
+	sim._spawn_wave()
+	for team in 2:
+		var force: Array = sim.units.filter(func(u):return u.team == team and u.has("force_id"))
+		check(force.size() == 7 and force.filter(func(u):return u.kind == ASSAULT).size() == 3
+				and force.filter(func(u):return u.kind == HEAVY).size() == 4, "Fixed wave unchanged for team %d" % team)
 
-func _bone(rig: Skeleton3D, joint: String) -> Transform3D:
-	return rig.get_bone_global_pose(rig.find_bone(joint))
+func _check_planner() -> void:
+	var sim = Sim.new(42, {"frontier":true})
+	var cfg: Dictionary = sim.catalog[SHIP].skills.airlift
+	check(cfg.capacity == 8 and cfg.cargo_sizes[ASSAULT] == 1 and cfg.cargo_sizes[HEAVY] == 3, "Seat costs")
+	var medic := {"kind":"expedition_medic"}
+	var flak := {"kind":"expedition_flak"}
+	var tank := {"kind":"expedition_breaker"}
+	check(cfg.cargo_sizes[medic.kind] == 1 and cfg.medic_kinds.has(medic.kind) and cfg.cargo_sizes[flak.kind] == 3
+			and cfg.cargo_sizes[tank.kind] == 8, "Future passenger sizes")
+	check(Planner.pack([flak,medic,tank], 8, cfg) == [tank], "Slung vehicle occupies all eight seats")
+	check(Planner.pack([tank,medic,flak], 4, cfg) == [medic,flak], "Respect remaining capacity")
+	check(Planner.pack([{"kind":"expedition_firebike"}], 8, cfg).is_empty(), "No unsupported passenger")
+	for team in 2:
+		check(Planner.advanced(sim, team, sim.mirror_point(team, Vector2(111,36)), cfg), "Three-quarter front is inclusive")
+		check(not Planner.advanced(sim, team, sim.mirror_point(team, Vector2(110,36)), cfg), "No premature airlift")
+	var ally: Dictionary = sim.spawn_unit(0, ASSAULT, Vector2(36,36))
+	var enemy: Dictionary = sim.spawn_unit(1, HEAVY, Vector2(73,36))
+	var intel := Planner.scan(sim, 0, cfg)
+	check(not Planner.far_from_enemy(sim, ally, intel, cfg), "Exactly a quarter field is too close")
+	enemy.pos += Vector2.RIGHT
+	check(Planner.far_from_enemy(sim, ally, intel, cfg), "Beyond one quarter permits pickup")
+	ally.last_hit_tick = sim.tick
+	check(not Planner.far_from_enemy(sim, ally, intel, cfg), "No boarding under fire")
 
-func _drop(actor, clip: String, heavy: bool) -> void:
-	root.add_child(actor)
-	actor.setup()
-	var rig: Skeleton3D = actor.skeleton
-	if not heavy:
-		_check(actor.player.has_animation("exit"),"Original ramp exit is missing")
-	if not actor.player.has_animation(clip):
-		errors.append("Missing "+clip)
-		actor.free()
-		return
-	var sole := HEAVY_SOLE if heavy else LIGHT_SOLE
-	var planted := {}
-	var grip := 0.
-	var depth := INF
-	var bottom := 0.
-	var contact := 0.
-	var clearance := INF
-	var replay: Array[Transform3D] = []
-	for frame in range(-96,97):
-		var t := frame/120.
-		actor.pose_drop(t)
-		var hip := _bone(rig,"Hips").origin.y
-		if frame==0: contact = hip
-		if t>=0. and hip<depth:
-			depth = hip
-			bottom = t
-		for side in WRISTS:
-			var foot := _bone(rig,"Boot"+side)
-			var height := INF
-			for point in sole:
-				var p: Vector3 = foot*point
-				height = minf(height,p.y)
-			clearance = minf(clearance,height)
-			# The trooper catches on one boot just before the other plants.
-			if frame>=5:
-				if not planted.has(side): planted[side] = foot
-				_check(absf(height)<.005,clip+" lost ground contact")
-				_check(foot.origin.distance_to(planted[side].origin)<.005,clip+" sliding foot")
-			if not heavy:
-				var palm := _bone(rig,"Hand"+side).origin
-				grip = maxf(grip,palm.distance_to(_bone(rig,"Carbine")*WRISTS[side]))
-		if frame==18:
-			for i in rig.get_bone_count(): replay.append(rig.get_bone_global_pose(i))
-	_check(clearance>-.005,clip+" sole penetrated ground")
-	_check(grip<.01,clip+" grip slipped")
-	_check(bottom>.05 and bottom<.3 and contact-depth>.15,clip+" missing compression")
-	_check(_bone(rig,"Hips").origin.y>contact-.04,clip+" incomplete recovery")
-	actor.pose_drop(.15)
-	for i in replay.size():
-		_check(replay[i].is_equal_approx(rig.get_bone_global_pose(i)),clip+" pose changed after backward seek")
-	print(clip,": 193 samples, compression ",contact-depth," m, minimum clearance ",clearance," m, grip error ",grip," m")
-	actor.free()
+func _stage(sim) -> Dictionary:
+	var contact: Dictionary = sim.spawn_unit(0, ASSAULT, Vector2(112,36))
+	contact.last_engaged_tick = sim.tick
+	check(sim.debug_transport() == "", "Dispatch one transport")
+	var ship: Dictionary = sim.units.back()
+	check(ship.kind == SHIP and ship.force_id == "expedition", "Transport belongs to expedition")
+	sim.debug_spawn(0)
+	check(ship.airlift_phase == "takeoff" and ship.cargo_used == 8, "Preload before departure")
+	check(ship.cargo_kinds.count(ASSAULT) == 2 and ship.cargo_kinds.count(HEAVY) == 2, "Fill 8 seats with 2+2")
+	return ship
 
-func _trajectory(body: Script) -> void:
-	var drop := Drop.new()
-	root.add_child(drop)
-	drop.setup(body)
-	var h := 3.4
-	var speed := Vector3.BACK*2.48
-	var duration := Drop.fall_time(h)
-	drop.sample(-duration-.01,h,speed)
-	_check(not drop.visible,"Visible before release")
-	drop.sample(-duration,h,speed)
-	_check(drop.visible and is_equal_approx(drop.offset.position.y,h),"Release not aligned to belly")
-	var previous := h
-	for frame in range(121):
-		var t := duration*(frame/120.-1.)
-		drop.sample(t,h,speed)
-		var foot := drop.offset.position
-		_check(foot.y<=previous+.00001 and foot.y>=0.,"Trajectory height")
-		_check(is_equal_approx(foot.z,t*speed.z),"Lost forward momentum")
-		previous = foot.y
-	drop.sample(.12,h,speed)
-	_check(drop.offset.position.is_zero_approx(),"Root drift after contact")
-	drop.free()
+func _advance(sim) -> void:
+	sim.tick += 1
+	sim.skill_system.prune(sim, sim.units)
+	sim._prune_unit_instances()
+	sim.airlift.advance(sim)
+	sim._build_buckets()
 
-func _sling() -> void:
-	var lift := Carrier.new()
-	root.add_child(lift)
-	lift.setup(true)
-	var rack := lift.rack
-	var mount := rack.vehicle.transform
-	var previous := 0.
-	for i in 341:
-		var t := i/60.
-		lift.pickup(t)
-		var y := rack.vehicle.global_position.y
-		_check((lift.craft.transform*lift.craft.hull_frame()).origin.is_zero_approx(),"Hull / rack misalignment")
-		if t<Carrier.LOAD_TIME:
-			_check(absf(y)<.0001,"Tank lifted before lock")
-		else:
-			_check(y>=previous-.0001 and rack.vehicle.transform.is_equal_approx(mount),"Tank drift on climb")
-		previous = y
-	_check(previous>2.,"Missing climb")
-	for i in 181:
-		var f := i/180.
-		var frame := Transform3D(Basis.from_euler(Vector3(.09,f*PI,.26*sin(TAU*f))),Vector3(2.*f,6.,15.*f))
-		lift.carry(frame,f)
-		_check(rack.vehicle.global_transform.is_equal_approx(frame*mount),"Mount drift in flight")
-	lift.pickup(0.)
-	_check(absf(rack.vehicle.global_position.y)<.0001,"Pickup seek left the vehicle airborne")
-	lift.free()
-	print("Sling: 341 pickup and 181 flight samples")
+func _check_flight() -> void:
+	var sim = Sim.new(42, {"frontier":true})
+	var ship := _stage(sim)
+	var passengers: Dictionary = sim.airlift.off_map.duplicate()
+	check(passengers.size() == 4, "Only passengers are off map during takeoff")
+	for id in passengers:
+		check(not sim.by_id.has(id), "No targetable passengers")
+		passengers[id].hp -= 1.0
+	check(sim.airlift.snapshot(1).is_empty(), "Opposing snapshot hides passenger details")
+	check(sim.airlift.snapshot(0).size() == 4, "Owner sees passenger records")
+	var phases := {}
+	var transit_ticks := 0
+	var previous := passengers.size()
+	for i in range(int(sim.rules.tick_rate) * 15):
+		_advance(sim)
+		phases[ship.airlift_phase] = true
+		if ship.airlift_phase == "transit":
+			transit_ticks += 1
+		if ship.cargo_kinds.size() != previous:
+			check(ship.cargo_kinds.size() == previous - 1, "One passenger per release")
+			previous = ship.cargo_kinds.size()
+		if ship.cargo_used == 0:break
+	check(transit_ticks >= 2*sim.rules.tick_rate and transit_ticks <= 3*sim.rules.tick_rate, "Two to three seconds in transit")
+	check(phases.has("transit") and phases.has("arrival") and phases.has("dropping"), "Off-map flight, approach and release")
+	check(ship.cargo_used == 0 and sim.airlift.off_map.is_empty(), "All cargo returned")
+	for id in passengers:
+		var passenger: Dictionary = passengers[id]
+		check(is_same(sim.by_id.get(id), passenger), "Original passenger and ID restored")
+		check(passenger.hp == sim.catalog[passenger.kind].hp - 1.0 and passenger.force_id == "expedition", "No healing or reassignment")
+		check(passenger.pos.x > 74 and passenger.pos.x < 112, "Drop behind frontline")
+		if passenger.kind == ASSAULT:
+			check(passenger.squad_ids.size() == 2 and passenger.squad_ids.all(func(member):return passengers.has(member)),
+					"Disembarking squad stays separate from troops left at home")
+		check(sim.unit_model(passenger) != null and not sim.skill_system.components(passenger).is_empty(), "Model and skills preserved")
 
-func _inspect() -> void:
-	_trajectory(Trooper)
-	_trajectory(Demolisher)
-	_sling()
-	_drop(Trooper.new(),"air_drop",false)
-	_drop(Demolisher.new(),"drop",true)
-	for reason in errors: push_error(reason)
-	print("Airlift pose checks: ",errors.size()," failures")
-	quit(int(not errors.is_empty()))
+func _check_pickup_and_evacuation() -> void:
+	var sim = Sim.new(42, {"frontier":true})
+	sim.debug_transport()
+	var outbound: Dictionary = sim.units.back()
+	sim.debug_transport()
+	var inbound: Dictionary = sim.units.back()
+	inbound.pos = Vector2(112,36)
+	var soldier: Dictionary = sim.spawn_unit(0, ASSAULT, sim.airlift.carriers[outbound.id].ramp(sim))
+	# 阵地医疗兵尚无正式定义，只在这个场景借用步兵数据检查撤离路径。
+	var medic_kind := "expedition_medic"
+	if not sim.catalog.has(medic_kind):
+		sim.catalog[medic_kind] = sim.catalog[ASSAULT].duplicate(true)
+	var medic: Dictionary = sim.spawn_unit(0, medic_kind, sim.airlift.carriers[inbound.id].ramp(sim))
+	_advance(sim)
+	check(outbound.airlift_phase == "landing" and inbound.airlift_phase == "landing", "Land for pickup and evacuation")
+	check(sim.airlift.claims.get(soldier.id) == outbound.id and sim.airlift.claims.get(medic.id) == inbound.id,
+			"Separate queues for relief and evacuation")
+	var evacuated := false
+	for i in range(int(sim.rules.tick_rate) * 12):
+		_advance(sim)
+		evacuated = evacuated or sim.airlift.off_map.has(medic.id)
+		if evacuated and sim.by_id.has(medic.id):break
+	check(evacuated and medic.pos.x < sim.base_pos(0).x, "Evacuate medics to rear of base")
+	check(soldier.pos.x > 74 and sim.by_id.has(soldier.id), "Transport isolated fighter across the field")
+
+func _check_crash() -> void:
+	var sim = Sim.new(42, {"frontier":true})
+	var ship := _stage(sim)
+	var ids: Array = sim.airlift.off_map.keys()
+	ship.hp = 0
+	# 直接调用死亡钩子，只核对舱内人员的损失。飞机本身的损失由普通战斗流程统计。
+	sim.skill_system.death({"sim":sim, "dead":ship})
+	sim.units.erase(ship)
+	_advance(sim)
+	check(sim.losses[0] == ids.size() and sim.airlift.off_map.is_empty(), "Passenger losses on crash")
+	for id in ids:
+		check(not sim.unit_instances.has(id) and not sim.by_id.has(id), "Lost passengers cannot disembark")
+
+func _check_clear() -> void:
+	var sim = Sim.new(42, {"frontier":true})
+	var ship := _stage(sim)
+	for i in range(int(sim.rules.tick_rate) * 5):
+		_advance(sim)
+		if ship.airlift_phase == "transit":break
+	check(ship.airlift_phase == "transit" and not sim.by_id.has(ship.id), "No targetable ship mid-flight")
+	sim.debug_clear_units()
+	check(sim.airlift.off_map.is_empty(), "Debug reset releases suspended units")
+	for i in range(int(sim.rules.tick_rate) * 5):_advance(sim)
+	check(sim.units.all(func(u):return sim.is_structure(u)), "No delayed cargo after debug reset")

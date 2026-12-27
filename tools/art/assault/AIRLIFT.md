@@ -32,6 +32,6 @@ python3 tools/art/build_expedition_assault.py
 python3 tools/art/build_expedition_demolisher.py
 python3 tools/art/build_expedition_breaker.py
 godot --headless --import
-godot --headless --script res://tests/airlift_check.gd
+godot --headless --script res://tests/airlift_visual_check.gd
 godot --headless --script res://tests/assault_boarding_check.gd
 ```

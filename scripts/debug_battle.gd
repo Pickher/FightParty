@@ -35,6 +35,7 @@ static func clear_units(sim) -> Array:
 	for defense in sim.base_defenses:
 		_release_target(defense)
 
+	sim.airlift.clear()
 	sim.units = kept
 	sim.skill_system.prune(sim, kept)
 	sim._prune_unit_instances()

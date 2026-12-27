@@ -1,6 +1,35 @@
 {
   "name": "防卫运输机",
-  "layer": "air",
-  "size": [3.2, 2.48],
-  "collision_radius": 1.28
+  "symbol": "T", "race": "neutral", "status": "force", "color": "75e0ac",
+  "role": "空中支援 · 运兵与撤离",
+  "counter": "跨场运输地面部队，机腹机枪掩护后排，无法对空",
+  "cost": 480, "gas_cost": 0, "core_cost": 0, "food": 0, "spawn_count": 1,
+  "unit_type": "unit", "tags": ["mechanical", "support"], "layer": "air",
+  "size": [3.2, 2.48], "collision_radius": 1.28,
+  "hp": 300, "armor_type": "heavy", "armor": 4,
+  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "health_regen": 0, "shield_regen": 0, "energy_regen": 0,
+  "speed": 2.5,
+  "primary_mode": "belly_gun",
+  "attack_modes": [{
+    "id": "belly_gun", "label": "机腹机枪",
+    "damage": 10, "hit_count": 1, "damage_type": "physical", "bonus": {},
+    "range": 5, "interval": 0.5, "attack_duration": 0, "windup": 0, "backswing": 0,
+    "target_layers": ["ground"], "attacks_base": false, "attacks_structures": false,
+    "delivery": {"type": "projectile", "flight": "fixed", "seconds": 0, "tracking": true}
+  }],
+  "skills": {
+    "airlift": {
+      "display_name": "战场空运", "capacity": 8,
+      "cargo_sizes": {
+        "expedition_assault": 1, "expedition_demolisher": 3,
+        "expedition_medic": 1, "expedition_flak": 3, "expedition_breaker": 8
+      },
+      "medic_kinds": ["expedition_medic"],
+      "front_ratio": 0.75, "distance_ratio": 0.25,
+      "pickup_radius": 7, "rear_distance": 4, "drop_distance": 7, "ramp_distance": 1.8,
+      "landing_seconds": 0.55, "transfer_seconds": 0.45, "ascent_seconds": 0.8,
+      "flight_seconds": 2.5, "descent_seconds": 0.8
+    }
+  }
 }

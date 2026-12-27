@@ -32,18 +32,43 @@ var crew: Array[Actor] = []
 var jets := Trails.new()
 var lift := 0.
 var door := 0.
+var last_transfer := -INF
 
-func setup() -> void:
+func setup(passengers := 3) -> void:
 	add_child(craft)
 	craft.scale = Vector3.ONE*SIZE
 	craft.setup()
 	add_child(jets)
 	jets.setup(24)
-	for i in 3:
-		var member := Actor.new()
-		add_child(member)
-		member.setup()
-		crew.append(member)
+	for i in passengers:
+		_add_member()
+
+func _add_member() -> void:
+	var member := Actor.new()
+	add_child(member)
+	member.setup()
+	crew.append(member)
+
+## The match owns passenger timing. A single rig crosses the ramp only for a real
+## assault member. The preview below keeps its own three-person choreography.
+func sample_battle(t: float, opening: float, altitude: float, passage: float, entering: bool,
+		aim: Vector3, flash: float) -> void:
+	lift = altitude
+	door = opening
+	craft.sample(door,lift)
+	_exhaust(t,aim,flash)
+	if passage < 0.:
+		if not crew.is_empty(): crew[0].hide()
+		return
+	if crew.is_empty(): _add_member()
+	var member := crew[0]
+	member.show()
+	var z := lerpf(TOE.z,BAY,passage if entering else 1.-passage)
+	var phase := fposmod(PASSAGE * passage / STRIDE,1.)
+	member.position = Vector3(0.,_height(z),z)
+	member.blend_stride("board" if entering else "exit","cabin",
+			smoothstep(HINGE.z-.28,HINGE.z+.28,z),phase,PI*.5 if entering else -PI*.5)
+	_support(member)
 
 ## Scrub from the spawn tick so pausing or moving the camera cannot restart the sequence.
 func sample_passage(seconds: float) -> void:
@@ -130,8 +155,14 @@ func _support(member: Actor) -> void:
 			rise = maxf(rise,_height(p.z)-p.y)
 	member.position.y += rise
 
-func _exhaust(t: float) -> void:
+func _exhaust(t: float, aim := Vector3.ZERO, flash := 0.) -> void:
 	jets.begin()
+	if flash > 0.:
+		var gun := craft.transform * craft.aim_cannon(craft.transform.affine_inverse() * aim,flash)
+		var tip := gun.origin + gun.basis.z.normalized() * 1.3
+		jets.glow(gun.origin,Vector3.ONE*.56,Color(1.,.52,.12,flash))
+		jets.streak(gun.origin,tip,.22,Color(1.,.66,.14,flash))
+		jets.streak(gun.origin,gun.origin.lerp(tip,.69),.1,Color(1.,.94,.64,flash))
 	if lift>.001:
 		for socket in ["EngineL","EngineR"]:
 			var nozzle := craft.transform*craft.mount(socket)

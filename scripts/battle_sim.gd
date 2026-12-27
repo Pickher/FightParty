@@ -32,6 +32,7 @@ var neural_links: Dictionary = {}
 var support_fields: Array = []
 var skill_system = SkillSystem.new()
 var wave_march := WaveMarch.new()
+var airlift := preload("res://scripts/skills/services/airlift_service.gd").new()
 var skill_areas: Array = []
 var spawn_queue: Array = []
 var pending_effects: Array = []
@@ -700,25 +701,32 @@ func debug_set_minerals(enabled: bool) -> void:
 
 ## 单独试用未编入常规增援的势力兵，不触发波次、经济或兵营出场结算。
 func debug_firebike() -> String:
+	return _debug_expedition("expedition_firebike","debug_firebike",3.2)
+
+func debug_transport() -> String:
+	return _debug_expedition("expedition_transport","debug_transport",-1.5)
+
+func _debug_expedition(kind: String, action: String, offset_x: float) -> String:
 	if finished or forces.is_empty() or forces[0] != "expedition":
-		return "本局无法派出纵火狂徒"
-	var kind := "expedition_firebike"
+		return "本局无法派出远征军增援"
 	var radius: float = definitions[kind].collision_radius
-	var origin := layout_pos(0, "force") + Vector2(3.2, 0)
-	# 在固定编组前方由中央向两侧找空位，暂停连点也不会叠车。
+	var origin := layout_pos(0, "force") + Vector2(offset_x, 0)
+	# 在同一高度层由中央向两侧找空位，暂停连点也不会重叠。
 	for i in range(21):
 		var slot := ceili(i * 0.5) * (1 if i % 2 == 0 else -1)
 		var point := origin + Vector2(0, slot * (2.0 * radius + 0.1))
 		var free := true
 		for other in units:
-			if definitions[other.kind].layer == "ground" and point.distance_to(other.pos) < radius + body_radius(other):
+			if definitions[other.kind].layer == definitions[kind].layer and point.distance_to(other.pos) < radius + body_radius(other):
 				free = false
 				break
 		if free:
-			var bike := spawn_unit(0, kind, point)
-			bike.force_id = forces[0]
+			var unit := spawn_unit(0, kind, point)
+			unit.force_id = forces[0]
+			if action == "debug_transport":
+				airlift.preload_wave(self, 0, 0)
 			_build_buckets()
-			_log(0, {"type":"debug_firebike"})
+			_log(0, {"type":action})
 			events = []
 			return ""
 	return "集结点已满，请等部队离开后再试"
@@ -737,6 +745,8 @@ func debug_restore_structures() -> void:
 ## 重放战报中的一个操作；返回值与原操作相同。
 func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> String:
 	match str(action.get("type", "")):
+		"debug_transport":
+			return debug_transport()
 		"debug_firebike":
 			return debug_firebike()
 		"debug_spawn":
@@ -803,7 +813,7 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 
 ## 某方当前在场、能造成伤害的部队数量（不含结构体与治疗等无攻击单位）。
 func combat_units(team: int) -> int:
-	var count := 0
+	var count := airlift.combat_count(self,team)
 	for unit in units:
 		if unit.team != team or bool(catalog[unit.kind].get("structure", false)):
 			continue
@@ -905,7 +915,7 @@ func _prune_unit_instances() -> void:
 	var living: Dictionary = {}
 	for unit in units: living[unit.id] = true
 	for id in unit_instances.keys():
-		if not living.has(id): unit_instances.erase(id)
+		if not living.has(id) and not airlift.off_map.has(id): unit_instances.erase(id)
 
 ## 只提交本次出场的阵营。普通波和调试增援共用进化、布阵和首次出场退款规则。
 func _deploy_roster(team: int) -> int:
@@ -918,9 +928,11 @@ func _deploy_roster(team: int) -> int:
 		if slot.kind == "adept":deployed_slot.adept_tactic = adept_tactics[team]
 		if slot.has("member_positions"):deployed_slot.member_positions=slot.member_positions.duplicate(true)
 		roster.append(deployed_slot)
+	var first_id := next_id
 	var count := _spawn_roster(team, roster)
 	if not forces.is_empty():
 		count += Frontier.deploy(self, team)
+		airlift.preload_wave(self, team, first_id)
 	return count
 
 func _spawn_roster(team: int, roster: Array) -> int:
@@ -1490,6 +1502,8 @@ func step() -> Array:
 	_prune_unit_instances()
 	if wave < int(rules.wave_limit) and tick >= next_wave_tick:
 		_spawn_wave()
+	# 在构建空间索引之前统一处理装卸，舱内人员和跨场中的飞机不参与地面战斗。
+	airlift.advance(self)
 	_build_buckets()
 	# 先把命中伤害和移动结果存下来，不立即改目标生命或位置，避免先处理的一方占便宜。
 	var hits: Dictionary = {}
@@ -1524,6 +1538,10 @@ func step() -> Array:
 		ctx.armed=true
 		ctx.handled=false
 		ctx.target={}
+		if airlift.claims.has(unit.id) and airlift.approach(ctx):
+			unit_model(unit).cancel_attack()
+			_tick_attack_clock(unit,dt)
+			continue
 		if is_interfered(unit):
 			# 干扰只禁止开火和使用技能。架设、定身仍约束移动，已发射的弹体继续飞行。
 			unit_model(unit).cancel_attack()
@@ -1802,6 +1820,7 @@ func get_snapshot(viewer: int = 0) -> Dictionary:
 		"attack_sequences":attack_sequences.filter(func(seq): return seq.team==viewer or beam_endpoint_visible(viewer,seq.source_id)).duplicate(true),
 		"projectiles":projectiles.duplicate(true),"next_projectile_id":next_projectile_id,
 		"incendiaries":incendiaries.duplicate(true),
+		"airlift":airlift.snapshot(viewer),
 		"base_max_hp":[base_max_hp(0),base_max_hp(1)],"base_defenses":base_defenses.duplicate(true),
 		"units":units.filter(func(unit): return is_visible_to(viewer, unit)).map(func(unit): return unit_model(unit).snapshot()),"attack_waves":attack_waves.duplicate(true),"skill_areas":skill_areas.duplicate(true),"last_formations":public_formations,
 		"forces":[visible_force(viewer, 0), visible_force(viewer, 1)],

@@ -60,6 +60,20 @@ static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float
 		"gunner","assault":
 			_plate(c,t,[1,-2,11,-2,11,2,1,2],dark)
 			_plate(c,t,[4,-1,10,-1,10,0.6,4,0.6],hi)
+		"transport":
+			for sign_y in [-1,1]:
+				var side := t.scaled_local(Vector2(1,sign_y))
+				_plate(c,side,[-9,0,-9,4,-5,4,-5,8,5,8,5,4,8,4,10,1,10,0],dark)
+				_plate(c,side,[-8,0,-8,3,6,3,9,1,9,0],color)
+				_plate(c,side,[-4,4,-4,7,4,7,4,4],low)
+				_plate(c,side,[-4,5,-4,6,-2,6,-2,5],light)
+				_plate(c,side,[5,0,5,2,7,1,7,0],hi)
+		"breaker":
+			for sign_y in [-1,1]:
+				var side := t.scaled_local(Vector2(1,sign_y))
+				_plate(c,side,[-10,4,-10,9,8,9,8,4],dark)
+				_plate(c,side,[-9,5,-9,8,7,8,7,5],low)
+			_plate(c,t,[0,-1.5,12,-1.5,12,1.5,0,1.5],hi)
 		"demolisher":
 			# 加宽肩甲，中央是带金色箍环的短粗榴弹发射器。
 			for sign_y in [-1,1]:
