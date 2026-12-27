@@ -33,7 +33,7 @@ static func _income_tiers(rules: Dictionary) -> String:
 	return "  →  ".join(stages)
 
 static func draw_debug(game) -> void:
-	_frame(game,"战场调试","DEBUG")
+	_frame(game,"战场调试","DEBUG    关闭面板后恢复原计时状态。")
 	var hud = game.hud
 	var unlimited: bool = game.sim.debug_unlimited_minerals
 	hud.plate(Rect2(218,186,1004,106),Color("103048"),Color("0b243a"),LINE)
@@ -60,10 +60,10 @@ static func draw_debug(game) -> void:
 		hud.center_text(Rect2(218,676,1004,40),game.debug_message,21,GOLD)
 	else:
 		hud.center_text(Rect2(218,676,1004,40),"可连续操作。增援包含势力兵，空兵营也能出兵。",17,game.MUTED)
-	game._text(Vector2(218,786),"关闭面板后恢复原计时状态。",17,game.MUTED)
 	if not game.sim.forces.is_empty() and game.sim.forces[0] == "expedition":
-		hud.button(Rect2(462,749,241,64),"我方派出防卫运输机","debug_transport",false,"",false,20)
-		hud.button(Rect2(715,749,245,64),"我方派出纵火狂徒","debug_firebike",false,"",false,20)
+		hud.button(Rect2(218,749,242,64),"我方派出破阵战车","debug_breaker",false,"",false,20)
+		hud.button(Rect2(472,749,242,64),"我方派出防卫运输机","debug_transport",false,"",false,20)
+		hud.button(Rect2(726,749,242,64),"我方派出纵火狂徒","debug_firebike",false,"",false,20)
 	hud.button(Rect2(980,749,242,64),"关闭面板","debug",false,"",true,22)
 
 static func draw_economy(game) -> void:

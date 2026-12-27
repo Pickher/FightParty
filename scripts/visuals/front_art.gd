@@ -22,6 +22,29 @@ static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float
 	var hi := color.lightened(0.47)
 	var light := Color(LAMP,color.a)
 	c.draw_circle(p+Vector2.DOWN*scale*1.6,scale*8.0,Color(0.01,0.025,0.05,0.58*color.a))
+	# 破阵战车的车体长宽约 1.24∶1。落地和吊挂都沿用同一个局部坐标系。
+	if kind == "expedition_breaker":
+		var cyan := Color(Color("6ee8fb"),color.a)
+		_plate(c,t,[-12.4,-5,-9,-7,7,-7,12.4,-3,12.4,3,7,7,-9,7,-12.4,5],dark)
+		_plate(c,t,[-11,-4,-8,-6,6,-6,11,-2,11,2,6,6,-8,6,-11,4],color)
+		for sign_y in [-1,1]:
+			var side := t.scaled_local(Vector2(1,sign_y))
+			# 前后分离的轮组，后肩装甲上各有一座前向武器。
+			for x in [-11.5,1.5]:
+				var wheel := side.translated_local(Vector2(x,0))
+				_plate(c,wheel,[0,6,10,6,10,9,9,10,1,10,0,9],dark)
+				_plate(c,wheel,[1,7,9,7,9,9,1,9],low)
+			_plate(c,side,[-10,3,1,3,1,4,7,4,7,7,1,7,1,9,-8,9,-10,7],dark)
+			_plate(c,side,[-9,4,0,4,0,8,-7,8,-9,7],color)
+			_plate(c,side,[-7,7,-2,7,-2,8,-7,8],cyan)
+			_plate(c,side,[0,4.8,6,4.8,6,6.2,0,6.2],hi)
+			_plate(c,side,[5,4.5,7,4.5,7,6.5,5,6.5],light)
+		# 楔形车头和驾驶舱前缘的青色灯带。
+		_plate(c,t,[-9,-3,4,-3,8,-1.5,8,1.5,4,3,-9,3],dark)
+		_plate(c,t,[-7,-2,3,-2,6,0,3,2,-7,2],low)
+		_plate(c,t,[3,-2,6,-1.3,6,1.3,3,2,4,0],cyan)
+		_plate(c,t,[10,-2,11,-2,11,2,10,2],hi)
+		return
 	# 镜像绘制两侧部件，保证武器和载具始终沿同一方向转动。
 	for sign_y in [-1,1]:
 		var half := t.scaled_local(Vector2(1,sign_y))
@@ -68,12 +91,6 @@ static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float
 				_plate(c,side,[-4,4,-4,7,4,7,4,4],low)
 				_plate(c,side,[-4,5,-4,6,-2,6,-2,5],light)
 				_plate(c,side,[5,0,5,2,7,1,7,0],hi)
-		"breaker":
-			for sign_y in [-1,1]:
-				var side := t.scaled_local(Vector2(1,sign_y))
-				_plate(c,side,[-10,4,-10,9,8,9,8,4],dark)
-				_plate(c,side,[-9,5,-9,8,7,8,7,5],low)
-			_plate(c,t,[0,-1.5,12,-1.5,12,1.5,0,1.5],hi)
 		"demolisher":
 			# 加宽肩甲，中央是带金色箍环的短粗榴弹发射器。
 			for sign_y in [-1,1]:

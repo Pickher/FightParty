@@ -5,6 +5,7 @@ const Planner = preload("res://scripts/skills/services/airlift_planner.gd")
 const SHIP := "expedition_transport"
 const ASSAULT := "expedition_assault"
 const HEAVY := "expedition_demolisher"
+const BREAKER := "expedition_breaker"
 var failures := 0
 
 func check(ok: bool, message: String) -> void:
@@ -16,6 +17,7 @@ func _initialize() -> void:
 	_check_roster()
 	_check_evasive_fire()
 	_check_planner()
+	_check_slung_vehicle()
 	_check_flight()
 	_check_pickup_and_evacuation()
 	_check_crash()
@@ -92,9 +94,9 @@ func _check_planner() -> void:
 	check(cfg.capacity == 8 and cfg.cargo_sizes[ASSAULT] == 1 and cfg.cargo_sizes[HEAVY] == 3, "Seat costs")
 	var medic := {"kind":"expedition_medic"}
 	var flak := {"kind":"expedition_flak"}
-	var tank := {"kind":"expedition_breaker"}
+	var tank := {"kind":BREAKER}
 	check(cfg.cargo_sizes[medic.kind] == 1 and cfg.medic_kinds.has(medic.kind) and cfg.cargo_sizes[flak.kind] == 3
-			and cfg.cargo_sizes[tank.kind] == 8, "Future passenger sizes")
+			and cfg.cargo_sizes[tank.kind] == 8, "Medic, flak and vehicle sizes")
 	check(Planner.pack([flak,medic,tank], 8, cfg) == [tank], "Slung vehicle occupies all eight seats")
 	check(Planner.pack([tank,medic,flak], 4, cfg) == [medic,flak], "Respect remaining capacity")
 	check(Planner.pack([{"kind":"expedition_firebike"}], 8, cfg).is_empty(), "No unsupported passenger")
@@ -109,6 +111,19 @@ func _check_planner() -> void:
 	check(Planner.far_from_enemy(sim, ally, intel, cfg), "Beyond one quarter permits pickup")
 	ally.last_hit_tick = sim.tick
 	check(not Planner.far_from_enemy(sim, ally, intel, cfg), "No boarding under fire")
+
+func _check_slung_vehicle() -> void:
+	for plane_first in [true,false]:
+		var sim = Sim.new(42, {"frontier":true})
+		var front: Dictionary = sim.spawn_unit(0,ASSAULT,Vector2(112,36))
+		front.last_engaged_tick = sim.tick
+		var actions := ["debug_transport","debug_breaker"] if plane_first else ["debug_breaker","debug_transport"]
+		for action in actions:
+			check(sim.apply_action({"type":action}).is_empty(), "Dispatch " + action)
+		var aircraft = sim.airlift.carriers.values().front()
+		check(aircraft.owner.cargo_used == 8 and aircraft.owner.cargo_kinds == [BREAKER], "Only one vehicle under the hull")
+		check(aircraft.owner.airlift_phase == "takeoff" and sim.airlift.off_map.size() == 1, "Both dispatch orders preload the vehicle")
+		check(sim.units.all(func(u):return u.kind != BREAKER), "No duplicate vehicle on the ground")
 
 func _stage(sim) -> Dictionary:
 	var contact: Dictionary = sim.spawn_unit(0, ASSAULT, Vector2(112,36))

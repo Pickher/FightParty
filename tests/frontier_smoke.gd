@@ -109,6 +109,32 @@ func _check_demolisher() -> void:
 		else:
 			check(slows.is_empty(),"No slow on light or massive targets: "+kind)
 
+func _check_breaker() -> void:
+	const KIND := "expedition_breaker"
+	var sim = Sim.new(42, {"frontier":true,"structures":false})
+	var stats: Dictionary = sim.catalog[KIND]
+	check(stats.cost == 480 and stats.spawn_count == 1 and not sim.kind_error(0,KIND).is_empty(), "Single breaker, force only")
+	check(sim.apply_action({"type":"debug_breaker"}).is_empty(), "Replay a single breaker dispatch")
+	var vehicle: Dictionary = sim.units.back()
+	check(vehicle.kind == KIND and vehicle.hp == 220 and sim.body_radius(vehicle) == 0.75, "Breaker identity and footprint")
+	check(stats.armor_type == "heavy" and stats.armor == 4 and sim._movement_speed(vehicle) == 3, "Vehicle armor and cruising speed")
+	var ground: Dictionary = sim.spawn_unit(1,"expedition_demolisher",vehicle.pos + Vector2.RIGHT * 6)
+	var air: Dictionary = sim.spawn_unit(1,"expedition_transport",vehicle.pos + Vector2.RIGHT * 8)
+	var ctx := {"sim":sim,"unit":vehicle,"target":ground,"armed":true}
+	sim.skill_system.on_target(ctx)
+	var cannon: Dictionary = sim._weapon_stats(vehicle)
+	check(cannon.target_layers == ["ground"] and cannon.range == 6 and cannon.attacks_base, "Cannon against ground and structures")
+	check(sim.raw_damage(cannon,"expedition_assault") == 8 and sim.raw_damage(cannon,ground.kind) == 13, "Cannon heavy bonus")
+	check(is_equal_approx(cannon.attack_duration + cannon.interval,0.15) and sim._movement_speed(vehicle) == 2.25, "Cannon cycle and combat approach")
+	ctx.target = air
+	sim.skill_system.on_target(ctx)
+	var missile: Dictionary = sim._weapon_stats(vehicle)
+	check(ctx.armed and missile.target_layers == ["air"] and missile.range == 8 and not missile.attacks_structures, "Instant switch to air only")
+	check(sim.raw_damage(missile,air.kind) == 24 and is_equal_approx(missile.attack_duration + missile.interval,0.75), "No ground bonus on anti-air weapon")
+	ctx.target = {}
+	sim.skill_system.on_target(ctx)
+	check(sim._weapon_stats(vehicle).id == cannon.id and sim._movement_speed(vehicle) == 3, "Cruise and ground weapon restored")
+
 func _check_firebike() -> void:
 	var sim = Sim.new(42, {"frontier":true,"structures":false})
 	const KIND := "expedition_firebike"
@@ -168,6 +194,7 @@ func _check_firebike() -> void:
 func _run() -> void:
 	_check_assault()
 	_check_demolisher()
+	_check_breaker()
 	_check_firebike()
 	var factions := Catalog.races(true)
 	var rng := RandomNumberGenerator.new()

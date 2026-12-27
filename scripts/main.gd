@@ -1400,6 +1400,9 @@ func _debug_action(action: String) -> void:
 		"debug_transport":
 			var error: String = sim.debug_transport()
 			debug_message = "防卫运输机已派出，可点「我方立即出兵」配合运兵" if error.is_empty() else error
+		"debug_breaker":
+			var error: String = sim.debug_breaker()
+			debug_message = "我方已派出 1 辆破阵战车，仅本次生效" if error.is_empty() else error
 		"debug_firebike":
 			var error: String = sim.debug_firebike()
 			debug_message = "我方已派出 1 辆纵火狂徒，仅本次生效" if error.is_empty() else error

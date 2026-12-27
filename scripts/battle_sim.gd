@@ -703,6 +703,9 @@ func debug_set_minerals(enabled: bool) -> void:
 func debug_firebike() -> String:
 	return _debug_expedition("expedition_firebike","debug_firebike",3.2)
 
+func debug_breaker() -> String:
+	return _debug_expedition("expedition_breaker","debug_breaker",-3.5)
+
 func debug_transport() -> String:
 	return _debug_expedition("expedition_transport","debug_transport",-1.5)
 
@@ -725,6 +728,9 @@ func _debug_expedition(kind: String, action: String, offset_x: float) -> String:
 			unit.force_id = forces[0]
 			if action == "debug_transport":
 				airlift.preload_wave(self, 0, 0)
+			elif action == "debug_breaker":
+				# 先派飞机再派战车时，只尝试预装本次新派的战车。
+				airlift.preload_wave(self, 0, unit.id)
 			_build_buckets()
 			_log(0, {"type":action})
 			events = []
@@ -749,6 +755,8 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 			return debug_transport()
 		"debug_firebike":
 			return debug_firebike()
+		"debug_breaker":
+			return debug_breaker()
 		"debug_spawn":
 			return "调试出兵无效" if debug_spawn(int(action.get("team", -2))).is_empty() else ""
 		"force_strategy":
