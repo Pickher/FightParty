@@ -1,6 +1,7 @@
 extends RefCounted
 ## 配置键 → 独立组件类。新增技能只注册一次，兵种只需挂参数。
 const TYPES := {
+	"evasive_fire":preload("res://scripts/skills/evasive_fire.gd"),
 	"airlift":preload("res://scripts/skills/airlift.gd"),
 	"arc_drive":preload("res://scripts/skills/arc_drive.gd"),
 	"fungal_growth":preload("res://scripts/skills/fungal_growth.gd"),

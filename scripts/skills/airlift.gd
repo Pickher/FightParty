@@ -1,5 +1,5 @@
 extends "res://scripts/skills/skill.gd"
-## 防卫运输机。舱单和跨场状态随飞机保留，武器只在警戒时对射程内敌人开火。
+## 防卫运输机。舱单和跨场状态随飞机保留，机身航向和机腹机枪索敌相互独立。
 const Planner = preload("res://scripts/skills/services/airlift_planner.gd")
 var cargo: Array[int] = []
 var forward: Vector2
@@ -31,6 +31,9 @@ func _phase(sim, phase: String, seconds := 0.0, passenger := "") -> void:
 
 func ready() -> bool:
 	return owner.airlift_phase in ["escort", "standby"]
+
+func evading(sim) -> bool:
+	return sim.tick <= int(owner.get("evade_until_tick",-1))
 
 func ramp(sim) -> Vector2:
 	return sim.clamp_to_field(owner.pos - owner.airlift_heading * float(config.ramp_distance))
@@ -104,6 +107,9 @@ func _decide(sim, intel: Dictionary) -> void:
 	var local_medic: bool = not medic.is_empty() and owner.pos.distance_to(medic.pos) <= local_radius
 	if local_medic and (owner.pos - sim.base_pos(owner.team)).dot(forward) > local_radius:
 		at_front = true
+	if evading(sim) and not (at_front and not local_fighter and local_medic):
+		# 暂缓普通接送与空机返航，给机枪留出反击时间。紧急接回医疗兵仍可继续。
+		return
 	if not local_fighter and (fighter.is_empty() or (at_front and (fighter.pos-owner.pos).dot(forward) < 0.0)):
 		if not at_front:
 			_phase(sim,"standby")
@@ -190,7 +196,7 @@ func _board_next(sim, intel: Dictionary) -> void:
 		if sim.airlift.claims.get(id) != owner.id:
 			continue
 		var model = sim.unit_instances.get(id)
-		if model == null or model.state.team != owner.team or (not state.evacuating and not Planner.far_from_enemy(sim,model.state,intel,config)):
+		if model == null or model.state.team != owner.team or (not state.evacuating and (evading(sim) or not Planner.far_from_enemy(sim,model.state,intel,config))):
 			sim.airlift.claims.erase(id)
 			continue
 		var unit: Dictionary = model.state
@@ -238,32 +244,42 @@ func _begin_drop(sim) -> void:
 	state.next_decision = sim.tick
 	state.goal = owner.pos
 
-func moves_while_attacking() -> bool:
-	return true
+func _gun_available() -> bool:
+	return owner.airlift_phase not in ["takeoff","transit","arrival"]
+
+func can_target(sim, victim: Dictionary) -> bool:
+	return _gun_available() and sim.definitions[victim.kind].layer == "ground"
 
 func discovery_radius(sim, _value: float) -> float:
-	return float(sim.definitions[owner.kind].primary_weapon.range) if ready() else 0.0
+	return float(sim.definitions[owner.kind].primary_weapon.range) if _gun_available() else 0.0
 
 func movement_multiplier(_sim) -> float:
 	return 1.0 if ready() or owner.airlift_phase == "dropping" else 0.0
 
 func _move(ctx: Dictionary) -> void:
 	var step: float = ctx.sim._march_speed(owner) * ctx.dt
+	var travel: Vector2
 	if owner.airlift_phase == "dropping":
 		var remaining := (float(cargo.size()) - float(owner.airlift_progress)) / maxf(1.0,float(state.initial_count))
-		ctx.moves[owner.id] = ctx.sim.clamp_to_field(owner.pos + state.sweep * step * lerpf(0.4,1.0,remaining))
+		# 投放时改变飞行方向仍按原计划减速，舱门跟随机尾。
+		travel = ctx.get("evade_direction",state.sweep) * step * lerpf(0.4,1.0,remaining)
 	elif ready():
-		var travel: Vector2 = (state.goal - owner.pos).limit_length(step)
-		if not travel.is_zero_approx():
-			owner.airlift_heading = travel.normalized()
-		ctx.moves[owner.id] = ctx.sim.clamp_to_field(owner.pos + travel)
+		if ctx.has("evade_direction"):
+			travel = ctx.evade_direction * step
+		else:
+			travel = (state.goal - owner.pos).limit_length(step)
 	else:
 		ctx.moves.erase(owner.id)
+		return
+	var destination: Vector2 = ctx.sim.clamp_to_field(owner.pos + travel)
+	if not destination.is_equal_approx(owner.pos):
+		owner.airlift_heading = owner.pos.direction_to(destination)
+	ctx.moves[owner.id] = destination
 
 func before_action(ctx: Dictionary) -> void:
 	_move(ctx)
 	# 仅使用已经进入机枪射程的地面目标，禁止常规寻敌覆盖护航目标。
-	if not ready() or not ctx.weapon_engaged:
+	if not _gun_available() or not ctx.weapon_engaged:
 		ctx.handled = true
 		owner.locked_target_id = 0
 

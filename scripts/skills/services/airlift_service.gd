@@ -31,7 +31,7 @@ func preload_wave(sim, team: int, first_id: int) -> void:
 	var intel := {}
 	for carrier in carriers.values():
 		var plane: Dictionary = carrier.owner
-		if plane.team != team or not carrier.ready() or sim.is_interfered(plane):
+		if plane.team != team or not carrier.ready() or carrier.evading(sim) or sim.is_interfered(plane):
 			continue
 		if intel.is_empty():
 			intel = Planner.scan(sim, team, carrier.config)

@@ -45,6 +45,19 @@ static func heading(unit: Dictionary) -> Vector2:
 		direction = Vector2.RIGHT if unit.team==0 else Vector2.LEFT
 	return direction.normalized()
 
+# Read the simulation's lock only. No extra search or turn of the airframe.
+func _gun_target(unit: Dictionary, game, alpha: float) -> Vector2:
+	var id := int(unit.get("locked_target_id",0))
+	if id <= 0 and unit.get("attack_phase","") in ["windup","firing"]:
+		id = int(unit.get("attack_target_id",0))
+	if id <= 0: return Vector2.INF
+	var target: Dictionary = game.sim.by_id.get(id,{})
+	if target.is_empty() or target.team==unit.team or target.hp<=0. or not game._unit_visible(target):
+		return Vector2.INF
+	if game.sim.catalog[target.kind].layer != "ground":
+		return Vector2.INF
+	return target.prev.lerp(target.pos,alpha)
+
 func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 	if units.is_empty() and entries.is_empty() and shots.is_empty(): return
 	var retained := {}
@@ -71,12 +84,16 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 		var orientation := Basis(Vector3.RIGHT,tilt)*yaw
 		actor.transform = Transform3D(orientation.scaled(Vector3.ONE*scale_px),Vector3(screen.x,0.,screen.y))
 		var flash := 0.
-		var aim := Vector3.ZERO
+		var goal := _gun_target(unit,game,alpha)
 		if shots.has(unit.id):
 			var shot: Dictionary = shots[unit.id]
-			var delta: Vector2 = view.point(shot.target)-screen
-			aim = yaw.inverse()*Vector3(delta.x,0.,delta.y/cos(tilt))/scale_px
 			flash = 1.-smoothstep(0.,.14,now-float(shot.at))
+			# A lethal shot can remove the target in the same tick.
+			if flash > 0. and not goal.is_finite(): goal = shot.target
+		var aim := Vector3.INF
+		if goal.is_finite():
+			var delta: Vector2 = view.point(goal)-screen
+			aim = yaw.inverse()*Vector3(delta.x,0.,delta.y/cos(tilt))/scale_px
 		_sample(actor,unit,now,progress(unit,alpha,rate),aim,flash)
 	for id in entries.keys():
 		if not retained.has(id):

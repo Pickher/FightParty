@@ -22,6 +22,9 @@ var _plane: Node3D
 var _player: AnimationPlayer
 var _rig: Skeleton3D
 var _hull: int
+var _gimbal: int
+var _gun: int
+var _bore_offset: float
 var _bay := Node3D.new()
 var _ramp := Node3D.new()
 var _slide := Node3D.new()
@@ -40,10 +43,15 @@ func setup() -> void:
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_rig = _plane.find_child("Skeleton3D",true,false)
 	_hull = _rig.find_bone("Hull")
+	_gimbal = _rig.find_bone("Gimbal")
+	_gun = _rig.find_bone("Cannon")
 	for joint in _rig.get_children():
 		if joint is BoneAttachment3D:
 			for socket in joint.get_children():
 				_sockets[String(socket.name)] = [joint.get_bone_idx(),socket.transform]
+	# The bore runs below the gimbal pivot. Measure the offset in the bind pose.
+	var muzzle_bind: Transform3D = _sockets.Muzzle[1]
+	_bore_offset = (_rig.get_bone_rest(_gun)*muzzle_bind).origin.y
 	_cut_bay(_rig.get_node("transport"))
 	add_child(_bay)
 	_bay.add_child(_ramp)
@@ -73,14 +81,13 @@ func mount(socket: String) -> Transform3D:
 
 ## Turn just the chin mount to the ground target without changing the flight direction.
 func aim_cannon(target: Vector3, recoil: float) -> Transform3D:
-	var gimbal := _rig.find_bone("Gimbal")
-	var gun := _rig.find_bone("Cannon")
 	var hull := _plane.transform * _rig.get_bone_global_pose(_hull)
-	var aim := hull.affine_inverse() * target - _rig.get_bone_pose_position(gimbal)
+	var aim := hull.affine_inverse() * target - _rig.get_bone_pose_position(_gimbal)
 	var pitch := atan2(-aim.y,Vector2(aim.x,aim.z).length())
+	pitch += asin(clampf(_bore_offset/maxf(.00001,aim.length()),-1.,1.))
 	var yaw := atan2(aim.x,aim.z)
-	_rig.set_bone_pose_rotation(gimbal,Quaternion(Vector3.UP,yaw)*Quaternion(Vector3.RIGHT,pitch))
-	_rig.set_bone_pose_position(gun,_rig.get_bone_rest(gun).origin - Vector3.BACK * (.035*recoil))
+	_rig.set_bone_pose_rotation(_gimbal,Quaternion(Vector3.UP,yaw)*Quaternion(Vector3.RIGHT,pitch))
+	_rig.set_bone_pose_position(_gun,_rig.get_bone_rest(_gun).origin - Vector3.BACK * (.035*recoil))
 	return mount("Muzzle")
 
 func sample(door: float, flight: float = 0.) -> void:

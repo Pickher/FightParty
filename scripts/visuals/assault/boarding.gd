@@ -155,14 +155,17 @@ func _support(member: Actor) -> void:
 			rise = maxf(rise,_height(p.z)-p.y)
 	member.position.y += rise
 
-func _exhaust(t: float, aim := Vector3.ZERO, flash := 0.) -> void:
+func _exhaust(t: float, aim := Vector3.INF, flash := 0.) -> void:
 	jets.begin()
-	if flash > 0.:
+	# The flight clip also keys the mount. Apply its independent pose on every
+	# locked frame, including the interval between muzzle flashes.
+	if aim.is_finite():
 		var gun := craft.transform * craft.aim_cannon(craft.transform.affine_inverse() * aim,flash)
-		var tip := gun.origin + gun.basis.z.normalized() * 1.3
-		jets.glow(gun.origin,Vector3.ONE*.56,Color(1.,.52,.12,flash))
-		jets.streak(gun.origin,tip,.22,Color(1.,.66,.14,flash))
-		jets.streak(gun.origin,gun.origin.lerp(tip,.69),.1,Color(1.,.94,.64,flash))
+		if flash > 0.:
+			var tip := gun.origin + gun.basis.z.normalized() * 1.3
+			jets.glow(gun.origin,Vector3.ONE*.56,Color(1.,.52,.12,flash))
+			jets.streak(gun.origin,tip,.22,Color(1.,.66,.14,flash))
+			jets.streak(gun.origin,gun.origin.lerp(tip,.69),.1,Color(1.,.94,.64,flash))
 	if lift>.001:
 		for socket in ["EngineL","EngineR"]:
 			var nozzle := craft.transform*craft.mount(socket)

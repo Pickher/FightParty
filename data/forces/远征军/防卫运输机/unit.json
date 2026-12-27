@@ -2,8 +2,8 @@
   "name": "防卫运输机",
   "symbol": "T", "race": "neutral", "status": "force", "color": "75e0ac",
   "role": "空中支援 · 运兵与撤离",
-  "counter": "跨场运输地面部队，机腹机枪掩护后排，无法对空",
-  "cost": 480, "gas_cost": 0, "core_cost": 0, "food": 0, "spawn_count": 1,
+  "counter": "跨场运兵，机腹机枪全向射击，受击时边撤边打，无法对空",
+  "cost": 780, "gas_cost": 0, "core_cost": 0, "food": 0, "spawn_count": 1,
   "unit_type": "unit", "tags": ["mechanical", "support"], "layer": "air",
   "size": [3.2, 2.48], "collision_radius": 1.28,
   "hp": 300, "armor_type": "heavy", "armor": 4,
@@ -19,6 +19,7 @@
     "delivery": {"type": "projectile", "flight": "fixed", "seconds": 0, "tracking": true}
   }],
   "skills": {
+    "evasive_fire": {"display_name": "机动反击", "duration": 2, "retarget_on_higher_priority": true},
     "airlift": {
       "display_name": "战场空运", "capacity": 8,
       "cargo_sizes": {

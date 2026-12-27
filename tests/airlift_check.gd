@@ -14,6 +14,7 @@ func check(ok: bool, message: String) -> void:
 
 func _initialize() -> void:
 	_check_roster()
+	_check_evasive_fire()
 	_check_planner()
 	_check_flight()
 	_check_pickup_and_evacuation()
@@ -26,6 +27,7 @@ func _check_roster() -> void:
 	var sim = Sim.new(42, {"frontier":true})
 	var stats: Dictionary = sim.catalog[SHIP]
 	check(stats.status == "force" and sim.kind_error(0, SHIP) != "", "Force transport stays out of the shop")
+	check(stats.cost == 780 and stats.spawn_count == 1, "One transport per 780 minerals")
 	check(stats.layer == "air" and stats.hp == 300 and stats.armor_type == "heavy" and stats.armor == 4, "Transport protection")
 	check(stats.speed == 2.5 and stats.energy == 0 and stats.initial_energy == 0, "Flight speed and energy")
 	check(stats.damage == 10 and stats.target_layers == ["ground"] and stats.range == 5, "Ground-only machine gun")
@@ -35,6 +37,54 @@ func _check_roster() -> void:
 		var force: Array = sim.units.filter(func(u):return u.team == team and u.has("force_id"))
 		check(force.size() == 7 and force.filter(func(u):return u.kind == ASSAULT).size() == 3
 				and force.filter(func(u):return u.kind == HEAVY).size() == 4, "Fixed wave unchanged for team %d" % team)
+
+# 只检查技能上下文，不运行主战斗循环。
+func _check_evasive_fire() -> void:
+	for team in 2:
+		var sim = Sim.new(42, {"frontier":true})
+		var front := Vector2.RIGHT if team == 0 else Vector2.LEFT
+		var plane: Dictionary = sim.spawn_unit(team,SHIP,Vector2(74,36))
+		var nearby: Dictionary = sim.spawn_unit(1-team,HEAVY,plane.pos - front)
+		var attacker: Dictionary = sim.spawn_unit(1-team,ASSAULT,plane.pos + front * 4)
+		var air: Dictionary = sim.spawn_unit(1-team,SHIP,plane.pos + Vector2.UP * 2)
+		sim._build_buckets()
+		var skill = sim.airlift.carriers[plane.id]
+		var dt := 1.0 / float(sim.rules.tick_rate)
+		var ctx := {"sim":sim,"unit":plane,"dt":dt,"moves":{},"handled":false,"weapon_engaged":true}
+		plane.locked_target_id = nearby.id
+		skill.state.goal = attacker.pos
+		# 后方目标不会改变航向。受到新目标攻击后改为背离攻击者，同时保留开火权限。
+		sim.skill_system.before_action(ctx)
+		check((ctx.moves[plane.id]-plane.pos).dot(front) > 0 and not ctx.handled, "Move with the gun facing aft")
+		plane.last_hit_tick = sim.tick
+		plane.direct_hit_tick = sim.tick
+		plane.direct_hit_sources[attacker.id] = true
+		sim.skill_system.survived(ctx)
+		sim.skill_system.publish(plane)
+		sim.tick += 1
+		sim.skill_system.before_target(ctx)
+		check(sim._target(plane).id == attacker.id, "Return fire takes priority over a closer non-attacker")
+		plane.attack_blocked_this_frame = true
+		sim.skill_system.before_action(ctx)
+		check(not ctx.handled and plane.airlift_heading.dot(front) < 0, "Retreat while firing")
+		check(is_equal_approx(plane.pos.distance_to(ctx.moves[plane.id]), 2.5 * dt), "No attack stop or speed bonus")
+		check(not sim._can_hit_unit(plane,air,sim._weapon_stats(plane)), "Gun cannot retaliate against aircraft")
+		attacker.pos = plane.pos + front * 6
+		sim._build_buckets()
+		check(sim._target(plane).id == nearby.id, "Do not chase an attacker beyond gun range")
+		plane.airlift_phase = "dropping"
+		skill.state.initial_count = 1
+		skill.state.sweep = Vector2.UP
+		sim.skill_system.before_action(ctx)
+		check(not ctx.handled and ctx.moves[plane.id] != plane.pos, "Keep firing while dropping cargo")
+		plane.airlift_phase = "takeoff"
+		sim.skill_system.before_action(ctx)
+		check(ctx.handled and sim._target(plane).is_empty(), "No shots from off-screen flight")
+		plane.airlift_phase = "escort"
+		sim.tick = plane.evade_until_tick + 1
+		ctx.erase("evade_direction")
+		sim.skill_system.before_target(ctx)
+		check(not ctx.has("evade_direction") and not skill.evading(sim), "Return to patrol after evasion")
 
 func _check_planner() -> void:
 	var sim = Sim.new(42, {"frontier":true})

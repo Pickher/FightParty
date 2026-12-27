@@ -9,7 +9,7 @@ class Stage:
 	var sim: Dictionary
 	var zoom := 22.
 	var visible := true
-	func _unit_visible(_unit) -> bool: return visible
+	func _unit_visible(unit) -> bool: return visible and not unit.get("hidden",false)
 	func _camera_rect() -> Rect2: return Rect2(-20,-20,40,40)
 	func point(p: Vector2) -> Vector2: return Vector2(600,300)+p*zoom
 	func pixels(n: float) -> float: return n*zoom
@@ -21,6 +21,12 @@ func _initialize() -> void:
 
 func _expect(ok: bool, reason: String) -> void:
 	if not ok: issues.append(reason)
+
+func _check_aim(ship: Boarding, target: Vector2, reason: String) -> void:
+	var muzzle := ship.transform * ship.craft.transform * ship.craft.mount("Muzzle")
+	var bore := Vector2(muzzle.basis.z.x,muzzle.basis.z.z).normalized()
+	var expected := Vector2(muzzle.origin.x,muzzle.origin.z).direction_to(target)
+	_expect(bore.dot(expected)>.9999 and ship.basis.z.x < 0.,reason)
 
 func _check() -> void:
 	var stats := Catalog.units(true)
@@ -45,7 +51,7 @@ func _check() -> void:
 	var span := Vector2(Layer.LENGTH_METRES,Layer.WIDTH_METRES)
 	_expect(dimensions.distance_to(span*cell_per_metre)<.01,"model proportions")
 	var fixture := Stage.new()
-	fixture.sim = {"tick":0,"rules":rules,"catalog":{Layer.KIND: transport}}
+	fixture.sim = {"tick":0,"rules":rules,"catalog":stats,"by_id":{}}
 	var unit := {"kind":Layer.KIND,"team":0,"id":5,"pos":Vector2(2,1),"prev":Vector2.ZERO,"born":0,
 			"airlift_heading":Vector2.RIGHT,"airlift_phase":"escort","airlift_progress":0.,
 			"airlift_duration":0.,"airlift_passenger":"","cargo_kinds":[]}
@@ -84,12 +90,38 @@ func _check() -> void:
 	_expect(ship.crew.size()==1 and ship.crew[0].visible and ship.door==1.,"drop")
 	unit.merge({"airlift_phase":"escort","airlift_duration":0.,"airlift_passenger":"","cargo_kinds":[]},true)
 	fixture.sim.tick = int(rules.tick_rate)
-	layer.fire({"source_id":unit.id,"time":1.,"to":Vector2(-2.,1.)})
+	var enemy := {"id":6,"kind":Rifle.ASSAULT,"team":1,"hp":50.,"prev":Vector2(5.,1.),"pos":Vector2(6.,1.)}
+	fixture.sim.by_id[enemy.id] = enemy
+	unit.prev = Vector2(2.1,1.)
+	unit.locked_target_id = enemy.id
+	layer.fire({"source_id":unit.id,"time":1.,"to":enemy.pos})
 	layer.sync(scene,[unit],fixture,fixture,1.)
 	_expect(not ship.crew[0].visible and ship.door==0.,"escort after drop")
+	_check_aim(ship,fixture.point(enemy.pos),"fire aft while flying left")
+	fixture.sim.tick += ceili(.3*float(rules.tick_rate))
+	enemy.prev = Vector2(4.,0.)
+	enemy.pos = Vector2(2.,-3.)
+	layer.sync(scene,[unit],fixture,fixture,.5)
+	_check_aim(ship,fixture.point(enemy.prev.lerp(enemy.pos,.5)),"track during cooldown")
+	unit.locked_target_id = 0
+	unit.attack_phase = "windup"
+	unit.attack_target_id = enemy.id
+	layer.sync(scene,[unit],fixture,fixture,1.)
+	_check_aim(ship,fixture.point(enemy.pos),"track to the side before firing")
+	unit.attack_target_id = 0
+	layer.sync(scene,[unit],fixture,fixture,1.)
+	var idle := ship.craft.mount("Muzzle")
+	unit.attack_target_id = enemy.id
+	enemy.hidden = true
+	layer.sync(scene,[unit],fixture,fixture,1.)
+	_expect(ship.craft.mount("Muzzle").is_equal_approx(idle),"ignore hidden targets")
+	enemy.hidden = false
+	enemy.kind = Layer.KIND
+	layer.sync(scene,[unit],fixture,fixture,1.)
+	_expect(ship.craft.mount("Muzzle").is_equal_approx(idle),"ignore air targets")
 	layer.reset()
 	_expect(layer.entries.is_empty() and not ship.visible,"reset")
 	scene.free()
 	for issue in issues: push_error(issue)
-	if issues.is_empty(): print("PASS assault scale, transport registration, dimensions, wave, zoom, flight and passenger visibility")
+	if issues.is_empty(): print("PASS assault scale, transport registration, dimensions, wave, zoom, flight, passengers and independent gun")
 	quit(int(not issues.is_empty()))
