@@ -140,6 +140,9 @@ def pose(clip,t):
     if clip in ('move','limp','cabin','board','exit'):
         from assault_pace import stride
         return stride(sys.modules[__name__],clip,t)
+    if clip == 'air_drop':
+        from assault_drop import drop
+        return drop(sys.modules[__name__],t)
     if clip in ('death','burn','corrode'):
         from assault_falls import fall
         return fall(sys.modules[__name__],clip,t)

@@ -73,3 +73,8 @@ func blend_stride(first: String, second: String, weight: float, t: float, headin
 	pose(second,t,heading)
 	for i in skeleton.get_bone_count():
 		skeleton.set_bone_pose(i,initial[i].interpolate_with(skeleton.get_bone_pose(i),weight))
+
+## Sample in seconds relative to first boot contact. The carrier supplies the
+## flight trajectory and heading on a separate parent so the gun stays local.
+func pose_drop(t: float) -> void:
+	pose("air_drop",(t+.8)/1.6)

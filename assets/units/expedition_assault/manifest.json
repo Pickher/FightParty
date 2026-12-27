@@ -96,6 +96,11 @@
       "loop": true,
       "stride": 1.26
     },
+    "air_drop": {
+      "seconds": 1.6,
+      "contact": 0.8,
+      "loop": false
+    },
     "cabin": {
       "seconds": 0.64,
       "loop": true,

@@ -64,9 +64,10 @@ func setup() -> void:
 	_steel.shader.code = """
 shader_type spatial;
 render_mode cull_disabled;
+uniform float burn = 0.;
 void fragment(){
-	ALBEDO = COLOR.rgb;
-	EMISSION = COLOR.rgb * UV.x;
+	ALBEDO = COLOR.rgb*mix(vec3(1.),vec3(.21,.16,.14),burn);
+	EMISSION = COLOR.rgb * UV.x*(1.-burn);
 	ROUGHNESS = .59;
 	METALLIC = .21;
 }"""
@@ -75,9 +76,24 @@ void fragment(){
 	_jacks()
 	sample(0.)
 
+## Frame of the cargo compartment, after sampling the hull animation.
+func hull_frame() -> Transform3D:
+	return _bay.transform
+
 func mount(socket: String) -> Transform3D:
 	var bind: Array = _sockets[socket]
 	return _plane.transform * _rig.get_bone_global_pose(bind[0]) * bind[1]
+
+## For a dedicated wreck instance with the bay already folded. The authored
+## clip drives five separate rigid pieces, including their ground contacts.
+func sample_breakup(seconds: float) -> void:
+	if _player.assigned_animation != "death": _player.play("death")
+	_player.seek(clampf(seconds,0.,_player.current_animation_length),true)
+	var hull := _rig.get_bone_global_pose(_hull)*BIND.affine_inverse()
+	_bay.transform = hull
+	_shell.set_shader_parameter("hull_inv",hull.affine_inverse())
+	_shell.set_shader_parameter("burn",smoothstep(.04,1.18,seconds))
+	_steel.set_shader_parameter("burn",smoothstep(.22,1.08,seconds))
 
 ## Turn just the chin mount to the ground target without changing the flight direction.
 func aim_cannon(target: Vector3, recoil: float) -> Transform3D:
@@ -89,6 +105,16 @@ func aim_cannon(target: Vector3, recoil: float) -> Transform3D:
 	_rig.set_bone_pose_rotation(_gimbal,Quaternion(Vector3.UP,yaw)*Quaternion(Vector3.RIGHT,pitch))
 	_rig.set_bone_pose_position(_gun,_rig.get_bone_rest(_gun).origin - Vector3.BACK * (.035*recoil))
 	return mount("Muzzle")
+
+## After sampling the flight pose, deflect both engine pods and their
+## attached nozzle sockets together. Do not accumulate rotation on pause.
+func vector_thrust(power: float) -> void:
+	for i in [0,1]:
+		var name_suffix := "L" if i==0 else "R"
+		var pod := _rig.find_bone("Pod"+name_suffix)
+		var rudder := _rig.find_bone("Rudder"+name_suffix)
+		_rig.set_bone_pose_rotation(pod,_rig.get_bone_pose_rotation(pod)*Quaternion(Vector3.RIGHT,.31*power))
+		_rig.set_bone_pose_rotation(rudder,_rig.get_bone_pose_rotation(rudder)*Quaternion(Vector3.BACK,(.125 if i==0 else -.125)*power))
 
 func sample(door: float, flight: float = 0.) -> void:
 	var lift := clampf(flight,0.,1.)
@@ -127,6 +153,7 @@ uniform sampler2D relief : hint_normal;
 uniform sampler2D lamps : source_color;
 uniform mat4 hull_inv;
 uniform float cut_height;
+uniform float burn = 0.;
 varying vec3 hull;
 void vertex(){ hull=(hull_inv*vec4(VERTEX,1.)).xyz; }
 void fragment(){
@@ -137,6 +164,12 @@ void fragment(){
 	METALLIC=p.b;
 	NORMAL_MAP=texture(relief,UV).rgb;
 	EMISSION=texture(lamps,UV).rgb;
+	if (burn>0.) {
+		float scorch = smoothstep(.0,.98,burn*(1.36-.54*p.g)+.1*sin(UV.x*48.+UV.y*22.));
+		ALBEDO*=mix(vec3(1.),vec3(.22,.16,.135),scorch);
+		ROUGHNESS=mix(ROUGHNESS,.94,scorch);
+		EMISSION*=1.-smoothstep(.0,.26,burn);
+	}
 }"""
 	_shell.set_shader_parameter("cut_height",DOOR_TOP+.007)
 	_shell.set_shader_parameter("paint_map",paint.albedo_texture)
