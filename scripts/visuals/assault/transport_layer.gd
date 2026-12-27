@@ -27,7 +27,7 @@ static func progress(unit: Dictionary, alpha: float, rate: float) -> float:
 	if duration <= 0.: return 0.
 	return clampf(float(unit.airlift_progress)-(1.-alpha)/(rate*duration),0.,1.)
 
-## Offset in view space so the ship clears the top even at full-map zoom.
+## Leave through the top and return through the edge behind this team.
 ## Model, hull ring, cargo indicators and health all use this same position.
 static func display_position(unit: Dictionary, alpha: float, rate: float, view: Rect2) -> Vector2:
 	var p: Vector2 = unit.prev.lerp(unit.pos,alpha)
@@ -36,7 +36,11 @@ static func display_position(unit: Dictionary, alpha: float, rate: float, view: 
 	# A destination far below a zoomed-in camera must not create a flyby
 	# through an unrelated part of the battlefield.
 	if not view.grow(Flight.EDGE).has_point(p): return p
-	return p + Flight.offset(p,view,phase,progress(unit,alpha,rate),_side(unit))
+	var side := _side(unit)
+	var u := progress(unit,alpha,rate)
+	if phase=="takeoff": return p + Flight.departure(p,view,u,side)
+	var home := view.position.x if side>0. else view.end.x
+	return p + Flight.arrival((p.x-home)*side+Flight.EDGE,heading(unit),u,side)
 
 static func _side(unit: Dictionary) -> float:
 	return 1. if unit.team==0 else -1.
@@ -76,7 +80,8 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 		var slung: bool = VEHICLE in unit.get("cargo_kinds",[]) or unit.get("airlift_passenger","")==VEHICLE
 		var yaw := Basis(Vector3.UP,PI*.5-display_heading(unit,alpha,rate).angle())
 		var tilt := -atan2(7.,8.)
-		var orientation := Basis(Vector3.RIGHT,tilt)*yaw*Flight.attitude(phase,u,_side(unit),slung)
+		var bank := Flight.attitude(phase,u,_side(unit),slung,heading(unit))
+		var orientation := Basis(Vector3.RIGHT,tilt)*yaw*bank
 		actor.transform = Transform3D(orientation.scaled(Vector3.ONE*scale_px),Vector3(screen.x,0.,screen.y))
 		var flash := 0.
 		var aim := Vector3.ZERO
@@ -86,7 +91,7 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 			aim = yaw.inverse()*Vector3(delta.x,0.,delta.y/cos(tilt))/scale_px
 			flash = 1.-smoothstep(0.,.14,now-float(shot.at))
 		var ramp := float(game.sim.catalog[KIND].skills.airlift.ramp_distance)
-		sample_aircraft(actor,unit,now,u,aim,flash,slung,ramp*LENGTH_METRES/length)
+		sample_aircraft(actor,unit,now,u,aim,flash,slung,ramp*LENGTH_METRES/length,bank)
 	for id in entries.keys():
 		if not retained.has(id):
 			entries[id].hide()
@@ -96,7 +101,7 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 		if now - float(shots[id].at) >= .14: shots.erase(id)
 
 func sample_aircraft(actor, unit: Dictionary, now: float, t: float, aim: Vector3, flash: float,
-		slung: bool, ramp_metres: float) -> void:
+		slung: bool, ramp_metres: float, bank: Basis) -> void:
 	var phase: String = unit.get("airlift_phase","escort")
 	var passenger: String = unit.get("airlift_passenger","")
 	var lift := 1.
@@ -131,7 +136,11 @@ func sample_aircraft(actor, unit: Dictionary, now: float, t: float, aim: Vector3
 		door = 0.
 		lift = 1.
 		height = 3.65
-	actor.craft.position.y = height
+	actor.craft.position = Vector3.UP*height
+	if phase=="arrival":
+		# Roll around the hovering fuselage, not a point on the ground.
+		var pivot := Vector3.UP*(height+1.8)
+		actor.craft.position += bank.transposed()*pivot-pivot
 	actor.boost = Flight.power(phase,t)
 	actor.sample_battle(now,door,lift,passage,true,aim,flash)
 	actor.sample_sling(slung)

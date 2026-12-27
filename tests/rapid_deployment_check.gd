@@ -51,25 +51,43 @@ func _same(poses: Array[Transform3D], actor: Boarding, label: String) -> void:
 func _pass(unit: Dictionary, phase: String) -> void:
 	unit.airlift_phase = phase
 	var outbound := phase=="takeoff"
-	var last := INF if outbound else -INF
-	var previous := Layer.display_heading(unit,1.,RATE)
+	var forward := Vector2.RIGHT if unit.team==0 else Vector2.LEFT
+	var bounds := view._camera_rect()
+	var previous := Vector2.ZERO
+	var last := Vector2.ZERO
 	for i in 65:
 		var u := i/64.
 		var actor := _sample(unit,u)
-		var p := Layer.display_position(unit,1.,RATE,view._camera_rect())
+		var p := Layer.display_position(unit,1.,RATE,bounds)
 		var heading := Layer.display_heading(unit,1.,RATE)
 		_expect(p.is_finite() and heading.is_normalized(),phase+" invalid trajectory")
-		_expect(p.y<=last+.0001 if outbound else p.y>=last-.0001,phase+" reversed")
-		if i>0: _expect(previous.dot(heading)>.97,phase+" sudden heading change")
+		if i>0:
+			_expect(previous.dot(heading)>.97,phase+" sudden heading change")
+			var delta := p-last
+			if outbound:
+				_expect(delta.y<=.0001,"takeoff reversed")
+			elif delta.length()>.0001:
+				# Compare motion to the nose, not screen Y. The two sweep
+				# directions turn opposite ways after the forward approach.
+				var tangent := delta.normalized()
+				_expect(delta.dot(forward)>=-.0001,"arrival backed toward home")
+				_expect(tangent.dot((previous+heading).normalized())>.98,"arrival slid across heading")
+				if actor:
+					var nose := (actor.craft.global_transform*actor.craft.hull_frame()).basis.z
+					_expect(tangent.dot(Vector2(nose.x,nose.z).normalized())>.85,"arrival hull facing away")
 		previous = heading
-		last = p.y
-		if (outbound and i>=60) or (not outbound and i==0):
+		last = p
+		if outbound and i>=60:
 			# At 20 Hz the takeoff actor can vanish after 15 of its 16 ticks.
-			_expect(p.y+3.2<view._camera_rect().position.y,phase+" tail still on screen")
-			_expect(heading.y<-.45 if outbound else heading.y>.3,phase+" wrong edge heading")
+			_expect(p.y+3.2<bounds.position.y,"takeoff tail still on screen")
+			_expect(heading.y<-.45,"takeoff wrong edge heading")
+		if not outbound and i==0:
+			var edge := bounds.position.x if unit.team==0 else bounds.end.x
+			_expect((edge-p.x)*forward.x>3.2,"arrival did not start beyond home edge")
+			_expect(heading.dot(forward)>.9,"arrival not facing front")
 		if (outbound and i==0) or (not outbound and i==64):
-			_expect(p.is_equal_approx(MARK) and heading.is_equal_approx(unit.airlift_heading),phase+" failed to align")
-		if view._camera_rect().has_point(p): _expect(actor!=null,phase+" vanished in frame")
+			_expect(p.is_equal_approx(unit.pos) and heading.is_equal_approx(unit.airlift_heading),phase+" failed to align")
+		if bounds.has_point(p): _expect(actor!=null,phase+" vanished in frame")
 		if actor==null: continue
 		var screen := view.point(p)
 		_expect(Vector2(actor.position.x,actor.position.z).is_equal_approx(screen),phase+" HUD offset")
@@ -111,8 +129,12 @@ func _check() -> void:
 			unit.airlift_phase = "transit"
 			_sample(unit,.5)
 			_expect(layer.entries.is_empty(),"in-transit actor retained")
-			unit.airlift_heading = Vector2.UP if team==0 else Vector2.DOWN
-			_pass(unit,"arrival")
+			for sweep in [Vector2.UP,Vector2.DOWN]:
+				unit.airlift_heading = sweep
+				for offset in [Vector2.ZERO,Vector2(.21,-.16)]:
+					unit.pos = MARK+offset*view._camera_rect().size
+					unit.prev = unit.pos
+					_pass(unit,"arrival")
 			layer.sync(scene,[],view,view,1.)
 			_expect(layer.entries.is_empty(),"missing unit retained")
 	layer.reset()
