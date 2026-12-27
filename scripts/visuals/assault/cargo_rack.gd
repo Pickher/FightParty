@@ -26,9 +26,10 @@ func setup() -> void:
 	_paint.shader = Shader.new()
 	_paint.shader.code = """
 shader_type spatial;
+uniform float scorch = 0.;
 void fragment() {
-	ALBEDO = COLOR.rgb;
-	EMISSION = COLOR.rgb * UV.x;
+	ALBEDO = COLOR.rgb*mix(vec3(1.),vec3(.24,.17,.14),scorch);
+	EMISSION = COLOR.rgb * UV.x*(1.-scorch);
 	METALLIC = 0.39;
 	ROUGHNESS = 0.46;
 }"""
@@ -52,6 +53,21 @@ func sample(extension: float, lock: float) -> void:
 		_rails[i].scale.y = -socket-.25
 		_locks[i].position.y = socket
 		_locks[i].get_child(0).visible = grip>.97
+
+## One side loses pressure before the opposite latch shears. This only
+## runs on the wreck rig, after its vehicle has been detached as a sibling.
+func break_locks(t: float) -> void:
+	sample(1.-.49*smoothstep(.01,.29,t),1.)
+	_paint.set_shader_parameter("scorch",smoothstep(.07,1.23,t))
+	for i in 2:
+		var side := -1. if i==0 else 1.
+		var age := t+(.082 if i==0 else 0.)
+		var open := smoothstep(0.,.115,age)
+		var slam := smoothstep(1.08,1.22,t)
+		_clamps[i].position.x = side*(1.77+.34*open-.18*slam)
+		_clamps[i].rotation.z = side*(.39*open+.36*slam)
+		_locks[i].rotation.x = (.30 if i==0 else -.18)*smoothstep(.06,.22,age)
+		_locks[i].get_child(0).visible = age<-.03
 
 # Chamfered plates are baked once into one mesh per moving part.
 func _begin() -> void:

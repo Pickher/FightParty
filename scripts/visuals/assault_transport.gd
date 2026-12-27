@@ -56,9 +56,10 @@ func setup() -> void:
 	_steel.shader.code = """
 shader_type spatial;
 render_mode cull_disabled;
+uniform float burn = 0.;
 void fragment(){
-	ALBEDO = COLOR.rgb;
-	EMISSION = COLOR.rgb * UV.x;
+	ALBEDO = COLOR.rgb*mix(vec3(1.),vec3(.21,.16,.14),burn);
+	EMISSION = COLOR.rgb * UV.x*(1.-burn);
 	ROUGHNESS = .59;
 	METALLIC = .21;
 }"""
@@ -74,6 +75,17 @@ func hull_frame() -> Transform3D:
 func mount(socket: String) -> Transform3D:
 	var bind: Array = _sockets[socket]
 	return _plane.transform * _rig.get_bone_global_pose(bind[0]) * bind[1]
+
+## For a dedicated wreck instance with the bay already folded. The authored
+## clip drives five separate rigid pieces, including their ground contacts.
+func sample_breakup(seconds: float) -> void:
+	if _player.assigned_animation != "death": _player.play("death")
+	_player.seek(clampf(seconds,0.,_player.current_animation_length),true)
+	var hull := _rig.get_bone_global_pose(_hull)*BIND.affine_inverse()
+	_bay.transform = hull
+	_shell.set_shader_parameter("hull_inv",hull.affine_inverse())
+	_shell.set_shader_parameter("burn",smoothstep(.04,1.18,seconds))
+	_steel.set_shader_parameter("burn",smoothstep(.22,1.08,seconds))
 
 ## Turn just the chin mount to the ground target without changing the flight direction.
 func aim_cannon(target: Vector3, recoil: float) -> Transform3D:
@@ -134,6 +146,7 @@ uniform sampler2D relief : hint_normal;
 uniform sampler2D lamps : source_color;
 uniform mat4 hull_inv;
 uniform float cut_height;
+uniform float burn = 0.;
 varying vec3 hull;
 void vertex(){ hull=(hull_inv*vec4(VERTEX,1.)).xyz; }
 void fragment(){
@@ -144,6 +157,12 @@ void fragment(){
 	METALLIC=p.b;
 	NORMAL_MAP=texture(relief,UV).rgb;
 	EMISSION=texture(lamps,UV).rgb;
+	if (burn>0.) {
+		float scorch = smoothstep(.0,.98,burn*(1.36-.54*p.g)+.1*sin(UV.x*48.+UV.y*22.));
+		ALBEDO*=mix(vec3(1.),vec3(.22,.16,.135),scorch);
+		ROUGHNESS=mix(ROUGHNESS,.94,scorch);
+		EMISSION*=1.-smoothstep(.0,.26,burn);
+	}
 }"""
 	_shell.set_shader_parameter("cut_height",DOOR_TOP+.007)
 	_shell.set_shader_parameter("paint_map",paint.albedo_texture)

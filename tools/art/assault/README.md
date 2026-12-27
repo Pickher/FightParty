@@ -6,6 +6,8 @@
 
 [低空投放与战车挂载](AIRLIFT.md)使用单独的 `airlift.tscn` 场景，原有尾舱进出动作仍保留在本场景中。
 
+[吊挂战车坠毁](SLUNG_CRASH.md)在 `slung_crash.tscn` 独立展示引擎失火、挂架断裂与两次撞击。
+
 ## 查看动作
 
 | 按键 | 动作 |
