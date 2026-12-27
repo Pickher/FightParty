@@ -67,6 +67,10 @@ void fragment(){
 	_jacks()
 	sample(0.)
 
+## Frame of the cargo compartment, after sampling the hull animation.
+func hull_frame() -> Transform3D:
+	return _bay.transform
+
 func mount(socket: String) -> Transform3D:
 	var bind: Array = _sockets[socket]
 	return _plane.transform * _rig.get_bone_global_pose(bind[0]) * bind[1]

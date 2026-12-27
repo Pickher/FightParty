@@ -2,6 +2,8 @@
 
 用 Godot 4.6 打开独立预览包的 project.godot，首次导入结束后按 F5。完整项目中可打开 `res://tools/art/assault/showcase.tscn` 按 F6。两个入口都只播放模型，不启动战斗。
 
+[低空投放与战车挂载](AIRLIFT.md)使用单独的 `airlift.tscn` 场景，原有尾舱进出动作仍保留在本场景中。
+
 ## 查看动作
 
 | 按键 | 动作 |
