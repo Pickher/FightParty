@@ -5,6 +5,9 @@ const MODEL := preload("res://assets/models/expedition_breaker/expedition_breake
 const VEHICLE_Y := -3.08
 const VEHICLE_Z := -.28
 const SOCKET_HEIGHT := 1.37
+const SOCKET_X := 1.46
+const GRIP_X := 1.77
+const RAM_Y := -.25
 const STATIONS := [-1.12, .78]
 const STEEL := Color("485566")
 const GRAPHITE := Color("1a2330")
@@ -49,15 +52,39 @@ func sample(extension: float, lock: float) -> void:
 	var grip := clampf(lock,0.,1.)
 	var socket := lerpf(-.65,VEHICLE_Y+SOCKET_HEIGHT,stroke)
 	for i in _clamps.size():
-		_clamps[i].position.x = (1. if i==1 else -1.)*lerpf(2.14,1.77,grip)
-		_rails[i].scale.y = -socket-.25
+		_clamps[i].position.x = (1. if i==1 else -1.)*lerpf(2.14,GRIP_X,grip)
+		_rails[i].scale.y = RAM_Y-socket
 		_locks[i].position.y = socket
 		_locks[i].get_child(0).visible = grip>.97
 
-## The crash rig uses the existing beam and sockets with flexible
-## suspension in place of the rigid loading jaws. It stays on the hull.
-func use_chains() -> void:
-	for jaw in _clamps: jaw.hide()
+## held is the chassis in beam space, frozen at the instant each arm
+## releases. Both jaws on a side share a wrist axis along the vehicle.
+func sample_arm(i: int, held: Transform3D, age: float) -> void:
+	var s := -1. if i==0 else 1.
+	var wrist := held*Vector3(s*GRIP_X,SOCKET_HEIGHT,0.)
+	wrist.z = 0.
+	var angle := atan2(held.basis.x.y,held.basis.x.x)
+	# Let the guide slide in its channel under the one-sided load.
+	var slide := lerpf(s*GRIP_X,wrist.x,.30)
+	if age>0.:
+		# Clear the pins along the *current* vehicle normal first. Only
+		# then does the unloaded hydraulic ram recoil towards the beam.
+		var kick := smoothstep(0.,.09,age)
+		var pull := smoothstep(.065,.34,age)
+		var settle := smoothstep(.31,.56,age)
+		slide = lerpf(slide,s*(2.05-.36*settle),kick)
+		wrist += held.basis.x*(s*.38*kick)
+		wrist = wrist.lerp(Vector3(slide+s*(.32-.25*settle),-.74-.08*settle,0.),pull)
+		angle = lerpf(angle,s*(.46-.32*settle),pull)
+	_clamps[i].position.x = slide
+	wrist.x -= slide
+	var span := wrist-Vector3.UP*RAM_Y
+	var turn := Basis(Vector3.BACK,atan2(span.x,-span.y))
+	_rails[i].basis = turn*Basis.from_scale(Vector3(1.,span.length(),1.))
+	_locks[i].transform = Transform3D(Basis(Vector3.BACK,angle),wrist)
+	_locks[i].get_child(0).visible = age<0.
+
+func add_belly_armor() -> void:
 	# The rollover exposes the unarmoured underside between the treads.
 	# Recess the fasteners above the ground line of the original tracks.
 	_begin()
@@ -155,7 +182,7 @@ func _guides(carrier: Node3D, s: float) -> void:
 		_plate(Vector3(0,-.494,z),Vector3(.283,.105,.348),IVORY)
 	_end(carrier)
 	var ram := Node3D.new()
-	ram.position.y = -.25
+	ram.position.y = RAM_Y
 	carrier.add_child(ram)
 	_rails.append(ram)
 	_begin()

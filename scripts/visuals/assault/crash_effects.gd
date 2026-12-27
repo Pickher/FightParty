@@ -107,23 +107,15 @@ func _shower(t: float, p: Vector3, amount: int, speed: float, drift: Vector3, co
 		jets.streak(q,b,.038+.025*burn,Color(color,burn))
 		jets.glow(q,Vector3.ONE*.069,Color(1.,.84,.50,burn))
 
-func chain_snap(t: float, p: Vector3, side: float) -> void:
+func jaw_snap(t: float, p: Vector3, side: float) -> void:
 	_shower(t,p,12,4.7,Vector3(side*.8,.62,1.54),GOLD)
 	var k := 1.-smoothstep(.014,.124,t)
 	jets.glow(p,Vector3.ONE*.81,Color(1.,.49,.17,.79*k))
 	jets.streak(p-Vector3.RIGHT*.45,p+Vector3.RIGHT*.45,.105,Color(.95,.98,1.,k))
 
-## The incoming shot and the centre of the fireball share the strike point.
-## Keep the leading edge short enough for the vehicle to emerge in pieces.
+## The blast is local to the vehicle, independent of the weapon that hit it.
 func air_hit(t: float, p: Vector3) -> void:
-	if t<-.43 or t>1.37: return
-	var speed := Vector3(33.,10.,-4.)
-	if t<0.:
-		var head := p+speed*t
-		jets.glow(head,Vector3.ONE*.39,Color(1.,.95,.7,.96))
-		jets.streak(head,head-speed*.082,.19,Color(1.,.33,.065,.88))
-		jets.streak(head,head-speed*.057,.084,Color(1.,.95,.61,.98))
-		return
+	if t<0. or t>1.37: return
 	_flash(p,1.58,1.-smoothstep(.025,.19,t),GOLD)
 	_shower(t,p,33,8.4,Vector3(2.2,.12,1.62),GOLD)
 	_shower(t-.06,p+Vector3(.75,.41,.38),22,6.2,Vector3(.7,.52,2.),BLUE)

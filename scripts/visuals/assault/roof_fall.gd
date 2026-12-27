@@ -1,43 +1,40 @@
 extends RefCounted
-## A pair of chains on +X carries the load between first and second breaks.
+## The +X arm carries the vehicle between the two releases.
 ## All offsets are metres in the flight frame. Local +Z points forward.
 const Rack := preload("res://scripts/visuals/assault/cargo_rack.gd")
-const BELLY := 8.15
 const LOAD := Vector3(0.,4.,Rack.VEHICLE_Z)
-const BEAM_Y := -.27
+const BELLY := LOAD.y-Rack.VEHICLE_Y
 const RELEASE := .64
 const G := 9.81
-const HALF := 1.46
+const HALF := Rack.SOCKET_X
 const HEIGHT := Rack.SOCKET_HEIGHT
 const COM := Vector3(0.,1.18,0.)
 const ANCHOR := Vector3(HALF,HEIGHT,0.)
 const ARM := COM-ANCHOR
-const LENGTH := BELLY+BEAM_Y-LOAD.y-HEIGHT
+# Radius of the curved path traced by the loaded socket as the two
+# telescoping struts swing inwards and shorten.
+const SWING_RADIUS := 2.51
 const LEAN := .265
 const ANGLE := 79.*PI/180.
 const CONTACT := 176.*PI/180.
 const DESCENT := .8
 const FORWARD := 3.
 const DOWN := Vector3.DOWN
-const START := Vector3(HALF,BELLY+BEAM_Y,LOAD.z)
 const REST := .4017
 var hit: float
 var rate: float
 var release_center: Vector3
 var velocity: Vector3
 
-static func upper(side: float, station: float) -> Vector3:
-	return Vector3(side*HALF,BEAM_Y,station+LOAD.z)
-
 static func lower(side: float, station: float) -> Vector3:
 	return Vector3(side*HALF,HEIGHT,station)
 
 func _init() -> void:
 	# The last hinge is moving too. Solve for the angular speed that
-	# lands the roof first, with no change in velocity at chain failure.
+	# lands the roof first, with no change in velocity at jaw failure.
 	var arm := Basis(Vector3.BACK,ANGLE)*ARM
 	release_center = _pivot(1.)+arm
-	var hinge_speed := Vector3(-cos(LEAN),sin(LEAN),0.)*(2.*LEAN*LENGTH/RELEASE)
+	var hinge_speed := Vector3(-cos(LEAN),sin(LEAN),0.)*(2.*LEAN*SWING_RADIUS/RELEASE)
 	hinge_speed += Vector3(0.,-DESCENT,FORWARD)
 	var tangent := Vector3.BACK.cross(arm)
 	var drop := release_center.y-_roof_height(CONTACT,0.)-COM.y*cos(CONTACT)
@@ -49,8 +46,8 @@ func _init() -> void:
 
 func _pivot(u: float) -> Vector3:
 	var lean := LEAN*u*u
-	var top := START+Vector3(0.,-DESCENT,FORWARD)*RELEASE*u
-	return top+Vector3(-sin(lean),-cos(lean),0.)*LENGTH
+	var pivot := LOAD+ANCHOR+Vector3(0.,-DESCENT,FORWARD)*RELEASE*u
+	return pivot+Vector3(-sin(lean),1.-cos(lean),0.)*SWING_RADIUS
 
 func pose(t: float) -> Transform3D:
 	if t<=RELEASE:

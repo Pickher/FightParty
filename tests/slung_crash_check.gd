@@ -34,15 +34,21 @@ func _clearance(part: Node3D) -> float:
 	return lo
 
 func _check_hinge(wreck: Crash) -> void:
-	# The two surviving chains must keep the same length while the free
-	# side drops. Measure both moving anchors, including the last frame.
+	# The wrist rotates with the chassis. Both front and rear locks must
+	# stay on the vehicle until the last instant of the second release.
 	var last := 1.
 	for i in 65:
 		wreck.sample(i*.01)
+		var rack := wreck.rack
+		var wrist := rack._locks[1].global_transform
 		for z in Crash.Carrier.Rack.STATIONS:
-			var top := wreck.rack.transform*Vector3(1.46,-.27,z-.28)
-			var bolt := wreck.vehicle.transform*Vector3(1.46,1.37,z)
-			_expect(absf(top.distance_to(bolt)-2.51)<.002,"Surviving chain stretched")
+			var socket := wreck.vehicle.transform*Vector3(1.46,1.37,z)
+			var grip := wrist*Vector3(-.31,0.,z-.28)
+			var rod := rack._rails[1].global_transform*Vector3(0.,-1.,z-.28)
+			_expect(grip.distance_to(socket)<.001,"Loaded wrist lost contact")
+			_expect(rod.distance_to(wrist*Vector3(0.,0.,z-.28))<.001,"Piston missed wrist")
+		if i>12:
+			_expect(rack._locks[0].position.y> -1.65,"Failed arm did not recoil")
 		_expect(wreck.vehicle.basis.y.y<=last,"Rollover reversed on the pivot")
 		last = wreck.vehicle.basis.y.y
 	_expect(last>.12 and last<.26,"Vehicle did not hang on its side")
@@ -57,6 +63,17 @@ func _check_hinge(wreck: Crash) -> void:
 	wreck.sample(wreck.roll.hit)
 	_expect(wreck.vehicle.basis.y.y<-.99 and absf(wreck.roof_hit.y)<.002,"Roof missed ground")
 	_expect(absf(_clearance(wreck.vehicle))<.003,"Missing roof contact")
+
+func _check_airburst(wreck: Crash) -> void:
+	# Start directly at the blast without a projectile or a preroll.
+	wreck.sample(0.,true)
+	_expect(wreck.fx.lit>0,"Direct airburst did not ignite")
+	wreck.sample(-.12,true)
+	_expect(wreck.fx.jets._used==0,"Unexpected projectile before airburst")
+	wreck.sample(.15,true)
+	_expect(wreck.fx.lit>0,"Airburst flash missing")
+	for jaw in wreck.rack._locks:
+		_expect(not jaw.get_child(0).visible,"Lock remained powered during burst")
 
 func _check_clip(wreck: Crash, blast: bool) -> void:
 	var tank_floor := INF
@@ -83,6 +100,8 @@ func _check_clip(wreck: Crash, blast: bool) -> void:
 			if not blast: _expect(wreck.vehicle.basis.y.y<-.90,"Vehicle did not settle upside down")
 		if t>2.5:
 			_expect(wreck.vehicle.position.distance_to(wreck.plane.position)>7.,"Overlapping wrecks")
+		for arm in wreck.rack._locks:
+			snapshot.append(arm.global_transform)
 		snapshot.append(wreck.vehicle.transform)
 		snapshot.append(wreck.rack.transform)
 		snapshot.append(wreck.plane.transform*wreck.plane.craft.transform*wreck.plane.craft.hull_frame())
@@ -94,12 +113,15 @@ func _check_clip(wreck: Crash, blast: bool) -> void:
 		_expect(hull.is_equal_approx(snapshot.pop_back()),"Hull drift on reverse")
 		_expect(wreck.rack.transform.is_equal_approx(snapshot.pop_back()),"Rack drift on reverse")
 		_expect(wreck.vehicle.transform.is_equal_approx(snapshot.pop_back()),"Vehicle drift on reverse")
+		for i_arm in [1,0]:
+			_expect(wreck.rack._locks[i_arm].global_transform.is_equal_approx(snapshot.pop_back()),"Arm drift on reverse")
 	print("Airburst" if blast else "Rollover",": 602 poses, vehicle min ",tank_floor,", beam min ",rack_floor)
 
 func _check() -> void:
 	var wreck := Crash.new()
 	root.add_child(wreck)
 	wreck.setup()
+	_check_airburst(wreck)
 	_check_clip(wreck,true)
 	_check_hinge(wreck)
 	_check_clip(wreck,false)

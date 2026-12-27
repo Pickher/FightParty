@@ -1,20 +1,20 @@
 extends Node3D
-## Seconds relative to the first chain failure or the round hitting the vehicle.
+## Seconds relative to the first arm release or the airburst.
 ## Local +Z is forward. Neither variant alters the live passenger list.
 const Carrier := preload("res://scripts/visuals/assault/airlift.gd")
 const Fall := preload("res://scripts/visuals/assault/falling_breaker.gd")
 const Roll := preload("res://scripts/visuals/assault/roof_fall.gd")
-const Chains := preload("res://scripts/visuals/assault/sling_chains.gd")
 const Effects := preload("res://scripts/visuals/assault/crash_effects.gd")
 const BELLY := Roll.BELLY
 const LOAD := Roll.LOAD
+const STRIKE := LOAD+Vector3(-.86,1.29,.32)
 const SKID := .66
 const IMPACT := 1.19
 const STALL := -.96
 var plane := Carrier.new()
 var tank := Fall.new()
 var roll := Roll.new()
-var chains := Chains.new()
+var last_grip: Transform3D
 var fx := Effects.new()
 var vehicle: Node3D
 var rack: Carrier.Rack
@@ -28,9 +28,8 @@ func setup() -> void:
 	tank.setup(vehicle)
 	rack = plane.rack
 	rack.reparent(self,false)
-	rack.use_chains()
-	add_child(chains)
-	chains.setup()
+	rack.add_belly_armor()
+	last_grip = _flight(Roll.RELEASE,Roll.RELEASE).affine_inverse()*roll.pose(Roll.RELEASE)
 	add_child(fx)
 	fx.setup()
 	roof_hit = roll.pose(roll.hit)*Vector3(-1.02258,2.48871,-1.44969)
@@ -38,7 +37,7 @@ func setup() -> void:
 
 static func _flight(t: float, release: float) -> Transform3D:
 	# Thrust decays on the loaded pass. Carry the remaining velocity through
-	# the last good chain, then bank away from the falling vehicle.
+	# the remaining arm, then bank away from the falling vehicle.
 	var a := maxf(0.,t-release)
 	var air := minf(a,IMPACT)
 	var scrape := clampf((a-IMPACT)/SKID,0.,1.)
@@ -89,16 +88,20 @@ func _sample_plane(t: float, release: float) -> void:
 	beam.basis = beam.basis.orthonormalized()
 	# The pivot of the transverse beam yields as the hull hits its side.
 	beam.basis = beam.basis.slerp(plane.basis,.87*smoothstep(.63,1.13,a))
+	# On impact the retracted jaws press the beam into the bay. Support
+	# the lowest outer jaw across both stations as the fuselage rolls.
+	var floor_y := 1.03*beam.basis.y.y+1.91*absf(beam.basis.x.y)+.7*absf(beam.basis.z.y)
+	beam.origin.y = maxf(beam.origin.y,floor_y)
 	rack.transform = beam
 	rack.scorch(smoothstep(.11,1.25,a))
 
-func _snap(age: float, side: float, anchor: Transform3D, chassis: Transform3D) -> void:
+func _snap(age: float, side: float, chassis: Transform3D) -> void:
 	if age<0. or age>.78: return
 	for z in Carrier.Rack.STATIONS:
-		var upper := anchor*Roll.upper(side,z)
-		var lower := chassis*Roll.lower(side,z)
-		fx.chain_snap(age,upper.lerp(lower,Chains.BREAK_RATIO),side)
+		fx.jaw_snap(age,chassis*Roll.lower(side,z),side)
 
+## The caller chooses the crash clip. No projectile, hit signal or
+## previous time sample is needed to start an airburst at t = 0.
 func sample(t: float, airburst := false) -> void:
 	var release := 0. if airburst else Roll.RELEASE
 	var hull_time := release+IMPACT
@@ -107,8 +110,9 @@ func sample(t: float, airburst := false) -> void:
 	var hull_hit := ground_point(hull_time,release,Vector3(1.,0.,2.48))
 	var tank_hit := LOAD+Fall.IMPACT if airburst else roof_hit
 	_sample_plane(t,release)
+	var mounted := Transform3D(Basis.IDENTITY,LOAD-Vector3.UP*BELLY)
 	if t<0.:
-		vehicle.transform = rack.transform*Transform3D(Basis.IDENTITY,LOAD-Vector3.UP*BELLY)
+		vehicle.transform = rack.transform*mounted
 		tank.set_damage(0.)
 	elif airburst:
 		vehicle.transform = Transform3D(Basis.IDENTITY,LOAD)*tank.pose(t)
@@ -116,13 +120,17 @@ func sample(t: float, airburst := false) -> void:
 	else:
 		vehicle.transform = roll.pose(t)
 		tank.set_damage(.85*smoothstep(0.,.37,tank_age))
-	chains.sample(rack.transform,vehicle.transform,t,t-release)
+	rack.sample_arm(0,mounted,t)
+	var held := mounted
+	if not airburst and t>0.:
+		held = last_grip if t>=release else rack.transform.affine_inverse()*vehicle.transform
+	rack.sample_arm(1,held,t-release)
 	fx.begin(tank_age,hull_age,hull_hit,tank_hit,airburst)
 	var initial := Transform3D(Basis.IDENTITY,LOAD)
-	_snap(t,-1.,_flight(0.,release),initial)
-	_snap(t-release,1.,_flight(release,release),initial if airburst else roll.pose(release))
+	_snap(t,-1.,initial)
+	_snap(t-release,1.,initial if airburst else roll.pose(release))
 	if airburst:
-		fx.air_hit(t,LOAD+Vector3(-.86,1.29,.32))
+		fx.air_hit(t,STRIKE)
 		fx.embers(t-.48,vehicle.position+Vector3(0.,1.34,.0),.79)
 	else:
 		fx.roof_skid(tank_age,vehicle.transform)
