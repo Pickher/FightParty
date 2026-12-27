@@ -1,33 +1,22 @@
 {
   "name": "破阵战车",
   "symbol": "B", "race": "neutral", "status": "force", "color": "e7b664",
-  "role": "地空兼顾 · 重甲压制",
-  "counter": "速射炮压制地面重甲，锁定空中目标后自动切换拦截导弹",
+  "role": "地面火力 · 重甲压制",
+  "counter": "左右飞弹仓交替发射，每仓20发只打一个地面目标，无法对空",
   "cost": 480, "gas_cost": 0, "core_cost": 0, "food": 3, "spawn_count": 1,
   "hp": 220, "armor_type": "heavy", "armor": 4,
   "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
   "health_regen": 0, "shield_regen": 0, "energy_regen": 0,
   "unit_type": "unit", "tags": ["mechanical"], "layer": "ground",
   "size": [1.86, 1.5], "collision_radius": 0.75, "speed": 3,
-  "primary_mode": "breach_cannon",
+  "primary_mode": "storm_missiles",
   "attack_modes": [
     {
-      "id": "breach_cannon", "label": "破甲速射炮",
-      "damage": 8, "hit_count": 1, "bonus": {"heavy": 5}, "damage_type": "physical",
-      "range": 6, "range_from_edge": false,
-      "attack_duration": 0.1, "interval": 0.05, "windup": 0, "backswing": 0,
+      "id": "storm_missiles", "label": "风暴飞弹仓",
+      "damage": 6, "hit_count": 20, "bonus": {"heavy": 4}, "damage_type": "physical",
+      "range": 6, "range_from_edge": false, "splash": 0, "continue_on_target_death": true,
+      "attack_duration": 1, "interval": 0.5, "windup": 0, "backswing": 0,
       "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true,
-      "delivery": {
-        "type": "projectile", "tracking": true, "flight": "distance",
-        "speed": 28, "acceleration": 9.8, "max_speed": 49
-      }
-    },
-    {
-      "id": "intercept_missile", "label": "拦截导弹",
-      "damage": 24, "hit_count": 1, "bonus": {}, "damage_type": "physical",
-      "range": 8, "range_from_edge": false,
-      "attack_duration": 0.15, "interval": 0.6, "windup": 0, "backswing": 0,
-      "target_layers": ["air"], "attacks_base": false, "attacks_structures": false,
       "delivery": {
         "type": "projectile", "tracking": true, "flight": "distance",
         "speed": 28, "acceleration": 9.8, "max_speed": 49
@@ -35,8 +24,9 @@
     }
   ],
   "skills": {
-    "weapon_switch": {
-      "display_name": "地空切换", "mode_ids": ["breach_cannon", "intercept_missile"], "switch_seconds": 0
+    "alternating_pods": {
+      "display_name": "双仓轮射", "mode_id": "storm_missiles",
+      "reload_seconds": 2, "muzzle_forward": 0.44, "muzzle_lateral": 0.4
     },
     "combat_mobility": {
       "display_name": "交战机动", "modifiers": [{"speed_maximum": 2.25}]

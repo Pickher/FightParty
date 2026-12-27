@@ -5,6 +5,8 @@ const RifleVisual = preload("res://scripts/rifle_visual.gd")
 const TransportLayer = preload("res://scripts/visuals/assault/transport_layer.gd")
 const FirebikeVisual = preload("res://scripts/visuals/firebike_visual.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
+const FrontArt = preload("res://scripts/visuals/front_art.gd")
+const Flight = preload("res://scripts/skills/services/projectile_service.gd")
 const TideGround = preload("res://scripts/visuals/tide_ground.gd")
 const DryBasinGround = preload("res://scripts/visuals/dry_basin_ground.gd")
 const AdeptTempestLayer = preload("res://scripts/visuals/adept_tempest_layer.gd")
@@ -14,7 +16,7 @@ const DarkTemplarLayer = preload("res://scripts/visuals/dark_templar_layer.gd")
 const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
-const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault",FirebikeVisual.KIND,TransportLayer.KIND,"mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
+const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault",FirebikeVisual.KIND,TransportLayer.KIND,FrontArt.BREAKER,"mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
 ## 独立的战场画布由 SubViewport 裁剪；缩放只影响显示，不改模拟单位。
 var game
 @onready var liberators: LiberatorLayer = game.medivac_visual.liberators if game != null and game.medivac_visual != null else LiberatorLayer.new()
@@ -272,6 +274,10 @@ func _draw_neural_link(sim, unit: Dictionary, p: Vector2, radius: float, alpha: 
 
 ## 已锁定时朝向交战目标，目标消失后沿行进方向。永远不借朝向泄漏隐藏目标位置。
 func _front_heading(unit: Dictionary, pos: Vector2) -> float:
+	if unit.kind == FrontArt.BREAKER and unit.get("salvo_side",0) != 0:
+		# 齐射未结束时保持本轮方向，目标阵亡也不改朝新目标或行军方向。
+		var axis: Vector2 = unit.get("salvo_heading",Vector2.ZERO)
+		if not axis.is_zero_approx(): return axis.angle()
 	var target_id: int = unit.attack_target_id if unit.attack_phase == "firing" else unit.locked_target_id
 	var direction: Vector2 = unit.pos - unit.prev
 	if target_id < 0:
@@ -311,6 +317,28 @@ func _draw_transport(unit: Dictionary, p: Vector2, size: Vector2, tint: Color, a
 				UnitArt.draw_front(self,anchor.lerp(ramp,out),kind,Color(member.color),diameter/3.,facing)
 	if not modelled:
 		UnitArt.draw_front(self,p,unit.kind,tint,size.x/3.,heading.angle())
+
+# 只插值已经发射的实弹，使用模拟给出的炮口、落点和加速曲线。
+func _draw_storm_missiles(shots: Array, now: float) -> void:
+	var px := pixels(1.)
+	var width := maxf(1.,px*.055)
+	for shot in shots:
+		var age := now-float(shot.launch_time)
+		if age < 0. or now >= float(shot.impact_time): continue
+		var progress := age/maxf(.000001,float(shot.impact_time)-float(shot.launch_time))
+		if shot.has("flight_distance"):
+			progress = Flight.flight_distance(shot.weapon.delivery,age)/float(shot.flight_distance)
+		var center: Vector2 = shot.origin.lerp(shot.goal,clampf(progress,0.,1.))
+		var travelled: Vector2 = (center-shot.origin)*px
+		var direction := travelled.normalized()
+		var distance := travelled.length()
+		var tip := point(center)
+		var base := tip-direction*minf(distance,maxf(1.6,px*.16))
+		var trail := tip-direction*minf(distance,maxf(2.6,px*.40))
+		var tint: Color = game.MINT if int(shot.team)==0 else game.CORAL
+		draw_line(trail,base,Color(tint,.7),width)
+		draw_line(base,tip,Color("ff923f"),width+1.)
+		draw_circle(tip,width*.68,Color("fff4c6"))
 
 func _draw() -> void:
 	if game==null:return
@@ -396,7 +424,16 @@ func _draw() -> void:
 		elif bool(beam.healing):tint=Color("85efd9") if int(beam.team)==0 else game.CORAL
 		draw_line(point(from),point(to),Color(tint,0.25),maxf(3,pixels(0.16)))
 		draw_line(point(from),point(to),tint,maxf(1.5,pixels(0.06)))
+	var missiles: Array = []
 	for projectile in sim.projectiles:
+		if projectile.kind == FrontArt.BREAKER and projectile.weapon.id == "storm_missiles":
+			var source = sim.by_id.get(projectile.source_id)
+			if source != null and not game._unit_visible(source,false):continue
+			if source == null and projectile.get("cloaked",false) and projectile.team != 0:continue
+			# 未公开阵营时仍走通用匿名弹丸，不显示双舱特效。
+			if not game._hidden_team(int(projectile.team)):
+				if view.grow(3.).has_point(projectile.pos): missiles.append(projectile)
+				continue
 		if not view.grow(1.0).has_point(projectile.pos):continue
 		if game.medivac_visual != null and game.medivac_visual.battlecruisers.owns_projectile(projectile):continue
 		if game.medivac_visual != null and projectile.kind in ["adept", "tempest"]:
@@ -535,6 +572,8 @@ func _draw() -> void:
 					var aiming: bool = unit.attack_phase == "firing" or unit.locked_target_id != 0
 					var heading := _front_heading(unit,position) if aiming else NAN
 					game.rifle_visual.draw_unit(self,p,unit,art_size * RifleVisual.frame_scale(unit.kind),heading)
+				elif unit.kind == FrontArt.BREAKER:
+					FrontArt.draw(self,p,unit.kind,tint,art_size/3.,_front_heading(unit,position),int(unit.get("salvo_side",0)))
 				elif unit.kind == TransportLayer.KIND:
 					_draw_transport(unit,p,dimensions,tint,alpha)
 				elif unit.kind == FirebikeVisual.KIND:
@@ -610,6 +649,10 @@ func _draw() -> void:
 				draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
 			else:UnitArt.draw(self,p,unit.kind,tint,minf(dimensions.x,dimensions.y)/3.0,str(stats.get("symbol","?")))
 
+	# 弹丸覆盖地面棋子，出舱的第一小段不会被车体挡住。
+	if not missiles.is_empty():
+		# 每发在本步末端出舱。按当前步加帧内余量采样，近身飞弹可在下步命中前显示。
+		_draw_storm_missiles(missiles,(float(sim.tick)+alpha)/float(sim.rules.tick_rate))
 	if game.medivac_visual!=null:
 		game.hellion_visual.draw_if_ground_only(self, game.medivac_visual, self)
 		game.medivac_visual.draw_layer(self,self)

@@ -119,21 +119,20 @@ func _check_breaker() -> void:
 	check(vehicle.kind == KIND and vehicle.hp == 220 and sim.body_radius(vehicle) == 0.75, "Breaker identity and footprint")
 	check(stats.armor_type == "heavy" and stats.armor == 4 and sim._movement_speed(vehicle) == 3, "Vehicle armor and cruising speed")
 	var ground: Dictionary = sim.spawn_unit(1,"expedition_demolisher",vehicle.pos + Vector2.RIGHT * 6)
-	var air: Dictionary = sim.spawn_unit(1,"expedition_transport",vehicle.pos + Vector2.RIGHT * 8)
-	var ctx := {"sim":sim,"unit":vehicle,"target":ground,"armed":true}
-	sim.skill_system.on_target(ctx)
-	var cannon: Dictionary = sim._weapon_stats(vehicle)
-	check(cannon.target_layers == ["ground"] and cannon.range == 6 and cannon.attacks_base, "Cannon against ground and structures")
-	check(sim.raw_damage(cannon,"expedition_assault") == 8 and sim.raw_damage(cannon,ground.kind) == 13, "Cannon heavy bonus")
-	check(is_equal_approx(cannon.attack_duration + cannon.interval,0.15) and sim._movement_speed(vehicle) == 2.25, "Cannon cycle and combat approach")
-	ctx.target = air
+	var air: Dictionary = sim.spawn_unit(1,"expedition_transport",vehicle.pos + Vector2.RIGHT)
+	sim._build_buckets()
+	var ctx := {"sim":sim,"unit":vehicle,"target":sim._target(vehicle),"armed":true}
 	sim.skill_system.on_target(ctx)
 	var missile: Dictionary = sim._weapon_stats(vehicle)
-	check(ctx.armed and missile.target_layers == ["air"] and missile.range == 8 and not missile.attacks_structures, "Instant switch to air only")
-	check(sim.raw_damage(missile,air.kind) == 24 and is_equal_approx(missile.attack_duration + missile.interval,0.75), "No ground bonus on anti-air weapon")
+	check(ctx.target == ground and not sim._can_hit_unit(vehicle,air,missile), "Ignore aircraft even at point blank")
+	check(missile.id == "storm_missiles" and missile.target_layers == ["ground"] and missile.range == 6, "Ground missile range")
+	check(missile.attacks_base and missile.attacks_structures and missile.splash == 0, "Single targets including structures")
+	check(sim.raw_damage(missile,"expedition_assault") == 6 and sim.raw_damage(missile,ground.kind) == 10, "Heavy bonus per missile")
+	check(missile.hit_count == 20 and missile.attack_duration == 1 and missile.interval == 0.5, "One magazine per salvo")
+	check(sim._movement_speed(vehicle) == 2.25, "Combat approach speed")
 	ctx.target = {}
 	sim.skill_system.on_target(ctx)
-	check(sim._weapon_stats(vehicle).id == cannon.id and sim._movement_speed(vehicle) == 3, "Cruise and ground weapon restored")
+	check(sim._movement_speed(vehicle) == 3, "Cruising speed restored")
 
 func _check_firebike() -> void:
 	var sim = Sim.new(42, {"frontier":true,"structures":false})

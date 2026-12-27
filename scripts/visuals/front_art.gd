@@ -1,6 +1,7 @@
 extends RefCounted
 ## 新版的俯视棋子。轮廓体现出身，武器及护板表示兵种；布阵与作战共用同一套图形。
 ## 局部原点是碰撞中心，+X 是瞄准方向，外廓半径约为 10。
+const BREAKER := "expedition_breaker"
 const FRAME := Color("0b1b29")
 const STEEL := Color("37475b")
 const LAMP := Color("fff0af")
@@ -12,7 +13,7 @@ static func _plate(c: CanvasItem, tr: Transform2D, xy: Array, ink: Color) -> voi
 		polygon.append(tr * Vector2(xy[i],xy[i+1]))
 	c.draw_colored_polygon(polygon,ink)
 
-static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float, angle: float) -> void:
+static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float, angle: float, salvo_side := 0) -> void:
 	var family := kind.get_slice("_",0)
 	var role := kind.get_slice("_",1)
 	var scale := r * 0.145
@@ -23,7 +24,7 @@ static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float
 	var light := Color(LAMP,color.a)
 	c.draw_circle(p+Vector2.DOWN*scale*1.6,scale*8.0,Color(0.01,0.025,0.05,0.58*color.a))
 	# 破阵战车的车体长宽约 1.24∶1。落地和吊挂都沿用同一个局部坐标系。
-	if kind == "expedition_breaker":
+	if kind == BREAKER:
 		var cyan := Color(Color("6ee8fb"),color.a)
 		_plate(c,t,[-12.4,-5,-9,-7,7,-7,12.4,-3,12.4,3,7,7,-9,7,-12.4,5],dark)
 		_plate(c,t,[-11,-4,-8,-6,6,-6,11,-2,11,2,6,6,-8,6,-11,4],color)
@@ -35,10 +36,14 @@ static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float
 				_plate(c,wheel,[0,6,10,6,10,9,9,10,1,10,0,9],dark)
 				_plate(c,wheel,[1,7,9,7,9,9,1,9],low)
 			_plate(c,side,[-10,3,1,3,1,4,7,4,7,7,1,7,1,9,-8,9,-10,7],dark)
-			_plate(c,side,[-9,4,0,4,0,8,-7,8,-9,7],color)
-			_plate(c,side,[-7,7,-2,7,-2,8,-7,8],cyan)
-			_plate(c,side,[0,4.8,6,4.8,6,6.2,0,6.2],hi)
-			_plate(c,side,[5,4.5,7,4.5,7,6.5,5,6.5],light)
+			# 局部 -Y 是左舱。整轮点亮同一侧，另一侧保留待机灯。
+			var firing: bool = salvo_side == sign_y
+			var housing := Color(Color("fa6729"),color.a) if firing else color
+			_plate(c,side,[-9,4,0,4,0,8,-7,8,-9,7],housing)
+			_plate(c,side,[-7,6,-2,6,-2,8,-7,8],light if firing else cyan)
+			_plate(c,side,[0,4.8,6,4.8,6,6.2,0,6.2],light if firing else low)
+			# 1.5 格车宽下，(6.07, ±5.52) 对应世界炮口 (0.44, ±0.40)。
+			_plate(c,side,[5,4.5,7.14,4.5,7.14,6.54,5,6.54],light if firing else hi)
 		# 楔形车头和驾驶舱前缘的青色灯带。
 		_plate(c,t,[-9,-3,4,-3,8,-1.5,8,1.5,4,3,-9,3],dark)
 		_plate(c,t,[-7,-2,3,-2,6,0,3,2,-7,2],low)

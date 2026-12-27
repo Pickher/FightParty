@@ -75,6 +75,7 @@ const TYPES := {
 	"ramp_damage":preload("res://scripts/skills/ramp_damage.gd"),
 	"chain_attack":preload("res://scripts/skills/chain_attack.gd"),
 	"suicide":preload("res://scripts/skills/suicide.gd"),
+	"alternating_pods":preload("res://scripts/skills/alternating_pods.gd"),
 	"ammo_reserve":preload("res://scripts/skills/ammo_reserve.gd"),
 	"summon":preload("res://scripts/skills/summon.gd"),
 	"on_death":preload("res://scripts/skills/on_death.gd"),
