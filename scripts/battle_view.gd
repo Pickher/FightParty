@@ -284,15 +284,17 @@ func _front_heading(unit: Dictionary, pos: Vector2) -> float:
 		return 0.0 if unit.team == 0 else PI
 	return direction.angle()
 
-# 在机身下方绘制没有登机骨骼的乘员。突击队员由 3D 后舱单独处理。
+# 投放时优先用机腹下的 3D 乘员。仍走跳板登机的爆破手暂用图标。
 func _draw_transport(unit: Dictionary, p: Vector2, size: Vector2, tint: Color, alpha: float) -> void:
 	var modelled: bool = game.medivac_visual != null and game.medivac_visual.has_model(int(unit.id))
-	var heading := TransportLayer.heading(unit)
+	var heading := TransportLayer.display_heading(unit,alpha,float(game.sim.rules.tick_rate))
 	var kind: String = unit.get("airlift_passenger","")
 	var phase: String = unit.get("airlift_phase","")
-	var slung: bool = TransportLayer.VEHICLE in unit.get("cargo_kinds",[])
+	var slung: bool = kind==TransportLayer.VEHICLE or TransportLayer.VEHICLE in unit.get("cargo_kinds",[])
 	if slung: kind = TransportLayer.VEHICLE
-	if not kind.is_empty() and (kind != TransportLayer.TROOPER or not modelled):
+	var passenger_model := modelled and (slung or kind==TransportLayer.TROOPER
+			or (phase=="dropping" and kind=="expedition_demolisher"))
+	if not kind.is_empty() and not passenger_model:
 		var member: Dictionary = game.sim.catalog.get(kind,{})
 		if not member.is_empty():
 			var config: Dictionary = game.sim.catalog[unit.kind].skills.airlift

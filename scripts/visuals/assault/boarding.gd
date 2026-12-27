@@ -4,6 +4,10 @@ extends Node3D
 const Ship = preload("res://scripts/visuals/assault_transport.gd")
 const Actor = preload("res://scripts/visuals/assault/trooper.gd")
 const Trails = preload("res://scripts/visuals/ground_trails.gd")
+const Drop := preload("res://scripts/visuals/assault/air_drop.gd")
+const DEMOLISHER := "res://scripts/visuals/assault/demolisher.gd"
+const RELEASE_Z := -1.42
+const CONTACT := .61
 const SIZE := 4.
 const HINGE := Ship.HINGE*SIZE
 const TOE := Ship.TOE*SIZE
@@ -29,10 +33,30 @@ const EXIT_CLEAR := EXIT_START+3.*EXIT_GAP
 const EXIT_DURATION := EXIT_CLEAR+2.55
 var craft := Ship.new()
 var crew: Array[Actor] = []
+var releases := {}
 var jets := Trails.new()
 var lift := 0.
 var door := 0.
 var last_transfer := -INF
+var last_release := -INF
+var from_ramp := false
+var boost := 0.
+var rack
+
+func sample_sling(slung: bool) -> void:
+	if not slung:
+		if rack: rack.hide()
+		return
+	if not rack:
+		rack = load("res://scripts/visuals/assault/cargo_rack.gd").new()
+		add_child(rack)
+		rack.setup()
+		rack.sample(1.,1.)
+	rack.show()
+	# Put the rack on the hull after its authored animations, without scaling
+	# the four-metre vehicle with the aircraft's import scale.
+	rack.transform = craft.transform*craft.hull_frame()
+	rack.basis = rack.basis.orthonormalized()
 
 func setup(passengers := 3) -> void:
 	add_child(craft)
@@ -56,6 +80,7 @@ func sample_battle(t: float, opening: float, altitude: float, passage: float, en
 	lift = altitude
 	door = opening
 	craft.sample(door,lift)
+	if boost>.001: craft.vector_thrust(boost)
 	_exhaust(t,aim,flash)
 	if passage < 0.:
 		if not crew.is_empty(): crew[0].hide()
@@ -69,6 +94,40 @@ func sample_battle(t: float, opening: float, altitude: float, passage: float, en
 	member.blend_stride("board" if entering else "exit","cabin",
 			smoothstep(HINGE.z-.28,HINGE.z+.28,z),phase,PI*.5 if entering else -PI*.5)
 	_support(member)
+
+## The ship travels across the field during each transfer. The hatch follows
+## its tilted model, but the requested landing distance is in flat map units.
+## Invert the projected deck basis so the last pose meets the ground sprite.
+func _touchdown(distance_m: float) -> Vector3:
+	var axes := global_basis.orthonormalized()
+	var deck := Transform2D(Vector2(axes.x.x,axes.x.z),Vector2(axes.z.x,axes.z.z),Vector2.ZERO)
+	var heading := Vector2(axes.z.x,axes.z.z/axes.y.y).normalized()
+	var mark := deck.affine_inverse()*(-distance_m*heading)
+	return Vector3(mark.x,0.,mark.y)
+
+## One cached rig per passenger class. Sampling the same blocked transfer
+## repeatedly holds the recovered pose without a second impact or dust burst.
+func sample_release(kind: String, t: float, distance_m: float) -> void:
+	for other in releases:
+		if other != kind: releases[other].hide()
+	if kind not in ["expedition_assault","expedition_demolisher"]: return
+	if not releases.has(kind):
+		var rig := Drop.new()
+		add_child(rig)
+		if kind=="expedition_demolisher":
+			rig.setup(load(DEMOLISHER),1.57)
+		else:
+			rig.setup(Actor)
+		releases[kind] = rig
+	var drop: Drop = releases[kind]
+	var belly := craft.transform*craft.hull_frame().origin
+	var height := belly.y
+	var fall := Drop.fall_time(height)
+	drop.position = _touchdown(distance_m)
+	var velocity := (drop.position-Vector3(0.,0.,RELEASE_Z))/fall
+	# Reach peak compression before the last visible tick of a 0.45 s transfer.
+	var age := fall*(t/CONTACT-1.) if t<=CONTACT else (t-CONTACT)+.34*smoothstep(.81,1.,t)
+	drop.sample(age,height,velocity,-PI*.5)
 
 ## Scrub from the spawn tick so pausing or moving the camera cannot restart the sequence.
 func sample_passage(seconds: float) -> void:
@@ -167,7 +226,15 @@ func _exhaust(t: float, aim := Vector3.ZERO, flash := 0.) -> void:
 		for socket in ["EngineL","EngineR"]:
 			var nozzle := craft.transform*craft.mount(socket)
 			var down := -nozzle.basis.y.normalized()
-			var end := nozzle.origin+down*lift*(1.55+.09*sin(43.*t))
+			var end := nozzle.origin+down*lift*(1.55+1.94*boost+.09*sin(43.*t))
+			if boost>.001:
+				jets.glow(nozzle.origin,Vector3(.73,.48,.73),Color(.21,.81,1.,.78*boost))
+				jets.streak(nozzle.origin,end,.46,Color(.08,.42,1.,.44*boost))
+				jets.streak(nozzle.origin,nozzle.origin.lerp(end,.54),.21,Color(.82,.98,1.,boost))
+				for i in 3:
+					var ripple := fposmod(t*5.6+i/3.,1.)
+					var radius := .24-.1*ripple
+					jets.glow(nozzle.origin.lerp(end,ripple),Vector3(radius,.06,radius),Color(.49,.92,1.,boost*(1.-ripple)))
 			jets.glow(nozzle.origin,Vector3(.39,.27,.39),Color(.1,.58,1.,lift))
 			jets.streak(nozzle.origin,end,.23,Color(.05,.51,1.,.79*lift))
 			jets.streak(nozzle.origin,nozzle.origin.lerp(end,.76),.12,Color(.55,.93,1.,lift))

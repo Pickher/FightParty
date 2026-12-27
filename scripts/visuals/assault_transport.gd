@@ -87,6 +87,16 @@ func aim_cannon(target: Vector3, recoil: float) -> Transform3D:
 	_rig.set_bone_pose_position(gun,_rig.get_bone_rest(gun).origin - Vector3.BACK * (.035*recoil))
 	return mount("Muzzle")
 
+## After sampling the flight pose, deflect both engine pods and their
+## attached nozzle sockets together. Do not accumulate rotation on pause.
+func vector_thrust(power: float) -> void:
+	for i in [0,1]:
+		var name_suffix := "L" if i==0 else "R"
+		var pod := _rig.find_bone("Pod"+name_suffix)
+		var rudder := _rig.find_bone("Rudder"+name_suffix)
+		_rig.set_bone_pose_rotation(pod,_rig.get_bone_pose_rotation(pod)*Quaternion(Vector3.RIGHT,.31*power))
+		_rig.set_bone_pose_rotation(rudder,_rig.get_bone_pose_rotation(rudder)*Quaternion(Vector3.BACK,(.125 if i==0 else -.125)*power))
+
 func sample(door: float, flight: float = 0.) -> void:
 	var lift := clampf(flight,0.,1.)
 	if _player.assigned_animation != "land": _player.play("land")

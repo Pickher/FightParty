@@ -81,12 +81,31 @@ func _check() -> void:
 	unit.merge({"airlift_phase":"dropping","airlift_duration":.45,"airlift_progress":.5,
 			"airlift_passenger":Rifle.ASSAULT},true)
 	layer.sync(scene,[unit],fixture,fixture,1.)
-	_expect(ship.crew.size()==1 and ship.crew[0].visible and ship.door==1.,"drop")
+	_expect(ship.door==0. and ship.crew.is_empty(),"do not open the ramp for a drop")
+	for kind in [Rifle.ASSAULT,"expedition_demolisher"]:
+		unit.airlift_passenger = kind
+		unit.airlift_heading = Vector2.UP if kind==Rifle.ASSAULT else Vector2.DOWN
+		unit.airlift_progress = .5
+		layer.sync(scene,[unit],fixture,fixture,1.)
+		_expect(ship.releases.has(kind),"missing airborne "+kind)
+		if not ship.releases.has(kind): continue
+		var release: Boarding.Drop = ship.releases[kind]
+		_expect(release.visible and release.offset.position.y>0.,"airborne "+kind)
+		_expect(ship.releases.values().filter(func(r):return r.visible).size()==1,"duplicate drop")
+		unit.airlift_progress = .8
+		layer.sync(scene,[unit],fixture,fixture,1.)
+		_expect(release.offset.position.is_zero_approx(),"no ground contact")
+		var delta := release.global_position - ship.global_position
+		var ramp_pixels := fixture.pixels(float(transport.skills.airlift.ramp_distance))
+		_expect(Vector2(delta.x,delta.z).is_equal_approx(-unit.airlift_heading*ramp_pixels),"projected touchdown")
+		unit.airlift_progress = 1.
+		layer.sync(scene,[unit],fixture,fixture,1.)
+		_expect(release.offset.position.is_zero_approx(),"blocked drop restarted")
 	unit.merge({"airlift_phase":"escort","airlift_duration":0.,"airlift_passenger":"","cargo_kinds":[]},true)
 	fixture.sim.tick = int(rules.tick_rate)
 	layer.fire({"source_id":unit.id,"time":1.,"to":Vector2(-2.,1.)})
 	layer.sync(scene,[unit],fixture,fixture,1.)
-	_expect(not ship.crew[0].visible and ship.door==0.,"escort after drop")
+	_expect(ship.releases.values().all(func(r):return not r.visible) and ship.door==0.,"escort after drop")
 	layer.reset()
 	_expect(layer.entries.is_empty() and not ship.visible,"reset")
 	scene.free()

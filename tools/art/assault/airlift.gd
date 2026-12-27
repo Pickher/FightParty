@@ -6,16 +6,16 @@ const Scout = preload("res://scripts/visuals/assault/trooper.gd")
 const Heavy = preload("res://scripts/visuals/assault/demolisher.gd")
 const FontFace = preload("res://assets/NotoSansSC.ttf")
 const FLOOR = preload("res://tools/art/assault/landing_strip.gdshader")
-const TITLES := ["突击部队","爆破手","着地缓冲","破阵战车","负重飞行"]
-const NOTES := ["低空投放   /   3 人","低空投放   /   2 人","动作对照   /   0.35 ×","挂架锁紧   /   升空","直飞   /   转向"]
-const LENGTHS := [5.68,4.80,4.0,5.65,5.86]
+var titles := ["突击部队","爆破手","着地缓冲","破阵战车","负重飞行"]
+var notes := ["低空投放   /   3 人","低空投放   /   2 人","动作对照   /   0.35 ×","挂架锁紧   /   升空","直飞   /   转向"]
+var lengths := [5.68,4.80,4.0,5.65,5.86]
 const INK := Color("e8f3ff")
 const ICE := Color("93d9ee")
 const GOLD := Color("ffbd67")
 const EMPTY := Vector3(0,60,0)
 const HEIGHT := 3.4
-var ship := Carrier.new()
-var loader := Carrier.new()
+var ship: Carrier
+var loader: Carrier
 var camera := Camera3D.new()
 var field := ShaderMaterial.new()
 var hud := Control.new()
@@ -59,16 +59,7 @@ func _ready() -> void:
 	floor_mesh.material_override = field
 	floor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(floor_mesh)
-	add_child(ship)
-	ship.setup()
-	add_child(loader)
-	loader.setup(true)
-	for group in 2:
-		for i in (3 if group==0 else 2):
-			var soldier := Drop.new()
-			add_child(soldier)
-			soldier.setup(Scout if group==0 else Heavy,1. if group==0 else 1.57)
-			squads[group].append(soldier)
+	_setup_actors()
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -85,6 +76,20 @@ func _ready() -> void:
 		RenderingServer.frame_post_draw.connect(_capture)
 	_start(index)
 
+func _setup_actors() -> void:
+	ship = Carrier.new()
+	loader = Carrier.new()
+	add_child(ship)
+	ship.setup()
+	add_child(loader)
+	loader.setup(true)
+	for group in 2:
+		for i in (3 if group==0 else 2):
+			var soldier := Drop.new()
+			add_child(soldier)
+			soldier.setup(Scout if group==0 else Heavy,1. if group==0 else 1.57)
+			squads[group].append(soldier)
+
 func _light(angles: Vector3, tint: Color, energy: float, shadow := false) -> void:
 	var lamp := DirectionalLight3D.new()
 	lamp.light_energy = energy
@@ -97,12 +102,12 @@ func _light(angles: Vector3, tint: Color, energy: float, shadow := false) -> voi
 	add_child(lamp)
 
 func _start(i: int) -> void:
-	index = posmod(i,LENGTHS.size())
+	index = posmod(i,lengths.size())
 	time = 0.
 	step = 0
-	count = samples if samples>0 else roundi(fps*LENGTHS[index])
-	ship.visible = index<2
-	loader.visible = index>2
+	count = samples if samples>0 else roundi(fps*lengths[index])
+	if ship: ship.visible = index<2
+	if loader: loader.visible = index>2
 	for team in squads:
 		for soldier in team: soldier.hide()
 	_sample()
@@ -116,16 +121,16 @@ func _process(delta: float) -> void:
 				get_tree().quit()
 				return
 			_start(index+1)
-		time = step*float(LENGTHS[index])/count
+		time = step*float(lengths[index])/count
 	elif not paused:
 		time += delta*speed
-		if time>=LENGTHS[index]:
+		if time>=lengths[index]:
 			_start(index if loop else index+1)
 	_sample()
 
 func _sample() -> void:
 	var feet := PackedVector3Array([EMPTY,EMPTY,EMPTY])
-	var t: float = time/LENGTHS[index]
+	var t: float = time/lengths[index]
 	if index<2:
 		_release(feet)
 	elif index==2:
@@ -186,7 +191,7 @@ func _cruise(t: float) -> void:
 	var u := f*f*f*(10.+f*(-15.+6.*f))
 	var bend := sin(PI*u)
 	var pos := Vector3(6.*u,5.49+.18*sin(TAU*t*1.47),-14.+time*6.8)
-	var heading := atan2(6.*30.*f*f*(1.-f)*(1.-f),6.8*.61*LENGTHS[index])
+	var heading := atan2(6.*30.*f*f*(1.-f)*(1.-f),6.8*.61*lengths[index])
 	var bank := -.24*sin(2.*PI*u)
 	var basis := Basis(Vector3.UP,heading)*Basis(Vector3.RIGHT,.094+.026*sin(t*TAU))*Basis(Vector3.BACK,bank)
 	loader.carry(Transform3D(basis,pos),time)
@@ -215,18 +220,18 @@ func _draw_hud() -> void:
 	var size := hud.size
 	hud.draw_rect(Rect2(22,19,294,92),Color("091621dc"))
 	hud.draw_rect(Rect2(36,33,4,63),GOLD)
-	_label(55,49,"FIGHTPARTY     /     远征军     %02d   —   05"%(index+1),15,ICE)
-	_label(53,92,TITLES[index],33,INK)
+	_label(55,49,"FIGHTPARTY     /     远征军     %02d   —   %02d"%[index+1,lengths.size()],15,ICE)
+	_label(53,92,titles[index],33,INK)
 	var y := size.y-44.
-	_label(35,y,NOTES[index],23,INK)
-	for i in 5:
+	_label(35,y,notes[index],23,INK)
+	for i in lengths.size():
 		var r := Rect2(36+i*51,y+17,46,3)
 		hud.draw_rect(r,GOLD if i<index else Color("597589"))
 		if i==index:
-			r.size.x *= time/float(LENGTHS[index])
+			r.size.x *= time/float(lengths[index])
 			hud.draw_rect(r,GOLD)
 	if not out:
-		_label(size.x-332,44,"1 – 5   选动作    ← →   切换    空格   暂停",16,INK)
+		_label(size.x-332,44,"1 – %d   选动作    ← →   切换    空格   暂停"%lengths.size(),16,INK)
 		_label(size.x-532,size.y-27,"拖动旋转   滚轮缩放   T 俯视   L 循环   S 慢放   R 复位   [ ] 逐帧",15,ICE)
 		_label(36,y-38,("暂停  " if paused else "")+("循环  " if loop else "")+("慢放" if speed<1. else ""),16,GOLD)
 
@@ -241,10 +246,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed: return
 	if event.keycode in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT]:
 		paused = true
-		time = clampf(time+(-1. if event.keycode==KEY_BRACKETLEFT else 1.)/fps,0.,LENGTHS[index])
+		time = clampf(time+(-1. if event.keycode==KEY_BRACKETLEFT else 1.)/fps,0.,lengths[index])
 		_sample()
 	if event.echo: return
-	if event.keycode>=KEY_1 and event.keycode<=KEY_5: _start(event.keycode-KEY_1)
+	if event.keycode>=KEY_1 and event.keycode<KEY_1+lengths.size(): _start(event.keycode-KEY_1)
 	match event.keycode:
 		KEY_LEFT: _start(index-1)
 		KEY_RIGHT: _start(index+1)
