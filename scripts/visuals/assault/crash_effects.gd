@@ -59,7 +59,9 @@ func setup() -> void:
 		add_child(lamp)
 		lamps.append(lamp)
 
-func begin(tank_age: float, hull_age: float, scar: Vector3) -> void:
+func begin(tank_age: float, hull_age: float, scar: Vector3, contact: Vector3, airburst: bool) -> void:
+	scars.set_shader_parameter("contact",Vector2(contact.x,contact.z))
+	scars.set_shader_parameter("roof",not airburst)
 	scars.set_shader_parameter("tank_age",tank_age)
 	scars.set_shader_parameter("hull_age",hull_age)
 	scars.set_shader_parameter("scar",Vector2(scar.x,scar.z))
@@ -105,28 +107,47 @@ func _shower(t: float, p: Vector3, amount: int, speed: float, drift: Vector3, co
 		jets.streak(q,b,.038+.025*burn,Color(color,burn))
 		jets.glow(q,Vector3.ONE*.069,Color(1.,.84,.50,burn))
 
-func failure(t: float, p: Vector3, engine: Vector3) -> void:
-	var age := t+.31
-	if age<0. or age>1.54: return
-	_shower(age,p,22,6.,Vector3(.2,.5,2.),BLUE)
-	_flash(p,1.20,1.-smoothstep(.021,.19,age),BLUE)
-	var fade := 1.-smoothstep(.01,.93,t)
-	for i in 14:
-		var u := i/14.
-		if u*.39>age: continue
-		var phase := i*2.4
-		var offset := Vector3(.25*sin(phase)+.93*u,u*(.57+.23*cos(phase)), -u*3.46)
-		_puff(engine+offset,.31+.49*u,phase,u,1.16-1.55*u,.88*fade*(1.-u))
-	jets.glow(engine,Vector3.ONE*.84,Color(1.,.27,.055,fade))
+func chain_snap(t: float, p: Vector3, side: float) -> void:
+	_shower(t,p,12,4.7,Vector3(side*.8,.62,1.54),GOLD)
+	var k := 1.-smoothstep(.014,.124,t)
+	jets.glow(p,Vector3.ONE*.81,Color(1.,.49,.17,.79*k))
+	jets.streak(p-Vector3.RIGHT*.45,p+Vector3.RIGHT*.45,.105,Color(.95,.98,1.,k))
 
-func clamps(t: float, p: Vector3) -> void:
-	for i in 2:
-		var a := t+(.082 if i==0 else 0.)
-		for z in [-1.12,.78]:
-			var joint := p+Vector3(-1.52 if i==0 else 1.52,0.,z-4.7*(t-a))
-			_shower(a,joint,10,4.,Vector3(0.,-.74,1.6),GOLD)
-			if a>=0.: jets.glow(joint,Vector3.ONE*.61,Color(1.,.57,.14,1.-smoothstep(.01,.16,a)))
-	_shower(t-.19,Vector3(-.39,5.15,.64),20,4.9,Vector3(0.,-1.,0.),GOLD)
+## The incoming shot and the centre of the fireball share the strike point.
+## Keep the leading edge short enough for the vehicle to emerge in pieces.
+func air_hit(t: float, p: Vector3) -> void:
+	if t<-.43 or t>1.37: return
+	var speed := Vector3(33.,10.,-4.)
+	if t<0.:
+		var head := p+speed*t
+		jets.glow(head,Vector3.ONE*.39,Color(1.,.95,.7,.96))
+		jets.streak(head,head-speed*.082,.19,Color(1.,.33,.065,.88))
+		jets.streak(head,head-speed*.057,.084,Color(1.,.95,.61,.98))
+		return
+	_flash(p,1.58,1.-smoothstep(.025,.19,t),GOLD)
+	_shower(t,p,33,8.4,Vector3(2.2,.12,1.62),GOLD)
+	_shower(t-.06,p+Vector3(.75,.41,.38),22,6.2,Vector3(.7,.52,2.),BLUE)
+	for i in 26:
+		var a := 2.4*i
+		var u := (t-.022*(i%5))/(.74+.21*cos(2.7*a))
+		if u<0. or u>=1.: continue
+		var spread := (1.-pow(1.-u,4.))*(1.13+.56*cos(4.1*a))
+		var dir := Vector3(cos(a),sin(a),.64*sin(5.1*a))
+		var at := p+dir*spread+Vector3(.87*u,1.38*u*u,.96*u)
+		var life := 1.-smoothstep(.34,1.,u)
+		_puff(at,.38+.56*smoothstep(0.,.37,u)+.31*u,a,u,1.14-smoothstep(.11,.49,u),life*.96)
+
+func roof_skid(age: float, frame: Transform3D) -> void:
+	if age<0. or age>.92: return
+	for side in [-1.,1.]:
+		var p := frame*Vector3(1.01*side,2.46,-.91)
+		p.y = .135
+		_shower(age-(.048 if side>0. else 0.),p,14,5.,Vector3(-1.,.82,-1.94),GOLD)
+		for i in 8:
+			var u := fposmod(age*5.+i*.125,1.)
+			var glow := 1.-smoothstep(.05,.57,age)
+			var edge := p+Vector3(side*.45*u,.1*sin(u*PI),-.61*u)
+			jets.streak(edge,edge+Vector3(-.27,.025,-.18),.055,Color(1.,.52,.08,glow*(1.-u)))
 
 func blast(t: float, p: Vector3, r: float) -> void:
 	if t<0. or t>1.7: return

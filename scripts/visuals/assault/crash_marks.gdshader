@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded, shadows_disabled, depth_draw_never;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform vec2 scar;
+uniform vec2 contact;
+uniform bool roof;
 uniform float hull_age;
 uniform float tank_age;
 varying vec2 p;
@@ -12,12 +14,11 @@ float spread(vec2 d, float t, float n) {
 }
 void fragment() {
 	float n = texture(grain,p*.097).r;
-	float track = clamp((p.y-3.)/1.71,0.,1.);
-	float drift = .45+1.30*track;
-	float tread = abs(abs(p.x-drift)-1.03);
-	float streak = (1.-smoothstep(.06,.35,tread))*smoothstep(2.3,3.4,p.y)
-		*(1.-smoothstep(3.+1.71*smoothstep(0.,.63,tank_age),4.+1.71*smoothstep(0.,.63,tank_age),p.y));
-	float a = spread((p-vec2(1.3,4.44))*vec2(.42,.55),tank_age,n);
+	vec2 path = roof ? vec2(.74,1.02) : vec2(.66,.8);
+	vec2 d = p-contact;
+	float u = clamp(dot(d,path)/dot(path,path),0.,smoothstep(.0,.66,tank_age));
+	float streak = (1.-smoothstep(.16,.54,length(d-path*u)))*step(.0,tank_age);
+	float a = spread((d-path*.4)*vec2(.46,.59),tank_age,n);
 	float b = spread((p-scar+vec2(1.,.22))*vec2(.30,.35),hull_age,n);
 	float density = max(max(a,b),streak*step(0.,tank_age));
 	ALBEDO = vec3(.023,.018,.021);

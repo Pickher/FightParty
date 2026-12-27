@@ -54,20 +54,26 @@ func sample(extension: float, lock: float) -> void:
 		_locks[i].position.y = socket
 		_locks[i].get_child(0).visible = grip>.97
 
-## One side loses pressure before the opposite latch shears. This only
-## runs on the wreck rig, after its vehicle has been detached as a sibling.
-func break_locks(t: float) -> void:
-	sample(1.-.49*smoothstep(.01,.29,t),1.)
-	_paint.set_shader_parameter("scorch",smoothstep(.07,1.23,t))
-	for i in 2:
-		var side := -1. if i==0 else 1.
-		var age := t+(.082 if i==0 else 0.)
-		var open := smoothstep(0.,.115,age)
-		var slam := smoothstep(1.08,1.22,t)
-		_clamps[i].position.x = side*(1.77+.34*open-.18*slam)
-		_clamps[i].rotation.z = side*(.39*open+.36*slam)
-		_locks[i].rotation.x = (.30 if i==0 else -.18)*smoothstep(.06,.22,age)
-		_locks[i].get_child(0).visible = age<-.03
+## The crash rig uses the existing beam and sockets with flexible
+## suspension in place of the rigid loading jaws. It stays on the hull.
+func use_chains() -> void:
+	for jaw in _clamps: jaw.hide()
+	# The rollover exposes the unarmoured underside between the treads.
+	# Recess the fasteners above the ground line of the original tracks.
+	_begin()
+	_plate(Vector3(0.,.355,0.),Vector3(1.15,.126,2.98),GRAPHITE)
+	for z in [-1.10,-.34,.42,1.18]:
+		_plate(Vector3(0.,.29,z),Vector3(.92,.089,.69),STEEL)
+		for x in [-.38,.38]:
+			_plate(Vector3(x,.23,z),Vector3(.068,.044,.069),SILVER,.018)
+	for x in [-.53,.53]:
+		_plate(Vector3(x,.24,0.),Vector3(.08,.16,3.08),SILVER)
+	for i in 5:
+		_plate(Vector3(0.,.235,-.54+.097*i),Vector3(.54,.048,.054),GRAPHITE)
+	_end(vehicle)
+
+func scorch(heat: float) -> void:
+	_paint.set_shader_parameter("scorch",heat)
 
 # Chamfered plates are baked once into one mesh per moving part.
 func _begin() -> void:
