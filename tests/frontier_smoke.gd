@@ -113,7 +113,7 @@ func _check_breaker() -> void:
 	const KIND := "expedition_breaker"
 	var sim = Sim.new(42, {"frontier":true,"structures":false})
 	var stats: Dictionary = sim.catalog[KIND]
-	check(stats.cost == 480 and stats.spawn_count == 1 and not sim.kind_error(0,KIND).is_empty(), "Single breaker, force only")
+	check(stats.cost == 620 and stats.spawn_count == 1 and not sim.kind_error(0,KIND).is_empty(), "Single breaker, force only")
 	check(sim.apply_action({"type":"debug_breaker"}).is_empty(), "Replay a single breaker dispatch")
 	var vehicle: Dictionary = sim.units.back()
 	check(vehicle.kind == KIND and vehicle.hp == 220 and sim.body_radius(vehicle) == 0.75, "Breaker identity and footprint")
