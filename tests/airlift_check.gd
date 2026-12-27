@@ -1,0 +1,164 @@
+extends SceneTree
+## 只装配部队和推进运输调度器。全程不进入战斗循环，不让普通武器影响载员断言。
+const Sim = preload("res://scripts/battle_sim.gd")
+const Planner = preload("res://scripts/skills/services/airlift_planner.gd")
+const SHIP := "expedition_transport"
+const ASSAULT := "expedition_assault"
+const HEAVY := "expedition_demolisher"
+var failures := 0
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("Airlift: ", message)
+
+func _initialize() -> void:
+	_check_roster()
+	_check_planner()
+	_check_flight()
+	_check_pickup_and_evacuation()
+	_check_crash()
+	_check_clear()
+	if failures == 0: print("PASS expedition airlift")
+	quit(int(failures != 0))
+
+func _check_roster() -> void:
+	var sim = Sim.new(42, {"frontier":true})
+	var stats: Dictionary = sim.catalog[SHIP]
+	check(stats.status == "force" and sim.kind_error(0, SHIP) != "", "Force transport stays out of the shop")
+	check(stats.layer == "air" and stats.hp == 300 and stats.armor_type == "heavy" and stats.armor == 4, "Transport protection")
+	check(stats.speed == 2.5 and stats.energy == 0 and stats.initial_energy == 0, "Flight speed and energy")
+	check(stats.damage == 10 and stats.target_layers == ["ground"] and stats.range == 5, "Ground-only machine gun")
+	check(stats.attack_duration == 0 and stats.interval == 0.5, "Two shots per second")
+	sim._spawn_wave()
+	for team in 2:
+		var force: Array = sim.units.filter(func(u):return u.team == team and u.has("force_id"))
+		check(force.size() == 7 and force.filter(func(u):return u.kind == ASSAULT).size() == 3
+				and force.filter(func(u):return u.kind == HEAVY).size() == 4, "Fixed wave unchanged for team %d" % team)
+
+func _check_planner() -> void:
+	var sim = Sim.new(42, {"frontier":true})
+	var cfg: Dictionary = sim.catalog[SHIP].skills.airlift
+	check(cfg.capacity == 8 and cfg.cargo_sizes[ASSAULT] == 1 and cfg.cargo_sizes[HEAVY] == 3, "Seat costs")
+	var medic := {"kind":"expedition_medic"}
+	var flak := {"kind":"expedition_flak"}
+	var tank := {"kind":"expedition_breaker"}
+	check(cfg.cargo_sizes[medic.kind] == 1 and cfg.medic_kinds.has(medic.kind) and cfg.cargo_sizes[flak.kind] == 3
+			and cfg.cargo_sizes[tank.kind] == 8, "Future passenger sizes")
+	check(Planner.pack([flak,medic,tank], 8, cfg) == [tank], "Slung vehicle occupies all eight seats")
+	check(Planner.pack([tank,medic,flak], 4, cfg) == [medic,flak], "Respect remaining capacity")
+	check(Planner.pack([{"kind":"expedition_firebike"}], 8, cfg).is_empty(), "No unsupported passenger")
+	for team in 2:
+		check(Planner.advanced(sim, team, sim.mirror_point(team, Vector2(111,36)), cfg), "Three-quarter front is inclusive")
+		check(not Planner.advanced(sim, team, sim.mirror_point(team, Vector2(110,36)), cfg), "No premature airlift")
+	var ally: Dictionary = sim.spawn_unit(0, ASSAULT, Vector2(36,36))
+	var enemy: Dictionary = sim.spawn_unit(1, HEAVY, Vector2(73,36))
+	var intel := Planner.scan(sim, 0, cfg)
+	check(not Planner.far_from_enemy(sim, ally, intel, cfg), "Exactly a quarter field is too close")
+	enemy.pos += Vector2.RIGHT
+	check(Planner.far_from_enemy(sim, ally, intel, cfg), "Beyond one quarter permits pickup")
+	ally.last_hit_tick = sim.tick
+	check(not Planner.far_from_enemy(sim, ally, intel, cfg), "No boarding under fire")
+
+func _stage(sim) -> Dictionary:
+	var contact: Dictionary = sim.spawn_unit(0, ASSAULT, Vector2(112,36))
+	contact.last_engaged_tick = sim.tick
+	check(sim.debug_transport() == "", "Dispatch one transport")
+	var ship: Dictionary = sim.units.back()
+	check(ship.kind == SHIP and ship.force_id == "expedition", "Transport belongs to expedition")
+	sim.debug_spawn(0)
+	check(ship.airlift_phase == "takeoff" and ship.cargo_used == 8, "Preload before departure")
+	check(ship.cargo_kinds.count(ASSAULT) == 2 and ship.cargo_kinds.count(HEAVY) == 2, "Fill 8 seats with 2+2")
+	return ship
+
+func _advance(sim) -> void:
+	sim.tick += 1
+	sim.skill_system.prune(sim, sim.units)
+	sim._prune_unit_instances()
+	sim.airlift.advance(sim)
+	sim._build_buckets()
+
+func _check_flight() -> void:
+	var sim = Sim.new(42, {"frontier":true})
+	var ship := _stage(sim)
+	var passengers: Dictionary = sim.airlift.off_map.duplicate()
+	check(passengers.size() == 4, "Only passengers are off map during takeoff")
+	for id in passengers:
+		check(not sim.by_id.has(id), "No targetable passengers")
+		passengers[id].hp -= 1.0
+	check(sim.airlift.snapshot(1).is_empty(), "Opposing snapshot hides passenger details")
+	check(sim.airlift.snapshot(0).size() == 4, "Owner sees passenger records")
+	var phases := {}
+	var transit_ticks := 0
+	var previous := passengers.size()
+	for i in range(int(sim.rules.tick_rate) * 15):
+		_advance(sim)
+		phases[ship.airlift_phase] = true
+		if ship.airlift_phase == "transit":
+			transit_ticks += 1
+		if ship.cargo_kinds.size() != previous:
+			check(ship.cargo_kinds.size() == previous - 1, "One passenger per release")
+			previous = ship.cargo_kinds.size()
+		if ship.cargo_used == 0:break
+	check(transit_ticks >= 2*sim.rules.tick_rate and transit_ticks <= 3*sim.rules.tick_rate, "Two to three seconds in transit")
+	check(phases.has("transit") and phases.has("arrival") and phases.has("dropping"), "Off-map flight, approach and release")
+	check(ship.cargo_used == 0 and sim.airlift.off_map.is_empty(), "All cargo returned")
+	for id in passengers:
+		var passenger: Dictionary = passengers[id]
+		check(is_same(sim.by_id.get(id), passenger), "Original passenger and ID restored")
+		check(passenger.hp == sim.catalog[passenger.kind].hp - 1.0 and passenger.force_id == "expedition", "No healing or reassignment")
+		check(passenger.pos.x > 74 and passenger.pos.x < 112, "Drop behind frontline")
+		if passenger.kind == ASSAULT:
+			check(passenger.squad_ids.size() == 2 and passenger.squad_ids.all(func(member):return passengers.has(member)),
+					"Disembarking squad stays separate from troops left at home")
+		check(sim.unit_model(passenger) != null and not sim.skill_system.components(passenger).is_empty(), "Model and skills preserved")
+
+func _check_pickup_and_evacuation() -> void:
+	var sim = Sim.new(42, {"frontier":true})
+	sim.debug_transport()
+	var outbound: Dictionary = sim.units.back()
+	sim.debug_transport()
+	var inbound: Dictionary = sim.units.back()
+	inbound.pos = Vector2(112,36)
+	var soldier: Dictionary = sim.spawn_unit(0, ASSAULT, sim.airlift.carriers[outbound.id].ramp(sim))
+	# 阵地医疗兵尚无正式定义，只在这个场景借用步兵数据检查撤离路径。
+	var medic_kind := "expedition_medic"
+	if not sim.catalog.has(medic_kind):
+		sim.catalog[medic_kind] = sim.catalog[ASSAULT].duplicate(true)
+	var medic: Dictionary = sim.spawn_unit(0, medic_kind, sim.airlift.carriers[inbound.id].ramp(sim))
+	_advance(sim)
+	check(outbound.airlift_phase == "landing" and inbound.airlift_phase == "landing", "Land for pickup and evacuation")
+	check(sim.airlift.claims.get(soldier.id) == outbound.id and sim.airlift.claims.get(medic.id) == inbound.id,
+			"Separate queues for relief and evacuation")
+	var evacuated := false
+	for i in range(int(sim.rules.tick_rate) * 12):
+		_advance(sim)
+		evacuated = evacuated or sim.airlift.off_map.has(medic.id)
+		if evacuated and sim.by_id.has(medic.id):break
+	check(evacuated and medic.pos.x < sim.base_pos(0).x, "Evacuate medics to rear of base")
+	check(soldier.pos.x > 74 and sim.by_id.has(soldier.id), "Transport isolated fighter across the field")
+
+func _check_crash() -> void:
+	var sim = Sim.new(42, {"frontier":true})
+	var ship := _stage(sim)
+	var ids: Array = sim.airlift.off_map.keys()
+	ship.hp = 0
+	# 直接调用死亡钩子，只核对舱内人员的损失。飞机本身的损失由普通战斗流程统计。
+	sim.skill_system.death({"sim":sim, "dead":ship})
+	sim.units.erase(ship)
+	_advance(sim)
+	check(sim.losses[0] == ids.size() and sim.airlift.off_map.is_empty(), "Passenger losses on crash")
+	for id in ids:
+		check(not sim.unit_instances.has(id) and not sim.by_id.has(id), "Lost passengers cannot disembark")
+
+func _check_clear() -> void:
+	var sim = Sim.new(42, {"frontier":true})
+	var ship := _stage(sim)
+	for i in range(int(sim.rules.tick_rate) * 5):
+		_advance(sim)
+		if ship.airlift_phase == "transit":break
+	check(ship.airlift_phase == "transit" and not sim.by_id.has(ship.id), "No targetable ship mid-flight")
+	sim.debug_clear_units()
+	check(sim.airlift.off_map.is_empty(), "Debug reset releases suspended units")
+	for i in range(int(sim.rules.tick_rate) * 5):_advance(sim)
+	check(sim.units.all(func(u):return sim.is_structure(u)), "No delayed cargo after debug reset")

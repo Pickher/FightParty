@@ -1,6 +1,7 @@
 extends RefCounted
 ## 配置键 → 独立组件类。新增技能只注册一次，兵种只需挂参数。
 const TYPES := {
+	"airlift":preload("res://scripts/skills/airlift.gd"),
 	"arc_drive":preload("res://scripts/skills/arc_drive.gd"),
 	"fungal_growth":preload("res://scripts/skills/fungal_growth.gd"),
 	"neural_parasite":preload("res://scripts/skills/neural_parasite.gd"),
@@ -118,7 +119,7 @@ func prune(sim, units: Array) -> void:
 	var alive: Dictionary = {}
 	for unit in units:alive[unit.id]=true
 	for id in instances.keys():
-		if not alive.has(id):
+		if not alive.has(id) and not sim.airlift.off_map.has(id):
 			for component in instances[id]:component.on_removed(sim)
 			instances.erase(id)
 

@@ -2,6 +2,7 @@ extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const InfestedEggs = preload("res://scripts/visuals/infested_eggs.gd")
 const RifleVisual = preload("res://scripts/rifle_visual.gd")
+const TransportLayer = preload("res://scripts/visuals/assault/transport_layer.gd")
 const FirebikeVisual = preload("res://scripts/visuals/firebike_visual.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
 const TideGround = preload("res://scripts/visuals/tide_ground.gd")
@@ -13,7 +14,7 @@ const DarkTemplarLayer = preload("res://scripts/visuals/dark_templar_layer.gd")
 const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
-const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault",FirebikeVisual.KIND,"mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
+const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault",FirebikeVisual.KIND,TransportLayer.KIND,"mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
 ## 独立的战场画布由 SubViewport 裁剪；缩放只影响显示，不改模拟单位。
 var game
 @onready var liberators: LiberatorLayer = game.medivac_visual.liberators if game != null and game.medivac_visual != null else LiberatorLayer.new()
@@ -26,6 +27,8 @@ var game
 @onready var vanguards: WalkerLayer = game.medivac_visual.vanguards if game != null and game.medivac_visual != null else WalkerLayer.new("vanguard")
 
 func _unit_position(unit: Dictionary, alpha: float, tick: int) -> Vector2:
+	if unit.kind == TransportLayer.KIND:
+		return TransportLayer.display_position(unit,alpha,float(game.sim.rules.tick_rate),game._camera_rect())
 	if unit.kind == "herc" and game.medivac_visual != null:
 		return game.medivac_visual.heavy_ground.display_position(unit, alpha)
 	if unit.kind == "locust" and game.medivac_visual != null:
@@ -281,6 +284,34 @@ func _front_heading(unit: Dictionary, pos: Vector2) -> float:
 		return 0.0 if unit.team == 0 else PI
 	return direction.angle()
 
+# 在机身下方绘制没有登机骨骼的乘员。突击队员由 3D 后舱单独处理。
+func _draw_transport(unit: Dictionary, p: Vector2, size: Vector2, tint: Color, alpha: float) -> void:
+	var modelled: bool = game.medivac_visual != null and game.medivac_visual.has_model(int(unit.id))
+	var heading := TransportLayer.heading(unit)
+	var kind: String = unit.get("airlift_passenger","")
+	var phase: String = unit.get("airlift_phase","")
+	var slung: bool = TransportLayer.VEHICLE in unit.get("cargo_kinds",[])
+	if slung: kind = TransportLayer.VEHICLE
+	if not kind.is_empty() and (kind != TransportLayer.TROOPER or not modelled):
+		var member: Dictionary = game.sim.catalog.get(kind,{})
+		if not member.is_empty():
+			var config: Dictionary = game.sim.catalog[unit.kind].skills.airlift
+			var t := TransportLayer.progress(unit,alpha,float(game.sim.rules.tick_rate))
+			var out := t if phase == "dropping" else (1.-t if phase == "boarding" else 0.)
+			var ramp := p-heading*pixels(float(config.ramp_distance))
+			var anchor := p-heading*pixels(.54)
+			if slung:
+				anchor = p+Vector2.DOWN*pixels(.82)
+				for side in [-.48,.48]:
+					var hook: Vector2 = heading*pixels(side)
+					draw_line(p+hook,anchor+hook,Color("c1a169"),maxf(1.,pixels(.06)))
+			var facing := heading.angle() + (PI if phase == "dropping" and not slung else 0.)
+			var diameter := pixels(minf(float(member.size[0]),float(member.size[1])))
+			if slung or out > 0.:
+				UnitArt.draw_front(self,anchor.lerp(ramp,out),kind,Color(member.color),diameter/3.,facing)
+	if not modelled:
+		UnitArt.draw_front(self,p,unit.kind,tint,size.x/3.,heading.angle())
+
 func _draw() -> void:
 	if game==null:return
 	var sim = game.sim
@@ -440,6 +471,8 @@ func _draw() -> void:
 		else:
 			color.a=clampf(float(effect.ttl)/0.16,0,1)
 			if effect.has("muzzle"):color=Color(Color("ffb347"),color.a)
+			if effect.type == "attack" and effect.kind == TransportLayer.KIND and not game._hidden_team(int(effect.team)):
+				draw_circle(b,maxf(1.5,pixels(.11)),Color(Color("ffd482"),color.a))
 			if effect.type!="attack" or str(effect.get("kind","")) not in NO_ATTACK_TRACER_KINDS:
 				draw_line(a,b,color,1.5)
 			if float(effect.get("splash",0))>0:
@@ -496,12 +529,14 @@ func _draw() -> void:
 			if hidden:draw_rect(Rect2(p-dimensions*.5,dimensions),tint)
 			elif frontier:
 				var art_size := minf(dimensions.x,dimensions.y)
-				var team_radius := pixels(sim.body_radius(unit)) if unit.kind == RifleVisual.ASSAULT else art_size*0.54
+				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT,TransportLayer.KIND] else art_size*0.54
 				draw_arc(p,team_radius,0,TAU,16,Color(color,0.73),1.0)
 				if unit.kind == RifleVisual.ASSAULT:
 					var aiming: bool = unit.attack_phase == "firing" or unit.locked_target_id != 0
 					var heading := _front_heading(unit,position) if aiming else NAN
 					game.rifle_visual.draw_unit(self,p,unit,art_size * RifleVisual.frame_scale(unit.kind),heading)
+				elif unit.kind == TransportLayer.KIND:
+					_draw_transport(unit,p,dimensions,tint,alpha)
 				elif unit.kind == FirebikeVisual.KIND:
 					FirebikeVisual.draw_unit(self,unit,p,dimensions.x,tint.a)
 				else:
@@ -668,6 +703,8 @@ func _draw() -> void:
 		if unit.kind == RifleVisual.ASSAULT:
 			# 脚底锚点到头盔约占整帧的三分之一。
 			clearance = dimensions.y * RifleVisual.ASSAULT_FRAME_SCALE / 3.0
+		elif unit.kind == TransportLayer.KIND:
+			clearance = dimensions.x * .78
 		elif game.medivac_visual != null and unit.kind in ["viking", "viking_assault"]:
 			var fleet = game.medivac_visual.vikings if unit.kind == "viking" else game.medivac_visual.assault_vikings
 			if fleet.has_model(unit.id):
@@ -695,6 +732,12 @@ func _draw() -> void:
 		if unit.kind == "medivac" and p.y >= 0.0:
 			bar_origin = _medivac_bar_origin(bar_origin, medivac_rows)
 		bar(bar_origin + Vector2.UP * 5, dimensions.x, float(unit.hp) / float(stats.hp), color)
+		if unit.kind == TransportLayer.KIND and unit.get("cargo_used",0) > 0:
+			var capacity := int(stats.skills.airlift.capacity)
+			var segment := dimensions.x / capacity
+			for slot in capacity:
+				var fill := Color("ffd482") if slot < unit.cargo_used else Color("263245")
+				draw_rect(Rect2(bar_origin+Vector2(slot*segment,-9),Vector2(segment-1.,3.)),fill)
 		if unit.get("injured", false):
 			var marker := bar_origin + Vector2(-5,-4)
 			draw_circle(marker,4.5,Color("511d22"))
