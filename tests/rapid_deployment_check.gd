@@ -11,10 +11,11 @@ class View:
 		"catalog":{Layer.KIND:{"size":[3.2,2.48],"skills":{"airlift":{"ramp_distance":1.8}}}}}
 	var zoom := 8.
 	var visible := true
+	var center := MARK
 	func _unit_visible(_unit) -> bool: return visible
 	func _camera_rect() -> Rect2:
 		var span := SCREEN/zoom
-		return Rect2(MARK-span*.5,span)
+		return Rect2(center-span*.5,span)
 	func point(p: Vector2) -> Vector2: return (p-_camera_rect().position)*zoom
 	func pixels(n: float) -> float: return n*zoom
 
@@ -116,6 +117,66 @@ func _pass(unit: Dictionary, phase: String) -> void:
 	_expect(rebuilt!=null and rebuilt!=mid,phase+" not rebuilt")
 	if rebuilt: _same(poses,rebuilt,phase+" after cull")
 
+func _handoff(team: int, source: String, target: String) -> void:
+	var unit := {"kind":Layer.KIND,"id":11,"team":team,"prev":MARK,"pos":MARK,
+			"airlift_heading":Vector2.RIGHT if team==0 else Vector2.LEFT}
+	var label := "%s to %s team %d"%[source,target,team]
+	var poses: Array[Transform3D] = []
+	var controls := Vector3.ZERO
+	for culled in [false,true]:
+		layer.reset()
+		# The whole last transfer can happen outside the camera.
+		view.center = MARK+SCREEN if culled else MARK
+		unit.merge({"airlift_phase":source,"airlift_duration":.45,
+				"airlift_passenger":Layer.TROOPER,"cargo_kinds":[Layer.TROOPER]},true)
+		view.sim.tick = 40
+		_sample(unit,.95)
+		if culled: _expect(layer.entries.is_empty(),label+" allocated offscreen")
+		view.sim.tick += 1
+		if culled:
+			# Also observe the old phase on the handoff tick before returning.
+			_sample(unit,.99)
+		view.center = MARK
+		unit.merge({"airlift_phase":target,"airlift_duration":.8 if target=="takeoff" else 0.,
+				"airlift_passenger":"","cargo_kinds":[] if source=="dropping" else [Layer.TROOPER]},true)
+		var actor := _sample(unit,.0625 if target=="takeoff" else 0.)
+		if not actor:
+			_expect(false,label+" missing on return")
+			continue
+		var state := Vector3(actor.craft.position.y,actor.door,actor.lift)
+		if not culled:
+			poses = _snapshot(actor)
+			controls = state
+			if source=="dropping":
+				var height := Layer.Flight.HOVER*(1.-smoothstep(0.,.58,1./RATE))
+				_expect(is_equal_approx(actor.craft.position.y,height),label+" no hover recovery")
+			else:
+				_expect(actor.door>0. and actor.door<1. and actor.lift==0.,label+" skipped ramp closure")
+		else:
+			_same(poses,actor,label)
+			_expect(controls.is_equal_approx(state),label+" changed height, door or lift")
+		# Cull again during recovery and return without advancing the clock.
+		view.visible = false
+		_sample(unit,unit.airlift_progress)
+		view.visible = true
+		var rebuilt := _sample(unit,unit.airlift_progress)
+		_expect(rebuilt!=null and rebuilt!=actor,label+" missing rebuild")
+		if rebuilt:
+			_same(poses,rebuilt,label+" paused")
+			_expect(controls.is_equal_approx(Vector3(rebuilt.craft.position.y,rebuilt.door,rebuilt.lift)),
+					label+" restarted on pause")
+		view.sim.tick += 12
+		var settled := _sample(unit,.75 if target=="takeoff" else 0.)
+		_expect(settled!=null and settled.door==0. and settled.lift==1. and settled.craft.position.y==0.,
+				label+" did not settle")
+	layer.sync(scene,[],view,view,1.)
+	unit.airlift_phase = "takeoff"
+	unit.airlift_duration = .8
+	unit.cargo_kinds = [Layer.TROOPER]
+	var preloaded := _sample(unit,0.)
+	_expect(preloaded!=null and preloaded.door==0. and preloaded.lift==1.,label+" preloaded ramp")
+	layer.reset()
+
 func _check() -> void:
 	root.add_child(scene)
 	for zoom in [8.,72.]:
@@ -137,6 +198,10 @@ func _check() -> void:
 					_pass(unit,"arrival")
 			layer.sync(scene,[],view,view,1.)
 			_expect(layer.entries.is_empty(),"missing unit retained")
+	for team in 2:
+		_handoff(team,"dropping","escort")
+		_handoff(team,"boarding","takeoff")
+		_handoff(team,"boarding","standby")
 	layer.reset()
 	scene.free()
 	for reason in failures: push_error(reason)

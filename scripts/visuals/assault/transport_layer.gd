@@ -11,6 +11,27 @@ const WIDTH_METRES := 5.899
 const VIEW_MARGIN := 1.4
 var entries := {}
 var shots := {}
+var _history := {}
+
+## A model can be culled midway through a transfer. Keep only the timing
+## needed for the next pose, independently of whether a model exists.
+class TransferHistory:
+	var last_transfer := -INF
+	var last_release := -INF
+	var from_ramp := false
+
+	func observe(phase: String, tick: int, rate: float) -> void:
+		if phase!="takeoff":
+			from_ramp = phase in ["landing","boarding"]
+		if phase in ["escort","standby"]:
+			# A handoff can be observed twice at one tick. Anchor recovery to
+			# the last completed tick, independent of render frames and alpha.
+			var boundary := (tick-1.)/rate
+			last_transfer = minf(last_transfer,boundary)
+			last_release = minf(last_release,boundary)
+		else:
+			last_transfer = tick/rate if phase=="boarding" else -INF
+			last_release = tick/rate if phase in ["arrival","dropping"] else -INF
 
 func reset() -> void:
 	for actor in entries.values():
@@ -18,6 +39,7 @@ func reset() -> void:
 		actor.queue_free()
 	entries.clear()
 	shots.clear()
+	_history.clear()
 
 func fire(event: Dictionary) -> void:
 	shots[int(event.source_id)] = {"at":event.time,"target":event.to}
@@ -68,13 +90,21 @@ func _gun_target(unit: Dictionary, game, alpha: float) -> Vector2:
 	return target.prev.lerp(target.pos,alpha)
 
 func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
-	if units.is_empty() and entries.is_empty() and shots.is_empty(): return
+	if units.is_empty() and entries.is_empty() and shots.is_empty() and _history.is_empty(): return
 	var retained := {}
+	var present := {}
+	var tick := int(game.sim.tick)
 	var rate := float(game.sim.rules.tick_rate)
-	var now := (float(game.sim.tick)-1.+alpha)/rate
+	var now := (tick-1.+alpha)/rate
 	var bounds: Rect2 = game._camera_rect()
 	for unit in units:
-		if not game._unit_visible(unit) or unit.get("airlift_phase","")=="transit": continue
+		var phase: String = unit.get("airlift_phase","escort")
+		if phase=="transit": continue
+		var history: TransferHistory = _history.get(unit.id)
+		if history==null: history = TransferHistory.new()
+		history.observe(phase,tick,rate)
+		present[unit.id] = history
+		if not game._unit_visible(unit): continue
 		var position := display_position(unit,alpha,rate,bounds)
 		var length := float(game.sim.catalog[KIND].size[0])
 		if not bounds.grow(length*VIEW_MARGIN).has_point(position): continue
@@ -88,7 +118,6 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 		var screen: Vector2 = view.point(position)
 		var scale_px: float = view.pixels(length)/LENGTH_METRES
 		# Same camera angle as the ground atlas. Local +Z is the aircraft's nose.
-		var phase: String = unit.get("airlift_phase","escort")
 		var u := progress(unit,alpha,rate)
 		var slung: bool = VEHICLE in unit.get("cargo_kinds",[]) or unit.get("airlift_passenger","")==VEHICLE
 		var yaw := Basis(Vector3.UP,PI*.5-display_heading(unit,alpha,rate).angle())
@@ -108,7 +137,9 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 			var delta: Vector2 = view.point(goal)-screen
 			aim = (yaw*bank).inverse()*Vector3(delta.x,0.,delta.y/cos(tilt))/scale_px
 		var ramp := float(game.sim.catalog[KIND].skills.airlift.ramp_distance)
-		sample_aircraft(actor,unit,now,u,aim,flash,slung,ramp*LENGTH_METRES/length,bank)
+		sample_aircraft(actor,unit,history,now,u,aim,flash,slung,ramp*LENGTH_METRES/length,bank)
+	# Missing and in-transit ships leave no state for a future flight.
+	_history = present
 	for id in entries.keys():
 		if not retained.has(id):
 			entries[id].hide()
@@ -117,8 +148,8 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 	for id in shots.keys():
 		if now - float(shots[id].at) >= .14: shots.erase(id)
 
-func sample_aircraft(actor, unit: Dictionary, now: float, t: float, aim: Vector3, flash: float,
-		slung: bool, ramp_metres: float, bank: Basis) -> void:
+func sample_aircraft(actor, unit: Dictionary, history: TransferHistory, now: float, t: float,
+		aim: Vector3, flash: float, slung: bool, ramp_metres: float, bank: Basis) -> void:
 	var phase: String = unit.get("airlift_phase","escort")
 	var passenger: String = unit.get("airlift_passenger","")
 	var lift := 1.
@@ -127,28 +158,24 @@ func sample_aircraft(actor, unit: Dictionary, now: float, t: float, aim: Vector3
 	var height := 0.
 	match phase:
 		"escort","standby":
-			var elapsed: float = now-actor.last_transfer
+			var elapsed := now-history.last_transfer
 			door = 1.-smoothstep(0.,.22,elapsed)
 			lift = smoothstep(.14,.44,elapsed)
-			height = Flight.HOVER*(1.-smoothstep(0.,.58,now-actor.last_release))
+			height = Flight.HOVER*(1.-smoothstep(0.,.58,now-history.last_release))
 		"landing":
 			lift = 1.-smoothstep(0.,.68,t)
 			door = smoothstep(.68,1.,t)
 		"takeoff":
 			# A wave may be preloaded aloft. Only close a ramp that was open.
-			if actor.from_ramp:
+			if history.from_ramp:
 				door = 1.-smoothstep(0.,.23,t)
 				lift = smoothstep(.16,.56,t)
 		"arrival","dropping":
 			height = Flight.HOVER
-			actor.last_release = now
 		"boarding":
 			lift = 0.
 			door = 1.
-			actor.last_transfer = now
 			if passenger == TROOPER and t<1.: passage = t
-	if phase!="takeoff":
-		actor.from_ramp = phase in ["landing","boarding"]
 	if slung:
 		door = 0.
 		lift = 1.
