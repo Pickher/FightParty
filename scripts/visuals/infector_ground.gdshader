@@ -3,6 +3,7 @@ render_mode unshaded, depth_draw_never;
 uniform float wet;
 uniform float radius;
 uniform float life;
+uniform float fade;
 uniform float collapse;
 uniform float step_wave;
 varying vec2 point;
@@ -37,7 +38,7 @@ void fragment() {
 		float curl = sin(d*33.+3.*arms-14.*life)*.5+.5;
 		vec3 acid = mix(vec3(.043,.19,.056),vec3(.51,.83,.08),ripple*.67+curl*.27);
 		ALBEDO = acid + vec3(.24,.42,.12)*exp(-life*8.);
-		ALPHA = (1.-smoothstep(edge-.02,edge+.01,d))*(1.-smoothstep(1.80,2.26,life))*.94;
+		ALPHA = (1.-smoothstep(edge-.02,edge+.01,d))*(1.-fade)*.94;
 	} else {
 		float d = length((p+vec2(0.,.19))/vec2(.78,.86+.185*step_wave));
 		float under = length((p-vec2(.68,.24))/vec2(.79,.60));

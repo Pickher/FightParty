@@ -12,7 +12,7 @@ void fragment() {
 	float facing = max(0.,dot(VIEW,NORMAL));
 	float glint = pow(1.-facing,2.5);
 	float swirl = sin(local.y*7.+age*10.+cos(local.z*9.+local.x*2.));
-	if (stream) swirl = sin(57.*(UV.x-age/.42)+2.7*UV.y+sin(100.*(UV.x-age/.42)));
+	if (stream) swirl = sin(57.*UV.x+2.7*UV.y+sin(100.*UV.x));
 	vec3 acid = mix(vec3(.04,.34,.035),vec3(.67,.94,.055),.28+.46*facing+.17*swirl);
 	ALBEDO = acid*.54;
 	EMISSION = acid*.68 + vec3(.34,.72,.11)*glint;

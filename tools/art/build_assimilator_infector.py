@@ -178,12 +178,13 @@ def poses(rig):
             jaw=-12+3*sin(q-1.3), slack=.56*sin(q-1.91), whisk=.94*cos(q-.34))
     yield 'Brace', p(spine=(3,0,0), shift=(0,-.055,.01), skull=(7,0,0), jaw=-19, slack=.26, whisk=.27)
     yield 'Fill', p(spine=(-11,0,0), shift=(0,.035,-.036), skull=(8,0,0), jaw=-19, swell=1., whisk=.88)
-    yield 'Aim', p(spine=(-6,0,0), shift=(0,.093,.014), skull=(-13,0,0), jaw=5, swell=.9, slack=.36, whisk=.44)
-    yield 'Release', p(spine=(9,0,0), shift=(0,.103,.135), skull=(-41,0,0), jaw=23, swell=.2, slack=-.73, whisk=-1.)
-    yield 'Follow', p(spine=(12,0,0), shift=(0,.044,.148), skull=(-30,0,0), jaw=15, slack=-.67, whisk=-.69)
-    yield 'PumpL', p(spine=(6,-3,1), shift=(0,.080,.086), skull=(-35,1,-2), jaw=19,
+    # Lift from the neck and skull together to clear the upper fang at launch.
+    yield 'Aim', p(spine=(-12,0,0), shift=(0,.09,.022), skull=(-26,0,0), jaw=5, swell=.9, slack=.36, whisk=.44)
+    yield 'Release', p(spine=(-6,0,0), shift=(0,.058,.143), skull=(-53,0,0), jaw=23, swell=.2, slack=-.73, whisk=-1.)
+    yield 'Follow', p(spine=(4,0,0), shift=(0,.037,.143), skull=(-41,0,0), jaw=15, slack=-.67, whisk=-.69)
+    yield 'PumpL', p(spine=(-8,-3,1), shift=(0,.022,.105), skull=(-49,1,-2), jaw=19,
                      swell=.76, slack=-.19, whisk=.88)
-    yield 'PumpR', p(spine=(10,3,-2), shift=(0,.091,.126), skull=(-39,-1,1), jaw=22,
+    yield 'PumpR', p(spine=(-5,3,-2), shift=(0,.053,.136), skull=(-52,-1,1), jaw=22,
                      swell=.36, slack=-.58, whisk=-.53)
     yield 'Kick', p(spine=(-5,0,0), shift=(0,.035,-.013), skull=(-1,0,0), jaw=4, slack=.7, whisk=.75)
     yield 'Swallow', p(spine=(3,0,0), shift=(0,-.04,0), skull=(9,0,0), jaw=-20, slack=.44, whisk=-.32)

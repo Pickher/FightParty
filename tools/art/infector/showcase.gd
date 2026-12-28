@@ -1,6 +1,7 @@
 extends Node3D
 ## Independent animation study. Playback and camera can seek in either direction.
 const Actor = preload("res://scripts/visuals/infector.gd")
+const FrontUnit = preload("res://scripts/visuals/mudbeast.gd")
 const FACE = preload("res://assets/NotoSansSC.ttf")
 const GLYPHS = preload("res://tools/art/infector/glyphs.otf")
 const FLOOR = preload("res://tools/art/mudbeast/floor.gdshader")
@@ -12,6 +13,8 @@ const DIM := Color("a5c3cb")
 const LIME := Color("d0ed79")
 const STEP := 1.0 / 24.0
 var actor := Actor.new()
+var front: FrontUnit
+var show_front := false
 var camera := Camera3D.new()
 var floor_mat := ShaderMaterial.new()
 var hud := Control.new()
@@ -90,6 +93,15 @@ func _display() -> void:
 	if CLIPS[index] == "move" and not loop:
 		strength = smoothstep(0., .20, minf(elapsed, LENGTHS[index]-elapsed))
 	actor.sample(CLIPS[index], elapsed, strength)
+	var paired: bool = show_front and CLIPS[index]=="spit"
+	if paired and front==null:
+		front = FrontUnit.new()
+		add_child(front)
+		front.setup()
+		front.position.z = 2.40
+	if front!=null:
+		front.visible = paired
+		if paired: front.sample("idle",2.4*elapsed/LENGTHS[index])
 	_view()
 
 func _view() -> void:
@@ -105,7 +117,7 @@ func _view() -> void:
 	if wide:
 		# The shooter and the landing patch stay in frame for the entire arc.
 		# Account for the ground axis rotating into screen Y when orbiting.
-		center = Vector3(0., .65, 2.15)
+		center = Vector3(0., .94, 2.15)
 		var span_x := 2.45 * absf(sin(bearing)) + .95
 		var span_y := 2.45 * absf(cos(bearing)) * sin(angle) + 1.38
 		height = maxf(2.25 * span_x / aspect, 2.72 * span_y)
@@ -160,6 +172,8 @@ func _draw_hud() -> void:
 	_text(61, 53, "FIGHTPARTY    /    同化者", 16, DIM)
 	_text(59, 99, "感染者", 36, INK)
 	_text(w-250., 52., "T  " + ("俯视" if top else "近景") + "      拖动旋转    滚轮缩放", 15, DIM)
+	if CLIPS[index]=="spit":
+		_text(w-250., 81., "F  " + ("隐藏" if show_front else "显示") + "前排蚀泥兽",15,LIME)
 	if CLIPS[index]=="death":
 		_text(w-250., 81., "D  " + ("隐藏" if show_targets else "显示") + "溅射目标",15,LIME)
 		if show_targets: _draw_targets()
@@ -223,6 +237,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_T:
 			top = not top
 			pitch = 0.
+		KEY_F:
+			if CLIPS[index]=="spit": show_front = not show_front
 		KEY_D:
 			if CLIPS[index]=="death": show_targets = not show_targets
 		KEY_L: loop = not loop

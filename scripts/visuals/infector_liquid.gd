@@ -4,7 +4,10 @@ const GEL = preload("res://scripts/visuals/infector_gel.gdshader")
 const GROUND = preload("res://scripts/visuals/infector_ground.gdshader")
 const RELEASE := .72
 const STOP := 2.32
-const TRAVEL := .42
+const TRAVEL := .66
+# For each parcel, linear interpolation supplies the start and end heights.
+# The gravity term lifts the arc above the front rank without changing range.
+const ARC := .5*28.*TRAVEL*TRAVEL
 const TARGET := Vector3(0.,0.,4.60)
 const BURST := .56
 const RADIUS := 1.65
@@ -84,10 +87,9 @@ func _drop(point: Vector3, radius: float, axis := Vector3.FORWARD, stretch := 1.
 func stream_point(t: float, u: float) -> Vector3:
 	var departure := clampf(t-u*TRAVEL,RELEASE,STOP)
 	var origin := muzzle.position_track_interpolate(mouth_track,departure)
-	var target := TARGET + Vector3(.21*sin(departure*7.),0.,.14*cos(departure*9.))
+	var target := TARGET + Vector3(.21*sin(departure*7.)+.037*sin(29.*departure),0.,.14*cos(departure*9.))
 	var p := origin.lerp(target,u)
-	p.y += (2.48+.19*sin(13.*departure))*u*(1.-u)
-	p.x += .037*sin(29.*departure)*u
+	p.y += ARC*u*(1.-u)
 	return p
 
 func _sweep(t: float, lo: float, hi: float) -> void:
@@ -112,7 +114,7 @@ func _sweep(t: float, lo: float, hi: float) -> void:
 			var n := side*cos(a)+up*sin(a)
 			vertices.append(p+n*width*(1.+.17*cos(a*3.-departure*47.)))
 			normals.append(n)
-			uv.append(Vector2(u,sin(a)))
+			uv.append(Vector2(u-t/TRAVEL,sin(a)))
 			if i>0:
 				var k := i*SIDES+j
 				var l := i*SIDES+(j+1)%SIDES
@@ -125,7 +127,6 @@ func _sweep(t: float, lo: float, hi: float) -> void:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	surface.clear_surfaces()
 	surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	jet.material_override.set_shader_parameter("age",t)
 	jet.show()
 
 func _spray(t: float, mouth: Vector3) -> void:
@@ -133,7 +134,7 @@ func _spray(t: float, mouth: Vector3) -> void:
 	var hi := minf(1.,(t-RELEASE)/TRAVEL)
 	if t <= STOP:
 		_drop(mouth,.065*smoothstep(.49,.72,t))
-	if hi > lo:
+	if hi-lo > .00001:
 		_sweep(t,lo,hi)
 		if hi < 1.: _drop(stream_point(t,hi),.082)
 		if lo > 0.: _drop(stream_point(t,lo),.044)
@@ -143,11 +144,16 @@ func _spray(t: float, mouth: Vector3) -> void:
 			if u < lo or u > hi: continue
 			var a := 1.87*i+.89*sin(5.3*i)
 			var spread := (.07+.23*u)*sin(PI*u)
-			var p := stream_point(t,u)+Vector3(sin(a)*spread,cos(a)*spread-.15*u*u,0.)
-			if p.y>0.: _drop(p,.012+.017*fposmod(i*.4142,1.),Vector3(0.,.4-u,1.),2.7)
+			var center := stream_point(t,u)
+			var p := center+Vector3(sin(a)*spread,cos(a)*spread-.15*u*u,0.)
+			if p.y>0.:
+				# Follow the velocity of this droplet, even on the steep descent.
+				var velocity := stream_point(t+.01*TRAVEL,u+.01)-center
+				_drop(p,.012+.017*fposmod(i*.4142,1.),velocity,2.7)
 	var age := t-(RELEASE+TRAVEL)
 	if age<0.: return
 	_pool(TARGET,age,1.)
+	patch.material_override.set_shader_parameter("fade",smoothstep(STOP+TRAVEL,3.4,t))
 	for i in 54:
 		var seed := fposmod(.619*i+.21,1.)
 		var arc := (age-.007*i)/.38

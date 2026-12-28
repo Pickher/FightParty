@@ -63,14 +63,30 @@ func _check_spit() -> void:
 		_expect(fx.jet.visible,"interrupted spray")
 		_expect(fx.stream_point(t,0.).distance_to(actor.mouth.position)<.003,"detached stream")
 		_expect(fx.patch.visible==(t>=Liquid.RELEASE+Liquid.TRAVEL),"mistimed pool")
-		if t>1.15:
+		# Track the same parcel through its flight. At Z=2.40 the highest
+		# spread pose of the mudbeast is 1.53. Leave room for the jet and beads.
+		var mouth := fx.stream_point(t,0.)
+		var end := fx.stream_point(t+Liquid.TRAVEL,1.)
+		var u := (2.4-mouth.z)/(end.z-mouth.z)
+		var over := fx.stream_point(t+u*Liquid.TRAVEL,u)
+		_expect(absf(over.z-2.4)<.001 and over.y>2.,"low arc over front rank")
+		var velocity := INF
+		for j in 8:
+			var a := j/8.
+			var b := (j+1)/8.
+			var dy := fx.stream_point(t+b*Liquid.TRAVEL,b).y-fx.stream_point(t+a*Liquid.TRAVEL,a).y
+			_expect(dy<velocity,"spray lost downward acceleration")
+			velocity = dy
+		if t>=Liquid.RELEASE+Liquid.TRAVEL:
 			var tip := fx.stream_point(t,1.)
 			_expect(absf(tip.y)<.001 and tip.distance_to(Liquid.TARGET)<.285,"missed target")
 	actor.sample("spit",2.52)
 	_expect(fx.jet.visible and fx.patch.visible,"missing tail after recoil")
 	var count := fx.drops.multimesh.visible_instance_count
 	var mid := fx.stream_point(2.52,.6)
-	actor.sample("spit",2.76)
+	actor.sample("spit",Liquid.STOP+Liquid.TRAVEL-.01)
+	_expect(fx.jet.visible,"tail disappeared before impact")
+	actor.sample("spit",Liquid.STOP+Liquid.TRAVEL)
 	_expect(not fx.jet.visible and fx.drops.visible and fx.patch.visible,"tail failed to land")
 	actor.sample("death",1.2)
 	actor.sample("spit",2.52)
