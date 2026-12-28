@@ -31,6 +31,7 @@ func _check_assault() -> void:
 	var stats: Dictionary = sim.catalog[soldier.kind]
 	check(stats.cost == 300 and stats.spawn_count == 3, "Assault pack price and size")
 	check(not stats.skills.has("stimulant"), "No stimulant on assault troops")
+	check(stats.armor_type == "light" and stats.armor == 2, "Assault light armor")
 	check(stats.hp == 50 and stats.damage == 9 and stats.range == 5,"Assault rifle and health")
 	var cycle := float(stats.interval) + float(stats.attack_duration)
 	check(is_equal_approx(cycle,0.64),"Assault rifle matches the boosted rifle cycle")
