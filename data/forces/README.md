@@ -64,7 +64,11 @@
 
 ## 同化者
 
-- [蚀泥兽原稿](同化者/蚀泥兽/source/model_source.glb) · Hyper3D Rodin Gen-2.5 Medium，7,144 三角面，2K PBR，约 6.75 MiB。保留基础色、法线及金属粗糙度贴图，无独立发光贴图。原稿由 `.gdignore` 隔离。[独立动画预览](../../tools/art/mudbeast/README.md)含蛰伏、蠕行、铺泥、受击和消融。铺泥仅演示视觉效果，淤泥机制待确认，尚未接入对局、增援或招募。
+| 兵种 | 标准编组 | 设计 | 战斗与动画 | 增援 |
+| --- | --- | --- | --- | --- |
+| [蚀泥兽](同化者/蚀泥兽/unit.json) | 500 矿 / 2 只 | [前排承伤、铺泥、快速补位](同化者/蚀泥兽/DESIGN.md) | 已接入，Debug 每次派出 1 只 | 未加入固定增援和招募 |
+
+- [蚀泥兽原稿](同化者/蚀泥兽/source/model_source.glb) · Hyper3D Rodin Gen-2.5 Medium，7,144 三角面，2K PBR，约 6.75 MiB。保留基础色、法线及金属粗糙度贴图，无独立发光贴图。原稿由 `.gdignore` 隔离。[独立动画预览](../../tools/art/mudbeast/README.md)含蛰伏、蠕行、铺泥、受击和消融。实战以模拟层的移动、出手和死亡事件驱动，地表计时独立于动作。
 
 - [感染者 C](同化者/感染者/source/model_source.glb) · 已选定的原创静态源模型（Hyper3D Rodin Gen-2.5 Medium，8,018 三角面，2K PBR，约 11.49 MiB）；保留独立[发光贴图](同化者/感染者/source/texture_emissive.png)。弓背蠕虫体态、残破异形头部和双绿色液罐。待制作蠕动及口部绿色液弹喷吐动画、确认战斗机制；暂不参与招募或增援。源目录使用 `.gdignore`。
 

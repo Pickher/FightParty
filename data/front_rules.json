@@ -17,6 +17,7 @@
   },
   "world_width": 148,
   "world_height": 72,
+  "sludge_speed_multiplier": 1.2,
   "layout": {
     "base_x":11, "base_y":36, "base_radius":1.75,
     "treasury_x":46, "treasury_y":36,

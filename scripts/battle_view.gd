@@ -2,6 +2,7 @@ extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const InfestedEggs = preload("res://scripts/visuals/infested_eggs.gd")
 const RifleVisual = preload("res://scripts/rifle_visual.gd")
+const MudbeastLayer = preload("res://scripts/visuals/mudbeast_layer.gd")
 const TransportLayer = preload("res://scripts/visuals/assault/transport_layer.gd")
 const StarVisual = preload("res://scripts/visuals/expedition_star.gd")
 const FirebikeVisual = preload("res://scripts/visuals/firebike_visual.gd")
@@ -17,7 +18,7 @@ const DarkTemplarLayer = preload("res://scripts/visuals/dark_templar_layer.gd")
 const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
-const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault",FirebikeVisual.KIND,TransportLayer.KIND,StarVisual.KIND,FrontArt.BREAKER,FrontArt.FLAK,"mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
+const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault",FirebikeVisual.KIND,MudbeastLayer.KIND,TransportLayer.KIND,StarVisual.KIND,FrontArt.BREAKER,FrontArt.FLAK,"mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
 ## 独立的战场画布由 SubViewport 裁剪；缩放只影响显示，不改模拟单位。
 var game
 @onready var liberators: LiberatorLayer = game.medivac_visual.liberators if game != null and game.medivac_visual != null else LiberatorLayer.new()
@@ -370,6 +371,23 @@ func _draw_sludge(cells: Dictionary, view: Rect2) -> void:
 			draw_circle(p+offset,size*0.29,Color("76466b90"))
 			draw_circle(p-offset,size*0.12,Color(tint,0.52))
 
+# 同一行的连续细格合并绘制。保留不同队伍的交界及清理后留下的空洞。
+func _draw_sludge_pixels(cells: Dictionary, scale_factor: int, view: Rect2) -> void:
+	var size := pixels(1.)/scale_factor
+	var origin := point(Vector2.ZERO)
+	var top := floori(view.position.y*scale_factor)
+	var bottom := ceili(view.end.y*scale_factor)
+	for cell in cells:
+		if cell.y < top or cell.y >= bottom: continue
+		var team: int = cells[cell]
+		if cells.get(cell+Vector2i.LEFT) == team or game._hidden_team(team): continue
+		var end: Vector2i = cell+Vector2i.RIGHT
+		while cells.get(end) == team: end.x += 1
+		if end.x < view.position.x*scale_factor or cell.x > view.end.x*scale_factor: continue
+		var tint: Color = game.MINT if team == 0 else game.CORAL
+		var row := Rect2(origin+Vector2(cell)*size,Vector2(end.x-cell.x,1.)*size)
+		draw_rect(row,Color("342337b8").lerp(tint,.14))
+
 func _draw() -> void:
 	if game==null:return
 	var sim = game.sim
@@ -381,6 +399,8 @@ func _draw() -> void:
 		TideGround.draw(self, view, world_size, sim)
 		if not sim.sludge_cells.is_empty():
 			_draw_sludge(sim.sludge_cells,view)
+		if not sim.sludge.pixels.is_empty():
+			_draw_sludge_pixels(sim.sludge.pixels,sim.sludge.SCALE,view)
 	else:
 		DryBasinGround.draw(self, view, viewport_size(), world_size, game.placing_tower)
 		# 原图中央战区40×40、环半径18；实际占领范围仅2.5格。
@@ -610,12 +630,18 @@ func _draw() -> void:
 			if hidden:draw_rect(Rect2(p-dimensions*.5,dimensions),tint)
 			elif frontier:
 				var art_size := minf(dimensions.x,dimensions.y)
-				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT,TransportLayer.KIND,StarVisual.KIND] else art_size*0.54
+				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT,MudbeastLayer.KIND,TransportLayer.KIND,StarVisual.KIND] else art_size*0.54
 				draw_arc(p,team_radius,0,TAU,16,Color(color,0.73),1.0)
 				if unit.kind == RifleVisual.ASSAULT:
 					var aiming: bool = unit.attack_phase == "firing" or unit.locked_target_id != 0
 					var heading := _front_heading(unit,position) if aiming else NAN
 					game.rifle_visual.draw_unit(self,p,unit,art_size * RifleVisual.frame_scale(unit.kind),heading)
+				elif unit.kind == MudbeastLayer.KIND:
+					if game.medivac_visual == null or not game.medivac_visual.has_model(unit.id):
+						draw_circle(p,team_radius*.9,tint.darkened(.38))
+						var front := Vector2.from_angle(_front_heading(unit,position))
+						for side in [-1.,1.]:
+							draw_circle(p+(front*.22+front.orthogonal()*side*.36)*team_radius,team_radius*.3,tint)
 				elif unit.kind == FrontArt.BREAKER:
 					if game.medivac_visual == null or not game.medivac_visual.breakers.has_model(unit.id):
 						FrontArt.draw(self,p,unit.kind,tint,art_size/3.,_front_heading(unit,position),int(unit.get("salvo_side",0)))

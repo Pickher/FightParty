@@ -19,6 +19,12 @@ static func passes_under(first_kind: String, first_massive: bool, first_fixed: b
 		(first_kind == "colossus" and not second_massive) or
 		(second_kind == "colossus" and not first_massive))
 
+## 分离、占位和绕行共用同一对称规则。只有一方是软体时才可穿行。
+static func passes_ally(first_team: int, first: Dictionary, second_team: int, second: Dictionary) -> bool:
+	return (first_team == second_team and first.tags.has("assimilator") and second.tags.has("assimilator")
+		and not first.structure and not second.structure
+		and first.tags.has("soft_pass") != second.tags.has("soft_pass"))
+
 func _key(point: Vector2) -> Vector2i:
 	return Vector2i(floori(point.x / CELL), floori(point.y / CELL))
 
@@ -57,6 +63,8 @@ func _first_block(id: int, start: Vector2, end: Vector2, ignored: int = -1) -> D
 					continue
 				var other: Dictionary = bodies[candidate]
 				if passes_under(body.kind, body.massive, body.structure, other.kind, other.massive, other.structure):
+					continue
+				if passes_ally(body.team, body.stats, other.team, other.stats):
 					continue
 				var contact := float(body.radius) + float(other.radius)
 				# 兼容少数旧兵种按圆心配置、短于体积之和的近战距离；仅对其当前敌方目标。
@@ -252,6 +260,7 @@ func resolve(sim, moves: Dictionary, contacts: Dictionary = {}, spacing: Diction
 		var contact: Array = contacts.get(id, [-1, INF])
 		var structure: bool = sim.is_structure(unit)
 		bodies[id] = {"point":point,"radius":radius,"kind":str(unit.kind),"massive":sim.has_tag(unit,"massive"),
+			"team":unit.team, "stats":sim.catalog[unit.kind],
 			"structure":structure, "fixed":structure or sim.teleports.has(id), "forward":1 if unit.team == 0 else -1,
 			"target":int(contact[0]),"reach":float(contact[1])}
 		_add(id, point)

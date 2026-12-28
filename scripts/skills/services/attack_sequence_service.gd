@@ -7,9 +7,12 @@ static func launch(ctx: Dictionary, state: Dictionary, mount: int = -1, base_tea
 	var unit: Dictionary = ctx.unit
 	var weapon: Dictionary = ctx.weapon.duplicate(true)
 	var target_id: int = int(ctx.target.id) if not ctx.target.is_empty() else -1-int(1-int(unit.team))
+	# 周身攻击只用敌人触发出手。0 表示没有锁定对象，原目标阵亡或隐身不取消动作。
+	if AttackTypes.for_weapon(weapon).is_source_centered():
+		target_id = 0
 	var sequence := {"source_id":unit.id,"kind":unit.kind,"team":unit.team,
 		"mount":mount,"base_team":base_team,"serial":int(state.attack_serial),
-		"weapon":weapon,"target_id":target_id,"goal":ctx.goal,"source":unit.pos,
+		"weapon":weapon,"target_id":target_id,"goal":unit.pos if target_id == 0 else ctx.goal,"source":unit.pos,
 		"elapsed":0.0,"next_strike":0,"count":sim.skill_system.attack_count(sim,unit,weapon),
 		"start_offset":float(state.get("attack_ready_offset",0)),"born":sim.tick,
 		"damage_multiplier":float(ctx.get("damage_multiplier",1)),

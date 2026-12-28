@@ -64,9 +64,11 @@ static func draw_debug(game) -> void:
 		var kinds := ["breaker","transport","firebike","medic","flak","star"]
 		for i in kinds.size():
 			var unit_name: String = game.sim.catalog["expedition_" + kinds[i]].name
-			var rect := Rect2(218 + 292 * (i % 3),674 + 76 * floori(i / 3.0),280,64)
+			var rect := Rect2(218 + 254 * (i % 4),674 + 76 * floori(i / 4.0),242,64)
 			hud.button(rect,"我方派出" + unit_name,"debug_" + kinds[i],false,"",false,20)
-	hud.button(Rect2(1098,674,124,140),"关闭面板","debug",false,"",true,22)
+	if game.sim.rules.get("frontier", false):
+		hud.button(Rect2(726,750,242,64),"我方派出蚀泥兽","debug_mudbeast",false,"",false,20)
+	hud.button(Rect2(980,750,242,64),"关闭面板","debug",false,"",true,22)
 
 static func draw_economy(game) -> void:
 	_frame(game,"潮汐枢纽","FIELD REPORT")

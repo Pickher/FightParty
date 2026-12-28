@@ -80,8 +80,9 @@ var attack_waves: Array = []
 var incendiaries: Array[Dictionary] = []
 var gamma_waves: Array[Dictionary] = []
 var gamma_blasts: Array[Dictionary] = []
-# 同化者淤泥独立占格，键为左上角整格坐标，值为所属队伍。
-var sludge_cells: Dictionary = {}
+var sludge := preload("res://scripts/skills/services/sludge_service.gd").new()
+# 保留已有整格铺设接口。圆形泥迹和计时由同一地表服务管理。
+var sludge_cells: Dictionary = sludge.cells
 var attack_sequences: Array = []
 var point_defenses: Array[Dictionary] = [{}, {}]
 var projectiles: Array = []
@@ -731,6 +732,14 @@ func debug_transport() -> String:
 func _debug_expedition(kind: String, action: String, offset_x: float) -> String:
 	if finished or forces.is_empty() or forces[0] != "expedition":
 		return "本局无法派出远征军增援"
+	return _debug_force_unit(kind, action, offset_x, "expedition")
+
+func debug_mudbeast() -> String:
+	if finished or not rules.get("frontier", false):
+		return "本局无法派出蚀泥兽"
+	return _debug_force_unit("assimilator_mudbeast", "debug_mudbeast", 4.0, "assimilator")
+
+func _debug_force_unit(kind: String, action: String, offset_x: float, force_id: String) -> String:
 	var radius: float = definitions[kind].collision_radius
 	var origin := layout_pos(0, "force") + Vector2(offset_x, 0)
 	# 在同一高度层由中央向两侧找空位，暂停连点也不会重叠。
@@ -746,7 +755,7 @@ func _debug_expedition(kind: String, action: String, offset_x: float) -> String:
 				break
 		if free:
 			var unit := spawn_unit(0, kind, point)
-			unit.force_id = forces[0]
+			unit.force_id = force_id
 			if action == "debug_transport":
 				airlift.preload_wave(self, 0, 0)
 			elif action in ["debug_breaker","debug_medic","debug_flak"]:
@@ -784,6 +793,8 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 			return debug_flak()
 		"debug_star":
 			return debug_star()
+		"debug_mudbeast":
+			return debug_mudbeast()
 		"debug_spawn":
 			return "调试出兵无效" if debug_spawn(int(action.get("team", -2))).is_empty() else ""
 		"force_strategy":
@@ -1069,11 +1080,7 @@ func place_sludge(team: int, point: Vector2) -> void:
 
 ## 按落点所在格清除正方形地表，不受圆形伤害区的边角裁剪。
 func melt_sludge(point: Vector2, size: int) -> void:
-	if sludge_cells.is_empty():return
-	var corner := Vector2i(point.floor()) - Vector2i.ONE * floori(size * 0.5)
-	for x in size:
-		for y in size:
-			sludge_cells.erase(corner + Vector2i(x,y))
+	sludge.melt(point, size, tick)
 
 ## 将战场按 4×4 格分区，给每个区域记录附近单位，减少寻敌时的遍历。
 func _build_buckets() -> void:
@@ -1128,6 +1135,8 @@ func _separation(unit: Dictionary) -> Vector2:
 		if other.id == unit.id or catalog[other.kind].get("layer","ground") != catalog[unit.kind].get("layer","ground"):
 			continue
 		if str(catalog[unit.kind].get("layer","ground")) == "ground":
+			if GroundContact.passes_ally(unit.team, catalog[unit.kind], other.team, catalog[other.kind]):
+				continue
 			var massive := has_tag(unit,"massive")
 			var other_massive := has_tag(other,"massive")
 			var other_fixed := is_structure(other)
@@ -1510,6 +1519,8 @@ func _movement_speed(unit: Dictionary) -> float:
 	if tick<int(unit.get("root_until_tick",0)):return 0.0
 	if unit_model(unit).blocks_movement() and not skill_system.moves_while_attacking(unit): return 0.0
 	var speed: float = definitions[unit.kind].speed * skill_system.movement_multiplier(self,unit) * SlowService.speed_multiplier(unit,tick)
+	if not sludge.pixels.is_empty() or not sludge_cells.is_empty():
+		speed *= sludge.ally_speed(self,unit)
 	return speed * ZergSupportEffects.movement_multiplier(self,unit)
 
 ## 武器或进攻技能处于交战时保留一次短暂记录，依附子机的作战也归属母舰。
@@ -1534,6 +1545,7 @@ func step() -> Array:
 	if finished:
 		return events
 	tick += 1
+	sludge.expire(tick)
 	pending_effects=[]
 	teleports.clear()
 	self_destruct.clear()
@@ -1695,6 +1707,7 @@ func step() -> Array:
 	ZergSupportEffects.resolve_pulls(self,moves)
 	AirContact.resolve(self, flyers, moves, dt)
 	GroundContact.new().resolve(self, moves, approach_contacts, spacing_only, combat_detour_goals, ground_detours)
+	sludge.after_movement(self, moves)
 	ZergSupportEffects.sync_bomb_positions(self, moves)
 	# 空间桶保存步初位置；瞬发范围武器和弹体还需搜索可能在步内移进范围的单位。
 	var motion_margin := 0.0
@@ -1798,6 +1811,7 @@ func step() -> Array:
 			if not sacrifices.has(unit.id):
 				kills[1 - original_team] += 1
 			var death := {"type":"death","id":unit.id,"pos":unit.pos,"team":unit.team}
+			sludge.record_death(self,unit,death)
 			if not death_style.is_empty():death.death_style=death_style
 			events.append(death)
 	for dead in deaths:
@@ -1877,6 +1891,7 @@ func get_snapshot(viewer: int = 0) -> Dictionary:
 		"incendiaries":incendiaries.duplicate(true),
 		"gamma_waves":gamma_waves.duplicate(true),"gamma_blasts":gamma_blasts.duplicate(true),
 		"sludge_cells":sludge_cells.duplicate(),
+		"sludge":sludge.snapshot(),
 		"airlift":airlift.snapshot(viewer),
 		"base_max_hp":[base_max_hp(0),base_max_hp(1)],"base_defenses":base_defenses.duplicate(true),
 		"units":units.filter(func(unit): return is_visible_to(viewer, unit)).map(func(unit): return unit_model(unit).snapshot()),"attack_waves":attack_waves.duplicate(true),"skill_areas":skill_areas.duplicate(true),"last_formations":public_formations,

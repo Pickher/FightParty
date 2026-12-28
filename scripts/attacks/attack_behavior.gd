@@ -8,6 +8,9 @@ func type_id() -> String:
 func is_continuous() -> bool:
 	return false
 
+func is_source_centered() -> bool:
+	return false
+
 func current_target(_clock_owner: Dictionary) -> int:
 	return 0
 

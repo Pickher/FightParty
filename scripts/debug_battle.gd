@@ -48,7 +48,7 @@ static func clear_units(sim) -> Array:
 	sim.incendiaries.clear()
 	sim.gamma_waves.clear()
 	sim.gamma_blasts.clear()
-	sim.sludge_cells.clear()
+	sim.sludge.clear()
 	sim.active_beams.clear()
 	sim.skill_areas.clear()
 	sim.support_fields.clear()

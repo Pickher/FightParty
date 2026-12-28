@@ -1,0 +1,36 @@
+{
+  "name": "蚀泥兽",
+  "symbol": "泥",
+  "race": "neutral",
+  "status": "force",
+  "color": "90b660",
+  "role": "软体前排 · 承伤铺泥",
+  "counter": "沿己方淤泥快速补位，近身铺泥伤害较低，无法对空",
+  "cost": 500, "core_cost": 0, "food": 1, "spawn_count": 2,
+  "hp": 300, "armor_type": "special", "armor": 1,
+  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "health_regen": 0, "health_regen_delay": 0,
+  "shield_regen": 0, "shield_regen_delay": 0,
+  "energy_regen": 0, "energy_regen_delay": 0,
+  "unit_type": "unit", "tags": ["biological", "assimilator", "soft_pass"], "layer": "ground",
+  "size": [2, 2], "collision_radius": 1, "separate_when_stopped": false,
+  "speed": 2.25,
+  "primary_mode": "sludge_sweep",
+  "attack_modes": [{
+    "id": "sludge_sweep", "label": "铺泥",
+    "damage": 10, "hit_count": 1, "bonus": {}, "bonus_tags": {},
+    "damage_type": "physical", "shield_bonus": 0,
+    "range_from_edge": true, "range": 0.4,
+    "interval": 1.4, "attack_duration": 0.4, "windup": 0, "backswing": 0,
+    "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true,
+    "delivery": {"type": "radial", "flight": "contact"}
+  }],
+  "skills": {
+    "sludge_trail": {
+      "display_name": "淤泥扩散", "radius": 1.6, "duration": 15,
+      "rear_seconds": 0.4, "side_seconds": 0.8, "front_seconds": 1.2,
+      "coverage_threshold": 0.75, "fast_speed": 4.5,
+      "death_radius": 2.1, "death_duration": 30
+    }
+  }
+}
