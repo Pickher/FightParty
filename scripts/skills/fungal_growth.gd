@@ -9,7 +9,7 @@ func contributes_damage() -> bool:
 	return not state.get("spent", false) and float(config.damage) > 0.0
 
 func _eligible(sim, unit: Dictionary) -> bool:
-	if unit.hp <= 0 or sim.is_structure(unit) or not config.target_layers.has(sim.definitions[unit.kind].layer):
+	if unit.hp <= 0 or Status.is_protected(unit, sim.tick) or sim.is_structure(unit) or not config.target_layers.has(sim.definitions[unit.kind].layer):
 		return false
 	if sim.tick < int(unit.get("fungal_until_tick", 0)) or sim.tick < int(unit.get("invulnerable_until_tick", 0)):
 		return false

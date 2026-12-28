@@ -706,6 +706,9 @@ func debug_firebike() -> String:
 func debug_breaker() -> String:
 	return _debug_expedition("expedition_breaker","debug_breaker",-3.5)
 
+func debug_medic() -> String:
+	return _debug_expedition("expedition_medic","debug_medic",-2.25)
+
 func debug_transport() -> String:
 	return _debug_expedition("expedition_transport","debug_transport",-1.5)
 
@@ -728,8 +731,8 @@ func _debug_expedition(kind: String, action: String, offset_x: float) -> String:
 			unit.force_id = forces[0]
 			if action == "debug_transport":
 				airlift.preload_wave(self, 0, 0)
-			elif action == "debug_breaker":
-				# 先派飞机再派战车时，只尝试预装本次新派的战车。
+			elif action in ["debug_breaker","debug_medic"]:
+				# 先派飞机再派乘员时，只尝试预装本次新派的单位。
 				airlift.preload_wave(self, 0, unit.id)
 			_build_buckets()
 			_log(0, {"type":action})
@@ -757,6 +760,8 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 			return debug_firebike()
 		"debug_breaker":
 			return debug_breaker()
+		"debug_medic":
+			return debug_medic()
 		"debug_spawn":
 			return "调试出兵无效" if debug_spawn(int(action.get("team", -2))).is_empty() else ""
 		"force_strategy":
@@ -1534,7 +1539,7 @@ func step() -> Array:
 	frame.spacing_only = spacing_only
 	ZergSupportEffects.advance(self,frame)
 	skill_system.frame(frame)
-	StatusService.tick(self,dt,hits)
+	StatusService.tick(self,dt,hits,heals)
 	BaseDefense.fire(self, frame)
 	wave_march.prepare(self)
 	for unit in units:

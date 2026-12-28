@@ -783,11 +783,13 @@ func _draw() -> void:
 			for slot in capacity:
 				var fill := Color("ffd482") if slot < unit.cargo_used else Color("263245")
 				draw_rect(Rect2(bar_origin+Vector2(slot*segment,-9),Vector2(segment-1.,3.)),fill)
-		if unit.get("injured", false):
+		var pain_relief: bool = sim.tick < int(unit.get("painkiller_until_tick",0))
+		if pain_relief or unit.get("injured", false):
 			var marker := bar_origin + Vector2(-5,-4)
-			draw_circle(marker,4.5,Color("511d22"))
-			draw_line(marker+Vector2(-3,0),marker+Vector2(3,0),Color("ff9276"),2)
-			draw_line(marker+Vector2(0,-3),marker+Vector2(0,3),Color("ff9276"),2)
+			var cross := Color("a7ffda") if pain_relief else Color("ff9276")
+			draw_circle(marker,4.5,Color("0f5548") if pain_relief else Color("511d22"))
+			draw_line(marker+Vector2(-3,0),marker+Vector2(3,0),cross,2)
+			draw_line(marker+Vector2(0,-3),marker+Vector2(0,3),cross,2)
 		if float(stats.get("shield",0))>0:
 			bar(bar_origin + Vector2.UP * 9, dimensions.x, float(unit.shield) / float(stats.shield), game.SHIELD)
 		if float(stats.get("energy",0))>0:

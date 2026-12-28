@@ -1,4 +1,5 @@
 extends "res://scripts/skills/skill.gd"
+const Status = preload("res://scripts/skills/services/status_service.gd")
 ## 腐化是一项独立的自动施法，可选中普通武器无法攻击的地面部队。
 
 func before_action(ctx: Dictionary) -> void:
@@ -8,7 +9,7 @@ func before_action(ctx: Dictionary) -> void:
 	var best: Dictionary = {}
 	var nearest := INF
 	for target in sim.visible_enemies_near(owner.pos, float(config.scan_range), int(owner.team)):
-		if float(target.hp)<=0 or sim.is_structure(target) or sim.has_tag(target,"hallucination"):
+		if float(target.hp)<=0 or Status.is_protected(target, sim.tick) or sim.is_structure(target) or sim.has_tag(target,"hallucination"):
 			continue
 		if sim.tick<int(target.get("invulnerable_until_tick",0)) or sim.tick<int(target.get("corruption_until_tick",0)):
 			continue

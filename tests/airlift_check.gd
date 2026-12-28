@@ -186,11 +186,7 @@ func _check_pickup_and_evacuation() -> void:
 	var inbound: Dictionary = sim.units.back()
 	inbound.pos = Vector2(112,36)
 	var soldier: Dictionary = sim.spawn_unit(0, ASSAULT, sim.airlift.carriers[outbound.id].ramp(sim))
-	# 阵地医疗兵尚无正式定义，只在这个场景借用步兵数据检查撤离路径。
-	var medic_kind := "expedition_medic"
-	if not sim.catalog.has(medic_kind):
-		sim.catalog[medic_kind] = sim.catalog[ASSAULT].duplicate(true)
-	var medic: Dictionary = sim.spawn_unit(0, medic_kind, sim.airlift.carriers[inbound.id].ramp(sim))
+	var medic: Dictionary = sim.spawn_unit(0, "expedition_medic", sim.airlift.carriers[inbound.id].ramp(sim))
 	_advance(sim)
 	check(outbound.airlift_phase == "landing" and inbound.airlift_phase == "landing", "Land for pickup and evacuation")
 	check(sim.airlift.claims.get(soldier.id) == outbound.id and sim.airlift.claims.get(medic.id) == inbound.id,
