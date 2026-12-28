@@ -5,6 +5,11 @@ const MODEL := preload("res://assets/models/expedition_siege/expedition_siege.gl
 const Crew := preload("res://scripts/visuals/assault/siege_operator.gd")
 const Gear := preload("res://scripts/visuals/assault/siege_running_gear.gd")
 const Chassis := preload("res://scripts/visuals/assault/siege_chassis.gd")
+const Fall := preload("res://scripts/visuals/assault/siege_fall.gd")
+const Fire := preload("res://scripts/visuals/assault/siege_fire.gd")
+const Wreck := preload("res://scripts/visuals/assault/siege_wreck.gd")
+const Equipment := preload("res://scripts/visuals/assault/siege_equipment.gd")
+enum Death { IMPACT, FIRE, ASSIMILATION }
 const Shot := preload("res://scripts/visuals/assault/siege_fx.gd")
 const Damage := preload("res://scripts/visuals/assault/crash_effects.gd")
 const DATA := "res://data/forces/远征军/攻坚小队/unit.json"
@@ -36,6 +41,11 @@ var frame := Chassis.new()
 var fx := Shot.new()
 var load_round := MeshInstance3D.new()
 var damage: Damage
+var fire: Fire
+var wreck: Wreck
+var casualty := Fall.new()
+var equipment := Equipment.new()
+var conversion_ready := false
 var lamp := OmniLight3D.new()
 var recoil := 0.
 var muzzle := Vector3.ZERO
@@ -61,6 +71,7 @@ func setup(stats: Dictionary = {}) -> void:
 		operator.setup(body,crew.size())
 		crew.append(operator)
 		members.append(body)
+	equipment.setup(self,gun)
 	gun.rotation.y = PI*.5
 	gun.scale = Vector3.ONE*SCALE
 	mount = gun.get_node("Mount")
@@ -159,7 +170,7 @@ func _weapon(death: float) -> void:
 	# A broken pivot throws the whole cradle clear, then it bounces on
 	# one side. Keep the bore and breech together through that rotation.
 	if death>=0.:
-		var t := maxf(0.,death-.066)
+		var t := clampf(death-.066,0.,2.16)
 		var land := .68
 		var air := minf(t,land)
 		var after := maxf(t-land,0.)
@@ -182,7 +193,7 @@ func _refill(t: float, port: Vector3) -> void:
 	load_round.position = (hand-Y*.118*(1.-smoothstep(.60,.819,t))).lerp(port+Vector3(.096,.011,.253),push)
 	load_round.scale = Vector3.ONE*.74*smoothstep(.568,.655,t)*(1.-smoothstep(1.248,1.341,t))
 
-func _wreck(t: float) -> void:
+func _wreck(t: float, riding: bool) -> void:
 	if t<0.:
 		if damage: damage.hide()
 		return
@@ -192,7 +203,12 @@ func _wreck(t: float) -> void:
 		damage.setup()
 	damage.show()
 	damage.begin(t,t-.095,Vector3(.91,0.,-.2),Vector3.ZERO,true)
-	damage.blast(t,Vector3(.046,1.09,.095),.802)
+	if riding:
+		damage.blast(t,Vector3(.02,.75,0.),1.04)
+		damage.impact(t-.426,Vector3(.16,.06,-.03),Vector3(.45,.31,.07),.33)
+		damage.impact(t-.781,Vector3(1.07,.06,.96),Vector3(.32,.16,.22),.22)
+	else:
+		damage.blast(t,Vector3(.046,1.09,.095),.802)
 	damage.impact(t-.097,Vector3.ZERO,Vector3(-.47,.27,.86),.62)
 	damage.embers(t-.235,Vector3(.12,.537,.21),.58)
 	damage.finish()
@@ -204,7 +220,14 @@ func _wreck(t: float) -> void:
 func sample(time: float, travel := 0., velocity := 0., extension_ratio := 0.,
 		target := Vector3(14.,0.,0.), shot_age := -1., death_age := -1.,
 		turn := 0., next_target := Vector3.INF, landing := 10., steering := 0.,
-		first_load := -1.) -> void:
+		first_load := -1., death_kind := Death.IMPACT) -> void:
+	if wreck and wreck.visible: wreck.sample(-1.)
+	var riding := extension_ratio<.55
+	var charred := death_kind==Death.FIRE and not riding
+	var hold := death_kind==Death.ASSIMILATION and not riding
+	var blast := death_age if not charred and not hold else -1.
+	var broken := blast if not riding else -1.
+	conversion_ready = hold and death_age>=1.95
 	spread = clampf(extension_ratio,0.,1.)
 	var ready := spread>=.9999 and death_age<0.
 	var t := shot_age if ready else -1.
@@ -217,23 +240,48 @@ func sample(time: float, travel := 0., velocity := 0., extension_ratio := 0.,
 		aim = Vector2(lerp_angle(aim.x,next.x,f),lerpf(aim.y,next.y,f))
 	_sight(aim,t,feed)
 	frame.suspension(spread,travel,velocity,landing,steering)
-	_carriage(travel,turn,death_age)
-	_weapon(death_age)
+	_carriage(travel,turn,broken)
+	_weapon(broken)
 	var center := gun.transform*trunnion.transform*AXLE
 	frame.sample(spread,center)
 	frame.sight(spread,center,yaw,recoil)
-	frame.visible = death_age<.16
-	gear.visible = death_age<.16
+	frame.visible = broken<.16
+	gear.visible = broken<.16
 	var port := center+Basis(Y,yaw)*Vector3(-.19,.042,-.269)*SCALE
+	var stamp := time-maxf(0.,death_age)
 	for person in crew:
-		person.sample(time,spread,yaw,recoil,feed,death_age,landing,port,frame)
+		person.sample(stamp,spread,yaw,recoil,feed,landing,port,frame)
+	equipment.sample(crew,death_age,riding,charred)
+	if death_age>=0.:
+		for person in crew: casualty.sample(person,death_age,riding,charred)
+		if riding:
+			if not wreck:
+				wreck = Wreck.new()
+				add_child(wreck)
+				wreck.setup(self)
+			wreck.sample(death_age)
+		elif charred and not fire:
+			fire = Fire.new()
+			add_child(fire)
+			fire.setup(crew)
+	if fire: fire.sample(death_age if charred else -1.)
 	_refill(feed,port)
 	var flight := target.length()/(CELLS_TO_METRES*float(weapon.delivery.speed))
 	fx.sample(t,muzzle,target,flight)
 	lamp.position = muzzle
 	lamp.visible = t>=0. and t<.121
 	lamp.light_energy = 3.67*(1.-smoothstep(.016,.121,t))
-	_wreck(death_age)
+	_wreck(blast,riding)
+
+## Reserved for a future assimilation visual. The caller owns conversion
+## timing, unit replacement and cleanup. Anchors are in rig-local metres.
+func conversion_anchors() -> Array[Transform3D]:
+	var anchors: Array[Transform3D] = []
+	if conversion_ready:
+		for person in crew:
+			var pose := person.root.transform*person.pose[0]
+			anchors.append(pose.orthonormalized())
+	return anchors
 
 func pose_drop(age: float) -> void:
 	sample(age,0.,0.,0.,Vector3(14.,0.,0.),-1.,-1.,0.,Vector3.INF,age)

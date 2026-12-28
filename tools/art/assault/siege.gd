@@ -6,9 +6,16 @@ const Flight := preload("res://scripts/visuals/assault/deployment.gd")
 const Release := preload("res://scripts/visuals/assault/siege_release.gd")
 const Jets := preload("res://scripts/visuals/ground_trails.gd")
 const FONT := preload("res://assets/NotoSansSC.ttf")
-const TITLES := ["收炮变形","三轮行驶","停车架炮","操作与装填","连续射击","高弧落弹","收架与展开","战场俯视","低空投放","阵地被毁"]
-const LENGTH := [4.5,3.2,4.3,4.7,4.6,3.7,3.6,3.5,4.2,3.1]
-const RATES := [.32,1.,.46,.56,1.,.24,1.,1.,.58,1.]
+const MAIN_TITLES := ["收炮变形","三轮行驶","停车架炮","操作与装填","连续射击","高弧落弹","收架与展开","战场俯视","低空投放","阵地被毁"]
+const MAIN_LENGTH := [4.5,3.2,4.3,4.7,4.6,3.7,3.6,3.5,4.2,3.1]
+const MAIN_RATES := [.32,1.,.46,.56,1.,.24,1.,1.,.58,1.]
+const FALL_TITLES := ["阵地被毁","冲击回放","着火倒地","机械师近景","三轮车被毁","车毁回放"]
+const FALL_LENGTH := [2.5,3.5,4.8,4.5,3.4,4.3]
+const FALL_RATES := [1.,.48,1.,.79,1.,.53]
+@export var casualties := false
+var titles: Array
+var lengths: Array
+var rates: Array
 const LONG := Vector3(19.36,0.,0.)
 const NEAR := Vector3(8.36,0.,-2.24)
 const FAR := Vector3(9.73,0.,2.16)
@@ -27,7 +34,7 @@ var plates: Array[Node3D] = []
 var hud := Control.new()
 var floor_mat := ShaderMaterial.new()
 var index := 0
-var last := LENGTH.size()-1
+var last := 0
 var time := 0.
 var yaw := 0.
 var pitch := 0.
@@ -47,7 +54,14 @@ var fps := 30
 var out := ""
 var finished := false
 
+func _playlist() -> void:
+	titles = FALL_TITLES if casualties else MAIN_TITLES
+	lengths = FALL_LENGTH if casualties else MAIN_LENGTH
+	rates = FALL_RATES if casualties else MAIN_RATES
+	last = lengths.size()-1
+
 func _ready() -> void:
+	_playlist()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("0b1723")
@@ -103,10 +117,10 @@ func _light(angles: Vector3, tint: Color, energy: float, shadow := false) -> voi
 	add_child(lamp)
 
 func _start(i: int) -> void:
-	index = posmod(i,LENGTH.size())
+	index = posmod(i,lengths.size())
 	time = 0.
 	step = 0
-	count = samples if samples>0 else roundi(fps*LENGTH[index])
+	count = samples if samples>0 else roundi(fps*lengths[index])
 	_sample()
 
 func _process(delta: float) -> void:
@@ -118,10 +132,10 @@ func _process(delta: float) -> void:
 				get_tree().quit()
 				return
 			_start(index+1)
-		time = step*float(LENGTH[index])/count
+		time = step*float(lengths[index])/count
 	elif not paused:
 		time += delta*speed
-		if time>=LENGTH[index]: _start(index if loop else index+1)
+		if time>=lengths[index]: _start(index if loop else index+1)
 	_sample()
 
 func _capture() -> void:
@@ -281,11 +295,49 @@ func _airlift(t: float) -> void:
 	status = "投放" if age<0. else ("着地" if age<.543 else "就绪")
 	detail = "3 格舱位"
 
+func _casualty(t: float, u: float, scene: int) -> void:
+	var driving := scene>=4
+	var fire := scene==2 or scene==3
+	var lead: float = [.451,.186,.356,.147,.702,.274][scene]
+	var age := t-lead
+	var mark := Vector3(14.,0.,2.14)
+	if driving:
+		var advance := minf(age,0.)*rig.speed
+		rig.position = Vector3.RIGHT*advance
+		rig.sample(t,lead*rig.speed+advance,rig.speed,0.,mark,-1.,age)
+		var open := smoothstep(-.147,.847,age)
+		var high := scene==4
+		var focus := rig.position+Vector3(.037,.986-.59*open,.0)
+		_view(focus,(3.734 if high else 3.396)+open*(3.26 if high else 2.717),
+				(.626-.48*u if high else -.78+.477*u),(.495+.428*open if high else .227+.145*u))
+		status = "行驶" if age<0. else ("爆炸" if age<.214 else ("飞出" if age<.741 else "落地"))
+		detail = "三轮车"
+	elif fire:
+		rig.sample(t,0.,0.,1.,mark,-1.,age,0.,Vector3.INF,10.,0.,-1.,Rig.Death.FIRE)
+		var run := smoothstep(.066,3.21,age)
+		if scene==2:
+			_view(Vector3(-.25,1.063-.517*run,-.455*run),4.72+6.531*run,-.313+.431*u,.478+.516*run)
+		else:
+			var hip := rig.members[1].transform*rig.crew[1].pose[0].origin
+			_view(hip+Vector3(.0,.143,0.),3.22+.36*run,2.173+.776*u,.341+.358*run)
+		status = "待命" if age<0. else ("着火" if age<.43 else ("跑动" if age<2.26 else ("倒地" if age<3.17 else "余火")))
+		detail = "机械师" if scene==3 else "三人炮组"
+	else:
+		var open := smoothstep(.013,.777,age)
+		rig.sample(t,0.,0.,1.,mark,-1.,age)
+		if scene==0:
+			_view(Vector3(-.296*open,.95-.51*open,.065),4.265+2.893*open,.628-.49*u,.488+.551*open)
+		else:
+			_view(Vector3(-.421-.57*open,.97-.61*open,-.03),3.604+.963*open,3.43-.49*u,.282+.095*u)
+		status = "待命" if age<0. else ("冲击" if age<.273 else ("失衡" if age<.606 else "倒地"))
+		detail = "三人炮组"
+	progress = u
+
 func _sample() -> void:
-	var u: float = time/LENGTH[index]
-	var t: float = time*RATES[index]
+	var u: float = time/lengths[index]
+	var t: float = time*rates[index]
 	rig.transform = Transform3D.IDENTITY
-	targets.visible = index in [5,7]
+	targets.visible = not casualties and index in [5,7]
 	for i in plates.size():
 		plates[i].get_parent().visible = (index==5 if i==0 else index==7)
 	progress = u
@@ -300,7 +352,8 @@ func _sample() -> void:
 		return
 	floor_mat.set_shader_parameter("carrier",EMPTY)
 	floor_mat.set_shader_parameter("opacity",.16)
-	match index:
+	match -1 if casualties else index:
+		-1: _casualty(t,u,index)
 		0:
 			var v := rig.extension("packing",.19+rig.pack_seconds-t)
 			rig.sample(t,0.,0.,v,Vector3(14.,0.,1.32))
@@ -345,12 +398,12 @@ func _sample() -> void:
 			_volley(t-.39,true)
 			_view(Vector3(4.41,.62,.0),9.04-.31*u,.26-.49*u,1.114+.187*u)
 		9:
-			rig.sample(t,0.,0.,1.,Vector3(14.,0.,2.14),-1.,t-.515)
-			_view(Vector3(-.21,.98-.56*smoothstep(.51,1.246,t),0.),4.31+1.31*smoothstep(.35,1.46,t),.529+.484*u,.41+.39*u)
-			status = "阵地被毁" if t>.515 else "待命"
-			detail = "三人炮组"
+			_casualty(t,u,0)
 	var boots := PackedVector3Array()
-	for member in rig.members: boots.append(rig.transform*member.position)
+	for person in rig.crew:
+		var foot := person.root.position
+		var torso := person.root.transform*person.pose[1].origin
+		boots.append(rig.transform*foot.lerp(torso,1.-smoothstep(.31,.72,torso.y)))
 	floor_mat.set_shader_parameter("boots",boots)
 	floor_mat.set_shader_parameter("cargo",rig.position+Vector3.UP*.665)
 	hud.queue_redraw()
@@ -368,19 +421,19 @@ func _draw_hud() -> void:
 	_bar(26,24,238,82,PANEL)
 	_bar(26,24,4,82,GOLD)
 	_label(45,53,"远征军     /     攻坚小队",17,MUTED)
-	_label(44,91,TITLES[index],30,TEXT)
+	_label(44,91,titles[index],30,TEXT)
 	_bar(w-242,24,216,68,PANEL)
 	_label(w-226,60,status,20,TEXT)
 	hud.draw_string(FONT,Vector2(w-221,60),detail,HORIZONTAL_ALIGNMENT_RIGHT,177,16,MUTED)
 	_bar(w-226,75,185,3,Color("344853"))
 	_bar(w-226,75,185*progress,3,GOLD)
-	_label(34,y,"%02d    /    %02d       %.2f ×"%[index+1,LENGTH.size(),speed*RATES[index]],18,TEXT)
-	for i in LENGTH.size():
+	_label(34,y,"%02d    /    %02d       %.2f ×"%[index+1,lengths.size(),speed*rates[index]],18,TEXT)
+	for i in lengths.size():
 		var r := 32.+i*53
 		_bar(r,y+14,46,3,Color("4a616f"))
-		if i<=index: _bar(r,y+14,46 if i<index else 46.*time/LENGTH[i],3,GOLD)
+		if i<=index: _bar(r,y+14,46 if i<index else 46.*time/lengths[i],3,GOLD)
 	if not out:
-		_label(w-595,y+10,"0–9 切换    空格 暂停    [ ] 逐帧    拖动旋转    T 俯视    L 循环    S 慢放    R 复位",16,TEXT)
+		_label(w-662,y+10,"D 换组    数字 切换    空格 暂停    [ ] 逐帧    拖动旋转    T 俯视    L 循环    S 慢放    R 复位",16,TEXT)
 		_label(34,y-33,("暂停   " if paused else "")+("循环" if loop else ""),17,GOLD)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -394,12 +447,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed: return
 	if event.keycode in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT]:
 		paused = true
-		time = clampf(time+(-1. if event.keycode==KEY_BRACKETLEFT else 1.)/fps,0.,LENGTH[index])
+		time = clampf(time+(-1. if event.keycode==KEY_BRACKETLEFT else 1.)/fps,0.,lengths[index])
 		_sample()
 	if event.echo: return
-	if event.keycode>=KEY_1 and event.keycode<=KEY_9: _start(event.keycode-KEY_1)
+	if event.keycode>=KEY_1 and event.keycode<=KEY_9 and event.keycode-KEY_1<lengths.size(): _start(event.keycode-KEY_1)
 	match event.keycode:
-		KEY_0: _start(9)
+		KEY_D:
+			casualties = not casualties
+			_playlist()
+			_start(0)
+		KEY_0:
+			if not casualties: _start(9)
 		KEY_LEFT: _start(index-1)
 		KEY_RIGHT: _start(index+1)
 		KEY_SPACE: paused = not paused
