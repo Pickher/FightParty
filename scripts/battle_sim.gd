@@ -717,6 +717,9 @@ func debug_medic() -> String:
 func debug_flak() -> String:
 	return _debug_expedition("expedition_flak","debug_flak",-5.2)
 
+func debug_star() -> String:
+	return _debug_expedition("expedition_star","debug_star",-6.5)
+
 func debug_transport() -> String:
 	return _debug_expedition("expedition_transport","debug_transport",-1.5)
 
@@ -729,6 +732,8 @@ func _debug_expedition(kind: String, action: String, offset_x: float) -> String:
 	for i in range(21):
 		var slot := ceili(i * 0.5) * (1 if i % 2 == 0 else -1)
 		var point := origin + Vector2(0, slot * (2.0 * radius + 0.1))
+		if point != clamp_to_field(point):
+			continue
 		var free := true
 		for other in units:
 			if definitions[other.kind].layer == definitions[kind].layer and point.distance_to(other.pos) < radius + body_radius(other):
@@ -772,6 +777,8 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 			return debug_medic()
 		"debug_flak":
 			return debug_flak()
+		"debug_star":
+			return debug_star()
 		"debug_spawn":
 			return "调试出兵无效" if debug_spawn(int(action.get("team", -2))).is_empty() else ""
 		"force_strategy":

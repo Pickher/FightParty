@@ -79,6 +79,7 @@ static func advance(sim, frame: Dictionary) -> void:
 				continue
 			var shot: Dictionary = frame.duplicate()
 			shot.unit=source
+			shot.mount=sequence.mount
 			shot.weapon=weapon
 			shot.target={} if target==null else target
 			shot.goal=sequence.goal

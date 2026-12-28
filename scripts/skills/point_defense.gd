@@ -1,14 +1,21 @@
 extends "res://scripts/skills/skill.gd"
-## 有限寿命的定点靶机。只扫描场上仍在飞行的普通弹体，不参与单位索敌。
+## 拦截进入防区的敌方弹体。定点靶机独占行动，舰载近防与普通武器并行。
+var registered_team: int
 
 func on_spawn(sim) -> void:
-	sim.point_defenses[owner.team][owner.id] = self
+	registered_team = owner.team
+	sim.point_defenses[registered_team][owner.id] = self
+
+func on_frame(ctx: Dictionary) -> void:
+	if owner.team != registered_team:
+		on_removed(ctx.sim)
+		on_spawn(ctx.sim)
 
 func on_removed(sim) -> void:
-	sim.point_defenses[owner.team].erase(owner.id)
+	sim.point_defenses[registered_team].erase(owner.id)
 
 func before_target(_ctx: Dictionary) -> bool:
-	return true
+	return not config.get("mobile", false)
 
 static func intercept(sim, projectile: Dictionary, start: Vector2) -> bool:
 	var drones: Dictionary = sim.point_defenses[1 - int(projectile.team)]
@@ -22,6 +29,8 @@ static func intercept(sim, projectile: Dictionary, start: Vector2) -> bool:
 	var end: Vector2 = projectile.pos
 	for drone in drones.values():
 		if drone.owner.hp <= 0 or float(weapon.damage) >= float(drone.config.max_projectile_damage):
+			continue
+		if sim.tick < int(drone.state.get("ready_tick",0)) or sim.is_interfered(drone.owner):
 			continue
 		if not drone.can_pay_energy(sim):
 			continue
@@ -37,6 +46,8 @@ static func intercept(sim, projectile: Dictionary, start: Vector2) -> bool:
 			first_fraction = hit
 	if first == null or not first.pay_energy(sim):
 		return false
+	if first.config.has("cooldown"):
+		first.state.ready_tick = sim.tick + ceili(float(first.config.cooldown) * float(sim.rules.tick_rate))
 	sim.events.append({"type":"point_defense_intercept", "team":first.owner.team, "source_id":first.owner.id,
 			"projectile_id":projectile.id, "projectile_kind":projectile.kind, "from":first.owner.pos, "to":start.lerp(end, first_fraction)})
 	return true

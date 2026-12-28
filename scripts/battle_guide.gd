@@ -5,7 +5,7 @@ const GOLD := Color("ffc25f")
 const LINE := Color("31536b")
 const ForceStrategy = preload("res://scripts/force_strategy.gd")
 
-static func _frame(game, title: String, subtitle: String) -> void:
+static func _frame(game, title: String, subtitle: String, footer_y := 730) -> void:
 	game.buttons.clear()
 	game.draw_rect(Rect2(0,0,1440,900),Color("010913ca"))
 	game._panel(Rect2(172,64,1096,772),game.PANEL,Color("5489a5"),24)
@@ -19,7 +19,7 @@ static func _frame(game, title: String, subtitle: String) -> void:
 		game._text(Vector2(1134,126),"计时暂停",20,GOLD)
 	_rule(game,161)
 	game.draw_rect(Rect2(218,159,84,4),GOLD)
-	_rule(game,730)
+	_rule(game,footer_y)
 
 static func _rule(game, y: int) -> void:
 	game.draw_line(Vector2(218,y),Vector2(1222,y),LINE,1.5)
@@ -33,7 +33,7 @@ static func _income_tiers(rules: Dictionary) -> String:
 	return "  →  ".join(stages)
 
 static func draw_debug(game) -> void:
-	_frame(game,"战场调试","DEBUG    关闭面板后恢复原计时状态。")
+	_frame(game,"战场调试","DEBUG    关闭面板后恢复原计时状态。",660)
 	var hud = game.hud
 	var unlimited: bool = game.sim.debug_unlimited_minerals
 	hud.plate(Rect2(218,186,1004,106),Color("103048"),Color("0b243a"),LINE)
@@ -50,22 +50,23 @@ static func draw_debug(game) -> void:
 		hud.button(rect,["双方立即出兵","我方立即出兵","对方立即出兵"][i],
 				["debug_both","debug_ally","debug_enemy"][i],false,"",false,23)
 		game.draw_rect(Rect2(rect.position.x+2,rect.position.y+18,4,46),tint)
-	_rule(game,480)
-	game._text(Vector2(218,527),"战场重置",23,game.MINT)
-	hud.button(Rect2(218,550,492,75),"战场单位全部死亡","debug_clear",false,"",false,22)
-	hud.button(Rect2(730,550,492,75),"回满双方宝库和基地","debug_restore",false,"",false,22)
-	hud.center_text(Rect2(218,633,492,32),"保留建筑和永久兵营，清除场上部队和弹道",17,game.MUTED)
-	hud.center_text(Rect2(730,633,492,32),"恢复基地防御层和宝库护盾，重建已毁宝库",17,game.MUTED)
+	_rule(game,460)
+	game._text(Vector2(218,495),"战场重置",23,game.MINT)
+	hud.button(Rect2(218,512,492,66),"战场单位全部死亡","debug_clear",false,"",false,22)
+	hud.button(Rect2(730,512,492,66),"回满双方宝库和基地","debug_restore",false,"",false,22)
+	hud.center_text(Rect2(218,582,492,32),"保留建筑和永久兵营，清除场上部队和弹道",17,game.MUTED)
+	hud.center_text(Rect2(730,582,492,32),"恢复基地防御层和宝库护盾，重建已毁宝库",17,game.MUTED)
 	if not game.debug_message.is_empty():
-		hud.center_text(Rect2(218,676,1004,40),game.debug_message,21,GOLD)
+		hud.center_text(Rect2(218,615,1004,40),game.debug_message,21,GOLD)
 	else:
-		hud.center_text(Rect2(218,676,1004,40),"可连续操作。增援包含势力兵，空兵营也能出兵。",17,game.MUTED)
+		hud.center_text(Rect2(218,615,1004,40),"可连续操作。增援包含势力兵，空兵营也能出兵。",17,game.MUTED)
 	if not game.sim.forces.is_empty() and game.sim.forces[0] == "expedition":
-		var kinds := ["breaker","transport","firebike","medic","flak"]
+		var kinds := ["breaker","transport","firebike","medic","flak","star"]
 		for i in kinds.size():
 			var unit_name: String = game.sim.catalog["expedition_" + kinds[i]].name
-			hud.button(Rect2(218 + 176 * i,749,166,64),"我方派出" + unit_name,"debug_" + kinds[i],false,"",false,17)
-	hud.button(Rect2(1098,749,124,64),"关闭面板","debug",false,"",true,22)
+			var rect := Rect2(218 + 292 * (i % 3),674 + 76 * floori(i / 3.0),280,64)
+			hud.button(rect,"我方派出" + unit_name,"debug_" + kinds[i],false,"",false,20)
+	hud.button(Rect2(1098,674,124,140),"关闭面板","debug",false,"",true,22)
 
 static func draw_economy(game) -> void:
 	_frame(game,"潮汐枢纽","FIELD REPORT")

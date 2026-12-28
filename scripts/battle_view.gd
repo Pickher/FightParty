@@ -3,6 +3,7 @@ const Yamato = preload("res://scripts/skills/yamato.gd")
 const InfestedEggs = preload("res://scripts/visuals/infested_eggs.gd")
 const RifleVisual = preload("res://scripts/rifle_visual.gd")
 const TransportLayer = preload("res://scripts/visuals/assault/transport_layer.gd")
+const StarVisual = preload("res://scripts/visuals/expedition_star.gd")
 const FirebikeVisual = preload("res://scripts/visuals/firebike_visual.gd")
 const UnitArt = preload("res://scripts/unit_art.gd")
 const FrontArt = preload("res://scripts/visuals/front_art.gd")
@@ -16,7 +17,7 @@ const DarkTemplarLayer = preload("res://scripts/visuals/dark_templar_layer.gd")
 const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
-const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault",FirebikeVisual.KIND,TransportLayer.KIND,FrontArt.BREAKER,FrontArt.FLAK,"mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
+const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault",FirebikeVisual.KIND,TransportLayer.KIND,StarVisual.KIND,FrontArt.BREAKER,FrontArt.FLAK,"mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
 ## 独立的战场画布由 SubViewport 裁剪；缩放只影响显示，不改模拟单位。
 var game
 @onready var liberators: LiberatorLayer = game.medivac_visual.liberators if game != null and game.medivac_visual != null else LiberatorLayer.new()
@@ -438,7 +439,15 @@ func _draw() -> void:
 		draw_line(point(from),point(to),Color(tint,0.25),maxf(3,pixels(0.16)))
 		draw_line(point(from),point(to),tint,maxf(1.5,pixels(0.06)))
 	var missiles: Array = []
+	var flagships: Array = []
+	var star_shells: Array = []
 	for projectile in sim.projectiles:
+		if projectile.kind == StarVisual.KIND and not game._hidden_team(int(projectile.team)):
+			var source = sim.by_id.get(projectile.source_id)
+			if source != null and not game._unit_visible(source,false):continue
+			if source == null and projectile.get("cloaked",false) and projectile.team != 0:continue
+			if view.grow(2.0).has_point(projectile.pos):star_shells.append(projectile)
+			continue
 		if projectile.kind == FrontArt.BREAKER and projectile.weapon.id == "storm_missiles":
 			var source = sim.by_id.get(projectile.source_id)
 			if source != null and not game._unit_visible(source,false):continue
@@ -580,7 +589,7 @@ func _draw() -> void:
 			if hidden:draw_rect(Rect2(p-dimensions*.5,dimensions),tint)
 			elif frontier:
 				var art_size := minf(dimensions.x,dimensions.y)
-				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT,TransportLayer.KIND] else art_size*0.54
+				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT,TransportLayer.KIND,StarVisual.KIND] else art_size*0.54
 				draw_arc(p,team_radius,0,TAU,16,Color(color,0.73),1.0)
 				if unit.kind == RifleVisual.ASSAULT:
 					var aiming: bool = unit.attack_phase == "firing" or unit.locked_target_id != 0
@@ -597,6 +606,8 @@ func _draw() -> void:
 					FrontArt.draw_flak(self,p,tint,art_size/3.0,facing,aim,spread)
 				elif unit.kind == TransportLayer.KIND:
 					_draw_transport(unit,p,dimensions,tint,alpha)
+				elif unit.kind == StarVisual.KIND:
+					flagships.append(unit)
 				elif unit.kind == FirebikeVisual.KIND:
 					FirebikeVisual.draw_unit(self,unit,p,dimensions.x,tint.a)
 				else:
@@ -700,6 +711,11 @@ func _draw() -> void:
 				game.medivac_visual.hellbat_mechs.draw_fallback_flame(self, self, effect)
 	if not sim.incendiaries.is_empty():
 		FirebikeVisual.draw_incendiaries(self, view, alpha, true)
+	if not flagships.is_empty() or not star_shells.is_empty():
+		var now := (float(sim.tick) - 1.0 + alpha) / float(sim.rules.tick_rate)
+		for ship in flagships:
+			StarVisual.draw_ship(self,ship,alpha,now)
+		StarVisual.draw_shells(self,star_shells,now)
 	_draw_oracle_beams(sim, alpha)
 	_draw_infestor_eggs(alpha)
 	# 雷兽与恶蝠共用命中几何，不共用喷火画法。
@@ -769,6 +785,8 @@ func _draw() -> void:
 			clearance = dimensions.y * RifleVisual.ASSAULT_FRAME_SCALE / 3.0
 		elif unit.kind == FrontArt.BREAKER and game.medivac_visual != null and game.medivac_visual.breakers.has_model(unit.id):
 			clearance = dimensions.x * .74
+		elif unit.kind == StarVisual.KIND:
+			clearance = dimensions.x * (0.33 + 0.2 * absf(sin(unit.battery_heading)))
 		elif unit.kind == TransportLayer.KIND:
 			clearance = dimensions.x * .78
 		elif game.medivac_visual != null and unit.kind in ["viking", "viking_assault"]:

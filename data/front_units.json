@@ -6,6 +6,7 @@
     "expedition_flak": "res://data/forces/远征军/高射炮小队/unit.json",
     "expedition_transport": "res://data/forces/远征军/防卫运输机/unit.json",
     "expedition_breaker": "res://data/forces/远征军/破阵战车/unit.json",
+    "expedition_star": "res://data/forces/远征军/远征之星/unit.json",
     "expedition_firebike": "res://data/forces/远征军/纵火狂徒/unit.json"
   },
   "units": {
