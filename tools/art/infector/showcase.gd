@@ -4,9 +4,9 @@ const Actor = preload("res://scripts/visuals/infector.gd")
 const FACE = preload("res://assets/NotoSansSC.ttf")
 const GLYPHS = preload("res://tools/art/infector/glyphs.otf")
 const FLOOR = preload("res://tools/art/mudbeast/floor.gdshader")
-const CLIPS := ["idle", "move", "spit", "hit", "death"]
-const NAMES := ["伺机", "蠕行", "喷吐", "受击", "倒毙"]
-const LENGTHS := [2.6, 4.8, 2.2, .8, 2.4]
+const CLIPS := ["idle", "move", "spit", "hit", "death", "burn"]
+const NAMES := ["伺机", "蠕行", "喷射", "受击", "罐爆", "烧灼"]
+const LENGTHS := [2.6, 4.8, 3.4, .8, 2.8, 4.2]
 const INK := Color("ecf6f8")
 const DIM := Color("a5c3cb")
 const LIME := Color("d0ed79")
@@ -26,6 +26,8 @@ var yaw := 0.
 var pitch := 0.
 var zoom := 1.
 var scrubbing := false
+var show_targets := false
+const PROBES := [Vector2(-.90,-1.09), Vector2(-1.14,.63), Vector2(1.56,1.61)]
 
 func _ready() -> void:
 	var env := Environment.new()
@@ -50,7 +52,7 @@ func _ready() -> void:
 	add_child(ground)
 	add_child(actor)
 	actor.setup()
-	# The project's compact font lacks 伺, 蠕 and 毙. Keep the extra glyphs local.
+	# The project's compact font lacks 伺, 蠕 and 罐. Keep the extra glyphs local.
 	face.base_font = FACE
 	face.fallbacks = [GLYPHS]
 	var layer := CanvasLayer.new()
@@ -108,7 +110,14 @@ func _view() -> void:
 		var span_y := 2.45 * absf(cos(bearing)) * sin(angle) + 1.38
 		height = maxf(2.25 * span_x / aspect, 2.72 * span_y)
 	elif clip == "death":
-		center += Vector3(.32, -.39, .37) * smoothstep(.32, 1.46, elapsed)
+		# Keep the burst in frame until the shards have landed.
+		var settle := 0. if show_targets else smoothstep(1.52, 2.45, elapsed)
+		height = lerpf(maxf(height, 4.85 if top else 4.05), height, settle)
+		center += Vector3(.32, -.39, .37) * settle
+	elif clip == "burn":
+		var collapse := smoothstep(2.7, 4.1, elapsed)
+		height = lerpf(maxf(height, 4.05), height, collapse)
+		center.y = lerpf(1.03, .31, collapse)
 	floor_mat.set_shader_parameter("focus", Vector2(center.x, center.z + (.5 if wide else 0.)))
 	camera.size = height * zoom
 	camera.position = center + Vector3(sin(bearing)*cos(angle), sin(angle), cos(bearing)*cos(angle))*8.
@@ -124,6 +133,26 @@ func _bar() -> Rect2:
 func _tab(i: int) -> Rect2:
 	return Rect2(40. + 113.*i, hud.size.y - 112., 100., 44.)
 
+# Probe state is evaluated from the start of the take so scrubbing restores
+# the bars. Their one-segment loss is illustrative, with no unit stats.
+func _draw_targets() -> void:
+	var age := elapsed-Actor.Liquid.BURST
+	for offset in PROBES:
+		var anchor := camera.unproject_position(Vector3(offset.x,.01,offset.y))
+		var hit := Actor.splash_reaches("death",0.,elapsed,offset)
+		var color := Color("ffa16f") if hit else Color("a8e4f6")
+		var flash := 1.-smoothstep(.02,.42,age) if hit else 0.
+		hud.draw_circle(anchor,9.,Color("0c191ee0"))
+		hud.draw_arc(anchor,8.+flash*9.,0.,TAU,36,color,2.,true)
+		hud.draw_circle(anchor,3.+flash*2.,color)
+		var origin := anchor-Vector2(38.,32.)
+		hud.draw_rect(Rect2(origin,Vector2(76.,10.)),Color("0b161de0"))
+		for j in 3:
+			var fill := color
+			if hit and j==2: fill = Color("362829").lerp(Color.WHITE,flash)
+			hud.draw_rect(Rect2(origin+Vector2(3.+j*24.,3.),Vector2(22.,4.)),fill)
+		if age>=0.: _text(origin.x+21.,origin.y-7.,"受击" if hit else "圈外",17,color)
+
 func _draw_hud() -> void:
 	var w := hud.size.x
 	var h := hud.size.y
@@ -131,6 +160,9 @@ func _draw_hud() -> void:
 	_text(61, 53, "FIGHTPARTY    /    同化者", 16, DIM)
 	_text(59, 99, "感染者", 36, INK)
 	_text(w-250., 52., "T  " + ("俯视" if top else "近景") + "      拖动旋转    滚轮缩放", 15, DIM)
+	if CLIPS[index]=="death":
+		_text(w-250., 81., "D  " + ("隐藏" if show_targets else "显示") + "溅射目标",15,LIME)
+		if show_targets: _draw_targets()
 	for i in CLIPS.size():
 		var origin := _tab(i).position
 		_text(origin.x, origin.y+29., "%02d" % (i+1), 15, LIME if i == index else DIM)
@@ -143,7 +175,7 @@ func _draw_hud() -> void:
 	bar.size.x *= elapsed / LENGTHS[index]
 	hud.draw_rect(bar, LIME)
 	hud.draw_circle(Vector2(bar.end.x, bar.get_center().y), 4., LIME, true, -1., true)
-	_text(40., h-21., "1 – 5   选动作      空格   暂停      [   ]   逐帧      L   循环      S   慢放", 15, DIM)
+	_text(40., h-21., "1 – 6   选动作      空格   暂停      [   ]   逐帧      L   循环      S   慢放", 15, DIM)
 	_text(w-262., h-21., "R   复位重播      H   隐藏界面", 15, DIM)
 
 func _select(i: int) -> void:
@@ -181,7 +213,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_display()
 		return
 	if event.echo: return
-	if event.keycode >= KEY_1 and event.keycode <= KEY_5:
+	if event.keycode >= KEY_1 and event.keycode <= KEY_6:
 		_select(event.keycode - KEY_1)
 		return
 	match event.keycode:
@@ -191,6 +223,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_T:
 			top = not top
 			pitch = 0.
+		KEY_D:
+			if CLIPS[index]=="death": show_targets = not show_targets
 		KEY_L: loop = not loop
 		KEY_S: slow = not slow
 		KEY_H: hud.visible = not hud.visible

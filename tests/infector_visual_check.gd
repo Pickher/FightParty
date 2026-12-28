@@ -1,9 +1,9 @@
 extends SceneTree
-## Isolated morph, stride and mouth-to-impact checks. No battle scene required.
+## Isolated motion, continuous spray and two mutually exclusive death effects.
 const Infector := preload("res://scripts/visuals/infector.gd")
 const MODEL := "res://assets/models/assimilator_infector/assimilator_infector.glb"
-const CLIPS := {"idle":2.6,"move":1.6,"spit":2.2,"hit":.8,"death":2.4}
-const TARGET := Vector3(0.,0.,4.6)
+const CLIPS := {"idle":2.6,"move":1.6,"spit":3.4,"hit":.8,"death":2.8,"burn":4.2}
+const Liquid := Infector.Liquid
 var actor := Infector.new()
 var issues: Array[String] = []
 
@@ -50,47 +50,61 @@ func _inspect(player: AnimationPlayer) -> void:
 	_expect(is_zero_approx(actor.body.position.z),"move rewind")
 
 func _check_spit() -> void:
-	actor.sample("spit",.4)
-	var windup: Vector3 = actor.mouth.global_position
-	actor.sample("spit",.799)
-	_expect(not actor.bolt.visible and actor.drops.visible,"missing or premature mouth release")
-	_expect(actor.drops.multimesh.visible_instance_count==1,"unexpected droplets before release")
-	# Godot's headless dummy renderer returns identity for every MultiMesh transform.
+	var fx := actor.liquid
+	actor.sample("spit",.70)
+	_expect(not fx.jet.visible and fx.drops.visible,"missing or premature mouth release")
+	_expect(fx.drops.multimesh.visible_instance_count==1,"unexpected droplets before release")
 	if DisplayServer.get_name() != "headless":
-		var bead := actor.drops.multimesh.get_instance_transform(0).origin
+		var bead := fx.drops.multimesh.get_instance_transform(0).origin
 		_expect(bead.distance_to(actor.mouth.position)<.01,"detached bead")
-	actor.sample("spit",.8)
-	var launch: Vector3 = actor.mouth.global_position
-	_expect(windup.distance_to(launch)>.001,"static mouth")
-	_expect(actor.bolt.visible and actor.bolt.global_position.distance_to(launch)<.01,"mouth release")
-	var previous := launch
-	var halfway := Vector3.ZERO
-	for i in range(1,66):
-		actor.sample("spit",.8+i*.01)
-		var point: Vector3 = actor.bolt.global_position
-		_expect(actor.bolt.visible and point.distance_to(previous)<.2,"broken flight")
-		if i==33: halfway = point
-		previous = point
-	# Check the final visible position before the actor hides the projectile.
-	actor.sample("spit",1.459)
-	_expect(actor.bolt.global_position.distance_to(previous)<.2,"jump at impact")
-	_expect(actor.bolt.visible and actor.bolt.global_position.distance_to(TARGET)<.02,"missed impact")
-	actor.sample("spit",1.46)
-	_expect(not actor.bolt.visible,"projectile past impact")
-	_expect(actor.patch.visible and actor.patch.position.distance_to(TARGET)<.01,"impact patch")
-	actor.sample("spit",1.62)
-	var count := actor.drops.multimesh.visible_instance_count
-	_expect(actor.drops.visible and count>0,"missing splash")
-	actor.sample("death",2.4)
-	_expect(not actor.drops.visible and not actor.patch.visible,"splash persisted into death")
-	_expect(is_equal_approx(actor.skin.get_shader_parameter("expired"),1.),"reservoirs still glowing")
-	actor.sample("spit",1.62)
-	_expect(actor.drops.visible and count==actor.drops.multimesh.visible_instance_count,"splash rewind")
-	actor.sample("spit",1.13)
-	_expect(actor.bolt.visible and actor.bolt.global_position.is_equal_approx(halfway),"flight rewind")
+	for i in range(1,80):
+		var t := Liquid.RELEASE+i*.02
+		actor.sample("spit",t)
+		_expect(fx.jet.visible,"interrupted spray")
+		_expect(fx.stream_point(t,0.).distance_to(actor.mouth.position)<.003,"detached stream")
+		_expect(fx.patch.visible==(t>=Liquid.RELEASE+Liquid.TRAVEL),"mistimed pool")
+		if t>1.15:
+			var tip := fx.stream_point(t,1.)
+			_expect(absf(tip.y)<.001 and tip.distance_to(Liquid.TARGET)<.285,"missed target")
+	actor.sample("spit",2.52)
+	_expect(fx.jet.visible and fx.patch.visible,"missing tail after recoil")
+	var count := fx.drops.multimesh.visible_instance_count
+	var mid := fx.stream_point(2.52,.6)
+	actor.sample("spit",2.76)
+	_expect(not fx.jet.visible and fx.drops.visible and fx.patch.visible,"tail failed to land")
+	actor.sample("death",1.2)
+	actor.sample("spit",2.52)
+	_expect(fx.jet.visible and count==fx.drops.multimesh.visible_instance_count,"jet rewind")
+	_expect(mid.is_equal_approx(fx.stream_point(2.52,.6)),"spray changed on rewind")
+
+func _check_deaths() -> void:
+	var fx := actor.liquid
+	var left: Node3D = actor.body.get_node("CapLeft")
+	var right: Node3D = actor.body.get_node("CapRight")
+	actor.sample("death",.54)
+	_expect(not fx.drops.visible and left.scale.x<.01 and right.scale.x<.01,"early rupture")
+	actor.sample("death",.56)
+	_expect(actor.left.position.distance_to(fx.tanks[0])<.002,"left tank drift")
+	_expect(actor.right.position.distance_to(fx.tanks[1])<.002,"right tank drift")
+	actor.sample("death",.68)
+	_expect(fx.drops.visible and fx.flash.visible and fx.patch.visible,"missing acid splash")
+	_expect(left.scale.x>.99 and right.scale.x>.99 and not actor.fire.visible,"lid release")
+	_expect(Infector.splash_reaches("death",.5,.7,Vector2(1.4,0.)),"missed nearby unit")
+	_expect(not Infector.splash_reaches("death",.5,.7,Vector2(1.4,1.4)),"splash too far")
+	_expect(not Infector.splash_reaches("death",.56,.7,Vector2.ZERO),"duplicate splash")
+	_expect(not Infector.splash_reaches("burn",.4,.7,Vector2.ZERO),"burn hit nearby unit")
+	var burst_pose := _weights("death",2.8)
+	_expect(left.position.x < -1. and right.position.x>1.,"caps did not separate")
+	_expect(not fx.drops.visible and not fx.flash.visible,"burst failed to dissipate")
+	actor.sample("burn",.9)
+	_expect(left.scale.x<.01 and right.scale.x<.01,"burn ejected caps")
+	_expect(actor.fire.visible and not fx.drops.visible and not fx.patch.visible,"stale burst")
+	var husk := _weights("burn",4.2)
+	_expect(not actor.fire.visible and husk!=burst_pose and actor.left.position.y<.75,"missing husk")
+	_expect(is_equal_approx(actor.skin.get_shader_parameter("scorch"),1.),"missing char")
 	actor.sample("idle",0.)
-	_expect(actor.body.visible and not actor.bolt.visible,"stale projectile or hidden actor")
-	_expect(not actor.patch.visible and not actor.drops.visible,"stale liquid effects")
+	_expect(is_zero_approx(actor.skin.get_shader_parameter("scorch")),"persistent char")
+	_expect(not fx.jet.visible and not fx.drops.visible and not fx.patch.visible,"stale effects")
 
 func _check() -> void:
 	root.add_child(actor)
@@ -100,7 +114,9 @@ func _check() -> void:
 		var players := actor.body.find_children("*","AnimationPlayer",true,false)
 		_expect(not players.is_empty(),"missing animation player")
 		if not players.is_empty(): _inspect(players[0])
-	if issues.is_empty(): _check_spit()
+	if issues.is_empty():
+		_check_spit()
+		_check_deaths()
 	for reason in issues: push_error(reason)
-	if issues.is_empty(): print("PASS infector clips, stride, mouth release, flight and backward seeks")
+	if issues.is_empty(): print("PASS infector motion, spray, splash radius, lids, burn and backward seeks")
 	quit(int(not issues.is_empty()))
