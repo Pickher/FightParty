@@ -2,6 +2,7 @@
   "unit_files": {
     "expedition_demolisher": "res://data/forces/远征军/爆破手/unit.json",
     "expedition_assault": "res://data/forces/远征军/突击部队/unit.json",
+    "expedition_medic": "res://data/forces/远征军/阵地医疗兵/unit.json",
     "expedition_transport": "res://data/forces/远征军/防卫运输机/unit.json",
     "expedition_breaker": "res://data/forces/远征军/破阵战车/unit.json",
     "expedition_firebike": "res://data/forces/远征军/纵火狂徒/unit.json"

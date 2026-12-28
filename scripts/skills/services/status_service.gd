@@ -1,6 +1,59 @@
 extends RefCounted
-static func tick(sim, dt: float, hits: Dictionary) -> void:
+
+## 只处理附着在单位上的普通减益。地面火区、直接伤害、强制位移等不属于可清除状态。
+const DEBUFF_TIMERS := ["slow_until_tick", "root_until_tick", "armor_reduction_until_tick",
+	"corruption_until_tick", "interference_until_tick"]
+
+static func is_protected(unit: Dictionary, tick_id: int) -> bool:
+	return tick_id < int(unit.get("painkiller_until_tick", 0))
+
+static func has_debuff(unit: Dictionary, tick_id: int) -> bool:
+	if unit.get("injured", false):
+		return true
+	for key in DEBUFF_TIMERS:
+		if tick_id < int(unit.get(key, 0)):
+			return true
+	for dot in unit.get("dots", []):
+		if tick_id < int(dot.until_tick):
+			return true
+	return false
+
+static func cleanse(sim, unit: Dictionary) -> void:
+	for key in DEBUFF_TIMERS:
+		unit.erase(key)
+	unit.erase("slow_multiplier")
+	unit.erase("fungal_until_tick")
+	unit.dots = []
+	var injury = sim.skill_system.get_component(unit, "injury")
+	if injury != null:
+		injury.suppress()
+
+## 选人时先结清刚过期的药效，未被选中的伤员在统一结算时处理。
+static func expire_painkiller(sim, unit: Dictionary) -> void:
+	if not unit.has("painkiller_until_tick") or is_protected(unit, sim.tick):
+		return
+	unit.erase("painkiller_until_tick")
+	unit.erase("painkiller_source_id")
+	unit.erase("painkiller_heal_rate")
+	var injury = sim.skill_system.get_component(unit, "injury")
+	if injury != null:
+		injury.resume(sim)
+
+static func can_treat(sim, source: Dictionary, ally: Dictionary, weapon: Dictionary, biological_only: bool) -> bool:
+	if ally.team != source.team or ally.id == source.id or ally.hp <= 0 or sim.is_structure(ally):
+		return false
+	if not weapon.target_layers.has(sim.catalog[ally.kind].layer) or sim.has_tag(ally, "unhealable"):
+		return false
+	return not biological_only or (sim.has_tag(ally, "biological") and not sim.has_tag(ally, "mechanical"))
+
+static func tick(sim, dt: float, hits: Dictionary, heals: Dictionary = {}) -> void:
 	for unit in sim.units:
+		# 药效跟随伤员，离开射程或施药者阵亡都不取消。与普通治疗一起按缺血量封顶。
+		if unit.has("painkiller_until_tick"):
+			if is_protected(unit, sim.tick):
+				heals[unit.id] = float(heals.get(unit.id, 0.0)) + float(unit.painkiller_heal_rate) * dt
+			else:
+				expire_painkiller(sim, unit)
 		var active: Array = []
 		for dot in unit.get("dots",[]):
 			if sim.tick>=int(dot.until_tick):continue
@@ -18,7 +71,7 @@ static func queue_root(sim, victim: Dictionary, seconds: float) -> void:
 static func apply(sim) -> void:
 	for effect in sim.pending_effects:
 		var unit = sim.by_id.get(int(effect.id))
-		if unit==null:continue
+		if unit == null or is_protected(unit, sim.tick):continue
 		if effect.type=="root":
 			unit.root_until_tick=maxi(int(unit.get("root_until_tick",0)),int(effect.until_tick))
 		else:
@@ -31,5 +84,3 @@ static func apply(sim) -> void:
 				dots.erase(matches[0])
 			dots.append(effect.duplicate(true))
 			unit.dots=dots
-
-## 不朽者被击中时自动激活额外屏障，先于普通护盾吸收；按模拟时钟冷却。

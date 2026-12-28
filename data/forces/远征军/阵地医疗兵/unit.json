@@ -1,0 +1,41 @@
+{
+  "name": "阵地医疗兵",
+  "symbol": "H",
+  "race": "neutral",
+  "status": "force",
+  "color": "85efd9",
+  "role": "后排治疗 · 止疼剂",
+  "counter": "救治生物友军，清除减益，无法治疗机械单位",
+  "cost": 380, "gas_cost": 380, "core_cost": 0, "food": 2,
+  "spawn_count": 1,
+  "hp": 60, "armor_type": "light", "armor": 4,
+  "shield": 0, "shield_armor": 0, "energy": 150, "initial_energy": 150,
+  "health_regen": 0, "health_regen_delay": 0,
+  "shield_regen": 0, "shield_regen_delay": 0,
+  "energy_regen": 1, "energy_regen_delay": 0,
+  "unit_type": "unit", "tags": ["biological", "caster"], "layer": "ground",
+  "size": [0.8, 0.8], "collision_radius": 0.4, "separate_when_stopped": true,
+  "speed": 2.25,
+  "primary_mode": "medical_support",
+  "attack_modes": [{
+    "id": "medical_support", "label": "治疗光束",
+    "damage": 0, "healing": 6, "hit_count": 1, "bonus": {}, "bonus_tags": {},
+    "damage_type": "physical", "shield_bonus": 0,
+    "range_from_edge": false, "range": 3,
+    "interval": 0, "attack_duration": 0.5, "windup": 0, "backswing": 0,
+    "splash": 0, "splash_multiplier": 1, "splash_inner_ratio": 0, "splash_inner_multiplier": 1,
+    "target_layers": ["ground", "air"], "attacks_base": false, "attacks_structures": false,
+    "continue_on_target_death": false,
+    "delivery": {"type": "beam", "tick_interval": 0.5, "switch_delay": 0.3, "tracking": true}
+  }],
+  "skills": {
+    "healing": {
+      "display_name": "治疗光束", "follow_distance": 2.5, "danger_distance": 3.5714,
+      "energy_cost": 1.5, "biological_only": true, "exclusive": true
+    },
+    "painkiller": {
+      "display_name": "止疼剂", "energy_cost": 25, "hp_ratio": 0.5,
+      "heal_per_second": 10, "duration": 10, "max_charges": 2, "cooldown": 15, "cast_interval": 1
+    }
+  }
+}

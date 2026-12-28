@@ -88,6 +88,17 @@ static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float
 		"gunner","assault":
 			_plate(c,t,[1,-2,11,-2,11,2,1,2],dark)
 			_plate(c,t,[4,-1,10,-1,10,0.6,4,0.6],hi)
+		"medic":
+			# 药箱跟随机体转动，中央的白色医疗标志保持正向。
+			_plate(c,t,[-10,-5,-4,-5,-4,5,-10,5],dark)
+			_plate(c,t,[-9,-4,-6,-4,-6,4,-9,4],hi)
+			_plate(c,t,[4,-2,9,-2,9,2,4,2],dark)
+			_plate(c,t,[5,-1,8,-1,8,1,5,1],color)
+			c.draw_circle(p,scale*5.8,dark)
+			var ink := Color(Color("dcfff6"),color.a)
+			c.draw_rect(Rect2(p-Vector2(4.5,1.5)*scale,Vector2(9,3)*scale),ink)
+			c.draw_rect(Rect2(p-Vector2(1.5,4.5)*scale,Vector2(3,9)*scale),ink)
+			return
 		"transport":
 			for sign_y in [-1,1]:
 				var side := t.scaled_local(Vector2(1,sign_y))
