@@ -14,6 +14,9 @@ func _expect(ok: bool, label: String) -> void:
 func _poses() -> Array[Transform3D]:
 	var result: Array[Transform3D] = [rig.mount.transform,rig.tube.transform,rig.trunnion.transform]
 	for leg in rig.legs: result.append(leg.transform)
+	for parts in [rig.gear._rollers,rig.frame.seats,rig.frame.rests,rig.frame.steps,rig.frame.handles]:
+		for part in parts: result.append(part.transform)
+	for part in [rig.frame.switch,rig.frame.dock,rig.frame.front]: result.append(part.transform)
 	for person in rig.crew:
 		result.append(person.root.transform)
 		for i in person.bones.get_bone_count():
@@ -22,35 +25,90 @@ func _poses() -> Array[Transform3D]:
 		_expect(pose.is_finite(),"Non-finite pose")
 	return result
 
-func _setup_motion() -> void:
+func _travel() -> void:
 	_expect(rig.crew.size()==3 and rig.legs.size()==3,"Missing operators or struts")
 	for member in rig.crew:
 		_expect(member.bones.get_bone_count()==15,"Unexpected skin layout")
 	rig.sample(.1,0.,rig.speed)
-	var leg := rig.crew[0].pose[5]
-	var wheel: Transform3D = rig.gear.get_child(0).transform
-	rig.sample(.3,.72,rig.speed)
-	_expect(not leg.is_equal_approx(rig.crew[0].pose[5]),"Boot did not lift")
-	_expect(not wheel.is_equal_approx(rig.gear.get_child(0).transform),"Wheel did not roll")
-	var states: Array[Transform3D] = []
-	for i in 41:
-		var u := i/40.
+	var wheels := rig.gear._rollers
+	_expect(wheels.size()==3 and wheels[0].position.x>0. and is_zero_approx(wheels[0].position.z)
+		and wheels[1].position.x<0. and wheels[1].position.z<0. and wheels[2].position.z>0.,"Trike layout")
+	var spin: Array[Basis] = []
+	for wheel in wheels: spin.append(wheel.basis)
+	rig.sample(.3,.72,rig.speed,0.,Vector3(10.,0.,0.),-1.,-1.,-.06,Vector3.INF,10.,-.13)
+	for i in 3:
+		var rider := rig.crew[i]
+		var seat := rig.frame.seats[i]
+		var hips := rider.root.transform*rider.pose[0].origin
+		_expect(seat.visible and hips.distance_to(seat.position+Vector3.UP*.19)<.016,"Rider off seat")
+		_expect(not wheels[i].basis.is_equal_approx(spin[i]),"Wheel did not roll")
+		_expect(absf(wheels[i].position.y-(.345 if i==0 else .373))<.001,"Wheel left road")
+	_expect(rig.members[2].position.x>0. and rig.members[0].position.x<0. and rig.members[1].position.z<0.,"Seating order")
+	var driver := rig.crew[2]
+	var tablet := driver.root.transform*((driver.pose[8].origin+driver.pose[14].origin)*.5)
+	_expect(tablet.distance_to(rig.frame.tablet)<.006,"Lost tablet mount")
+	_expect(rig.frame.front.basis.z.x<-.1 and wheels[0].basis.z.x<-.1,"Steering not coupled")
+	_expect(not wheels[1].basis.is_equal_approx(wheels[2].basis),"No outside wheel differential")
+	var before := rig.tube.transform
+	rig.sample(.3,.72,rig.speed,0.,Vector3(10.,0.,0.),-1.,.0,-.06,Vector3.INF,10.,-.13)
+	_expect(rig.tube.transform.is_equal_approx(before),"Cannon jumped on mobile destruction")
+
+func _setup_motion() -> void:
+	var states: Array = []
+	var target := Vector3(10.,0.,3.)
+	var calibration := 0.
+	for i in 101:
+		var u := i/100.
 		var ratio := rig.extension("deploying",rig.deploy_seconds*(1.-u))
-		rig.sample(u,0.,0.,ratio,Vector3(10.,0.,3.))
-		states.append(rig.tube.transform)
+		rig.sample(u,0.,0.,ratio,target)
+		states.append(_poses())
 		_expect(not rig.fx.visible,"Fired during placement")
-		_poses()
 		for j in 3:
 			var foot: Vector3 = rig.legs[j].transform*Rig.CAPS[j]
 			_expect(foot.y>.036,"Foot through floor")
 			if i==0: _expect(foot.y>.115,"Support not raised")
-			if i==40: _expect(foot.is_equal_approx(Rig.CAPS[j]),"Support not set")
-	_expect(not rig.gear.visible,"Wheels still visible")
-	for i in range(40,-1,-1):
-		rig.sample(2.,0.,0.,rig.extension("packing",rig.pack_seconds*i/40.),Vector3(10.,0.,3.))
-		_expect(rig.tube.transform.is_equal_approx(states[i]),"Packing and deploying disagree")
+			if i>=54: _expect(foot.is_equal_approx(Rig.CAPS[j]),"Support not set")
+		if i>=44 and i<=82:
+			var tech := rig.crew[1]
+			var hand := tech.root.transform*tech.pose[8].origin
+			_expect(hand.distance_to(rig.frame.button)<.01,"Mechanic lost control lever")
+		if i>=81:
+			var gunner := rig.crew[0]
+			for side in 2:
+				var hand := gunner.root.transform*gunner.pose[8+side*6].origin
+				_expect(hand.distance_to(rig.frame.handles[side].position)<.01,"Gunner lost handle")
+		if i==93: calibration = rig.yaw
+		if i==100:
+			_expect(absf(calibration-rig.yaw)>.05,"No final sight adjustment")
+			_expect(is_equal_approx(rig.yaw,-atan2(target.z,target.x)),"Not aimed after sight adjustment")
+	for wheel in rig.gear._rollers:
+		_expect(wheel.position.y>.25 and absf(wheel.position.x)<.1,"Wheel not stowed")
+	_expect(not rig.frame.seats[2].visible and not rig.frame.dock.visible,"Cabin still open")
+	for i in range(100,-1,-1):
+		var u := i/100.
+		rig.sample(u,0.,0.,rig.extension("packing",rig.pack_seconds*u),target)
+		var reverse := _poses()
+		for k in reverse.size():
+			var ref: Transform3D = states[i][k]
+			_expect(reverse[k].origin.distance_to(ref.origin)<.0001 and
+				reverse[k].basis.x.distance_to(ref.basis.x)<.0001 and
+				reverse[k].basis.y.distance_to(ref.basis.y)<.0001 and
+				reverse[k].basis.z.distance_to(ref.basis.z)<.0001,"Packing and deploying disagree")
 	_expect(is_equal_approx(rig.extension("packing",rig.pack_seconds,.53),.53),"Interrupted packing")
-	_expect(rig.gear.visible,"No wheels in travel pose")
+	_expect(rig.gear.visible and rig.frame.seats[0].visible,"No wheels or seat in travel pose")
+
+func _first_round() -> void:
+	var target := Vector3(15.,0.,0.)
+	for age: float in [.03,.62,.77,.98,1.26,1.56,1.8]:
+		rig.sample(age,0.,0.,1.,target,-1.,-1.,0.,Vector3.INF,10.,0.,age)
+		_expect(not rig.fx.visible and not rig.lamp.visible and is_zero_approx(rig.recoil),"Shot during loading")
+		_expect(rig.load_round.visible==(age>.568 and age<1.341),"First load timing")
+		if age==.98:
+			_expect(rig.load_round.position.distance_to(rig.crew[1].round_in_hand)<.02,"Lost first round")
+	rig.sample(1.,0.,0.,1.,target,.067,-1.,0.,Vector3.INF,10.,0.,.91)
+	_expect(not rig.load_round.visible and rig.recoil>.9,"First load blocked shot")
+	rig.sample(1.,0.,0.,.72,target,-1.,-1.,0.,Vector3.INF,10.,0.,.91)
+	_expect(not rig.load_round.visible,"Loaded before lock")
 
 func _shoot() -> void:
 	var other := Vector3(14.,0.,-2.3)
@@ -103,7 +161,9 @@ func _interruptions() -> void:
 func _check() -> void:
 	root.add_child(rig)
 	rig.setup()
+	_travel()
 	_setup_motion()
+	_first_round()
 	_shoot()
 	_interruptions()
 	rig.free()

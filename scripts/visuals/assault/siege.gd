@@ -4,6 +4,7 @@ extends Node3D
 const MODEL := preload("res://assets/models/expedition_siege/expedition_siege.glb")
 const Crew := preload("res://scripts/visuals/assault/siege_operator.gd")
 const Gear := preload("res://scripts/visuals/assault/siege_running_gear.gd")
+const Chassis := preload("res://scripts/visuals/assault/siege_chassis.gd")
 const Shot := preload("res://scripts/visuals/assault/siege_fx.gd")
 const Damage := preload("res://scripts/visuals/assault/crash_effects.gd")
 const DATA := "res://data/forces/远征军/攻坚小队/unit.json"
@@ -31,6 +32,7 @@ var mount: Node3D
 var trunnion: Node3D
 var tube: Node3D
 var gear := Gear.new()
+var frame := Chassis.new()
 var fx := Shot.new()
 var load_round := MeshInstance3D.new()
 var damage: Damage
@@ -65,8 +67,10 @@ func setup(stats: Dictionary = {}) -> void:
 	trunnion = gun.get_node("Trunnion")
 	tube = gun.get_node("Tube")
 	for n in ["LegR","LegL","Spur"]: legs.append(gun.get_node(n))
-	gun.add_child(gear)
+	add_child(gear)
 	gear.setup()
+	add_child(frame)
+	frame.setup()
 	add_child(fx)
 	fx.setup()
 	load_round.mesh = fx.round_mesh()
@@ -109,29 +113,22 @@ func extension(state: String, remaining: float, pack_from := 1.) -> float:
 static func _around(pivot: Vector3, axes: Basis, offset: Vector3) -> Transform3D:
 	return Transform3D(axes,pivot+offset-axes*pivot)
 
-func _carriage(distance: float, turn: float, death: float, drop_age: float) -> void:
-	var lock := smoothstep(.4,.577,spread)
-	var lift := .049*sin(lock*PI)
-	var land := smoothstep(-.015,.079,drop_age)*(1.-smoothstep(.082,.286,drop_age))
-	var bounce := maxf(0.,drop_age-.18)
-	var lower := lift-.049*land+.024*sin(23.*bounce)*exp(-9.*bounce)
+func _carriage(distance: float, turn: float, death: float) -> void:
 	var strain := smoothstep(.06,.555,death)
-	gear.sample(distance/SCALE,turn,smoothstep(.554,.756,spread),lower)
+	var lower := frame.offset/SCALE
+	gear.sample(distance,turn,spread,frame.offset,frame.steer)
 	mount.transform = _around(Y*.348,Basis(Z,.33*strain),Y*(lower-.167*strain-.015*recoil))
 	for i in 3:
 		var pivot: Vector3 = BRACES[i]
 		var from: Vector3 = CAPS[i]-pivot
-		var dest := Vector3(0.,-.093,.43)
-		var folding := 1.-smoothstep(.074+.046*i,.451+.04*i,spread)
-		var rotation := Quaternion(from.normalized(),dest.normalized())
-		var tilt := Basis(Quaternion.IDENTITY.slerp(rotation,folding))
-		if i==2:
-			# Telescope the rear spur into the post without swinging its
-			# heel down through the floor or back into the operator.
-			var axis := Basis(Quaternion(Y,from.normalized()))
-			tilt = axis.scaled_local(Vector3(1.,1.-.56*folding,1.))*axis.transposed()
+		# Forward feet become the outside spars of the fork. The rear
+		# heel swivels up toward the axle underneath the two pillions.
+		var dest := Vector3(-from.x*.14,.055,.397) if i!=2 else Vector3(0.,.015,-.405)
+		var folding := 1.-smoothstep(.314+.029*i,.48+.029*i,spread)
+		var tilt := Basis(Quaternion.IDENTITY.slerp(Quaternion(from.normalized(),dest.normalized()),folding))
 		var split := Vector3(from.x,.0,from.z)*.52*strain
-		legs[i].transform = _around(pivot,Basis(Y,.21*strain)*tilt,Y*lower+split)
+		var clear := (lower if spread<.48 else lower*folding)
+		legs[i].transform = _around(pivot,Basis(Y,.21*strain)*tilt,Y*clear+split)
 
 static func _mouth(angle: float, pitch: float) -> Vector3:
 	return Y*PIVOT+Basis(Y,angle)*Vector3(cos(pitch),sin(pitch),0.)*BARREL
@@ -142,19 +139,23 @@ static func _aim(point: Vector3) -> Vector2:
 	for i in 4: pitch = Shot.angle_at(_mouth(angle,pitch),point)
 	return Vector2(angle,pitch)
 
-func _sight(aim: Vector2, shot: float) -> void:
-	var lock := smoothstep(.514,.988,spread)
+func _sight(aim: Vector2, shot: float, feed_time: float) -> void:
+	var lock := smoothstep(.698,.959,spread)
 	var kick := smoothstep(0.,.069,shot)*(1.-smoothstep(.083,.438,shot))
 	var settle := maxf(0.,shot-.072)
-	var feed := smoothstep(.353,.751,shot)*(1.-smoothstep(1.234,1.647,shot))
-	yaw = aim.x*lock
-	elevation = lerpf(.182,aim.y,lock)+.069*kick-.267*feed+.026*sin(26.*settle)*exp(-6.*settle)
+	var feed := smoothstep(.353,.751,feed_time)*(1.-smoothstep(1.234,1.647,feed_time))
+	var sight := smoothstep(.73,.808,spread)-smoothstep(.808,.946,spread)
+	var check := smoothstep(.846,.933,spread)-smoothstep(.933,.997,spread)
+	yaw = aim.x*lock-.156*sight+.057*check
+	elevation = lerpf(.018,aim.y,smoothstep(.617,.925,spread))+.061*sight-.024*check+.069*kick-.267*feed+.026*sin(26.*settle)*exp(-6.*settle)
 	recoil = kick-.11*sin(21.*settle)*exp(-8.*settle)
 
 func _weapon(death: float) -> void:
 	var axes := Basis(Y,yaw)
 	var slide := Basis(X,REST_ANGLE-elevation)
-	var offset := mount.position
+	var raised := smoothstep(.494,.782,spread)
+	var open := smoothstep(.652,.841,spread)
+	var offset := mount.position+Vector3(0.,-.361,.115)*(1.-raised)
 	# A broken pivot throws the whole cradle clear, then it bounces on
 	# one side. Keep the bore and breech together through that rotation.
 	if death>=0.:
@@ -164,11 +165,12 @@ func _weapon(death: float) -> void:
 		var after := maxf(t-land,0.)
 		var fall := smoothstep(.004,land,t)
 		var roll := .15*sin(16.*after)*exp(-6.*after)
-		offset = Vector3(-.175,0.,1.06)*(air+.153*(1.-exp(-6.*after)))
-		offset.y = 4.905*(air*(land-air)+maxf(0.,after*(.217-after)))/SCALE-.591*fall
+		var impulse := Vector3(-.175,0.,1.06)*(air+.153*(1.-exp(-6.*after)))
+		impulse.y = 4.905*(air*(land-air)+maxf(0.,after*(.217-after)))/SCALE-.591*fall
+		offset = offset*(1.-fall)+impulse
 		axes = Basis(Z,1.55*fall+roll)*Basis(Y,yaw+fall*1.02)
 	trunnion.transform = _around(AXLE,axes,offset)
-	tube.transform = trunnion.transform*_around(AXLE,slide,-.132*recoil*Vector3(0.,sin(elevation),cos(elevation)))
+	tube.transform = trunnion.transform*_around(AXLE,slide,(-.132*recoil-.105*(1.-open))*Vector3(0.,sin(elevation),cos(elevation)))
 
 func _refill(t: float, port: Vector3) -> void:
 	load_round.visible = t>.568 and t<1.341
@@ -197,25 +199,35 @@ func _wreck(t: float) -> void:
 
 ## target is fixed at release. A second point retargets the sight only after
 ## the loader has withdrawn their hand. Negative shot_age means hold fire.
+## first_load is an optional loading pose after deployment. It never delays
+## a real shot and cannot produce a kick, muzzle flash or projectile.
 func sample(time: float, travel := 0., velocity := 0., extension_ratio := 0.,
 		target := Vector3(14.,0.,0.), shot_age := -1., death_age := -1.,
-		turn := 0., next_target := Vector3.INF, landing := 10.) -> void:
+		turn := 0., next_target := Vector3.INF, landing := 10., steering := 0.,
+		first_load := -1.) -> void:
 	spread = clampf(extension_ratio,0.,1.)
-	var t := shot_age if spread>=.999 and death_age<0. else -1.
+	var ready := spread>=.9999 and death_age<0.
+	var t := shot_age if ready else -1.
+	var feed := first_load if ready and t<0. else t
 	var aim := _aim(target)
 	muzzle = _mouth(aim.x,aim.y)
 	if next_target.is_finite() and t>1.35:
 		var next := _aim(next_target)
 		var f := smoothstep(1.35,1.95,t)
 		aim = Vector2(lerp_angle(aim.x,next.x,f),lerpf(aim.y,next.y,f))
-	_sight(aim,t)
-	_carriage(travel,turn,death_age,landing)
+	_sight(aim,t,feed)
+	frame.suspension(spread,travel,velocity,landing,steering)
+	_carriage(travel,turn,death_age)
 	_weapon(death_age)
-	var grips := Transform3D(Basis(Y,yaw),mount.position)
-	var port := grips*Vector3(-.19,.832,-.269)*SCALE
+	var center := gun.transform*trunnion.transform*AXLE
+	frame.sample(spread,center)
+	frame.sight(spread,center,yaw,recoil)
+	frame.visible = death_age<.16
+	gear.visible = death_age<.16
+	var port := center+Basis(Y,yaw)*Vector3(-.19,.042,-.269)*SCALE
 	for person in crew:
-		person.sample(time,travel,velocity,spread,yaw,recoil,t,death_age,landing,grips,port)
-	_refill(t,port)
+		person.sample(time,spread,yaw,recoil,feed,death_age,landing,port,frame)
+	_refill(feed,port)
 	var flight := target.length()/(CELLS_TO_METRES*float(weapon.delivery.speed))
 	fx.sample(t,muzzle,target,flight)
 	lamp.position = muzzle

@@ -18,7 +18,10 @@ void fragment() {
 	ROUGHNESS = .61;
 	METALLIC = .26;
 }"""
-	for part in actor.gun.find_children("*","MeshInstance3D",true,false):
+	var parts: Array[Node] = actor.gun.find_children("*","MeshInstance3D",true,false)
+	parts.append_array(actor.gear.find_children("*","MeshInstance3D",true,false))
+	parts.append_array(actor.frame.find_children("*","MeshInstance3D",true,false))
+	for part in parts:
 		var material := part.get_active_material(0) as StandardMaterial3D
 		if not material: continue
 		var steel := ShaderMaterial.new()
@@ -26,3 +29,8 @@ void fragment() {
 		steel.set_shader_parameter("tint",material.albedo_color)
 		part.material_override = steel
 		_paint.append(steel)
+
+
+func sample(t: float, height: float, velocity: Vector3, heading := 0., show_hatch := true) -> void:
+	super.sample(t,height,velocity,heading,show_hatch)
+	if visible: actor.frame.lamps.visible = not show_hatch or offset.position.y+1.51<height

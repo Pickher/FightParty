@@ -6,9 +6,9 @@ const Flight := preload("res://scripts/visuals/assault/deployment.gd")
 const Release := preload("res://scripts/visuals/assault/siege_release.gd")
 const Jets := preload("res://scripts/visuals/ground_trails.gd")
 const FONT := preload("res://assets/NotoSansSC.ttf")
-const TITLES := ["随队行军","阵地架设","连续射击","高弧落弹","协同装填","战场俯视","收起转移","低空投放","阵地被毁"]
-const LENGTH := [2.8,3.2,4.6,3.7,3.4,3.5,2.7,4.2,3.1]
-const RATES := [1.,.64,1.,.24,.52,1.,1.,.58,1.]
+const TITLES := ["收炮变形","三轮行驶","停车架炮","操作与装填","连续射击","高弧落弹","收架与展开","战场俯视","低空投放","阵地被毁"]
+const LENGTH := [4.5,3.2,4.3,4.7,4.6,3.7,3.6,3.5,4.2,3.1]
+const RATES := [.32,1.,.46,.56,1.,.24,1.,1.,.58,1.]
 const LONG := Vector3(19.36,0.,0.)
 const NEAR := Vector3(8.36,0.,-2.24)
 const FAR := Vector3(9.73,0.,2.16)
@@ -199,7 +199,8 @@ func _march(t: float, stop: float, end_at_center: bool) -> void:
 	var turn := along*curve
 	rig.rotation.y = turn
 	rig.position = Vector3(sin(turn),0.,cos(turn)-1.)/curve
-	rig.sample(t,dist,v,0.,Vector3(14.,0.,0.),-1.,-1.,turn)
+	var steering := atan(curve*1.927)*clampf(v/rig.speed,0.,1.)
+	rig.sample(t,dist,v,0.,Vector3(14.,0.,0.),-1.,-1.,turn,Vector3.INF,10.,steering)
 
 func _duration(spot: Vector3) -> float:
 	return spot.length()/(Rig.CELLS_TO_METRES*float(rig.weapon.delivery.speed))
@@ -284,16 +285,16 @@ func _sample() -> void:
 	var u: float = time/LENGTH[index]
 	var t: float = time*RATES[index]
 	rig.transform = Transform3D.IDENTITY
-	targets.visible = index in [3,5]
+	targets.visible = index in [5,7]
 	for i in plates.size():
-		plates[i].get_parent().visible = (index==3 if i==0 else index==5)
+		plates[i].get_parent().visible = (index==5 if i==0 else index==7)
 	progress = u
-	rig.visible = index!=7
+	rig.visible = index!=8
 	if carrier:
-		carrier.visible = index==7
-		jets.visible = index==7
-		drop.visible = index==7
-	if index==7:
+		carrier.visible = index==8
+		jets.visible = index==8
+		drop.visible = index==8
+	if index==8:
 		_airlift(t)
 		hud.queue_redraw()
 		return
@@ -301,45 +302,49 @@ func _sample() -> void:
 	floor_mat.set_shader_parameter("opacity",.16)
 	match index:
 		0:
-			_march(t,2.69,true)
-			_view(rig.position+Vector3(-.19,.94,0.),3.87-.29*u,.92-1.21*u+rig.rotation.y,.32+.21*u)
-			status = "随队掩护"
-			detail = "%.2f 格 / 秒"%(rig.speed/Rig.CELLS_TO_METRES)
+			var v := rig.extension("packing",.19+rig.pack_seconds-t)
+			rig.sample(t,0.,0.,v,Vector3(14.,0.,1.32))
+			_view(Vector3(.05,.977,0.),3.82-.73*u,2.34-1.85*u,.56-.18*u)
+			status = "收炮" if v>.69 else ("展轮" if v>.39 else ("上车" if v>.03 else "就绪"))
+			detail = "%.2f 秒"%rig.pack_seconds
+			progress = 1.-v
 		1:
+			_march(t,3.054,true)
+			_view(rig.position+Vector3(.085,1.006,0.),3.17-.27*sin(PI*u),3.88-1.66*u+rig.rotation.y,.516-.184*u)
+			status = "行驶" if t<3. else "停车"
+			detail = "%.2f 格 / 秒"%(rig.speed/Rig.CELLS_TO_METRES)
+		2:
 			var v := rig.extension("deploying",rig.deploy_seconds-(t-.216))
 			rig.sample(t,0.,0.,v,Vector3(14.,0.,-2.))
-			_view(Vector3(-.045,.953,0.),3.94-.36*u,.43+1.048*u,.691-.423*u)
-			status = "待机" if v<=0. else ("架设" if v<1. else "就绪")
+			_view(Vector3(-.045,.999,0.),3.16+.6*u,-.52+1.17*u,.32+.331*u)
+			status = "下车" if v<.43 else ("架设" if v<.79 else ("校准" if v<1. else "就绪"))
 			detail = "%.2f 秒"%rig.deploy_seconds
 			progress = v
-		2:
+		3:
+			# Isolate the switch, calibration and first round from any recoil.
+			var age := t-.87
+			var v := rig.extension("deploying",-age)
+			rig.sample(t,0.,0.,v,Vector3(14.,0.,0.),-1.,-1.,0.,Vector3.INF,10.,0.,age)
+			var lift := smoothstep(.31,1.07,age)
+			_view(Vector3(-.28,1.057+.19*lift,-.522),2.49-.47*lift,2.28-.97*u,.44+.43*lift)
+			status = "架设" if v<.78 else ("校准" if age<.15 else ("取弹" if age<.79 else ("装填" if age<1.6 else "复位")))
+			detail = "炮手" if v>=.78 and age<.15 else "机械师"
+		4:
 			_volley(t-.32,false)
 			_view(Vector3(.026,1.14,.0),3.96-.30*sin(PI*u),.38-.852*u,.30+.14*u)
-		3:
-			_arc(t-.127,u)
-		4:
-			var age := t-.062
-			rig.sample(t,0.,0.,1.,Vector3(14.,0.,0.),age)
-			var lift := smoothstep(.31,1.07,age)
-			_view(Vector3(-.28,1.123+.17*lift,-.522),2.51-.48*sin(PI*u),1.945-.644*u,.426+.44*lift)
-			status = "后坐" if age<.25 else ("取弹" if age<.79 else ("装填" if age<1.6 else "复位"))
-			detail = "三人炮组"
 		5:
+			_arc(t-.127,u)
+		6:
+			var remaining := .31+rig.pack_seconds-t
+			var v := rig.extension("packing",remaining) if remaining>0. else rig.extension("deploying",rig.deploy_seconds+.45+remaining)
+			rig.sample(t,0.,0.,v,Vector3(14.,0.,0.))
+			_view(Vector3(0.,.94,.0),4.12,-.21-.39*u,.967+.13*u)
+			status = "收架" if remaining>0. else ("就绪" if v<=0. else "架设")
+			detail = "三人炮组"
+		7:
 			_volley(t-.39,true)
 			_view(Vector3(4.41,.62,.0),9.04-.31*u,.26-.49*u,1.114+.187*u)
-		6:
-			var start := .248+rig.pack_seconds
-			if t<=start:
-				var v := rig.extension("packing",start-t)
-				rig.sample(t,0.,0.,v,Vector3(14.,0.,1.32))
-				progress = 1.-v
-			else:
-				_march(t-start,3.,false)
-				progress = 1.
-			_view(rig.position+Vector3(-.106,1.03,0.),3.97-.34*u,-.836-.19*u,.687-.351*u)
-			status = "收起" if t<=start else "转移"
-			detail = "%.2f 秒"%rig.pack_seconds
-		8:
+		9:
 			rig.sample(t,0.,0.,1.,Vector3(14.,0.,2.14),-1.,t-.515)
 			_view(Vector3(-.21,.98-.56*smoothstep(.51,1.246,t),0.),4.31+1.31*smoothstep(.35,1.46,t),.529+.484*u,.41+.39*u)
 			status = "阵地被毁" if t>.515 else "待命"
@@ -375,7 +380,7 @@ func _draw_hud() -> void:
 		_bar(r,y+14,46,3,Color("4a616f"))
 		if i<=index: _bar(r,y+14,46 if i<index else 46.*time/LENGTH[i],3,GOLD)
 	if not out:
-		_label(w-595,y+10,"1–9 切换    空格 暂停    [ ] 逐帧    拖动旋转    T 俯视    L 循环    S 慢放    R 复位",16,TEXT)
+		_label(w-595,y+10,"0–9 切换    空格 暂停    [ ] 逐帧    拖动旋转    T 俯视    L 循环    S 慢放    R 复位",16,TEXT)
 		_label(34,y-33,("暂停   " if paused else "")+("循环" if loop else ""),17,GOLD)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -392,8 +397,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		time = clampf(time+(-1. if event.keycode==KEY_BRACKETLEFT else 1.)/fps,0.,LENGTH[index])
 		_sample()
 	if event.echo: return
-	if event.keycode>=KEY_1 and event.keycode<KEY_1+LENGTH.size(): _start(event.keycode-KEY_1)
+	if event.keycode>=KEY_1 and event.keycode<=KEY_9: _start(event.keycode-KEY_1)
 	match event.keycode:
+		KEY_0: _start(9)
 		KEY_LEFT: _start(index-1)
 		KEY_RIGHT: _start(index+1)
 		KEY_SPACE: paused = not paused
