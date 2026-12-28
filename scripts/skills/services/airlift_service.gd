@@ -50,6 +50,7 @@ func preload_wave(sim, team: int, first_id: int) -> void:
 
 func available(plane: Dictionary, unit: Dictionary, config: Dictionary) -> bool:
 	return unit.team == plane.team and unit.hp > 0 and config.cargo_sizes.has(unit.kind) \
+		and unit.get("siege_state", "mobile") == "mobile" \
 		and not claims.has(unit.id) and not off_map.has(unit.id) and not unit.has("neural_original_team")
 
 func advance(sim) -> void:

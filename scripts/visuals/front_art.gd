@@ -2,6 +2,7 @@ extends RefCounted
 ## 新版的俯视棋子。轮廓体现出身，武器及护板表示兵种；布阵与作战共用同一套图形。
 ## 局部原点是碰撞中心，+X 是瞄准方向，外廓半径约为 10。
 const BREAKER := "expedition_breaker"
+const FLAK := "expedition_flak"
 const FRAME := Color("0b1b29")
 const STEEL := Color("37475b")
 const LAMP := Color("fff0af")
@@ -13,7 +14,38 @@ static func _plate(c: CanvasItem, tr: Transform2D, xy: Array, ink: Color) -> voi
 		polygon.append(tr * Vector2(xy[i],xy[i+1]))
 	c.draw_colored_polygon(polygon,ink)
 
+## 三名炮手共用一个单位。架设时展开支腿和炮管，炮座和炮手不随瞄准转动。
+static func draw_flak(c: CanvasItem, p: Vector2, color: Color, r: float, facing: float, aim: float, spread: float) -> void:
+	var scale := r * 0.145
+	var base := Transform2D(facing,Vector2.ONE * scale,0,p)
+	var gun := Transform2D(aim,Vector2.ONE * scale,0,p)
+	var dark := Color(FRAME,color.a)
+	var hi := color.lightened(0.52)
+	var light := Color(LAMP,color.a)
+	c.draw_circle(p+Vector2.DOWN*scale,scale*(6.0+2.5*spread),Color(0.01,0.025,0.05,0.58*color.a))
+	# 支脚向四角滑出，给炮手留出左右和后方三个位置。
+	var reach := 3.5 + spread*3.0
+	for axis in [Vector2(1,1),Vector2(1,-1),Vector2(-1,1),Vector2(-1,-1)]:
+		var foot: Vector2 = base * (axis * reach)
+		c.draw_line(p,foot,dark,scale*2.4)
+		c.draw_line(p,foot,color,scale*1.2)
+		c.draw_circle(foot,scale*1.3,dark)
+	for offset in [Vector2(-6.1-spread,0),Vector2(0,-5.5-spread*1.8),Vector2(0,5.5+spread*1.8)]:
+		var head: Vector2 = base * offset
+		c.draw_circle(head,scale*2.9,dark)
+		c.draw_circle(head,scale*2.1,color)
+		c.draw_circle(base * (offset+Vector2(0.6,-0.45)),scale*1.2,hi)
+	var muzzle := 6.0 + 4.0*spread
+	c.draw_circle(p,scale*3.9,dark)
+	c.draw_circle(p,scale*3.0,color)
+	_plate(c,gun,[-2,-2,muzzle,-2,muzzle,2,-2,2],dark)
+	_plate(c,gun,[0,-1,muzzle,-1,muzzle,1,0,1],hi)
+	_plate(c,gun,[muzzle-2,-1.7,muzzle,-1.7,muzzle,1.7,muzzle-2,1.7],light)
+
 static func draw(c: CanvasItem, p: Vector2, kind: String, color: Color, r: float, angle: float, salvo_side := 0) -> void:
+	if kind == FLAK:
+		draw_flak(c,p,color,r,angle,angle,0.0)
+		return
 	var family := kind.get_slice("_",0)
 	var role := kind.get_slice("_",1)
 	var scale := r * 0.145

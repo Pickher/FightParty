@@ -16,6 +16,8 @@ var damage_type: String = "physical"
 var bonus: Dictionary = {}
 var bonus_tags: Dictionary = {}
 var range: float = 0.0
+## 从武器到目标中心的最小开火距离。只限制选敌和出手，不影响已经飞出的炮弹。
+var min_range: float = 0.0
 var interval: float = 1.0
 var windup: float = 0.0
 var backswing: float = 0.0
@@ -54,6 +56,7 @@ func _init(parameters: Dictionary = {}, weapon_id: String = "primary") -> void:
 	bonus = parameters.get("bonus", {}).duplicate(true)
 	bonus_tags = parameters.get("bonus_tags", {}).duplicate(true)
 	range = maxf(0.0, float(parameters.get("range", 0)))
+	min_range = clampf(float(parameters.get("min_range", 0)), 0.0, range)
 	windup = maxf(0.0, float(parameters.get("windup", 0)))
 	backswing = maxf(0.0, float(parameters.get("backswing", 0)))
 	interval = maxf(0.0 if AttackTypes.for_delivery(delivery).is_continuous() else 0.001, float(parameters.get("interval", 1)))
@@ -81,6 +84,8 @@ func to_data() -> Dictionary:
 		"splash_inner_ratio":splash_inner_ratio, "splash_inner_multiplier":splash_inner_multiplier,
 		"target_layers":target_layers.duplicate(), "attacks_base":attacks_base,
 		"attacks_structures":attacks_structures}, true)
+	if min_range > 0.0:
+		result.min_range = min_range
 	if splash_target_radius_limit > 0.0:
 		result.splash_target_radius_limit = splash_target_radius_limit
 	return result

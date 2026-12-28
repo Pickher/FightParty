@@ -714,6 +714,9 @@ func debug_breaker() -> String:
 func debug_medic() -> String:
 	return _debug_expedition("expedition_medic","debug_medic",-2.25)
 
+func debug_flak() -> String:
+	return _debug_expedition("expedition_flak","debug_flak",-5.2)
+
 func debug_transport() -> String:
 	return _debug_expedition("expedition_transport","debug_transport",-1.5)
 
@@ -736,7 +739,7 @@ func _debug_expedition(kind: String, action: String, offset_x: float) -> String:
 			unit.force_id = forces[0]
 			if action == "debug_transport":
 				airlift.preload_wave(self, 0, 0)
-			elif action in ["debug_breaker","debug_medic"]:
+			elif action in ["debug_breaker","debug_medic","debug_flak"]:
 				# 先派飞机再派乘员时，只尝试预装本次新派的单位。
 				airlift.preload_wave(self, 0, unit.id)
 			_build_buckets()
@@ -767,6 +770,8 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 			return debug_breaker()
 		"debug_medic":
 			return debug_medic()
+		"debug_flak":
+			return debug_flak()
 		"debug_spawn":
 			return "调试出兵无效" if debug_spawn(int(action.get("team", -2))).is_empty() else ""
 		"force_strategy":
@@ -1174,6 +1179,8 @@ func expected_damage(weapon: Dictionary, victim: Dictionary) -> float:
 
 ## 索敌热点：避免 get(key, 默认数组) 每次创建临时容器。
 func _can_hit_unit(unit: Dictionary, other: Dictionary, weapon: Dictionary) -> bool:
+	if weapon.has("min_range") and unit.pos.distance_squared_to(other.pos) < weapon.min_range * weapon.min_range:
+		return false
 	return is_visible_to(int(unit.team), other) and _weapon_affects_unit(unit, other, weapon)
 
 ## 弹道命中和范围波及只检查武器能否影响该单位，不需要重新锁定。
@@ -1302,7 +1309,8 @@ func engage_target(unit: Dictionary) -> Dictionary:
 	if unit.has("engage_id") and (tick-int(unit.born))%ENGAGE_RESCAN!=0:
 		if int(unit.engage_id)==0:return {}
 		var cached = by_id.get(int(unit.engage_id))
-		if cached!=null and cached.hp>0 and is_visible_to(unit.team,cached) and unit.pos.distance_to(cached.pos)<=radius:return cached
+		if cached != null and cached.hp > 0 and unit.pos.distance_to(cached.pos) <= radius and _can_hit_unit(unit, cached, _search_stats(unit)):
+			return cached
 	unit.engage_id = 0
 	if is_structure(unit) or (float(catalog[unit.kind].damage)<=0.0 and not skill_system.contributes_damage(unit)):return {}
 	var best := nearest_attackable(unit, _search_stats(unit), radius)
@@ -1606,6 +1614,8 @@ func step() -> Array:
 		ctx.distance=distance
 		ctx.reach=reach
 		var target_in_reach: bool = distance <= reach and ((not target.is_empty() and target.team == enemy) or (attacking_base and bool(stats.attacks_base)))
+		if stats.has("min_range") and distance < stats.min_range:
+			target_in_reach = false
 		ctx.weapon_engaged = target_in_reach and float(stats.damage) > 0.0
 		# 包含靠拦截机或伤害技能作战的单位。纯治疗和超出武器射程的寻敌不算交火。
 		if ctx.weapon_engaged or (target_in_reach and skill_system.contributes_damage(unit)):

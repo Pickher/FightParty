@@ -29,7 +29,8 @@ func before_target(ctx: Dictionary) -> bool:
 	var base_in_range: bool = target.is_empty() and bool(weapon.attacks_base) and owner.pos.distance_to(goal)<=reach+float(sim.rules.layout.base_radius)
 	var in_range: bool = owner.pos.distance_to(goal)<=reach or base_in_range
 	ctx.can_act=Deployment.can_act(sim,owner,state,in_range,base_in_range,ctx.motion,
-		{"config":config,"range":reach,"target_layers":weapon.target_layers,"attacks_structures":weapon.attacks_structures})
+		{"config":config, "range":reach, "min_range":weapon.get("min_range",0),
+		"target_layers":weapon.target_layers, "attacks_structures":weapon.attacks_structures})
 	return false
 
 func before_action(ctx: Dictionary) -> void:
@@ -43,7 +44,8 @@ func before_action(ctx: Dictionary) -> void:
 	# 埋地中和已埋地时仍扫描外围。使用本步有效射程，排除基地半径。
 	var reach: float = ctx.weapon.range if ctx.target.is_empty() else ctx.reach
 	ctx.can_act = Deployment.can_act(ctx.sim, owner, state, in_range, in_range and ctx.target.is_empty(), ctx.motion,
-		{"config":config, "range":reach, "target_layers":ctx.weapon.target_layers, "attacks_structures":ctx.weapon.attacks_structures})
+		{"config":config, "range":reach, "min_range":ctx.weapon.get("min_range",0),
+		"target_layers":ctx.weapon.target_layers, "attacks_structures":ctx.weapon.attacks_structures})
 
 func modify_weapon(_sim, weapon: Dictionary) -> Dictionary:
 	if config.has("weapon") and state.get("siege_state","mobile")=="deployed":return config.weapon

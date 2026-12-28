@@ -20,6 +20,7 @@ static func can_act(sim, unit: Dictionary, state: Dictionary, in_range: bool, ba
 	var ids: Array = []
 	var approaching := false
 	var reach: float = float(context.get("range",stats.range))
+	var min_range: float = float(context.get("min_range", 0))
 	var center: Vector2 = context.get("center",unit.pos)
 	var layers: Array = context.get("target_layers",stats.get("target_layers",["ground"]))
 	var hits_structures: bool = bool(context.get("attacks_structures",stats.get("attacks_structures", stats.get("attacks_base", true))))
@@ -30,7 +31,11 @@ static func can_act(sim, unit: Dictionary, state: Dictionary, in_range: bool, ba
 			continue
 		if context.has("sector_direction") and not within_sector_angle(other.pos-center, context.sector_direction, context.sector_angle_degrees):
 			continue
-		if center.distance_squared_to(other.pos) <= reach * reach:
+		# 盲区内的目标既不能触发架设，也不能凭靠近动作阻止收起。
+		var distance_squared := center.distance_squared_to(other.pos)
+		if distance_squared < min_range * min_range:
+			continue
+		if distance_squared <= reach * reach:
 			ids.append(other.id)
 		var displacement: Vector2 = motion.get(other.id, Vector2.ZERO)
 		if displacement.dot(center - other.pos) > 0.001:

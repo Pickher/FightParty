@@ -87,6 +87,8 @@ static func text(stats: Dictionary) -> String:
 		if modes.size() > 1 and weapon.get("id") == "reconnaissance":continue
 		var reach := number(weapon.get("range",stats.range))
 		if bool(weapon.get("range_from_edge",false)) and float(weapon.get("range",stats.range)) == 0.0:reach="贴身"
+		if float(weapon.get("min_range", 0)) > 0:
+			reach = number(weapon.min_range) + "-" + reach
 		if not ranges.has(reach):ranges.append(reach)
 		var layers: Array = weapon.get("target_layers",[])
 		if layers.size()==1:layer_ranges[layers[0]]=reach

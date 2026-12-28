@@ -16,7 +16,7 @@ const DarkTemplarLayer = preload("res://scripts/visuals/dark_templar_layer.gd")
 const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
-const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault",FirebikeVisual.KIND,TransportLayer.KIND,FrontArt.BREAKER,"mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
+const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault",FirebikeVisual.KIND,TransportLayer.KIND,FrontArt.BREAKER,FrontArt.FLAK,"mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
 ## 独立的战场画布由 SubViewport 裁剪；缩放只影响显示，不改模拟单位。
 var game
 @onready var liberators: LiberatorLayer = game.medivac_visual.liberators if game != null and game.medivac_visual != null else LiberatorLayer.new()
@@ -271,6 +271,17 @@ func _draw_neural_link(sim, unit: Dictionary, p: Vector2, radius: float, alpha: 
 		var t := fposmod(phase - float(i) * 0.045, 1.0)
 		var mote := p.lerp(end,t) + side * sin(t * TAU)
 		draw_circle(mote, 2.4 - 0.35 * i, Color(tint, sin(PI * t) * (1.0 - 0.18 * i)), true, -1, true)
+
+## 棋子和进度条在不同绘制阶段读取同一份架设计时。
+func _siege_progress(sim, unit: Dictionary, stats: Dictionary) -> float:
+	var state: String = unit.siege_state
+	if state == "mobile":return 0.0
+	if state == "deployed":return 1.0
+	var skills: Dictionary = stats.skills
+	var config: Dictionary = skills.defender_zone if skills.has("defender_zone") else skills.deployment
+	var duration: float = float(config.deploy_seconds) if state == "deploying" else float(config.pack_seconds)
+	var ticks := maxf(1.0, ceilf(duration * float(sim.rules.tick_rate)))
+	return clampf(1.0 - float(unit.siege_until_tick - sim.tick) / ticks, 0.0, 1.0)
 
 ## 已锁定时朝向交战目标，目标消失后沿行进方向。永远不借朝向泄漏隐藏目标位置。
 func _front_heading(unit: Dictionary, pos: Vector2) -> float:
@@ -578,6 +589,12 @@ func _draw() -> void:
 				elif unit.kind == FrontArt.BREAKER:
 					if game.medivac_visual == null or not game.medivac_visual.breakers.has_model(unit.id):
 						FrontArt.draw(self,p,unit.kind,tint,art_size/3.,_front_heading(unit,position),int(unit.get("salvo_side",0)))
+				elif unit.kind == FrontArt.FLAK:
+					var aim := _front_heading(unit,position)
+					var facing := aim if unit.siege_state == "mobile" else (0.0 if unit.team == 0 else PI)
+					var spread := _siege_progress(sim,unit,stats)
+					if unit.siege_state == "packing":spread = 1.0 - spread
+					FrontArt.draw_flak(self,p,tint,art_size/3.0,facing,aim,spread)
 				elif unit.kind == TransportLayer.KIND:
 					_draw_transport(unit,p,dimensions,tint,alpha)
 				elif unit.kind == FirebikeVisual.KIND:
@@ -803,16 +820,11 @@ func _draw() -> void:
 			draw_rect(Rect2(p-dimensions*.5,dimensions),Color("ffbe65"),false,1.5)
 		if sim.tick<int(unit.get("slow_until_tick",0)):
 			draw_line(p+Vector2(-dimensions.x*.5,dimensions.y*.5+2),p+Vector2(dimensions.x*.5,dimensions.y*.5+2),Color("77cfff"),2)
-		if unit.has("siege_state") and unit.siege_state!="mobile":
-			var skills: Dictionary = stats.skills
-			var config: Dictionary = skills.defender_zone if skills.has("defender_zone") else skills.deployment
-			var state: String = unit.siege_state
-			if state=="deploying" or state=="packing":
-				var duration: float = float(config.deploy_seconds) if state=="deploying" else float(config.pack_seconds)
-				var progress: float = 1.0-float(unit.siege_until_tick-sim.tick)/(duration*float(sim.rules.tick_rate))
-				bar(p+Vector2(-dimensions.x*.5,dimensions.y*.5+5),dimensions.x,progress,Color("f5b66e"))
-			elif state=="deployed":
-				draw_rect(Rect2(p-dimensions*.5-Vector2.ONE,dimensions+Vector2.ONE*2),color,false,1)
+		var siege_state: String = unit.get("siege_state","mobile")
+		if siege_state=="deploying" or siege_state=="packing":
+			bar(p+Vector2(-dimensions.x*.5,dimensions.y*.5+5),dimensions.x,_siege_progress(sim,unit,stats),Color("f5b66e"))
+		elif siege_state=="deployed":
+			draw_rect(Rect2(p-dimensions*.5-Vector2.ONE,dimensions+Vector2.ONE*2),color,false,1)
 		if unit.has("weapon_index") and pixels(1.0)>=24.0:
 			var config: Dictionary = stats.skills.weapon_switch
 			label(p+Vector2(-15,dimensions.y*.5+16),str(config.weapons[int(unit.weapon_index)].label),color,10)

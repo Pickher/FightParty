@@ -61,11 +61,11 @@ static func draw_debug(game) -> void:
 	else:
 		hud.center_text(Rect2(218,676,1004,40),"可连续操作。增援包含势力兵，空兵营也能出兵。",17,game.MUTED)
 	if not game.sim.forces.is_empty() and game.sim.forces[0] == "expedition":
-		var kinds := ["breaker","transport","firebike","medic"]
+		var kinds := ["breaker","transport","firebike","medic","flak"]
 		for i in kinds.size():
 			var unit_name: String = game.sim.catalog["expedition_" + kinds[i]].name
-			hud.button(Rect2(218 + 203 * i,749,192,64),"我方派出" + unit_name,"debug_" + kinds[i],false,"",false,18)
-	hud.button(Rect2(1030,749,192,64),"关闭面板","debug",false,"",true,22)
+			hud.button(Rect2(218 + 176 * i,749,166,64),"我方派出" + unit_name,"debug_" + kinds[i],false,"",false,17)
+	hud.button(Rect2(1098,749,124,64),"关闭面板","debug",false,"",true,22)
 
 static func draw_economy(game) -> void:
 	_frame(game,"潮汐枢纽","FIELD REPORT")

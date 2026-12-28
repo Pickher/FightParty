@@ -10,7 +10,8 @@ static func advanced(sim, team: int, point: Vector2, config: Dictionary) -> bool
 	return point.is_finite() and sim.mirror_x(team, point.x) >= float(sim.rules.world_width) * float(config.front_ratio)
 
 static func _combatant(sim, unit: Dictionary, stats: Dictionary) -> bool:
-	if stats.skills.has("airlift") or stats.skills.has("support_escort"):
+	# 可独立开火的护航炮组仍是可接运的作战单位。
+	if stats.skills.has("airlift") or (stats.skills.has("support_escort") and not stats.skills.support_escort.get("follow_when_idle", false)):
 		return false
 	var definition = sim.definitions[unit.kind]
 	return definition.can_damage_layer("ground") or definition.can_damage_layer("air") or sim.skill_system.contributes_damage(unit)

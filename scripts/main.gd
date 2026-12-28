@@ -1393,6 +1393,9 @@ func _debug_action(action: String) -> void:
 		"debug_medic":
 			var error: String = sim.debug_medic()
 			debug_message = "我方已派出 1 名阵地医疗兵，仅本次生效" if error.is_empty() else error
+		"debug_flak":
+			var error: String = sim.debug_flak()
+			debug_message = "我方已派出 1 组高射炮小队，仅本次生效" if error.is_empty() else error
 		"debug_firebike":
 			var error: String = sim.debug_firebike()
 			debug_message = "我方已派出 1 辆纵火狂徒，仅本次生效" if error.is_empty() else error

@@ -1,0 +1,36 @@
+{
+  "name": "高射炮小队",
+  "symbol": "F", "race": "neutral", "status": "force", "color": "f5c36c",
+  "role": "后排防空 · 架设炮组",
+  "counter": "压制密集空军，无法对地，近身需要队友掩护",
+  "cost": 520, "core_cost": 0, "food": 3, "spawn_count": 1,
+  "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+  "size": [1.4, 1.4], "collision_radius": 0.7,
+  "hp": 90, "armor_type": "light", "armor": 1,
+  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "health_regen": 0, "shield_regen": 0, "energy_regen": 0,
+  "speed": 1.85,
+  "primary_mode": "flak_shell",
+  "attack_modes": [{
+    "id": "flak_shell", "label": "高射榴弹",
+    "damage": 48, "hit_count": 1, "damage_type": "physical", "bonus": {"heavy": 12},
+    "min_range": 3, "range": 12, "range_from_edge": false,
+    "attack_duration": 0.2, "interval": 1.8, "windup": 0, "backswing": 0,
+    "splash_rings": [
+      {"radius": 0.5, "multiplier": 1},
+      {"radius": 1, "multiplier": 0.5},
+      {"radius": 1.5, "multiplier": 0.25}
+    ],
+    "target_layers": ["air"], "attacks_base": false, "attacks_structures": false,
+    "continue_on_target_death": false,
+    "delivery": {"type": "projectile", "flight": "distance", "speed": 30, "tracking": true}
+  }],
+  "skills": {
+    "support_escort": {"display_name": "随队掩护", "follow_when_idle": true, "follow_distance": 3},
+    "deployment": {
+      "display_name": "阵地架设", "mode": "siege", "mobile_can_attack": false,
+      "deploy_seconds": 1.5, "pack_seconds": 1,
+      "deploy_enemy_threshold": 2, "scan_seconds": 0.5, "hold_range_multiplier": 1.2
+    }
+  }
+}
