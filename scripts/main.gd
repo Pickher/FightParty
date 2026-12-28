@@ -395,7 +395,6 @@ func _load_formation_preset() -> String:
 	var probe = Sim.new(42,probe_rules)
 	probe.minerals[0]=sim.minerals[0]
 	probe.debug_unlimited_minerals=sim.debug_unlimited_minerals
-	probe.economy.gas[0]=sim.economy.gas[0]
 	probe.economy.cores[0]=sim.economy.cores[0]
 	# Preflight and live commit use the same current catalog and exact resolved points.
 	probe.catalog=sim.catalog.duplicate(true)
@@ -642,14 +641,13 @@ func _ai_shop() -> void:
 		"own_roster": sim.formations[1], "waves_remaining": int(sim.rules.wave_limit) - sim.wave,
 		"own_tower": {"level": sim.tower_level(1), "cooldown": sim.tower_cooldown_left(1),
 				"upgrade_cost": sim.tower_upgrade_cost(1)},
-		"future_minerals": income.minerals, "future_gas": income.gas,
+		"future_minerals": income.minerals,
 		"wait_budget": 30 * sim.economy.base_income(sim.wave), "blocked": []
 	}
 	for attempt in range(2):
 		ctx.wallet = sim.wallet(1)
 		var plan: Dictionary = ai.plan_turn(ctx)
 		if _execute_ai_plan(plan, ctx):
-			_ai_configure_gas(plan.saving_for)
 			return
 
 func _execute_ai_plan(plan: Dictionary, ctx: Dictionary) -> bool:
@@ -669,14 +667,6 @@ func _execute_ai_plan(plan: Dictionary, ctx: Dictionary) -> bool:
 				ctx.blocked.append(Catalog.member_kind(slot, 0))
 				return false
 	return true
-
-func _ai_configure_gas(goal: String) -> void:
-	if sim.economy.stopped(sim):
-		return
-	var gas_cost := int(sim.catalog.get(goal, {}).get("gas_cost", 0))
-	var gasworks := mini(2, sim.economy.gasworks_limit(sim.wave)) if gas_cost > sim.economy.gas[1] else 0
-	if int(sim.economy.gasworks[1]) != gasworks:
-		sim.economy.set_gasworks(sim, 1, gasworks)
 
 ## 将最新提示放在消息列表最前面，最多保留五条；界面显示最新一条。
 func _note(message: String) -> void:
@@ -974,10 +964,7 @@ func _draw_recruit_card(rect: Rect2, kind: String, balance: Dictionary) -> void:
 			name_size -= 1
 		var affordable: bool = sim.resource_error(price,balance).is_empty()
 		draw_string(FONT,Vector2(x,rect.position.y+21),minerals,HORIZONTAL_ALIGNMENT_RIGHT,width,14,MINT if affordable else secondary)
-		var extra := PackedStringArray()
-		if int(price.gas) > 0: extra.append("%d气" % int(price.gas))
-		if int(price.cores) > 0: extra.append("%d灵核" % int(price.cores))
-		var detail := str(stats.role).get_slice("·",0).strip_edges() if extra.is_empty() else "另需" + " ".join(extra)
+		var detail := "另需%d灵核" % int(price.cores) if int(price.cores) > 0 else str(stats.role).get_slice("·",0).strip_edges()
 		var line := "%d名/组 · %s" % [int(stats.get("spawn_count",1)),detail]
 		var size_pt := 13
 		while size_pt > 11 and FONT.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,size_pt).x > width:
@@ -1505,14 +1492,6 @@ func handle_action(action: String) -> void:
 		queue_redraw()
 		return
 	if economy_open:
-		var error := ""
-		if action=="gas_add" or action=="gas_remove":
-			error=sim.apply_action({"type":"gasworks","team":0,"count":int(sim.economy.gasworks[0])+(1 if action=="gas_add" else -1)})
-		elif action=="exchange_gas":
-			error=sim.apply_action({"type":"exchange_gas","team":0})
-		if not error.is_empty(): _note(error)
-		_save_journal()
-		queue_redraw()
 		return
 	if action == "debug":
 		_cancel_tower_placement()
@@ -1611,7 +1590,7 @@ func _commit(formation: Array, acknowledged_quote: String = "") -> void:
 		wanted[int(slot.cell)] = slot.kind
 	var removed := 0
 	var deployed_removed := 0
-	var refund_parts := {"minerals":0,"gas":0,"cores":0}
+	var refund_parts: Dictionary = sim.economy.price()
 	for slot in sim.formations[0]:
 		if wanted.get(int(slot.cell), "") == slot.kind:continue
 		removed+=1

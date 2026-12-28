@@ -190,7 +190,29 @@ func _check_firebike() -> void:
 	check(light_hits.size()==11 and light_hits.all(func(h):return h.raw==7.5 and h.ignore_armor), "Only remaining pulses after reentry")
 	check(heavy_hits.size()==12 and heavy_hits.all(func(h):return h.raw==2.5 and h.ignore_armor), "Twelve armor-bypassing pulses")
 
+func _check_minerals() -> void:
+	# 带旧设置的战报也必须沿用本模式的资源种类。
+	var settings := Catalog.rules(true)
+	settings.economy.gasworks_fraction = 0.1
+	settings.races = ["forge", "shoal"]
+	var sim = Sim.new(42, settings)
+	check(not sim.economy.uses_gas() and not sim.journal.economy_config.has("gasworks_fraction"), "No gas facilities")
+	check(sim.catalog.values().all(func(stats):return not stats.has("gas_cost")), "No inherited gas prices")
+	var price: Dictionary = sim.unit_price("expedition_medic")
+	check(price.minerals == 380 and not price.has("gas") and sim.catalog.expedition_medic.spawn_count == 1, "One medic for 380 minerals")
+	var start: Dictionary = sim.wallet(0)
+	var budget: Dictionary = sim.economy.recruitment_income(0, sim.next_wave_tick, sim.wave_ticks(), sim.rules.tick_rate, sim.rules.wave_limit)
+	for detail in [start, budget, sim.economy.rates(0,0), sim.economy.snapshot(0,0), sim.economy.ledger()]:
+		check(not detail.has("gas") and not detail.has("gasworks") and not detail.has("gasworks_limit"), "Mineral economy only")
+	check(not sim.apply_action({"type":"gasworks","team":0,"count":0}).is_empty(), "Cannot configure gasworks")
+	check(not sim.apply_action({"type":"exchange_gas","team":0}).is_empty(), "Cannot exchange gas")
+	check(sim.journal.actions.is_empty() and sim.wallet(0) == start, "Rejected orders have no effect")
+	check(sim.submit_formation(0,[{"kind":"forge_guard","cell":54}]) == "", "Buy with minerals")
+	check(sim.wallet(0).minerals == start.minerals - sim.catalog.forge_guard.cost, "Only mineral cost deducted")
+	check(not sim.refund_resources(0,54).has("gas") and sim.submit_formation(0,[]) == "" and sim.wallet(0) == start, "Full pre-wave refund")
+
 func _run() -> void:
+	_check_minerals()
 	_check_assault()
 	_check_demolisher()
 	_check_breaker()

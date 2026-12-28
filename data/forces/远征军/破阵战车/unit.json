@@ -3,7 +3,7 @@
   "symbol": "B", "race": "neutral", "status": "force", "color": "e7b664",
   "role": "地面火力 · 重甲压制",
   "counter": "左右飞弹仓交替发射，每仓20发只打一个地面目标，无法对空",
-  "cost": 620, "gas_cost": 0, "core_cost": 0, "food": 3, "spawn_count": 1,
+  "cost": 620, "core_cost": 0, "food": 3, "spawn_count": 1,
   "hp": 220, "armor_type": "heavy", "armor": 4,
   "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
   "health_regen": 0, "shield_regen": 0, "energy_regen": 0,

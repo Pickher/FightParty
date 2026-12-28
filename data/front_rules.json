@@ -31,7 +31,6 @@
     "income_seconds":3,
     "income_tiers":[{"wave":0,"minerals":30},{"wave":11,"minerals":45},{"wave":21,"minerals":60}],
     "income_stop_wave":30,
-    "gasworks_fraction":0, "gasworks_initial_limit":0, "gasworks_expanded_limit":0, "gasworks_unlock_wave":0,
     "center_unlock_wave":1, "center_scan_seconds":1, "center_capture_radius":5, "center_bonus":4,
     "tide_sites":[[74,26],[74,46]], "tide_period":3,
     "outpost_minerals":180

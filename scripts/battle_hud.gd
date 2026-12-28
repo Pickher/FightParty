@@ -8,7 +8,6 @@ const CYAN := Color("55daff")
 const GOLD := Color("ffc25f")
 const DARK := Color("06192a")
 const LINE := Color("36556b")
-const GREEN := Color("75efb3")
 const VIOLET := Color("ceabff")
 
 var game
@@ -84,16 +83,6 @@ func resource_icon(center: Vector2, kind: String) -> void:
 			_shape(center,[0,-17,7,-9,-2,15,1,-7],Color("1587d1"))
 			_shape(center,[-8,-6,0,-17,1,-7],Color("d7fdff"))
 			_shape(center,[-8,-6,1,-7,-2,15],Color("6ae6ff"))
-		"gas":
-			for x in [-8,8,0]:
-				var p := center+Vector2(x,0 if x==0 else 4)
-				var tint := GREEN if x==0 else Color("2eaf87")
-				_shape(p,[-6,-8,-3,-12,3,-12,6,-8,6,8,3,12,-3,12,-6,8],Color("0a494e"))
-				game.draw_rect(Rect2(p-Vector2(5,7),Vector2(10,14)),tint)
-				game.draw_rect(Rect2(p-Vector2(3,6),Vector2(2,12)),Color.WHITE)
-				for y in [-10,8]:
-					game.draw_rect(Rect2(p+Vector2(-4,y),Vector2(8,2)),tint)
-			game.draw_rect(Rect2(center-Vector2(3,15),Vector2(6,2)),Color("b1ffe1"))
 		"cores":
 			for i in 3:
 				var a := i*TAU/3.0-PI*0.5
@@ -181,7 +170,7 @@ func header() -> void:
 	game.draw_texture_rect(logo,Rect2(28,9,117,53),false)
 	game._text(Vector2(33,76),Menu.TAGLINE,14,game.MUTED)
 	var balance: Dictionary = sim.wallet(0)
-	var rates: Dictionary = {"minerals":0,"gas":0} if sim.economy.stopped(sim) else sim.economy.rates(0,sim.wave)
+	var rates: Dictionary = {"minerals":0} if sim.economy.stopped(sim) else sim.economy.rates(0,sim.wave)
 	_resource(322,"minerals","矿物",CYAN,balance,rates)
 	var faction: Dictionary = game.race_info[sim.races[0]]
 	for x in [538,734]:

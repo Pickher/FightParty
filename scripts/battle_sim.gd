@@ -62,7 +62,7 @@ const DEFAULT_ADEPT_TACTIC := "retreat"
 var adept_tactics: Array[String] = [DEFAULT_ADEPT_TACTIC, DEFAULT_ADEPT_TACTIC]
 # 上一波已出兵阵容（kind/cell及可选member_positions），按原公开时机供双方查看。
 var last_formations: Array = [[], []]
-# 双方当前矿物；收入和瓦斯分流由独立经济组件结算。
+# 双方当前矿物，收入由独立经济组件结算。
 var minerals: Array = [0, 0]
 var debug_unlimited_minerals := false
 var economy: Economy
@@ -119,6 +119,12 @@ var max_body_radius := 0.5
 ## 创建一局新的战斗数据。overrides 覆盖 rules 中的同名字段（开局设置），并写入战报以便重放。
 func _init(seed_value: int = 42, overrides: Dictionary = {}) -> void:
 	var frontier := bool(overrides.get("frontier", false))
+	# 旧战报或预设可能带着完整的旧经济配置，不能让它重新启用已移除的气厂。
+	if frontier and overrides.has("economy"):
+		overrides = overrides.duplicate(true)
+		for key in overrides.economy.keys():
+			if str(key).begins_with("gasworks_"):
+				overrides.economy.erase(key)
 	rules = Catalog.rules(frontier)
 	catalog = Catalog.units(frontier)
 	evolution_sources = Catalog.evolution_sources(catalog)
@@ -369,36 +375,35 @@ func set_adept_tactic(team: int, tactic: String) -> String:
 		_log(team, {"type":"adept_tactic", "tactic":tactic})
 	return ""
 
-## 所有购买入口共用矿/气/灵核钱包；价格按当前组配置，校验完成后一次性扣费。
+## 所有购买入口按本局启用的资源报价，校验完成后一次性扣费。
 func unit_price(kind: String) -> Dictionary:
-	var stats: Dictionary = catalog[kind]
-	return {"minerals":int(stats.cost),"gas":int(stats.get("gas_cost",0)),"cores":int(stats.get("core_cost",0))}
+	return economy.price(catalog[kind])
 
-## 无限矿只影响我方的消费能力。真实余额照常结算收入、兑换和已付费用的退款。
+## 无限矿只影响我方的消费能力。真实余额照常结算收入和已付费用的退款。
 func free_minerals(team: int) -> bool:
 	return team == 0 and debug_unlimited_minerals
 
 func wallet(team: int, actual: bool = false) -> Dictionary:
 	var available := 2147483647 if not actual and free_minerals(team) else int(minerals[team])
-	return {"minerals":available,"gas":int(economy.gas[team]),"cores":int(economy.cores[team])}
+	return economy.wallet(team, available)
 
 func resource_error(price: Dictionary, available: Dictionary) -> String:
-	for key in ["minerals","gas","cores"]:
-		if int(price.get(key,0))>int(available.get(key,0)):
-			return str({"minerals":"矿物","gas":"瓦斯","cores":"灵核"}[key])+"不足"
+	for key in price:
+		if int(price[key]) > int(available.get(key, 0)):
+			return str({"minerals":"矿物","gas":"瓦斯","cores":"灵核"}.get(key,"资源")) + "不足"
 	return ""
 
 func change_wallet(team: int, price: Dictionary, direction: int) -> void:
 	if direction > 0 or not free_minerals(team):
 		minerals[team]+=int(price.get("minerals",0))*direction
-	economy.gas[team]+=int(price.get("gas",0))*direction
+	if economy.uses_gas():economy.gas[team]+=int(price.get("gas",0))*direction
 	economy.cores[team]+=int(price.get("cores",0))*direction
 
 func refund_resources(team: int, cell: int) -> Dictionary:
 	var index := _slot_index(team,cell)
-	if index<0:return {"minerals":0,"gas":0,"cores":0}
+	if index<0:return economy.price()
 	var slot: Dictionary = formations[team][index]
-	if slot.deployed:return {"minerals":0,"gas":0,"cores":0}
+	if slot.deployed:return economy.price()
 	var price := unit_price(slot.kind)
 	if slot.get("free_minerals",false):price.minerals = 0
 	for amount in slot.get("pending_evolutions", {}).values():
@@ -418,7 +423,7 @@ func _group_price(slot: Dictionary) -> Dictionary:
 func evolution_cost(kind: String) -> Dictionary:
 	var stats: Dictionary = catalog.get(kind,{})
 	if not catalog.has(stats.get("evolution","")) or int(stats.get("evolution_cost",0)) <= 0:return {}
-	return {"minerals":int(stats.evolution_cost),"gas":0,"cores":0}
+	return economy.price({"cost":stats.evolution_cost})
 
 func evolve_recruit(team: int, cell: int, member: int = 0) -> String:
 	return evolve_members(team, [{"cell":cell, "member":member}])
@@ -657,7 +662,7 @@ func submit_formation(team: int, formation: Array) -> String:
 			for key in available:available[key]+=int(refund[key])
 	var buys: Array = []
 	var evolutions: Array = []
-	var cost := {"minerals":0,"gas":0,"cores":0}
+	var cost := economy.price()
 	for cell in wanted:
 		var group: Dictionary = wanted[cell]
 		var index := _slot_index(team, cell)
@@ -688,7 +693,7 @@ func submit_formation(team: int, formation: Array) -> String:
 		if not error.is_empty():
 			formations[team].assign(before)
 			minerals[team] = balance.minerals
-			economy.gas[team] = balance.gas
+			if economy.uses_gas():economy.gas[team] = balance.gas
 			economy.cores[team] = balance.cores
 			journal.actions.resize(action_count)
 			return error
@@ -806,9 +811,9 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 			for coordinate in position:
 				if not (coordinate is int or coordinate is float):return "建造位置无效"
 			return build_tower(int(action.team),Vector2(float(position[0]),float(position[1])))
-		"gasworks":
+		"gasworks" when economy.uses_gas():
 			return economy.set_gasworks(self,int(action.team),int(action.count))
-		"exchange_gas":
+		"exchange_gas" when economy.uses_gas():
 			return economy.exchange_gas(self,int(action.team))
 		"debug_minerals":
 			if finished or not action.get("enabled") is bool:return "调试开关无效"

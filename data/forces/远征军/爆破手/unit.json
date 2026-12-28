@@ -6,7 +6,7 @@
   "color": "c39be8",
   "role": "重甲前排 · 对地反装甲",
   "counter": "压制重甲目标，机体过载消耗生命，无法对空",
-  "cost": 560, "gas_cost": 0, "core_cost": 0, "food": 2,
+  "cost": 560, "core_cost": 0, "food": 2,
   "spawn_count": 2,
   "hp": 125, "armor_type": "heavy", "armor": 4,
   "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
