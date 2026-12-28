@@ -25,6 +25,41 @@ func _fire(t: float) -> void:
 	# Left starts at 0, right at 1.5. Left repeats at 3.
 	tank.sample(t,0.,0.,0.,Vector2(t if t<=3. else t-3.,t-1.5),GOAL)
 
+func _check_impacts(i: int) -> void:
+	var pod := tank.pods[i]
+	var bank := tank.banks[i]
+	var size := bank.missiles.mesh.get_aabb().size
+	_expect(size.z>0. and size.z<.36 and maxf(size.x,size.y)<.15,"Oversized missile")
+	var columns := {}
+	var rows := {}
+	var cells := {}
+	var frame := pod.transform
+	var child_count := bank.get_child_count()
+	var hit := 0.
+	for j in 20:
+		var port := pod.bore(j)
+		if inspect_meshes:
+			var cap := pod.caps.get_instance_transform(19-j)
+			_expect(cap.origin.is_equal_approx(port),"Missile and tube misaligned at cell %d"%j)
+		columns[port.x] = true
+		rows[port.y] = true
+		cells[Vector2(port.x,port.y)] = true
+		hit = (j+1)*.05+bank.flight((frame*port).distance_to(GOAL))
+		# The previous flash is still fading when its successor arrives.
+		var prior := 0 if j==0 else 1
+		bank.sample(pod,frame,GOAL,hit-.001)
+		_expect(bank.impacts==prior,"Early impact at cell %d"%j)
+		bank.sample(pod,frame,GOAL,hit+.001)
+		_expect(bank.impacts==prior+1,"Missing impact at cell %d"%j)
+		_expect(bank.get_child_count()==child_count,"New effect node on impact")
+	_expect(columns.size()==4 and rows.size()==5 and cells.size()==20,"Expected 4 x 5 distinct bores")
+	bank.sample(pod,frame,GOAL,hit+.084)
+	_expect(bank.impacts==0 and bank.fire.multimesh.visible_instance_count==0,"Last flash did not clear")
+	bank.sample(pod,frame,GOAL,hit+.04)
+	_expect(bank.impacts==1 and bank.fire.multimesh.visible_instance_count>0,"Last flash lost on rewind")
+	bank.sample(pod,frame,Vector3.INF,hit+.04)
+	_expect(bank.impacts==0 and bank.flying==0,"Hidden goal still has effects")
+
 func _check_salvos() -> void:
 	_fire(-.1)
 	_expect(tank.pods[0].position.x>0. and tank.pods[1].position.x<0.,"Reversed pods")
@@ -35,8 +70,9 @@ func _check_salvos() -> void:
 		var start := 1.5*i
 		var pod := tank.pods[i]
 		var bank := tank.banks[i]
+		_check_impacts(i)
 		_fire(start)
-		var full := pod.caps.get_instance_transform(0)
+		_expect(pod.caps.visible_instance_count==20,"Pod not fully loaded")
 		var raised := pod.panels.get_instance_transform(0)
 		for n in range(1,21):
 			var t := start+n*.05
@@ -45,6 +81,7 @@ func _check_salvos() -> void:
 			_lamp(i,true)
 			_fire(t)
 			_expect(pod.rounds==n and bank.pulse>.9 and bank.flying>0,"Missing launch at %.2f"%t)
+			_expect(pod.caps.visible_instance_count==20-n,"Incorrect remaining missiles at %.2f"%t)
 			_expect(tank.banks[1-i].flying==0,"Other bank fired during salvo")
 		_lamp(i,false)
 		# Sweep across the gaps between individual rounds, not just muzzle flashes.
@@ -53,10 +90,10 @@ func _check_salvos() -> void:
 			_expect(bank.count>4 and bank.smoke.visible_instance_count==bank.count,"Broken exhaust trail")
 		_fire(start+1.35)
 		_expect(pod.open<.01 and bank.flying==0,"Empty bank still open or firing")
+		_expect(pod.caps.visible_instance_count==0 and bank.impacts==0,"Stale missile or impact")
 		_lamp(i,false)
 		if inspect_meshes:
 			_expect(not raised.is_equal_approx(pod.panels.get_instance_transform(0)),"Cover did not move")
-			_expect(not full.is_equal_approx(pod.caps.get_instance_transform(0)),"Missile still in empty tube")
 		_fire(start+1.75)
 		_expect(bank.count==0 and bank.smoke.visible_instance_count==0,"Stale exhaust after firing")
 		_lamp(i,false)
@@ -65,9 +102,9 @@ func _check_salvos() -> void:
 		_fire(start+3.)
 		_lamp(i,true)
 		_expect(pod.open>.99,"Not open two seconds after final round")
+		_expect(pod.caps.visible_instance_count==20,"Not all cells reloaded")
 		if inspect_meshes:
 			_expect(raised.is_equal_approx(pod.panels.get_instance_transform(0)),"Panel still down")
-			_expect(full.is_equal_approx(pod.caps.get_instance_transform(0)),"No fresh missile in tube")
 	_fire(3.05)
 	_expect(tank.pods[0].rounds==1 and tank.banks[0].flying>0,"Left bank failed to restart")
 	_lamp(1,false)
@@ -123,5 +160,5 @@ func _check() -> void:
 	_check_wreck()
 	tank.free()
 	for message in failures: push_error(message)
-	if failures.is_empty(): print("PASS Breaker: 2 x 20 launches, reload, smoke, motion, wreck and reverse seeks")
+	if failures.is_empty(): print("PASS Breaker: 4 x 5 pods, 2 x 20 launches and impacts, reload, smoke, motion, wreck and reverse seeks")
 	quit(int(not failures.is_empty()))

@@ -2,8 +2,10 @@ extends Node3D
 ## Isolated art range. No match, combat loop or hit events.
 const Rig := preload("res://scripts/visuals/assault/breaker.gd")
 const FONT := preload("res://assets/NotoSansSC.ttf")
-const TITLES := ["双仓轮射","飞弹仓特写","战场俯视","行进与转向","地面摧毁"]
-const LENGTH := [5.2,7.6,3.96,4.52,3.72]
+const TITLES := ["双仓轮射","飞弹仓特写","命中特写","战场俯视","行进与转向","地面摧毁"]
+const LENGTH := [5.2,7.6,5.6,3.96,4.52,3.72]
+const RATES := [1.,.5,.25,1.,1.,1.]
+const LEAD_IN := [.66,.32,.025,.66]
 const GOAL := Vector3(0.,1.36,11.58)
 const EMPTY := Vector3(0.,60.,0.)
 const TEXT := Color("ecf5fa")
@@ -107,11 +109,11 @@ func _box(at: Vector3, size: Vector3, color: Color, roll := 0.) -> void:
 	shape.size = size
 	_solid(shape,at,color,Vector3(0.,0.,roll))
 
-# A static steel range plate. Nothing on the target is animated on impact.
+# A static steel range plate. Only the missile supplies the impact flash.
 func _target() -> void:
 	add_child(plate)
 	plate.position = GOAL
-	plate.rotation.y = .67
+	plate.rotation.y = .79
 	var dark := Color("242f39")
 	var edge := Color("566672")
 	var stripe := Color("f19640")
@@ -133,8 +135,11 @@ func _target() -> void:
 		face.top_radius = [1.085,.91,.846,.565,.492,.203][i]
 		face.bottom_radius = face.top_radius
 		face.height = .24 if i==0 else .028
-		var tint := [dark,BRONZE,edge,IVORY,dark,stripe]
+		var tint := [dark,BRONZE,edge,IVORY,dark,edge]
 		_solid(face,Vector3(0,0,.238 if i==0 else .139-.024*i),tint[i],Vector3(PI*.5,0.,0.))
+	for i in 4:
+		var angle := i*PI*.5
+		_box(Vector3(sin(angle)*.37,cos(angle)*.37,.02),Vector3(.023,.17,.055),IVORY,-angle)
 const BRONZE := Color("c76732")
 const IVORY := Color("bac3ba")
 
@@ -198,10 +203,10 @@ func _drive() -> void:
 func _sample() -> void:
 	var u: float = time/LENGTH[index]
 	rig.transform = Transform3D.IDENTITY
-	plate.visible = index==0 or index==2
+	plate.visible = index in [0,2,3]
 	ages = Vector2(-1.,-1.)
-	if index<3:
-		var t := (time*.5-.32) if index==1 else time-.66
+	if index<4:
+		var t: float = time*RATES[index]-LEAD_IN[index]
 		var gap := float(rig.weapon.attack_duration)+float(rig.weapon.interval)
 		ages = Vector2(t,t-gap)
 		if index==0 and t>=2.*gap: ages.x -= 2.*gap
@@ -210,10 +215,12 @@ func _sample() -> void:
 			_view(Vector3(0.,1.11,5.23),9.82-.38*sin(PI*u),-1.16-.18*u,.39+.14*u)
 		elif index==1:
 			var swing := smoothstep(.88,1.68,t)
-			_view(Vector3(0.,1.43,.24),4.72+.28*sin(PI*u),.67-1.19*swing+.09*u,.305+.21*u)
+			_view(Vector3(0.,1.85,.24),2.94+.38*swing,.42-.89*swing+.09*u,.19+.14*u)
+		elif index==2:
+			_view(Vector3(0.,1.46,10.46),3.60,-2.18+.17*u,.21+.11*u)
 		else:
 			_view(Vector3(0.,.97,5.33),9.98,-1.57,1.09)
-	elif index==3: _drive()
+	elif index==4: _drive()
 	else:
 		rig.sample(time,0.,0.,0.,ages,Vector3.INF,-1.,time-.5)
 		_view(Vector3(.06,1.16,.07),7.26+.45*smoothstep(.45,1.25,time),.71-.15*u,.58+.11*u)
@@ -254,17 +261,17 @@ func _draw_hud() -> void:
 	_bar(26,24,4,84,GOLD)
 	_label(45,53,"远征军     /     破阵战车",17,MUTED)
 	_label(44,92,TITLES[index],31,TEXT)
-	if index<3:
+	if index<4:
 		_bar(w-348,24,322,84,PANEL)
 		for i in 2: _bank(i,w-330,58+i*33)
-	var ratio := speed*(.5 if index==1 else 1.)
-	_label(34,y,"%02d    /    05       %.2f ×"%[index+1,ratio],18,TEXT)
+	var ratio: float = speed*RATES[index]
+	_label(34,y,"%02d    /    %02d       %.2f ×"%[index+1,LENGTH.size(),ratio],18,TEXT)
 	for i in LENGTH.size():
 		var r := 32.+i*53
 		_bar(r,y+14,46,3,Color("4a616f"))
 		if i<=index: _bar(r,y+14,46 if i<index else 46.*time/LENGTH[i],3,GOLD)
 	if not out:
-		_label(w-595,y+10,"1–5 切换    空格 暂停    [ ] 逐帧    拖动旋转    T 俯视    L 循环    S 慢放    R 复位",16,TEXT)
+		_label(w-595,y+10,"1–6 切换    空格 暂停    [ ] 逐帧    拖动旋转    T 俯视    L 循环    S 慢放    R 复位",16,TEXT)
 		_label(34,y-33,("暂停   " if paused else "")+("循环" if loop else ""),17,GOLD)
 
 func _unhandled_input(event: InputEvent) -> void:

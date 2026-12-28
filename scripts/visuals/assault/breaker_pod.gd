@@ -1,8 +1,12 @@
 extends Node3D
-## Four visible feed tubes. Each receives five rounds in the 20-shot clip.
+## A sealed cassette of twenty small missiles, fired one cell at a time.
 ## +Z is forward. The first pod is the crew's left (+X in model space).
 const CENTER := Vector3(1.046,2.066,0.)
-const PORTS := [Vector2(-.137,.129),Vector2(.137,-.129),Vector2(.137,.129),Vector2(-.137,-.129)]
+const COLS := 4
+const ROWS := 5
+const CELLS := COLS*ROWS
+const TIP := .158
+const TAIL := .147
 const STEEL := Color("697581")
 const DEEP := Color("1b212a")
 const BLACK := Color("0b1017")
@@ -44,7 +48,11 @@ func setup(sign_x: float) -> void:
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lamp)
 	_batch(panels,_cover,COUNT)
-	_batch(caps,_nose,PORTS.size())
+	_batch(caps,_nose,CELLS)
+	# Store in reverse firing order. Shrinking the visible prefix empties
+	# the correct tube without updating twenty transforms every frame.
+	for i in CELLS:
+		caps.set_instance_transform(CELLS-1-i,Transform3D(Basis.IDENTITY,bore(i)))
 
 func _batch(group: MultiMesh, mesh: Mesh, count: int) -> void:
 	group.transform_format = MultiMesh.TRANSFORM_3D
@@ -54,9 +62,15 @@ func _batch(group: MultiMesh, mesh: Mesh, count: int) -> void:
 	batch.multimesh = group
 	add_child(batch)
 
+static func _port(index: int) -> Vector3:
+	var row := floori(float(index)/COLS)
+	var column := index%COLS
+	if row%2==1: column = COLS-1-column
+	return Vector3((column-1.5)*.132,(2-row)*.108,0.)
+
 func bore(index: int) -> Vector3:
-	var offset: Vector2 = PORTS[index%PORTS.size()]
-	return Vector3(offset.x*side,offset.y,.137)
+	var port := _port(index%CELLS)
+	return Vector3(port.x*side,port.y,.135)
 
 ## Age in seconds from the start of this bank's salvo. A negative age is idle.
 func sample(age: float, interval: float, shots: int, reload_time: float) -> void:
@@ -73,15 +87,8 @@ func sample(age: float, interval: float, shots: int, reload_time: float) -> void
 		var y := -.328+minf(arc,.622)+.123*sin(angle)
 		var z := .189-.123*(1.-cos(angle))-maxf(0.,arc-.622-PI*.5*.123)
 		panels.set_instance_transform(i,Transform3D(Basis(Vector3.RIGHT,-angle),Vector3(0,y,z)))
-	for i in PORTS.size():
-		var last := rounds-1-posmod(rounds-1-i,PORTS.size())
-		var feed := 1.
-		if last>=0:
-			var has_next := last+PORTS.size()<shots
-			feed = smoothstep(.048,.146,age-(last+1)*interval) if has_next else smoothstep(rearmed-.39,rearmed-.236,age)
-		var tip := bore(i)
-		tip.z -= .143*(1.-feed)
-		caps.set_instance_transform(i,Transform3D(Basis.IDENTITY,tip))
+	# The replacement cassette seats behind the closed shutter.
+	caps.visible_instance_count = CELLS if age>=rearmed-.23 else maxi(0,CELLS-rounds)
 
 static func _make_parts() -> void:
 	_metal = StandardMaterial3D.new()
@@ -99,12 +106,13 @@ static func _make_parts() -> void:
 	_plate(Vector3(0,0,.006),Vector3(.707,.691,.137),.109,DEEP)
 	_plate(Vector3(0,0,.047),Vector3(.625,.621,.089),.083,STEEL)
 	_plate(Vector3(0,0,.072),Vector3(.582,.577,.063),.068,BLACK)
-	for v in PORTS:
-		var c := Vector3(v.x,v.y,0.)
-		_tube(c,.128,.126,.089,.116,STEEL)
-		_tube(c,.126,.108,.116,.119,SILVER)
-		_tube(c,.108,.106,.119,.094,DEEP)
-		_tube(c,.106,0.,.101,.101,BLACK)
+	for x in [-.132,0.,.132]:
+		_plate(Vector3(x,0.,.107),Vector3(.009,.52,.012),.002,BRONZE)
+	for i in CELLS:
+		var c := _port(i)
+		_tube(c,.053,.052,.101,.115,STEEL)
+		_tube(c,.052,.044,.115,.118,SILVER)
+		_tube(c,.044,.043,.118,.104,DEEP)
 	for s in [-1.,1.]:
 		_plate(Vector3(.329*s,.013,.105),Vector3(.073,.53,.153),.022,BRONZE)
 		_plate(Vector3(.321*s,.315,.051),Vector3(.089,.118,.201),.027,STEEL)
@@ -122,11 +130,10 @@ static func _make_parts() -> void:
 		_plate(Vector3(.137*(i-1),.456,-.876),Vector3(.112,.028,.093),.012,IVORY)
 	_indicators = _finish()
 	_begin()
-	_tube(Vector3.ZERO,.089,.09,-.119,-.057,STEEL)
-	_tube(Vector3.ZERO,.09,.085,-.057,-.032,BRONZE)
-	_tube(Vector3.ZERO,.085,.046,-.032,.012,IVORY)
-	_tube(Vector3.ZERO,.046,.021,.012,.027,HOT)
-	_tube(Vector3.ZERO,.021,0.,.027,.029,AMBER)
+	_tube(Vector3.ZERO,.036,.034,-.033,-.019,STEEL)
+	_tube(Vector3.ZERO,.034,.021,-.019,.002,IVORY)
+	_tube(Vector3.ZERO,.021,.012,.002,.014,HOT)
+	_tube(Vector3.ZERO,.012,0.,.014,.016,AMBER)
 	_nose = _finish()
 	_begin()
 	_plate(Vector3.ZERO,Vector3(.586,.135,.029),.012,DEEP)
@@ -171,9 +178,9 @@ static func _plate(at: Vector3, size: Vector3, d: float, paint: Color) -> void:
 
 static func _tube(c: Vector3, r0: float, r1: float, z0: float, z1: float, paint: Color) -> void:
 	_tool.set_color(paint)
-	for i in 12:
-		var a := Vector3.RIGHT.rotated(Vector3.BACK,i*TAU/12.)
-		var b := Vector3.RIGHT.rotated(Vector3.BACK,(i+1)*TAU/12.)
+	for i in 8:
+		var a := Vector3.RIGHT.rotated(Vector3.BACK,i*TAU/8.)
+		var b := Vector3.RIGHT.rotated(Vector3.BACK,(i+1)*TAU/8.)
 		var low := c+Vector3.BACK*z0
 		var high := c+Vector3.BACK*z1
 		_face(low+a*r0,low+b*r0,high+b*r1)
@@ -182,14 +189,14 @@ static func _tube(c: Vector3, r0: float, r1: float, z0: float, z1: float, paint:
 static func make_missile() -> ArrayMesh:
 	_begin()
 	var mark := Vector3.ZERO
-	_tube(mark,.074,.082,-.29,-.24,DEEP)
-	_tube(mark,.082,.082,-.24,-.186,AMBER)
-	_tube(mark,.082,.073,-.186,.108,IVORY)
-	_tube(mark,.073,.071,.108,.14,STEEL)
-	_tube(mark,.071,.062,.14,.196,AMBER)
-	_tube(mark,.062,.012,.196,.315,HOT)
-	_tube(mark,.012,0.,.315,.322,SILVER)
+	_tube(mark,.028,.034,-TAIL,-.119,DEEP)
+	_tube(mark,.034,.034,-.119,-.093,AMBER)
+	_tube(mark,.034,.032,-.093,.055,IVORY)
+	_tube(mark,.032,.032,.055,.072,STEEL)
+	_tube(mark,.032,.028,.072,.098,AMBER)
+	_tube(mark,.028,.005,.098,.154,HOT)
+	_tube(mark,.005,0.,.154,TIP,SILVER)
 	for s in [-1.,1.]:
-		_plate(Vector3(.081*s,0.,-.161),Vector3(.074,.018,.124),.008,DEEP)
-		_plate(Vector3(0.,.081*s,-.161),Vector3(.018,.074,.124),.008,DEEP)
+		_plate(Vector3(.036*s,0.,-.087),Vector3(.024,.009,.057),.004,DEEP)
+		_plate(Vector3(0.,.036*s,-.087),Vector3(.009,.024,.057),.004,DEEP)
 	return _finish()

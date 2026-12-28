@@ -1,10 +1,12 @@
 extends Node3D
-## A single bank's exhaust in the vehicle's firing frame. The missile path
-## terminates at the target, with no impact actor, light or damage event.
+## One bank in the vehicle's firing frame. The small impact bursts share
+## the muzzle and exhaust batch. No per-hit actors, lamps or damage events.
 const Pod := preload("res://scripts/visuals/assault/breaker_pod.gd")
 const Light := preload("res://scripts/visuals/ground_trails.gd")
-const MAX_CLOUDS := 196
+const MAX_CLOUDS := 148
 const TAIL := .36
+const IMPACT_DURATION := .083
+const MISSILE_LENGTH := Pod.TIP+Pod.TAIL
 static var _plume: QuadMesh
 static var _rocket: ArrayMesh
 var smoke := MultiMesh.new()
@@ -18,6 +20,7 @@ var max_speed: float
 var reload_time: float
 var count := 0
 var flying := 0
+var impacts := 0
 var pulse := 0.
 var _nozzle := OmniLight3D.new()
 
@@ -38,6 +41,7 @@ func setup(weapon: Dictionary, reload_seconds: float, cell: float) -> void:
 		image.generate_mipmaps()
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://scripts/visuals/assault/breaker_smoke.gdshader")
+		mat.render_priority = -1 # Keep the last puff behind the impact flash.
 		mat.set_shader_parameter("noise_map",ImageTexture.create_from_image(image))
 		_plume = QuadMesh.new()
 		_plume.size = Vector2(2.,2.)
@@ -45,9 +49,10 @@ func setup(weapon: Dictionary, reload_seconds: float, cell: float) -> void:
 	_batch(missiles,_rocket,shots,false)
 	_batch(smoke,_plume,MAX_CLOUDS,true)
 	add_child(fire)
-	fire.setup(shots*5+12)
+	# Three jet shapes per round plus two overlapping launches and bursts.
+	fire.setup(shots*3+24)
 	_nozzle.light_color = Color("ff9844")
-	_nozzle.omni_range = 1.44
+	_nozzle.omni_range = .93
 	_nozzle.omni_attenuation = 1.34
 	_nozzle.shadow_enabled = false
 	add_child(_nozzle)
@@ -82,12 +87,12 @@ func _cloud(p: Vector3,r: float, seed: float, age: float, heat: float, weight: f
 
 # Sample the wake by distance along the shared trajectory, not in frame
 # time. Every point goes live only after the first motor has passed it.
-func _wake(origin: Vector3, goal: Vector3, t: float, length: float) -> void:
-	var samples := clampi(ceili(length/.113),6,MAX_CLOUDS/2)
+func _wake(pod: Pod, frame: Transform3D, origin: Vector3, goal: Vector3, t: float, length: float) -> void:
+	var samples := clampi(ceili(length/.092),6,MAX_CLOUDS)
 	for i in samples:
 		var u := (i+.5)/samples
 		var s := length*u
-		var since := t-interval-flight(s+.33)
+		var since := t-interval-flight(s+MISSILE_LENGTH)
 		if since<0.: break
 		var fade := maxf(0.,since-(shots-1)*interval)
 		if fade>=TAIL: continue
@@ -96,44 +101,73 @@ func _wake(origin: Vector3, goal: Vector3, t: float, length: float) -> void:
 		var seed := i*2.39996
 		var swirl := s*3.1-t*6.05
 		var p := origin.lerp(goal,u)
-		var flow := .68*age*age+.028*(1.+sin(seed))
-		p.x += (.024+.23*age)*sin(swirl)+flow*.23
-		p.y += (.029+.14*age)*cos(swirl*.87)+flow
+		# Trail the active cell at the mouth, then merge into one thin wake.
+		if s<2.6:
+			var cursor := clampf(since/interval-.6,0.,shots-1.)
+			var n := floori(cursor)
+			var mouth := pod.bore(n).lerp(pod.bore(mini(n+1,shots-1)),cursor-n)
+			p += (frame*mouth-origin)*(1.-smoothstep(0.,minf(length,2.6),s))
+		var flow := .52*age*age+.013*(1.+sin(seed))
+		p.x += (.015+.18*age)*sin(swirl)+flow*.23
+		p.y += (.018+.12*age)*cos(swirl*.87)+flow
 		var growth := smoothstep(.0,2.1,s)
-		var width := (.148+.048*growth+.019*sin(seed)+.029*phase)*(1.+2.45*age)
-		var opacity := (1.-smoothstep(.01,1.,age))*smoothstep(0.,.24,length-s)
-		_cloud(p,width,seed,age,(1.-phase)*maxf(0.,1.-s),opacity*.8)
-		var offset := Vector3(sin(seed),cos(seed*1.3),0.)*width*.54
-		_cloud(p+offset,width*1.12,seed+.91,age,.0,opacity*.37)
+		var width := (.092+.035*growth+.009*sin(seed)+.013*phase)*(1.+2.55*age)
+		var opacity := (1.-smoothstep(.01,1.,age))*smoothstep(.035,.44,length-s)
+		_cloud(p,width,seed,age,(1.-phase)*maxf(0.,1.-s),opacity*.72)
 
 func _launch(at: Vector3, direction: Vector3, t: float) -> void:
-	var energy := 1.-smoothstep(.002,.058,t)
-	fire.glow(at+direction*.103,Vector3.ONE*.38,Color(1.,.37,.055,.87*energy))
-	fire.streak(at,at+direction*(.53+energy*.31),.144,Color(1.,.61,.19,energy))
-	fire.streak(at,at+direction*.46,.088,Color(1.,.96,.74,energy))
+	var energy := 1.-smoothstep(.002,.043,t)
+	fire.glow(at+direction*.058,Vector3.ONE*.186,Color(1.,.37,.055,.87*energy))
+	fire.streak(at,at+direction*(.24+energy*.16),.073,Color(1.,.61,.19,energy))
+	fire.streak(at,at+direction*.23,.047,Color(1.,.96,.74,energy))
 	if energy>pulse:
 		pulse = energy
-		_nozzle.position = at+direction*.27
+		_nozzle.position = at+direction*.14
 
-func _round(start: Vector3,goal: Vector3,t: float) -> void:
+func _impact(goal: Vector3, dir: Vector3, age: float, index: int) -> void:
+	impacts += 1
+	var u := age/IMPACT_DURATION
+	var ember := 1.-smoothstep(.11,.85,u)
+	var hot := 1.-smoothstep(.075,.46,u)
+	var at := goal-dir*(.045+.03*u)
+	var radius := .22+.21*smoothstep(0.,.45,u)
+	fire.glow(at,Vector3.ONE*radius,Color(1.,.21,.012,.94*ember))
+	fire.glow(at,Vector3.ONE*(.14+.12*u),Color(1.,.91,.68,hot))
+	var plane := Basis(Quaternion(Vector3.BACK,dir))
+	for k in 4:
+		var angle := index*2.39996+k*1.77
+		var ray := plane*Vector3(cos(angle),sin(angle),-.67)
+		var reach := (.385+.088*cos(angle*3.+k))*(1.-(1.-u)*(1.-u))
+		if k<3:
+			var size := .096+.057*sin(PI*u)
+			fire.glow(at+ray*(.046+.38*reach),Vector3.ONE*size,Color(1.,.4,.034,ember))
+		var end := at+ray*reach
+		fire.streak(end-ray*(.164-.094*u),end,.04,Color(1.,.71,.18,1.-u*u))
+
+func _round(start: Vector3,goal: Vector3,t: float, index: int) -> void:
 	var dir := start.direction_to(goal)
-	if t<.058: _launch(start,dir,t)
+	if t<.043: _launch(start,dir,t)
 	var tip := _distance(t)
-	if tip>=start.distance_to(goal): return
-	var pos := start+dir*(tip-.309)
+	var distance := start.distance_to(goal)
+	if tip>=distance:
+		var age := maxf(0.,t-flight(distance))
+		if age<IMPACT_DURATION: _impact(goal,dir,age,index)
+		return
+	var pos := start+dir*(tip-Pod.TIP)
 	var frame := Basis(Quaternion(Vector3.BACK,dir))
 	missiles.set_instance_transform(flying,Transform3D(frame,pos))
 	flying+=1
-	if tip<.56: return
-	var jet := pos-dir*.27
-	fire.glow(jet,Vector3.ONE*.22,Color(1.,.47,.08,.94))
-	fire.streak(jet,jet-dir*minf(tip-.54,.65),.119,Color(1.,.36,.014,.97))
-	fire.streak(jet,jet-dir*minf(tip-.54,.415),.062,Color(1.,.9,.58,1.))
+	if tip<MISSILE_LENGTH: return
+	var jet := pos-dir*Pod.TAIL
+	fire.glow(jet,Vector3.ONE*.124,Color(1.,.47,.08,.94))
+	fire.streak(jet,jet-dir*minf(tip-MISSILE_LENGTH,.39),.066,Color(1.,.36,.014,.97))
+	fire.streak(jet,jet-dir*minf(tip-MISSILE_LENGTH,.24),.035,Color(1.,.9,.58,1.))
 
 func sample(pod: Pod, frame: Transform3D, goal: Vector3, t: float) -> void:
 	pod.sample(t,interval,shots,reload_time)
 	count = 0
 	flying = 0
+	impacts = 0
 	pulse = 0.
 	fire.begin()
 	if t>=interval and goal.is_finite():
@@ -141,10 +175,12 @@ func sample(pod: Pod, frame: Transform3D, goal: Vector3, t: float) -> void:
 		var dist := origin.distance_to(goal)
 		var elapsed := flight(dist)
 		if t<=shots*interval+elapsed+TAIL:
-			_wake(origin,goal,t,dist)
-			for j in range(maxi(0,floori((t-elapsed-.012)/interval)),pod.rounds):
+			_wake(pod,frame,origin,goal,t,dist)
+			# Include just-landed rounds and allow for the outer cells' offset.
+			var first := maxi(0,floori((t-elapsed-IMPACT_DURATION-.012)/interval))
+			for j in range(first,pod.rounds):
 				var age := maxf(0.,t-(j+1)*interval)
-				_round(frame*pod.bore(j),goal,age)
+				_round(frame*pod.bore(j),goal,age,j)
 	fire.finish()
 	missiles.visible_instance_count = flying
 	smoke.visible_instance_count = count
