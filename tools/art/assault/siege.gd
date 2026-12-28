@@ -1,0 +1,408 @@
+extends Node3D
+## Isolated art range. No match, combat loop or hit events.
+const Rig := preload("res://scripts/visuals/assault/siege.gd")
+const Transport := preload("res://scripts/visuals/assault_transport.gd")
+const Flight := preload("res://scripts/visuals/assault/deployment.gd")
+const Release := preload("res://scripts/visuals/assault/siege_release.gd")
+const Jets := preload("res://scripts/visuals/ground_trails.gd")
+const FONT := preload("res://assets/NotoSansSC.ttf")
+const TITLES := ["随队行军","阵地架设","连续射击","高弧落弹","协同装填","战场俯视","收起转移","低空投放","阵地被毁"]
+const LENGTH := [2.8,3.2,4.6,3.7,3.4,3.5,2.7,4.2,3.1]
+const RATES := [1.,.64,1.,.24,.52,1.,1.,.58,1.]
+const LONG := Vector3(19.36,0.,0.)
+const NEAR := Vector3(8.36,0.,-2.24)
+const FAR := Vector3(9.73,0.,2.16)
+const EMPTY := Vector3(0.,60.,0.)
+const TEXT := Color("ecf5fa")
+const GOLD := Color("ffb560")
+const MUTED := Color("a2bacb")
+const PANEL := Color("07131fed")
+var rig := Rig.new()
+var carrier: Transport
+var drop: Release
+var jets: Jets
+var camera := Camera3D.new()
+var targets := Node3D.new()
+var plates: Array[Node3D] = []
+var hud := Control.new()
+var floor_mat := ShaderMaterial.new()
+var index := 0
+var last := LENGTH.size()-1
+var time := 0.
+var yaw := 0.
+var pitch := 0.
+var zoom := 1.
+var top := false
+var paused := false
+var loop := false
+var speed := 1.
+var status := ""
+var detail := ""
+var progress := 0.
+var frame := 0
+var step := 0
+var count := 0
+var samples := 0
+var fps := 30
+var out := ""
+var finished := false
+
+func _ready() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("0b1723")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("d8e6ff")
+	env.ambient_light_energy = .47
+	env.tonemap_exposure = .82
+	camera.environment = env
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	add_child(camera)
+	_light(Vector3(-46,28,0),Color("fff0da"),.66,true)
+	_light(Vector3(-27,-136,0),Color("86c7ff"),.56)
+	_light(Vector3(-30,-58,0),Color("e5efff"),.21)
+	var floor_mesh := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(180,230)
+	floor_mat.shader = preload("res://tools/art/assault/landing_strip.gdshader")
+	floor_mat.set_shader_parameter("boots",PackedVector3Array([EMPTY,EMPTY,EMPTY]))
+	floor_mat.set_shader_parameter("carrier",EMPTY)
+	floor_mat.set_shader_parameter("opacity",.16)
+	plane.material = floor_mat
+	floor_mesh.mesh = plane
+	floor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(floor_mesh)
+	add_child(rig)
+	rig.setup()
+	_targets()
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.draw.connect(_draw_hud)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("out="): out = arg.trim_prefix("out=")
+		if arg.begins_with("first="): index = int(arg.trim_prefix("first="))
+		if arg.begins_with("last="): last = int(arg.trim_prefix("last="))
+		if arg.begins_with("fps="): fps = int(arg.trim_prefix("fps="))
+		if arg.begins_with("sheets="): samples = int(arg.trim_prefix("sheets="))
+	if out:
+		DirAccess.make_dir_recursive_absolute(out)
+		RenderingServer.frame_post_draw.connect(_capture)
+	_start(index)
+
+func _light(angles: Vector3, tint: Color, energy: float, shadow := false) -> void:
+	var lamp := DirectionalLight3D.new()
+	lamp.light_energy = energy
+	lamp.light_color = tint
+	lamp.rotation_degrees = angles
+	lamp.shadow_enabled = shadow
+	lamp.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	lamp.directional_shadow_max_distance = 52.
+	lamp.shadow_blur = 1.36
+	add_child(lamp)
+
+func _start(i: int) -> void:
+	index = posmod(i,LENGTH.size())
+	time = 0.
+	step = 0
+	count = samples if samples>0 else roundi(fps*LENGTH[index])
+	_sample()
+
+func _process(delta: float) -> void:
+	if finished: return
+	if out:
+		if step>=count:
+			if index==last:
+				finished = true
+				get_tree().quit()
+				return
+			_start(index+1)
+		time = step*float(LENGTH[index])/count
+	elif not paused:
+		time += delta*speed
+		if time>=LENGTH[index]: _start(index if loop else index+1)
+	_sample()
+
+func _capture() -> void:
+	if finished: return
+	var file := out.path_join("%05d.jpg"%frame)
+	if get_viewport().get_texture().get_image().save_jpg(file,.965)!=OK: get_tree().quit(1)
+	frame += 1
+	step += 1
+
+func _view(center: Vector3, size: float, angle: float, tilt: float) -> void:
+	angle += yaw
+	tilt = clampf((1.14 if top else tilt)+pitch,.09,1.52)
+	camera.size = size*zoom
+	camera.position = center+Vector3(sin(angle)*cos(tilt),sin(tilt),cos(angle)*cos(tilt))*32.
+	camera.look_at(center)
+
+func _solid(parent: Node3D, shape: PrimitiveMesh, at: Vector3, tint: Color) -> void:
+	var body := MeshInstance3D.new()
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = tint
+	metal.metallic = .21
+	metal.roughness = .47
+	shape.material = metal
+	body.mesh = shape
+	body.position = at
+	parent.add_child(body)
+
+func _box(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	_solid(parent,box,at,tint)
+
+# Hinged practice plates stand just beyond each fixed mark. Nothing in
+# this scene acquires a target, spawns units or dispatches combat events.
+func _targets() -> void:
+	add_child(targets)
+	var red := Color("e84328")
+	var dark := Color("273546")
+	for spot: Vector3 in [LONG,NEAR,FAR]:
+		var base := Node3D.new()
+		targets.add_child(base)
+		base.position = spot+Vector3(.56,0.,-.18)
+		base.rotation.y = -.73
+		_box(base,Vector3(0.,.082,0.),Vector3(1.46,.164,.68),dark)
+		for side in [-1.,1.]:
+			_box(base,Vector3(side*.56,.189,0.),Vector3(.217,.24,.49),Color("607380"))
+			_box(base,Vector3(side*.56,.203,.247),Vector3(.139,.105,.012),red)
+		var plate := Node3D.new()
+		plate.position.y = .22
+		base.add_child(plate)
+		plates.append(plate)
+		_box(plate,Vector3(0.,.28,0.),Vector3(.263,.56,.127),dark)
+		for i in 5:
+			var disc := CylinderMesh.new()
+			disc.radial_segments = 10 if i<2 else 24
+			disc.top_radius = [.586,.528,.398,.315,.122][i]
+			disc.bottom_radius = disc.top_radius
+			disc.height = .14 if i==0 else .023
+			var tint: Color = [dark,red,TEXT,red,TEXT][i]
+			_solid(plate,disc,Vector3(0.,.663,.0 if i==0 else .057+.021*i),tint)
+			plate.get_child(-1).rotation.x = PI*.5
+
+func _strike(i: int, age: float) -> void:
+	var fall := maxf(age-.016,0.)
+	var bounce := maxf(fall-.154,0.)
+	plates[i].rotation.x = -1.48*smoothstep(.0,.154,fall)+.245*absf(sin(24.*bounce))*exp(-8.*bounce)
+
+func _march(t: float, stop: float, end_at_center: bool) -> void:
+	var a := clampf(t/.38,0.,1.)
+	var b := clampf((t-stop+.45)/.45,0.,1.)
+	var v := rig.speed*(smoothstep(0.,1.,a)-smoothstep(0.,1.,b))
+	var dist := rig.speed*(.38*a*a*a*(1.-.5*a)+clampf(t-.38,0.,stop-.38)-.45*b*b*b*(1.-.5*b))
+	var along := dist-(rig.speed*(stop-.415) if end_at_center else 0.)
+	var curve := -.068
+	var turn := along*curve
+	rig.rotation.y = turn
+	rig.position = Vector3(sin(turn),0.,cos(turn)-1.)/curve
+	rig.sample(t,dist,v,0.,Vector3(14.,0.,0.),-1.,-1.,turn)
+
+func _duration(spot: Vector3) -> float:
+	return spot.length()/(Rig.CELLS_TO_METRES*float(rig.weapon.delivery.speed))
+
+func _volley(t: float, overhead: bool) -> void:
+	var volley := maxi(0,floori(t/rig.cadence))
+	var age := t-volley*rig.cadence
+	var a := NEAR
+	var b := FAR
+	if not overhead:
+		a = Vector3(15.8,0.,3.57)
+		b = Vector3(12.1,0.,-3.71)
+	if volley%2==1:
+		var swap := a
+		a = b
+		b = swap
+	rig.sample(t,0.,0.,1.,a,age,-1.,0.,b)
+	status = "瞄准" if age<0. else ("出膛" if age<.16 else ("装填" if age<1.35 else "转向"))
+	progress = clampf(age/rig.cadence,0.,1.)
+	detail = "%.1f 秒 / 发"%rig.cadence
+	if overhead:
+		_strike(1,t-_duration(NEAR))
+		_strike(2,t-rig.cadence-_duration(FAR))
+		status = "对地开火"
+		detail = "%.1f 格"%(a.length()/Rig.CELLS_TO_METRES)
+
+func _arc(age: float, u: float) -> void:
+	var flight := _duration(LONG)
+	rig.sample(age,0.,0.,1.,LONG,age)
+	_strike(0,age-flight)
+	# Hold both ends of the trajectory in frame through the apex, then
+	# follow the descending shell to a close view of the impact.
+	var pan := smoothstep(.43*flight,flight+.038,age)
+	var focus := Vector3(9.38,3.12,0.).lerp(LONG+Vector3(.12,1.06,0.),pan)
+	_view(focus,13.61-8.07*pan,-.13+.38*u,.174+.237*pan)
+	status = "瞄准" if age<0. else ("飞行" if age<flight else "命中")
+	progress = clampf(age/flight,0.,1.)
+	detail = "%.1f 格"%(LONG.length()/Rig.CELLS_TO_METRES)
+
+func _airlift(t: float) -> void:
+	if not carrier:
+		carrier = Transport.new()
+		add_child(carrier)
+		carrier.scale = Vector3.ONE*4.
+		carrier.rotation.y = PI*.5
+		carrier.setup()
+		drop = Release.new()
+		add_child(drop)
+		drop.configure()
+		jets = Jets.new()
+		add_child(jets)
+		jets.setup(8)
+	var speed_m := 3.68
+	var age := t-1.014
+	carrier.position = Vector3(.39+speed_m*age+maxf(0.,age)*maxf(0.,age)*3.3,Flight.HOVER,0.)
+	carrier.sample(0.,1.)
+	var deck := carrier.transform*carrier.hull_frame().origin
+	drop.sample(age,deck.y,Vector3(speed_m,0.,0.))
+	jets.begin()
+	for key in ["EngineL","EngineR"]:
+		var engine := carrier.transform*carrier.mount(key)
+		var nozzle := engine.origin
+		var thrust := engine.basis.y.normalized()*(1.61+.06*cos(t*31.))
+		jets.glow(nozzle,Vector3(.46,.30,.46),Color(.19,.67,1.))
+		jets.streak(nozzle,nozzle-thrust,.26,Color(.08,.53,1.,.93))
+		jets.streak(nozzle,nozzle-.74*thrust,.13,Color(.68,.96,1.))
+	jets.finish()
+	var land := smoothstep(-.71,.84,age)
+	var focus := Vector3(-2.91,3.35,0.).lerp(Vector3(-.12,.99,0.),land)
+	_view(focus,8.73-4.34*land,-.61+1.27*land,.184+.314*land)
+	floor_mat.set_shader_parameter("carrier",deck)
+	floor_mat.set_shader_parameter("opacity",.76)
+	floor_mat.set_shader_parameter("cargo",drop.offset.position+Vector3.UP*.655)
+	var boots := PackedVector3Array()
+	for m in drop.actor.members: boots.append(drop.offset.position+m.position)
+	floor_mat.set_shader_parameter("boots",boots)
+	progress = smoothstep(-.79,.51,age)
+	status = "投放" if age<0. else ("着地" if age<.543 else "就绪")
+	detail = "3 格舱位"
+
+func _sample() -> void:
+	var u: float = time/LENGTH[index]
+	var t: float = time*RATES[index]
+	rig.transform = Transform3D.IDENTITY
+	targets.visible = index in [3,5]
+	for i in plates.size():
+		plates[i].get_parent().visible = (index==3 if i==0 else index==5)
+	progress = u
+	rig.visible = index!=7
+	if carrier:
+		carrier.visible = index==7
+		jets.visible = index==7
+		drop.visible = index==7
+	if index==7:
+		_airlift(t)
+		hud.queue_redraw()
+		return
+	floor_mat.set_shader_parameter("carrier",EMPTY)
+	floor_mat.set_shader_parameter("opacity",.16)
+	match index:
+		0:
+			_march(t,2.69,true)
+			_view(rig.position+Vector3(-.19,.94,0.),3.87-.29*u,.92-1.21*u+rig.rotation.y,.32+.21*u)
+			status = "随队掩护"
+			detail = "%.2f 格 / 秒"%(rig.speed/Rig.CELLS_TO_METRES)
+		1:
+			var v := rig.extension("deploying",rig.deploy_seconds-(t-.216))
+			rig.sample(t,0.,0.,v,Vector3(14.,0.,-2.))
+			_view(Vector3(-.045,.953,0.),3.94-.36*u,.43+1.048*u,.691-.423*u)
+			status = "待机" if v<=0. else ("架设" if v<1. else "就绪")
+			detail = "%.2f 秒"%rig.deploy_seconds
+			progress = v
+		2:
+			_volley(t-.32,false)
+			_view(Vector3(.026,1.14,.0),3.96-.30*sin(PI*u),.38-.852*u,.30+.14*u)
+		3:
+			_arc(t-.127,u)
+		4:
+			var age := t-.062
+			rig.sample(t,0.,0.,1.,Vector3(14.,0.,0.),age)
+			var lift := smoothstep(.31,1.07,age)
+			_view(Vector3(-.28,1.123+.17*lift,-.522),2.51-.48*sin(PI*u),1.945-.644*u,.426+.44*lift)
+			status = "后坐" if age<.25 else ("取弹" if age<.79 else ("装填" if age<1.6 else "复位"))
+			detail = "三人炮组"
+		5:
+			_volley(t-.39,true)
+			_view(Vector3(4.41,.62,.0),9.04-.31*u,.26-.49*u,1.114+.187*u)
+		6:
+			var start := .248+rig.pack_seconds
+			if t<=start:
+				var v := rig.extension("packing",start-t)
+				rig.sample(t,0.,0.,v,Vector3(14.,0.,1.32))
+				progress = 1.-v
+			else:
+				_march(t-start,3.,false)
+				progress = 1.
+			_view(rig.position+Vector3(-.106,1.03,0.),3.97-.34*u,-.836-.19*u,.687-.351*u)
+			status = "收起" if t<=start else "转移"
+			detail = "%.2f 秒"%rig.pack_seconds
+		8:
+			rig.sample(t,0.,0.,1.,Vector3(14.,0.,2.14),-1.,t-.515)
+			_view(Vector3(-.21,.98-.56*smoothstep(.51,1.246,t),0.),4.31+1.31*smoothstep(.35,1.46,t),.529+.484*u,.41+.39*u)
+			status = "阵地被毁" if t>.515 else "待命"
+			detail = "三人炮组"
+	var boots := PackedVector3Array()
+	for member in rig.members: boots.append(rig.transform*member.position)
+	floor_mat.set_shader_parameter("boots",boots)
+	floor_mat.set_shader_parameter("cargo",rig.position+Vector3.UP*.665)
+	hud.queue_redraw()
+
+func _label(x: float,y: float,text: String,size: int,color: Color) -> void:
+	hud.draw_string(FONT,Vector2(x+1,y+2),text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,Color(0,0,0,.45))
+	hud.draw_string(FONT,Vector2(x,y),text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,color)
+
+func _bar(x: float,y: float,w: float,h: float,c: Color) -> void:
+	hud.draw_rect(Rect2(x,y,w,h),c)
+
+func _draw_hud() -> void:
+	var w := hud.size.x
+	var y := hud.size.y-42.
+	_bar(26,24,238,82,PANEL)
+	_bar(26,24,4,82,GOLD)
+	_label(45,53,"远征军     /     攻坚小队",17,MUTED)
+	_label(44,91,TITLES[index],30,TEXT)
+	_bar(w-242,24,216,68,PANEL)
+	_label(w-226,60,status,20,TEXT)
+	hud.draw_string(FONT,Vector2(w-221,60),detail,HORIZONTAL_ALIGNMENT_RIGHT,177,16,MUTED)
+	_bar(w-226,75,185,3,Color("344853"))
+	_bar(w-226,75,185*progress,3,GOLD)
+	_label(34,y,"%02d    /    %02d       %.2f ×"%[index+1,LENGTH.size(),speed*RATES[index]],18,TEXT)
+	for i in LENGTH.size():
+		var r := 32.+i*53
+		_bar(r,y+14,46,3,Color("4a616f"))
+		if i<=index: _bar(r,y+14,46 if i<index else 46.*time/LENGTH[i],3,GOLD)
+	if not out:
+		_label(w-595,y+10,"1–9 切换    空格 暂停    [ ] 逐帧    拖动旋转    T 俯视    L 循环    S 慢放    R 复位",16,TEXT)
+		_label(34,y-33,("暂停   " if paused else "")+("循环" if loop else ""),17,GOLD)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if out: return
+	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		yaw -= event.relative.x*.008
+		pitch += event.relative.y*.006
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index==MOUSE_BUTTON_WHEEL_UP: zoom = maxf(.32,zoom*.90)
+		if event.button_index==MOUSE_BUTTON_WHEEL_DOWN: zoom = minf(2.,zoom*1.11)
+	if not event is InputEventKey or not event.pressed: return
+	if event.keycode in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT]:
+		paused = true
+		time = clampf(time+(-1. if event.keycode==KEY_BRACKETLEFT else 1.)/fps,0.,LENGTH[index])
+		_sample()
+	if event.echo: return
+	if event.keycode>=KEY_1 and event.keycode<KEY_1+LENGTH.size(): _start(event.keycode-KEY_1)
+	match event.keycode:
+		KEY_LEFT: _start(index-1)
+		KEY_RIGHT: _start(index+1)
+		KEY_SPACE: paused = not paused
+		KEY_T: top = not top
+		KEY_S: speed = 1. if speed<1. else .35
+		KEY_L: loop = not loop
+		KEY_R:
+			yaw = 0.
+			pitch = 0.
+			zoom = 1.
+			top = false
+			_start(index)
