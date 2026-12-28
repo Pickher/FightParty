@@ -2,18 +2,26 @@ extends "res://scripts/skills/skill.gd"
 const AttackCycle = preload("res://scripts/units/attack_cycle.gd")
 const Sequences = preload("res://scripts/skills/services/attack_sequence_service.gd")
 const AttackTypes = preload("res://scripts/attacks/attack_registry.gd")
+const SupportEffects = preload("res://scripts/skills/services/zerg_support_effects.gd")
 
 ## 独立炮位共用载体的生命和攻速，各自保留目标和攻击时钟。
-## 建筑由炮位接管行动。移动载体仍用主武器射程导航，实际开火全部交给炮位。
+## 移动载体按已解锁炮组的目标层导航，实际开火全部交给炮位。
+var _mobile_search: Dictionary = {}
+
 func _init() -> void:
 	priority=20
 
-func on_spawn(_sim) -> void:
+func on_spawn(sim) -> void:
 	state.mounts=[]
 	if config.get("mobile", false):
 		state.battery_heading = 0.0 if owner.team == 0 else PI
 		view_fields = ["battery_heading"]
+		_mobile_search = sim.definitions[owner.kind].primary_weapon_data.duplicate()
+		_mobile_search.target_layers = []
 	_add_mounts(1)
+
+func modify_search(_sim, weapon: Dictionary) -> Dictionary:
+	return weapon if _mobile_search.is_empty() else _mobile_search
 
 func on_tower_upgrade(_sim, level: int) -> void:
 	_add_mounts(level)
@@ -26,6 +34,10 @@ func _add_mounts(level: int) -> void:
 		for i in range(int(group.count)):
 			var required := int(unlock_levels[i]) if i < unlock_levels.size() else 1
 			if required != level:continue
+			if not _mobile_search.is_empty():
+				_mobile_search.range = maxf(_mobile_search.range, group.weapon.range)
+				for layer in group.weapon.target_layers:
+					if not _mobile_search.target_layers.has(layer):_mobile_search.target_layers.append(layer)
 			var mount := AttackCycle.create()
 			mount.group_index=group_index
 			if group.has("muzzle_offsets"):
@@ -66,18 +78,18 @@ func pick_target(sim, weapon: Dictionary, assigned: Dictionary, candidates: Dict
 
 func before_target(ctx: Dictionary) -> bool:
 	if config.get("mobile", false):return false
-	_fire_mounts(ctx, false)
+	_fire_mounts(ctx)
 	ctx.sim._tick_attack_clock(owner,float(ctx.dt))
 	return true
 
 func before_action(ctx: Dictionary) -> void:
 	if not config.get("mobile", false):return
-	var direction: Vector2 = ctx.goal - owner.pos
+	var direction: Vector2 = ctx.get("battery_aim", ctx.goal) - owner.pos
 	if not direction.is_zero_approx():
 		var turn := deg_to_rad(float(config.get("turn_degrees_per_second", 90))) * float(ctx.dt)
 		state.battery_heading = rotate_toward(state.battery_heading, direction.angle(), turn)
 	if ctx.can_act and ctx.armed:
-		_fire_mounts(ctx, ctx.target.is_empty() and ctx.weapon_engaged)
+		_fire_mounts(ctx)
 	# 行军和保持间距仍走正常流程，不能让载体再发射一次同名主武器。
 	ctx.armed = false
 
@@ -90,28 +102,48 @@ func on_attack(ctx: Dictionary) -> bool:
 	var index := int(ctx.get("mount",-1))
 	if index >= 0 and state.mounts[index].has("muzzle_offset"):
 		# 按出膛当步的位置和舰首方向计算真实弹道起点，拦截也沿同一条路径判定。
-		var offset: Vector2 = state.mounts[index].muzzle_offset
+		var mount: Dictionary = state.mounts[index]
+		var offset: Vector2 = mount.muzzle_offset
 		ctx.source_position += offset.rotated(float(state.get("battery_heading",0.0)))
+		# 双联炮每对弹体同刻发射，分别从指向目标的左右两管出膛。
+		var spacing := float(config.weapons[mount.group_index].get("barrel_spacing",0.0))
+		if spacing > 0.0:
+			var aim: Vector2 = ctx.source_position.direction_to(ctx.goal)
+			if aim.is_zero_approx():aim = Vector2.from_angle(state.battery_heading)
+			ctx.source_position += aim.orthogonal() * spacing * (-0.5 if int(ctx.strike) % 2 == 0 else 0.5)
 	return false
 
-func _fire_mounts(ctx: Dictionary, allow_base: bool) -> void:
+func _fire_mounts(ctx: Dictionary) -> void:
 	var sim = ctx.sim
+	var mobile := not _mobile_search.is_empty()
 	var carrier_rate: float = sim.skill_system.attack_rate(sim, owner)
 	var assigned: Dictionary = {}
 	var candidates: Dictionary = {}
-	# 移动载体已经用主武器完成索敌，行军途中无目标时不重复扫描同一片空域。
-	if config.get("mobile", false) and ctx.target.is_empty():
-		candidates[ctx.weapon.id] = []
+	var weapons: Array[Dictionary] = []
+	var enemy := 1 - int(owner.team)
+	var base: Vector2 = sim.base_pos(enemy) if mobile else Vector2.ZERO
+	var base_distance: float = owner.pos.distance_to(base) - float(sim.rules.layout.base_radius) if mobile else INF
+	# 各组只计算一次射程减益。联合索敌没有发现敌人时无需逐组重扫。
+	for group in config.weapons:
+		var weapon: Dictionary = group.weapon
+		if mobile:
+			weapon = ctx.weapon if weapon.id == ctx.weapon.id else SupportEffects.weapon(sim, owner, weapon)
+			if ctx.target.is_empty():candidates[weapon.id] = []
+		weapons.append(weapon)
 	# 先统计仍有效的锁定。低威胁锁定仅在出现普通目标时让位。
 	for mount in state.mounts:
-		var weapon: Dictionary = _effective_weapon(ctx, config.weapons[int(mount.group_index)].weapon)
+		var weapon: Dictionary = weapons[mount.group_index]
 		var locked = sim.by_id.get(int(mount.locked_target_id))
 		if valid_target(sim,locked,weapon):assigned[locked.id]=int(assigned.get(locked.id,0))+1
 		else:mount.locked_target_id=0
 	for index in range(state.mounts.size()):
 		var mount: Dictionary = state.mounts[index]
 		var group: Dictionary = config.weapons[int(mount.group_index)]
-		var weapon: Dictionary = _effective_weapon(ctx, group.weapon)
+		var weapon: Dictionary = weapons[mount.group_index]
+		var rate := carrier_rate * float(group.get("attack_speed_multiplier", 1.0))
+		AttackCycle.tick_attack(mount, float(ctx.dt), rate)
+		# 已开火的炮位由发射序列持续使用同一个目标，本轮不会重分配剩余弹药。
+		if mobile and (mount.attack_phase == "firing" or mount.cooldown > 0.00001):continue
 		var target = sim.by_id.get(int(mount.locked_target_id))
 		if target==null or sim.low_threat(target):
 			var next := pick_target(sim,weapon,assigned,candidates)
@@ -121,11 +153,10 @@ func _fire_mounts(ctx: Dictionary, allow_base: bool) -> void:
 					mount.locked_target_id=0
 				target=next
 				if not target.is_empty():assigned[target.id]=int(assigned.get(target.id,0))+1
-		if allow_base and target.is_empty() and weapon.attacks_base and ctx.distance <= float(weapon.range) + float(sim.rules.layout.base_radius):
-			target = {"id":-1 - (1 - int(owner.team)), "pos":ctx.goal}
+		# 载体可能正在瞄准飞机，对地炮组仍能在射程内攻击基地。
+		if target.is_empty() and weapon.attacks_base and base_distance <= float(weapon.range):
+			target = {"id":-1 - enemy, "pos":base}
 		var eligible: bool = not target.is_empty() and float(weapon.damage)>0
-		var rate := carrier_rate * float(group.get("attack_speed_multiplier", 1.0))
-		AttackCycle.tick_attack(mount, float(ctx.dt), rate)
 		var target_id: int = int(target.id) if eligible else 0
 		var attack_behavior := AttackTypes.for_weapon(weapon)
 		if attack_behavior.is_continuous():
@@ -144,11 +175,5 @@ func _fire_mounts(ctx: Dictionary, allow_base: bool) -> void:
 		shot.goal=target.pos
 		shot.damage_multiplier=sim.skill_system.damage_multiplier(shot)
 		Sequences.launch(shot,mount,index)
-
-# 移动载体受射程减益时，炮位也必须使用本步的有效射程。
-func _effective_weapon(ctx: Dictionary, weapon: Dictionary) -> Dictionary:
-	if config.get("mobile",false) and ctx.weapon.id == weapon.id:
-		return ctx.weapon
-	return weapon
 
 func contributes_damage() -> bool:return true

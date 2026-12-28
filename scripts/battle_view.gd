@@ -354,6 +354,22 @@ func _draw_storm_missiles(shots: Array, now: float) -> void:
 		draw_line(base,tip,Color("ff923f"),width+1.)
 		draw_circle(tip,width*.68,Color("fff4c6"))
 
+## 淤泥随格子生灭。只从场地状态取色，冲击波清除后当帧就能看见原地表。
+func _draw_sludge(cells: Dictionary, view: Rect2) -> void:
+	var size := pixels(1.0)
+	var origin := point(Vector2.ZERO)
+	var visible_area := view.grow(0.5)
+	for cell in cells:
+		var center := Vector2(cell)+Vector2(0.5,0.5)
+		if not visible_area.has_point(center) or game._hidden_team(int(cells[cell])):continue
+		var p := origin+center*size
+		var tint: Color = game.MINT if cells[cell] == 0 else game.CORAL
+		draw_rect(Rect2(p-Vector2.ONE*size*0.5,Vector2.ONE*size),Color("342337b8"))
+		if size > 8.0:
+			var offset := Vector2.from_angle(float(cell.x*7+cell.y*11))*size*0.17
+			draw_circle(p+offset,size*0.29,Color("76466b90"))
+			draw_circle(p-offset,size*0.12,Color(tint,0.52))
+
 func _draw() -> void:
 	if game==null:return
 	var sim = game.sim
@@ -363,6 +379,8 @@ func _draw() -> void:
 	var frontier := bool(sim.rules.get("frontier", false))
 	if frontier:
 		TideGround.draw(self, view, world_size, sim)
+		if not sim.sludge_cells.is_empty():
+			_draw_sludge(sim.sludge_cells,view)
 	else:
 		DryBasinGround.draw(self, view, viewport_size(), world_size, game.placing_tower)
 		# 原图中央战区40×40、环半径18；实际占领范围仅2.5格。
@@ -440,13 +458,16 @@ func _draw() -> void:
 		draw_line(point(from),point(to),tint,maxf(1.5,pixels(0.06)))
 	var missiles: Array = []
 	var flagships: Array = []
-	var star_shells: Array = []
+	var upper_shells: Array = []
+	var lower_shells: Array = []
 	for projectile in sim.projectiles:
 		if projectile.kind == StarVisual.KIND and not game._hidden_team(int(projectile.team)):
 			var source = sim.by_id.get(projectile.source_id)
 			if source != null and not game._unit_visible(source,false):continue
 			if source == null and projectile.get("cloaked",false) and projectile.team != 0:continue
-			if view.grow(2.0).has_point(projectile.pos):star_shells.append(projectile)
+			if view.grow(2.0).has_point(projectile.pos):
+				if projectile.weapon.target_layers.has("air"):upper_shells.append(projectile)
+				else:lower_shells.append(projectile)
 			continue
 		if projectile.kind == FrontArt.BREAKER and projectile.weapon.id == "storm_missiles":
 			var source = sim.by_id.get(projectile.source_id)
@@ -711,11 +732,15 @@ func _draw() -> void:
 				game.medivac_visual.hellbat_mechs.draw_fallback_flame(self, self, effect)
 	if not sim.incendiaries.is_empty():
 		FirebikeVisual.draw_incendiaries(self, view, alpha, true)
-	if not flagships.is_empty() or not star_shells.is_empty():
+	if frontier:
 		var now := (float(sim.tick) - 1.0 + alpha) / float(sim.rules.tick_rate)
+		# 腹部炮弹先于舰体绘制，让舰身遮住出膛的一小段；背部炮口闪光始终在上层。
+		StarVisual.draw_shells(self,lower_shells,now)
 		for ship in flagships:
 			StarVisual.draw_ship(self,ship,alpha,now)
-		StarVisual.draw_shells(self,star_shells,now)
+		StarVisual.draw_shells(self,upper_shells,now)
+		if not sim.gamma_waves.is_empty() or not sim.gamma_blasts.is_empty():
+			StarVisual.draw_gamma(self,view,alpha,now)
 	_draw_oracle_beams(sim, alpha)
 	_draw_infestor_eggs(alpha)
 	# 雷兽与恶蝠共用命中几何，不共用喷火画法。

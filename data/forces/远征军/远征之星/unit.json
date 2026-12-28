@@ -2,7 +2,7 @@
   "name": "远征之星",
   "symbol": "S", "race": "neutral", "status": "force", "color": "ffaf63",
   "role": "重型旗舰 · 多目标护航",
-  "counter": "六座双联炮独立对空对地，近防拦截小型弹体，怕远程重炮",
+  "counter": "上层六座双联炮对空，下层六座对地，主炮蓄力发射γ冲击波",
   "cost": 1380, "core_cost": 0, "food": 8, "spawn_count": 1,
   "unit_type": "unit", "tags": ["mechanical", "massive"], "layer": "air",
   "size": [4, 2.42], "collision_radius": 1.6,
@@ -10,28 +10,46 @@
   "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
   "health_regen": 0, "shield_regen": 0, "energy_regen": 0,
   "speed": 2,
-  "primary_mode": "twin_cannon",
+  "primary_mode": "twin_cannon_ground",
   "attack_modes": [{
-    "id": "twin_cannon", "label": "双联舰炮",
-    "damage": 10, "hit_count": 2, "damage_type": "physical", "bonus": {"heavy": 3},
-    "range": 7.5, "attack_duration": 0.3, "strike_offsets": [0.1, 0.3],
-    "interval": 1.7, "windup": 0, "backswing": 0,
-    "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true,
-    "splash": 0, "continue_on_target_death": false,
+    "id": "twin_cannon_ground", "label": "对地双联舰炮",
+    "damage": 10, "hit_count": 6, "damage_type": "physical", "bonus": {"heavy": 2},
+    "range": 7.5, "attack_duration": 0.5, "strike_offsets": [0.1, 0.1, 0.3, 0.3, 0.5, 0.5],
+    "interval": 2, "windup": 0, "backswing": 0,
+    "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true,
+    "splash": 0, "continue_on_target_death": true,
+    "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 28}
+  }, {
+    "id": "twin_cannon_air", "label": "对空双联舰炮",
+    "damage": 10, "hit_count": 6, "damage_type": "physical", "bonus": {"heavy": 2},
+    "range": 7.5, "attack_duration": 0.5, "strike_offsets": [0.1, 0.1, 0.3, 0.3, 0.5, 0.5],
+    "interval": 2, "windup": 0, "backswing": 0,
+    "target_layers": ["air"], "attacks_base": false, "attacks_structures": false,
+    "splash": 0, "continue_on_target_death": true,
     "delivery": {"type": "projectile", "tracking": true, "flight": "distance", "speed": 28}
   }],
   "skills": {
     "independent_weapons": {
       "display_name": "独立炮塔", "mobile": true, "turn_degrees_per_second": 90,
       "weapons": [{
-        "mode_id": "twin_cannon", "count": 6,
+        "mode_id": "twin_cannon_ground", "count": 6, "barrel_spacing": 0.08,
+        "muzzle_offsets": [[1.06,-0.80],[1.06,0.80],[0.96,-0.48],[0.96,0.48],[-0.60,-1.08],[-0.60,1.08]]
+      }, {
+        "mode_id": "twin_cannon_air", "count": 6, "barrel_spacing": 0.08,
         "muzzle_offsets": [[1.08,-0.84],[1.08,0.84],[0.20,-0.80],[0.20,0.80],[-0.60,-0.88],[-0.60,0.88]]
       }]
     },
     "mobile_attack": {"display_name": "移动攻击", "preferred_distance": 7, "single_target_limit": 1},
-    "point_defense": {
-      "display_name": "近防阵列", "mobile": true,
-      "radius": 4, "max_projectile_damage": 30, "cooldown": 1, "energy_cost": 0
+    "gamma_wave": {
+      "display_name": "γ冲击波", "muzzle_offset": 1.26, "range": 10,
+      "charge_seconds": 2.5, "cooldown_seconds": 15, "speed": 12,
+      "damage": 300, "air_half_width": 0.5, "air_path_damage": 100, "air_fade_damage": 50,
+      "splash_rings": [
+        {"radius": 0.5, "multiplier": 1},
+        {"radius": 1, "multiplier": 0.5},
+        {"radius": 1.5, "multiplier": 0.25}
+      ],
+      "melt_size": 3
     }
   }
 }

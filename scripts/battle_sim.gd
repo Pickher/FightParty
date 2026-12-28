@@ -25,6 +25,7 @@ const Shield = preload("res://scripts/skills/services/shield_service.gd")
 const StatusService = preload("res://scripts/skills/services/status_service.gd")
 const SlowService = preload("res://scripts/skills/services/slow_service.gd")
 const AreaService = preload("res://scripts/skills/services/area_service.gd")
+const GammaWaves = preload("res://scripts/skills/services/gamma_wave_service.gd")
 const SummonService = preload("res://scripts/skills/services/summon_service.gd")
 const ZergSupportEffects = preload("res://scripts/skills/services/zerg_support_effects.gd")
 const NeuralParasite = preload("res://scripts/skills/neural_parasite.gd")
@@ -77,6 +78,10 @@ var ground_detours: Dictionary = {}
 # 已发出的传播攻击独立于发射者存活，按固定步推进。
 var attack_waves: Array = []
 var incendiaries: Array[Dictionary] = []
+var gamma_waves: Array[Dictionary] = []
+var gamma_blasts: Array[Dictionary] = []
+# 同化者淤泥独立占格，键为左上角整格坐标，值为所属队伍。
+var sludge_cells: Dictionary = {}
 var attack_sequences: Array = []
 var point_defenses: Array[Dictionary] = [{}, {}]
 var projectiles: Array = []
@@ -860,6 +865,8 @@ func combat_units(team: int) -> int:
 			if request.team == team and request.has("hatch_tick"):return 1
 		for field in support_fields:
 			if field.type=="bomb" and field.team==team:return 1
+		for pulse in gamma_waves:
+			if pulse.team == team:return 1
 		for area in skill_areas:
 			if int(area.team)==team and float(area.config.get("damage",0))>0:return 1
 		for enemy in units:
@@ -1055,6 +1062,18 @@ func base_extra_hp(team: int) -> float:
 func clamp_to_field(point: Vector2) -> Vector2:
 	var bounds: Dictionary = rules.layout.bounds
 	return Vector2(clampf(point.x, float(bounds.left), float(bounds.right)), clampf(point.y, float(bounds.top), float(bounds.bottom)))
+
+func place_sludge(team: int, point: Vector2) -> void:
+	if point == clamp_to_field(point):
+		sludge_cells[Vector2i(point.floor())] = team
+
+## 按落点所在格清除正方形地表，不受圆形伤害区的边角裁剪。
+func melt_sludge(point: Vector2, size: int) -> void:
+	if sludge_cells.is_empty():return
+	var corner := Vector2i(point.floor()) - Vector2i.ONE * floori(size * 0.5)
+	for x in size:
+		for y in size:
+			sludge_cells.erase(corner + Vector2i(x,y))
 
 ## 将战场按 4×4 格分区，给每个区域记录附近单位，减少寻敌时的遍历。
 func _build_buckets() -> void:
@@ -1686,6 +1705,7 @@ func step() -> Array:
 	frame.motion_margin = motion_margin
 	AttackSequences.advance(self,frame)
 	AttackTypes.advance(self,frame)
+	GammaWaves.advance(self,frame)
 	AreaService.advance(self,dt,moves,hits,base_hits)
 	StatusService.apply(self)
 	var deaths: Array = []
@@ -1855,6 +1875,8 @@ func get_snapshot(viewer: int = 0) -> Dictionary:
 		"attack_sequences":attack_sequences.filter(func(seq): return seq.team==viewer or beam_endpoint_visible(viewer,seq.source_id)).duplicate(true),
 		"projectiles":projectiles.duplicate(true),"next_projectile_id":next_projectile_id,
 		"incendiaries":incendiaries.duplicate(true),
+		"gamma_waves":gamma_waves.duplicate(true),"gamma_blasts":gamma_blasts.duplicate(true),
+		"sludge_cells":sludge_cells.duplicate(),
 		"airlift":airlift.snapshot(viewer),
 		"base_max_hp":[base_max_hp(0),base_max_hp(1)],"base_defenses":base_defenses.duplicate(true),
 		"units":units.filter(func(unit): return is_visible_to(viewer, unit)).map(func(unit): return unit_model(unit).snapshot()),"attack_waves":attack_waves.duplicate(true),"skill_areas":skill_areas.duplicate(true),"last_formations":public_formations,

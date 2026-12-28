@@ -47,6 +47,7 @@ const TYPES := {
 	"mobile_attack":preload("res://scripts/skills/mobile_attack.gd"),
 	"strafe_attack":preload("res://scripts/skills/strafe_attack.gd"),
 	"independent_weapons":preload("res://scripts/skills/independent_weapons.gd"),
+	"gamma_wave":preload("res://scripts/skills/gamma_wave.gd"),
 	"tower_upgrades":preload("res://scripts/skills/tower_upgrades.gd"),
 	"deployment":preload("res://scripts/skills/deployment.gd"),
 	"defender_zone":preload("res://scripts/skills/defender_zone.gd"),

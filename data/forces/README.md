@@ -33,7 +33,7 @@
 
 [破阵战车](../../docs/TIDAL_NEXUS.md#远征军--破阵战车)仅对地，风暴飞弹仓左右交替射击，每仓 20 发锁定同一目标。在 Debug 面板点「我方派出破阵战车」可单独派出 1 辆。战场已接入[三维模型和齐射动画](../../tools/art/assault/BREAKER.md)。
 
-[远征之星](../../docs/TIDAL_NEXUS.md#远征军--远征之星)可以在移动中用六座双联舰炮独立对空、对地开火，并为附近友军拦截轻型弹体。在 Debug 面板点「我方派出远征之星」可免费派出 1 艘。战场使用[原稿渲染的 32 方向图集](../../assets/units/expedition_star/battle_atlas.webp)，重建方法见[渲染脚本](../../tools/art/build_expedition_star.py)。
+[远征之星](../../docs/TIDAL_NEXUS.md#远征军--远征之星)可以在移动中用上层 6 门双联舰炮对空、下层 6 门对地。中央主炮独立蓄力发射 γ 冲击波，对空贯穿、对地分圈爆炸并清除 3×3 格淤泥。在 Debug 面板点「我方派出远征之星」可免费派出 1 艘。战场使用[原稿渲染的 32 方向图集](../../assets/units/expedition_star/battle_atlas.webp)，重建方法见[渲染脚本](../../tools/art/build_expedition_star.py)。
 
 远征军突击部队采用 Dot 的[静态原稿](远征军/突击部队/source/model_source.glb)。[绑定模型与动画](../../assets/models/README.md)按 `expedition_assault` 接入，三名队员各自播放动作。
 
