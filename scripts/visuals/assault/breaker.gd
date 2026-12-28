@@ -16,11 +16,15 @@ var metres_per_cell: float
 var weapon: Dictionary
 var reload_seconds: float
 var cruise: float
+var interval: float
+var shots: int
 
-func setup(stats: Dictionary = {}) -> void:
+func setup(stats: Dictionary = {}, local_salvos := true) -> void:
 	if stats.is_empty():
 		stats = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	weapon = stats.attack_modes[0]
+	shots = int(weapon.hit_count)
+	interval = float(weapon.attack_duration)/shots
 	reload_seconds = float(stats.skills.alternating_pods.reload_seconds)
 	metres_per_cell = 4./float(stats.size[0])
 	cruise = float(stats.speed)*metres_per_cell
@@ -33,6 +37,8 @@ func setup(stats: Dictionary = {}) -> void:
 		body.add_child(pod)
 		pod.setup(sign_x)
 		pods.append(pod)
+		# Battlefield rounds live independently of their launcher.
+		if not local_salvos: continue
 		var salvo := Salvo.new()
 		add_child(salvo)
 		salvo.setup(weapon,reload_seconds,metres_per_cell)
@@ -67,11 +73,13 @@ func sample(time: float, distance := 0., speed := 0., turn := 0., ages := Vector
 	body.basis = Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)
 	body.position.y = 1.6*absf(pitch)+1.23*absf(roll)
 	for i in 2:
-		var bank := banks[i]
 		var pod := pods[i]
 		var age := ages[i]
 		var impulse := 0.
-		if age>=bank.interval and age<=bank.shots*bank.interval+.049:
-			impulse = 1.-smoothstep(0.,bank.interval,fposmod(age,bank.interval))
+		if age>=interval and age<=shots*interval+.049:
+			impulse = 1.-smoothstep(0.,interval,fposmod(age,interval))
 		pod.position.z = -.019*impulse
-		bank.sample(pod,body.transform*pod.transform,goal,age)
+		if banks.is_empty():
+			pod.sample(age,interval,shots,reload_seconds)
+		else:
+			banks[i].sample(pod,body.transform*pod.transform,goal,age)

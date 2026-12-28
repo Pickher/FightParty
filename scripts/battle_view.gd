@@ -434,6 +434,7 @@ func _draw() -> void:
 			if source == null and projectile.get("cloaked",false) and projectile.team != 0:continue
 			# 未公开阵营时仍走通用匿名弹丸，不显示双舱特效。
 			if not game._hidden_team(int(projectile.team)):
+				if game.medivac_visual != null and game.medivac_visual.breakers.owns_projectile(projectile):continue
 				if view.grow(3.).has_point(projectile.pos): missiles.append(projectile)
 				continue
 		if not view.grow(1.0).has_point(projectile.pos):continue
@@ -575,7 +576,8 @@ func _draw() -> void:
 					var heading := _front_heading(unit,position) if aiming else NAN
 					game.rifle_visual.draw_unit(self,p,unit,art_size * RifleVisual.frame_scale(unit.kind),heading)
 				elif unit.kind == FrontArt.BREAKER:
-					FrontArt.draw(self,p,unit.kind,tint,art_size/3.,_front_heading(unit,position),int(unit.get("salvo_side",0)))
+					if game.medivac_visual == null or not game.medivac_visual.breakers.has_model(unit.id):
+						FrontArt.draw(self,p,unit.kind,tint,art_size/3.,_front_heading(unit,position),int(unit.get("salvo_side",0)))
 				elif unit.kind == TransportLayer.KIND:
 					_draw_transport(unit,p,dimensions,tint,alpha)
 				elif unit.kind == FirebikeVisual.KIND:
@@ -748,6 +750,8 @@ func _draw() -> void:
 		if unit.kind == RifleVisual.ASSAULT:
 			# 脚底锚点到头盔约占整帧的三分之一。
 			clearance = dimensions.y * RifleVisual.ASSAULT_FRAME_SCALE / 3.0
+		elif unit.kind == FrontArt.BREAKER and game.medivac_visual != null and game.medivac_visual.breakers.has_model(unit.id):
+			clearance = dimensions.x * .74
 		elif unit.kind == TransportLayer.KIND:
 			clearance = dimensions.x * .78
 		elif game.medivac_visual != null and unit.kind in ["viking", "viking_assault"]:

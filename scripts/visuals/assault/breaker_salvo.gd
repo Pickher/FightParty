@@ -49,8 +49,8 @@ func setup(weapon: Dictionary, reload_seconds: float, cell: float) -> void:
 	_batch(missiles,_rocket,shots,false)
 	_batch(smoke,_plume,MAX_CLOUDS,true)
 	add_child(fire)
-	# Three jet shapes per round plus two overlapping launches and bursts.
-	fire.setup(shots*3+24)
+	# Allow simultaneous contacts when several projectiles catch up.
+	fire.setup(shots*9+6)
 	_nozzle.light_color = Color("ff9844")
 	_nozzle.omni_range = .93
 	_nozzle.omni_attenuation = 1.34
@@ -65,7 +65,7 @@ func _batch(m: MultiMesh, shape: Mesh, size: int, use_data: bool) -> void:
 	m.visible_instance_count = 0
 	var batch := MultiMeshInstance3D.new()
 	batch.multimesh = m
-	batch.custom_aabb = AABB(Vector3(-24.,-4.,-4.),Vector3(48.,14.,32.))
+	batch.custom_aabb = AABB(Vector3(-24.,-4.,-24.),Vector3(48.,14.,48.))
 	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(batch)
 
@@ -87,14 +87,15 @@ func _cloud(p: Vector3,r: float, seed: float, age: float, heat: float, weight: f
 
 # Sample the wake by distance along the shared trajectory, not in frame
 # time. Every point goes live only after the first motor has passed it.
-func _wake(pod: Pod, frame: Transform3D, origin: Vector3, goal: Vector3, t: float, length: float) -> void:
+func _wake(pod: Pod, frame: Transform3D, origin: Vector3, goal: Vector3, t: float, length: float,
+		span: float, travel_scale := 1.) -> void:
 	var samples := clampi(ceili(length/.092),6,MAX_CLOUDS)
 	for i in samples:
 		var u := (i+.5)/samples
 		var s := length*u
-		var since := t-interval-flight(s+MISSILE_LENGTH)
+		var since := t-interval-flight((s+MISSILE_LENGTH)*travel_scale)
 		if since<0.: break
-		var fade := maxf(0.,since-(shots-1)*interval)
+		var fade := maxf(0.,since-span)
 		if fade>=TAIL: continue
 		var age := fade/TAIL
 		var phase := fposmod(since,interval)/interval
@@ -102,7 +103,7 @@ func _wake(pod: Pod, frame: Transform3D, origin: Vector3, goal: Vector3, t: floa
 		var swirl := s*3.1-t*6.05
 		var p := origin.lerp(goal,u)
 		# Trail the active cell at the mouth, then merge into one thin wake.
-		if s<2.6:
+		if pod and s<2.6:
 			var cursor := clampf(since/interval-.6,0.,shots-1.)
 			var n := floori(cursor)
 			var mouth := pod.bore(n).lerp(pod.bore(mini(n+1,shots-1)),cursor-n)
@@ -144,15 +145,17 @@ func _impact(goal: Vector3, dir: Vector3, age: float, index: int) -> void:
 		var end := at+ray*reach
 		fire.streak(end-ray*(.164-.094*u),end,.04,Color(1.,.71,.18,1.-u*u))
 
-func _round(start: Vector3,goal: Vector3,t: float, index: int) -> void:
+func _round(start: Vector3,goal: Vector3,t: float, index: int, duration := -1., hit := true) -> void:
 	var dir := start.direction_to(goal)
 	if t<.043: _launch(start,dir,t)
 	var tip := _distance(t)
 	var distance := start.distance_to(goal)
-	if tip>=distance:
-		var age := maxf(0.,t-flight(distance))
-		if age<IMPACT_DURATION: _impact(goal,dir,age,index)
+	if duration<0.: duration = flight(distance)
+	if t>=duration:
+		var age := t-duration
+		if hit and age<IMPACT_DURATION: _impact(goal,dir,age,index)
 		return
+	tip *= distance/maxf(.00001,_distance(duration))
 	var pos := start+dir*(tip-Pod.TIP)
 	var frame := Basis(Quaternion(Vector3.BACK,dir))
 	missiles.set_instance_transform(flying,Transform3D(frame,pos))
@@ -163,24 +166,47 @@ func _round(start: Vector3,goal: Vector3,t: float, index: int) -> void:
 	fire.streak(jet,jet-dir*minf(tip-MISSILE_LENGTH,.39),.066,Color(1.,.36,.014,.97))
 	fire.streak(jet,jet-dir*minf(tip-MISSILE_LENGTH,.24),.035,Color(1.,.9,.58,1.))
 
-func sample(pod: Pod, frame: Transform3D, goal: Vector3, t: float) -> void:
-	pod.sample(t,interval,shots,reload_time)
+func _begin() -> void:
 	count = 0
 	flying = 0
 	impacts = 0
 	pulse = 0.
 	fire.begin()
+
+func sample(pod: Pod, frame: Transform3D, goal: Vector3, t: float) -> void:
+	pod.sample(t,interval,shots,reload_time)
+	_begin()
 	if t>=interval and goal.is_finite():
 		var origin := frame*Vector3(0.,0.,.14)
 		var dist := origin.distance_to(goal)
 		var elapsed := flight(dist)
 		if t<=shots*interval+elapsed+TAIL:
-			_wake(pod,frame,origin,goal,t,dist)
+			_wake(pod,frame,origin,goal,t,dist,(shots-1)*interval)
 			# Include just-landed rounds and allow for the outer cells' offset.
 			var first := maxi(0,floori((t-elapsed-IMPACT_DURATION-.012)/interval))
 			for j in range(first,pod.rounds):
 				var age := maxf(0.,t-(j+1)*interval)
 				_round(frame*pod.bore(j),goal,age,j)
+	_finish()
+
+## Only confirmed releases are drawn in battle. Native times take priority
+## over perspective-corrected distances between the pod and a moving target.
+func sample_live(rounds: Array, now: float) -> void:
+	_begin()
+	var first := INF
+	var last: Dictionary = {}
+	for shot in rounds:
+		if shot.blocked or now<shot.at or now>shot.due+TAIL: continue
+		first = minf(first,shot.at)
+		last = shot
+		_round(shot.start,shot.end_point,now-shot.at,shot.strike,shot.due-shot.at,shot.hit)
+	if not last.is_empty():
+		var length: float = last.start.distance_to(last.end_point)
+		var scale_factor := _distance(last.due-last.at)/maxf(length,.001)
+		_wake(null,Transform3D.IDENTITY,last.start,last.end_point,now-first+interval,length,last.at-first,scale_factor)
+	_finish()
+
+func _finish() -> void:
 	fire.finish()
 	missiles.visible_instance_count = flying
 	smoke.visible_instance_count = count

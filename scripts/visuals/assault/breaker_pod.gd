@@ -69,8 +69,11 @@ static func _port(index: int) -> Vector3:
 	return Vector3((column-1.5)*.132,(2-row)*.108,0.)
 
 func bore(index: int) -> Vector3:
+	return socket(index,side)
+
+static func socket(index: int, sign_x: float) -> Vector3:
 	var port := _port(index%CELLS)
-	return Vector3(port.x*side,port.y,.135)
+	return Vector3(port.x*sign_x,port.y,.135)
 
 ## Age in seconds from the start of this bank's salvo. A negative age is idle.
 func sample(age: float, interval: float, shots: int, reload_time: float) -> void:
@@ -187,6 +190,7 @@ static func _tube(c: Vector3, r0: float, r1: float, z0: float, z1: float, paint:
 		_face(low+a*r0,high+b*r1,high+a*r1)
 
 static func make_missile() -> ArrayMesh:
+	if not _armour: _make_parts()
 	_begin()
 	var mark := Vector3.ZERO
 	_tube(mark,.028,.034,-TAIL,-.119,DEEP)

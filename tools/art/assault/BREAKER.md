@@ -30,3 +30,9 @@
 - `brake_age` 和 `death_age` 表示制动、地面摧毁后的秒数，负值表示未触发。地面摧毁与运输机吊挂坠毁各自独立。
 
 在工程根目录执行 `godot --headless --script res://tests/breaker_visual_check.gd` 检查动作时序。使用带图形界面的 Godot 去掉 `--headless` 后，还会检查仓盖、弹头和履带实例的实际位置。
+
+## 战场接入
+
+战场由 `breaker_layer.gd` 读取每发飞弹的发射、命中和拦截事件。飞弹与战车分开显示，发射后即使战车被毁，飞弹仍能飞完。落空或被拦截的飞弹不会在目标处爆炸。左右仓按各自的 `ready_at` 恢复装填进度。装入运输机时移除地面模型，收到死亡事件时才播放殉爆。
+
+运行 `godot --headless --script res://tests/breaker_layer_check.gd` 可用固定快照和事件检查战场显示，无需启动战斗。
