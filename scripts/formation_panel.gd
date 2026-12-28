@@ -274,8 +274,8 @@ func _draw_list(kinds: Array, counts: Dictionary, selected: Array) -> void:
 			var price: Dictionary=game.sim.unit_price(kind)
 			var affordable: bool=game.sim.resource_error(price,balance).is_empty()
 			game._text(rect.position+Vector2(221,23),"%d矿 / 组" % int(price.minerals),15,game.MINT if affordable else secondary)
-			if int(price.gas)>0 or int(price.cores)>0:
-				game._text(rect.position+Vector2(221,44),"%d气 %d核" % [int(price.gas),int(price.cores)],14,secondary)
+			if int(price.cores)>0:
+				game._text(rect.position+Vector2(221,44),"%d灵核" % int(price.cores),14,secondary)
 		var action_prefix: String="formation:recruit_kind:" if recruiting else "formation:kind:"
 		game.buttons.append({"rect":rect,"action":action_prefix+kind})
 	if kinds.is_empty():
@@ -356,7 +356,7 @@ func _draw_evolution_button(selected: Array) -> void:
 		game._text(Vector2(56,848),"每只 %d 矿，下波生效" % price,16,game.MUTED)
 
 func _resource_text(price: Dictionary, balance: Dictionary = {}) -> String:
-	var names := {"minerals":"矿","gas":"气","cores":"灵核"}
+	var names := {"minerals":"矿","cores":"灵核"}
 	var parts := PackedStringArray()
 	for key in names:
 		var amount: int=int(price.get(key,0))-int(balance.get(key,0))

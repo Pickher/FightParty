@@ -22,7 +22,7 @@ static func plan(sim, team: int, selected: Array, undo: bool = false) -> Diction
 	var requests := {}
 	var source := ""
 	var target := ""
-	var price := {"minerals":0,"gas":0,"cores":0}
+	var price: Dictionary = sim.economy.price()
 	for item in selected:
 		if not item is Dictionary or not Layout._integer(item.get("cell")) or not Layout._integer(item.get("member")):
 			return {"error":"进化成员编号无效"}

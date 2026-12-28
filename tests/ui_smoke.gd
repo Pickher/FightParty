@@ -107,7 +107,6 @@ func run() -> void:
 	game.handle_action("clear")
 	# 推荐开局资金买不起医疗运输机、幽灵、雷神、大和舰；编辑器路径测试直接补足资源。
 	game.sim.minerals[0] = 20000
-	game.sim.economy.gas[0] = 2000
 	game.handle_action("select:hellbat")
 	game.handle_action("cell:5")
 	verify(game.sim.formations[0].size()==1,"place")

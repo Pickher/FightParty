@@ -87,7 +87,7 @@ func _run() -> void:
 	check(sim.buy(0,"zergling",54)=="" and sim.evolve_recruit(0,54,0)=="","Recruit and evolve with no funds")
 	check(sim.refund_value(0,54)==0 and sim.minerals==funds,"Free units never mint minerals")
 	check(sim.build_tower(0)=="" and sim.upgrade_tower(0)=="" and sim.minerals==funds,"Free tower and upgrade")
-	check(sim.resource_error({"gas":1},sim.wallet(0))!="" and sim.resource_error({"cores":1},sim.wallet(0))!="","Other resources still required")
+	check(not sim.wallet(0).has("gas") and sim.resource_error({"cores":1},sim.wallet(0))!="","Debug only overrides minerals")
 	game.paused = true
 	await _tap("debug")
 	await _tap("debug_minerals")

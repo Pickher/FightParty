@@ -6,7 +6,7 @@
   "color": "85efd9",
   "role": "后排治疗 · 止疼剂",
   "counter": "救治生物友军，清除减益，无法治疗机械单位",
-  "cost": 380, "gas_cost": 380, "core_cost": 0, "food": 2,
+  "cost": 380, "core_cost": 0, "food": 2,
   "spawn_count": 1,
   "hp": 60, "armor_type": "light", "armor": 4,
   "shield": 0, "shield_armor": 0, "energy": 150, "initial_energy": 150,

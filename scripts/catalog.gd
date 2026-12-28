@@ -35,6 +35,9 @@ static func units(frontier: bool = false) -> Dictionary:
 	result.merge(extra_units.duplicate(true), true)
 	var game_rules := rules(frontier)
 	for kind in result:
+		# 潮汐枢纽仍会读取历史兵种和建筑，旧价格不进入本局模板或电脑预算。
+		if frontier:
+			result[kind].erase("gas_cost")
 		result[kind] = UnitDefinition.new(str(kind),result[kind],game_rules).to_data()
 	return result
 
