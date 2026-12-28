@@ -24,7 +24,6 @@ var lever: float
 var landing: float
 var u: float
 var reach: float
-var fall: float
 var heading: float
 var round_in_hand := Vector3.ZERO
 
@@ -57,11 +56,10 @@ func _legs(shift: Vector3, hips: Basis) -> void:
 		var s := 2.*side-1.
 		var outside := side==1 if role==MECHANIC else side==0
 		var early := .0 if outside else .078
-		var plant := maxf(smoothstep(.107+early,.381+early,u),smoothstep(0.,.55,fall))
+		var plant := smoothstep(.107+early,.381+early,u)
 		var step := sin(plant*PI)
 		var sole := rest[j+2]
 		sole.z += (.078*s+.037)*step
-		sole += fall*Vector3(.061*s,.041+.032*side,-.008+signf(s)*.022)
 		var foot: Vector3 = Chassis.FEET[role]
 		foot.z = -s*foot.z if role==DRIVER else foot.z-(s+signf(foot.z))*.237
 		var board := Vector3(seat.z-foot.z,(foot.y+frame.offset-root.position.y)/SCALE+.127,
@@ -88,12 +86,12 @@ func _legs(shift: Vector3, hips: Basis) -> void:
 				sole.z -= .125*sin(smoothstep(.273,.711,u)*PI)
 				# Carry the inside boot around the leading edge of the tyre.
 				sole.x += .052*Chassis.pulse(u,.375,.063)
-		var ankle := -.083*(1.-plant)-.162*step+.17*fall
+		var ankle := -.083*(1.-plant)-.162*step
 		var hip := rest[0]+shift+hips*(rest[j]-rest[0])
 		_chain(j,hip,sole,Vector3(s*.12,.44*(1.-plant),1.),Basis(X,ankle))
 
 func _gunner(kick: float) -> void:
-	var contact := smoothstep(.635,.809,u)*(1.-smoothstep(.0,.29,fall))
+	var contact := smoothstep(.635,.809,u)
 	for side in 2:
 		var j := 6+6*side
 		var s := 2.*side-1.
@@ -114,13 +112,11 @@ func _loader(t: float, busy: float, port: Vector3) -> void:
 	var pull := smoothstep(1.308,1.719,t)
 	var left := chest*rest[14]+Vector3(.048,.02+.045*busy,-.027)
 	left += Vector3(-.097,.03,.079)*reach
-	left += Vector3(.092,.08,-.024)*fall
 	left = Vector3(.278,.852,.258).lerp(left,unseat)
 	left.y += .097*sin(unseat*PI)
-	var handle := Basis(Y,.31*busy+.35*(1.-unseat))*Basis(X,-.217*fall)
+	var handle := Basis(Y,.31*busy+.35*(1.-unseat))
 	_chain(12,chest*rest[12],left,Vector3(.4,-.26,-1.),handle)
 	var right := chest*rest[8]+Vector3(-.035,.027,.077)
-	right += Vector3(-.138,.086,-.102)*fall
 	right = Vector3(-.157,.849,.236).lerp(right,unseat)
 	right.y += .076*sin(unseat*PI)
 	right = right.lerp(root.transform.affine_inverse()*frame.button,lever)
@@ -137,9 +133,9 @@ func _loader(t: float, busy: float, port: Vector3) -> void:
 
 func _drive(reading: float) -> void:
 	var center := (rest[8]+rest[14])*.5
-	var screen := chest.basis*Basis(X,.20*reading-.33*fall)
+	var screen := chest.basis*Basis(X,.20*reading)
 	var up := .061*reading+.076*sin(unlock*PI)
-	var pivot := chest*center+Vector3(0.,up-.133*fall,.034-.123*fall)
+	var pivot := chest*center+Vector3(0.,up,.034)
 	pivot = (root.transform.affine_inverse()*frame.tablet).lerp(pivot,unlock)
 	screen = (Basis(Y,frame.steer)*Basis(X,.482)).slerp(screen,unlock)
 	for side in 2:
@@ -147,7 +143,7 @@ func _drive(reading: float) -> void:
 		var palm := pivot+screen*(rest[j+2]-center)
 		_chain(j,chest*rest[j],palm,Vector3(2.*side-1.,-.76,-.69),screen)
 
-func _place(yaw: float, death: float) -> void:
+func _place(yaw: float) -> void:
 	var pos: Vector3
 	var move := smoothstep(.109,.426,u)
 	var arc := sin(move*PI)
@@ -178,22 +174,9 @@ func _place(yaw: float, death: float) -> void:
 			pos.x -= .033*arc
 			heading = PI*.5+.376*move-.593*arc
 	pos.y = board+hop
-	var dir: Vector3 = [Vector3(-.98,0.,.19),Vector3(-.24,0.,-.97),Vector3(.44,0.,.9)][role]
-	var fly := maxf(0.,death-.058*role)
-	var land := .647+.055*role
-	var air := minf(fly,land)
-	var skid := maxf(0.,fly-land)
-	var angle := -1.538*fall+.091*sin(21.*skid)*exp(-10.*skid)
-	var tilt := Basis(dir.cross(Y).normalized(),angle)
-	var face := atan2(-dir.x,-dir.z)+.062*(role-1.)
-	var rot := tilt*Basis(Y,lerp_angle(heading,face,fall))
-	var hip := .71*Y*SCALE
-	var descent := 4.905*air*(land-air)+maxf(0.,4.905*skid*(.255-skid))
-	var center := hip+Y*(descent-(.756+.006*role)*smoothstep(.11,land,air))
-	pos += dir*(1.063*air+.143*(1.-exp(-6.*skid)))+center-rot*hip
-	root.transform = Transform3D(rot.scaled_local(Vector3.ONE*SCALE),pos)
+	root.transform = Transform3D(Basis(Y,heading).scaled_local(Vector3.ONE*SCALE),pos)
 
-func sample(t: float, spread: float, yaw: float, kick: float, shot: float, death: float,
+func sample(t: float, spread: float, yaw: float, kick: float, shot: float,
 		drop: float, port: Vector3, vehicle: Chassis) -> void:
 	frame = vehicle
 	u = spread
@@ -201,12 +184,7 @@ func sample(t: float, spread: float, yaw: float, kick: float, shot: float, death
 	unlock = smoothstep(.044,.234,u)
 	lever = smoothstep(.253,.435,u)*(1.-smoothstep(.823,.948,u))
 	landing = smoothstep(-.055,.103,drop)*(1.-smoothstep(.106,.453,drop))
-	fall = smoothstep(.039,.647+.055*role,death-.058*role)
-	_place(yaw,death)
-	var release := smoothstep(.0,.4,fall)
-	lever *= 1.-release
-	unlock = maxf(unlock,release)
-	unseat = maxf(unseat,release)
+	_place(yaw)
 	var busy := smoothstep(.2,.61,shot)*(1.-smoothstep(1.322,1.708,shot))
 	reach = smoothstep(.209,.565,shot)*(1.-smoothstep(.714,.95,shot))
 	var insert := smoothstep(.822,1.164,shot)*(1.-smoothstep(1.31,1.61,shot))
@@ -216,7 +194,7 @@ func sample(t: float, spread: float, yaw: float, kick: float, shot: float, death
 	var lift_off := sin(smoothstep(.0,.177,spread)*PI)
 	var cushion := sin(smoothstep(.31,.513,spread)*PI)
 	var sink := .021*unseat+.057*landing+.028*lift_off+.104*cushion
-	var bend := .178*jump+.138*landing-.091*fall
+	var bend := .178*jump+.138*landing
 	var twist := .0
 	var nod := -.085+.08*glance
 	match role:
@@ -244,7 +222,7 @@ func sample(t: float, spread: float, yaw: float, kick: float, shot: float, death
 	chest = Transform3D(torso,pivot+shift-torso*pivot)
 	pose[1] = Transform3D(torso,chest*pivot)
 	var look := .57*twist-.12*spread*(role-1)+.53*frame.steer
-	pose[2] = Transform3D(Basis(Y,look)*Basis(X,nod+.35*fall+.182*landing),chest*rest[2])
+	pose[2] = Transform3D(Basis(Y,look)*Basis(X,nod+.182*landing),chest*rest[2])
 	_legs(shift,hips)
 	match role:
 		GUNNER: _gunner(kick)

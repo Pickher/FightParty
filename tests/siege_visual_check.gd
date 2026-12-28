@@ -16,6 +16,7 @@ func _poses() -> Array[Transform3D]:
 	for leg in rig.legs: result.append(leg.transform)
 	for parts in [rig.gear._rollers,rig.frame.seats,rig.frame.rests,rig.frame.steps,rig.frame.handles]:
 		for part in parts: result.append(part.transform)
+	for prop in rig.equipment.props: result.append(prop.transform)
 	for part in [rig.frame.switch,rig.frame.dock,rig.frame.front]: result.append(part.transform)
 	for person in rig.crew:
 		result.append(person.root.transform)
@@ -158,6 +159,83 @@ func _interruptions() -> void:
 	for i in after.size(): _expect(before[i].is_equal_approx(after[i]),"Seek changed pose")
 	_expect(not rig.damage.visible and rig.load_round.visible,"Stale destruction state")
 
+func _hit(t: float, mobile: bool, kind: int) -> void:
+	rig.sample(.46+t,1.78,rig.speed if mobile else 0.,0. if mobile else 1.,
+		Vector3(14.,0.,2.14),-.1,t,0.,Vector3.INF,10.,0.,-1.,kind)
+	_expect(not rig.fx.visible and not rig.load_round.visible,"Live round during death")
+
+func _hip(i: int) -> Vector3:
+	return rig.members[i].transform*rig.crew[i].pose[0].origin
+
+func _compare_poses(before: Array[Transform3D], message: String) -> void:
+	var current := _poses()
+	for i in before.size(): _expect(before[i].is_equal_approx(current[i]),message)
+
+func _casualties() -> void:
+	var impact := Rig.Death.IMPACT
+	var burn := Rig.Death.FIRE
+	var reserve := Rig.Death.ASSIMILATION
+	_expect(rig.equipment.props.size()==2,"Missing throwable equipment")
+	for riding: bool in [false,true]:
+		_hit(.0,riding,impact)
+		var start := _poses()
+		var release := rig.equipment.props[0].position
+		_hit(.274,riding,impact)
+		var flight := _poses()
+		_expect(release.distance_to(rig.equipment.props[0].position)>.23,"Case stuck to glove")
+		if riding:
+			_expect(rig.wreck.visible and not rig.gun.visible and not rig.gear.visible,"Double vehicle")
+			for i in 3:
+				_expect(_hip(i).y>1.22,"Rider did not leave seat")
+		for i in 3:
+			var contact := Rig.Fall.touchdown(i,riding)
+			_hit(contact,riding,impact)
+			var wrist := rig.crew[i].pose[8]
+			var ankle := rig.crew[i].pose[11]
+			_hit(contact+.33,riding,impact)
+			_expect(not wrist.is_equal_approx(rig.crew[i].pose[8]),"Rigid wrist on landing")
+			_expect(not ankle.is_equal_approx(rig.crew[i].pose[11]),"Rigid leg on landing")
+		_hit(2.32,riding,impact)
+		for i in 3:
+			_expect(_hip(i).y>.16 and _hip(i).y<.31,"Resting pelvis height")
+			_expect(absf(rig.members[i].basis.y.normalized().y)<.18,"Standing after impact")
+		var rest := _poses()
+		_hit(6.,riding,impact)
+		_compare_poses(rest,"Body drift after impact")
+		_hit(.274,riding,impact)
+		_compare_poses(flight,"Non-deterministic ejection")
+		_hit(0.,riding,impact)
+		_compare_poses(start,"Non-deterministic release")
+
+	_hit(.86,false,burn)
+	_expect(rig.fire.visible and not rig.damage.visible and not rig.wreck.visible,"Mixed fire and blast")
+	var mid := _poses()
+	var hips := [_hip(0),_hip(1),_hip(2)]
+	_hit(1.72,false,burn)
+	for i in 3: _expect(_hip(i).distance_to(hips[i])>1.,"Missing escape run")
+	_hit(4.23,false,burn)
+	_expect(not rig.fire.visible and rig.gun.visible,"Lingering flames or missing gun")
+	for i in 3: _expect(_hip(i).y<.31,"Did not collapse after burning")
+	_hit(.86,false,burn)
+	_compare_poses(mid,"Fire cannot be scrubbed")
+	_hit(1.31,false,reserve)
+	_expect(not rig.conversion_ready and rig.conversion_anchors().is_empty(),"Early conversion")
+	_hit(1.98,false,reserve)
+	var anchors := rig.conversion_anchors()
+	_expect(anchors.size()==3 and not rig.damage.visible and not rig.fire.visible,"Missing hold pose")
+	_hit(20.,false,reserve)
+	for i in anchors.size():
+		_expect(anchors[i].is_equal_approx(rig.conversion_anchors()[i]),"Anchor drift")
+		_expect(anchors[i].origin.is_equal_approx(_hip(i)),"Misplaced conversion origin")
+	_hit(.274,true,burn)
+	_expect(rig.wreck.visible and rig.damage.visible and not rig.fire.visible,"Wrong vehicle variant")
+	rig.sample(1.)
+	_expect(rig.gun.visible and rig.frame.visible and rig.gear.visible and not rig.wreck.visible,"Stale wreck")
+	_expect(not rig.conversion_ready and rig.conversion_anchors().is_empty(),"Stale hold")
+	for member in rig.members:
+		for mesh in member.find_children("*","MeshInstance3D",true,false):
+			if mesh.skin: _expect(not mesh.material_override,"Stale burn material")
+
 func _check() -> void:
 	root.add_child(rig)
 	rig.setup()
@@ -166,6 +244,7 @@ func _check() -> void:
 	_first_round()
 	_shoot()
 	_interruptions()
+	_casualties()
 	rig.free()
 	for issue in issues: push_error(issue)
 	if issues.is_empty(): print("Siege crew visual samples passed.")

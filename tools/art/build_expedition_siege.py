@@ -115,12 +115,84 @@ def parts(pos, faces):
         take = (d > .193) & (h > .646) & (h < .865) & (z > .03)
         leave = (d < .135) | (h < .596) | (h > .97) | (z < -.008)
         split(1, 10+int(side > 0), take, leave)
+
+    # The sloped slate sits left of the driver's origin in the imported
+    # pose. Seed the screen and bevels separately to keep both gloves.
+    c, angle = FRAMES[2]
+    q = (pos[faces].mean(1)-c) @ Rotation.from_rotvec([0, angle, 0]).as_matrix().T
+    x, h, z = q.T
+    u = x+.112
+    v = .77*(h-.939)+.638*(z-.210)
+    d = -.638*(h-.939)+.77*(z-.210)-u*.044
+    pad = (abs(u)<.081) & (abs(d)<.044)
+    rim = (abs(u)<.133) & (abs(d)<.045) & (abs(v)>.088)
+    high = (h>1.01) & (z>.22)
+    bottom = pos[faces, 1].min(axis=1)
+    take = ((pad | rim) & (h<1.062)) | high
+    take &= (z>.126) & (h>.834) & (bottom>.82) & (abs(u)<.153)
+    leave = (z<.126) | (h<.83) | (bottom<.82) | (h>1.07) | (abs(u)>.172) | (abs(d)>.057)
+    glove = (h>.851) & (h<.947) & (abs(u)>.106)
+    split(2, 12, take, (leave | glove)&~take)
     return group
+
+
+def seal_props(pos, normal, uv, faces, group):
+    # Trace only the three exposed cuts (shin and palms), ignoring unrelated
+    # open edges on the source. Cap both the prop and the matching suit.
+    _, first, welded = np.unique(pos.round(5), axis=0, return_index=True, return_inverse=True)
+    points = pos[first]
+    weld = welded.ravel()[faces]
+    caps, labels = [], []
+    for prop, operator in ((9, 1), (12, 2)):
+        tri = weld[group == prop]
+        edges = np.c_[tri.ravel(), np.roll(tri, -1, 1).ravel()]
+        _, ids, counts = np.unique(np.sort(edges, axis=1), axis=0, return_index=True, return_counts=True)
+        border = edges[ids[counts == 1]]
+        following = dict(border)
+        assert len(following) == len(border)
+        while following:
+            k = next(iter(following))
+            loop = [k]
+            while k in following:
+                k = following.pop(k)
+                loop.append(k)
+            assert loop[-1] == loop[0]
+            center = points[loop[:-1]].mean(axis=0)
+            for a, b in zip(loop, loop[1:]):
+                caps.extend([[points[b], points[a], center], [points[a], points[b], center]])
+                labels.extend((prop, operator))
+    caps = np.array(caps)
+    normals = np.cross(caps[:, 1]-caps[:, 0], caps[:, 2]-caps[:, 0])
+    normals /= np.linalg.norm(normals, axis=1, keepdims=True)
+    # Sample a dark grey patch of the same atlas, with independent UVs
+    # and face normals so the edge of the original paint is preserved.
+    seam = np.array([[.0217,.5404], [.0221,.5404], [.0219,.5408]])
+    indices = np.arange(len(pos), len(pos)+3*len(caps)).reshape(-1, 3)
+    return (np.vstack([pos, caps.reshape(-1, 3)]), np.vstack([normal, normals.repeat(3, axis=0)]),
+            np.vstack([uv, np.tile(seam, (len(caps), 1))]), np.vstack([faces, indices]),
+            np.r_[group, labels])
 
 
 def ramp(x, lo, hi):
     u = np.clip((x-lo)/(hi-lo), 0, 1)
     return u*u*(3-2*u)
+
+
+def slate_sleeves(p, tris):
+    # The driver's fingers cross the body centreline and touch the vest
+    # in projection. Below the armpits the detached arms are separate
+    # connected components, so neither palm should follow the torso.
+    points, weld = np.unique(p.round(5), axis=0, return_inverse=True)
+    triangles = weld.ravel()[tris]
+    lower = triangles[(points[triangles, 1] < .948).all(axis=1)]
+    edges = lower.ravel(), np.roll(lower, 1, axis=1).ravel()
+    graph = coo_matrix((np.ones(lower.size), edges), shape=(len(points),)*2)
+    _, labels = connected_components(graph, directed=False)
+    sleeves = np.zeros(len(p), dtype=int)
+    for side, point in enumerate(((-.222, .91, .222), (.02, .92, .251))):
+        seed = np.argmin(np.linalg.norm(points-point, axis=1))
+        sleeves[labels[weld.ravel()] == labels[seed]] = 10+side
+    return sleeves
 
 
 def weights(i, p, pieces=None):
@@ -130,7 +202,7 @@ def weights(i, p, pieces=None):
     leg = 1-ramp(y, .611, .763)
     head = ramp(y, 1.092, 1.177) * (1-ramp(a, .080, .143))
     if i == 2:
-        # Tie ponytail to the skull, and the slate to both forearms.
+        # Tie the ponytail to the skull.
         head[(y > 1.17) & (z < -.045)] = 1
     core = ramp(y, .733, .922)
     w[:, 0] = (1-core)*(1-leg)
@@ -156,17 +228,20 @@ def weights(i, p, pieces=None):
             lower = 1-ramp(y, .825, .956)
             grip = 1-ramp(y, .709, .82)
         else:
-            lower = ramp(z, .019, .123)
+            lower = ramp(z, .019, .123) * (1-ramp(y, .915, 1.02)*(1-ramp(z, .12, .16)))
             grip = ramp(z, .111, .188)
-            sleeve = np.maximum(sleeve, ramp(z, .136, .181)*ramp(y, .793, .849))
+            palm = (y>.825) & (y<1.) & (z>.167)
+            side = np.where(palm, (x>-.112) == bool(s), side)
+            sleeve = np.where(palm, 1., sleeve)
+            if pieces is not None:
+                forearm = pieces == 10+s
+                side = np.where(pieces>=10, forearm, side)
+                sleeve = np.where(forearm | palm, 1., sleeve*ramp(y, .872, .978))
         arm = sleeve*side
         w *= (1-arm[:, None])
         w[:, b+3] = arm*(1-lower)
         w[:, b+4] = arm*lower*(1-grip)
         w[:, b+5] = arm*lower*grip
-    if i == 1:
-        w[pieces == 9] = 0
-        w[pieces == 9, 14] = 1
     joints = np.argsort(-w, axis=1)[:, :4]
     values = np.take_along_axis(w, joints, axis=1)
     return joints, values/values.sum(1, keepdims=True)
@@ -201,22 +276,30 @@ def build():
         doc['textures'].append(dict(sampler=0, source=i))
 
     group = parts(pos, faces)
-    for i, name in enumerate((*NAMES, 'Mount', 'Trunnion', 'Tube', 'LegR', 'LegL', 'Spur')):
-        ix, tris = np.unique(faces[group == i], return_inverse=True)
+    pos, normal, uv, faces, group = seal_props(pos, normal, uv, faces, group)
+    names = (*NAMES, 'Mount', 'Trunnion', 'Tube', 'LegR', 'LegL', 'Spur', 'Case', 'Tablet')
+    prop_owner = {'Case': 1, 'Tablet': 2}
+    for i, name in enumerate(names):
+        # Groups 10 and 11 are the mechanic's gloves, not standalone meshes.
+        part = 12 if name == 'Tablet' else i
+        ix, tris = np.unique(faces[group == part], return_inverse=True)
         pieces = np.ones(len(ix), dtype=int)
         if i == 1:
-            for piece in (9, 10, 11):
+            for piece in (10, 11):
                 extra, indices = np.unique(faces[group == piece], return_inverse=True)
                 tris = np.concatenate([tris, indices+len(ix)])
                 ix = np.concatenate([ix, extra])
                 pieces = np.r_[pieces, np.full(len(extra), piece)]
-        center, angle = FRAMES[i] if i < 3 else (ORIGIN, 0)
+        owner = prop_owner.get(name, i)
+        center, angle = FRAMES[owner] if owner < 3 else (ORIGIN, 0)
         mat = Rotation.from_rotvec([0, angle, 0]).as_matrix()
         p = (pos[ix]-center) @ mat.T
         attr = dict(POSITION=accessor(p, bounds=True), NORMAL=accessor(normal[ix]@mat.T),
                     TEXCOORD_0=accessor(uv[ix]))
         node = dict(name=name, mesh=i)
         if i < 3:
+            if i == 2:
+                pieces = slate_sleeves(p, tris)
             ids, w = weights(i, p, pieces)
             attr.update(JOINTS_0=accessor(ids, 5121), WEIGHTS_0=accessor(w))
             rest = np.array([(0,.71,0), (0,.784,0), NECK[i], *JOINTS[i]])
@@ -234,6 +317,11 @@ def build():
             inv[:, 3, :3] = -rest
             doc['skins'].append(dict(skeleton=root, joints=links, inverseBindMatrices=accessor(inv.reshape(-1,16))))
             node['skin'] = i
+        elif name in prop_owner:
+            # Keep vertices in their operator's bind space for hand-driven
+            # motion while retaining the formation in standalone GLB viewers.
+            node.update(translation=(np.array(center)-ORIGIN).tolist(),
+                        rotation=Rotation.from_rotvec([0, -angle, 0]).as_quat().tolist())
         prim = dict(attributes=attr, indices=accessor(tris.reshape(-1,1), 5123), material=0)
         meshes.append(dict(name=name, primitives=[prim]))
         scene.append(len(nodes))
