@@ -82,8 +82,8 @@ func _check_spray() -> void:
 	_spray(ctx, heavy, 1)
 	check(unit.spray_start_tick == sim.tick - period + 1, "Retarget starts a new spray clock")
 	var heavy_hit: Dictionary = ctx.hits[heavy.id][0]
-	check(heavy_hit.raw == 8 and sim.expected_damage(ctx.weapon, heavy) == 6, "Heavy bonus before half armor")
-	check(sim.damage_done[0] == 31.0, "Damage estimate uses the same armor factor")
+	check(heavy_hit.raw == 8 and sim.expected_damage(ctx.weapon, heavy) == 6.5, "Heavy bonus before half armor")
+	check(sim.damage_done[0] == 31.5, "Damage estimate uses the same armor factor")
 	for interrupt in [false, true]:
 		_spray(ctx, heavy, period - 1)
 		if interrupt:

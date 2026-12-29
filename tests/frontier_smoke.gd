@@ -83,6 +83,7 @@ func _check_demolisher() -> void:
 	var troops: Array = sim.units.filter(func(u):return u.kind == "expedition_demolisher")
 	var stats: Dictionary = sim.catalog.expedition_demolisher
 	check(stats.cost == 560 and stats.spawn_count == 2, "Demolisher pack price and size")
+	check(stats.armor_type == "heavy" and stats.armor == 3, "Demolisher heavy armor")
 	check(troops.size() == 4,"Four demolishers per expedition wave")
 	if troops.is_empty():return
 	var unit: Dictionary = troops[0]
@@ -200,7 +201,7 @@ func _check_minerals() -> void:
 	check(not sim.economy.uses_gas() and not sim.journal.economy_config.has("gasworks_fraction"), "No gas facilities")
 	check(sim.catalog.values().all(func(stats):return not stats.has("gas_cost")), "No inherited gas prices")
 	var price: Dictionary = sim.unit_price("expedition_medic")
-	check(price.minerals == 380 and not price.has("gas") and sim.catalog.expedition_medic.spawn_count == 1, "One medic for 380 minerals")
+	check(price.minerals == 480 and not price.has("gas") and sim.catalog.expedition_medic.spawn_count == 2, "Two medics for 480 minerals")
 	var start: Dictionary = sim.wallet(0)
 	var budget: Dictionary = sim.economy.recruitment_income(0, sim.next_wave_tick, sim.wave_ticks(), sim.rules.tick_rate, sim.rules.wave_limit)
 	for detail in [start, budget, sim.economy.rates(0,0), sim.economy.snapshot(0,0), sim.economy.ledger()]:

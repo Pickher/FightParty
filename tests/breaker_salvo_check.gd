@@ -24,7 +24,7 @@ func _check_salvos(team: int) -> void:
 	sim._build_buckets()
 	var pods = sim.skill_system.get_component(vehicle,"alternating_pods")
 	var weapon: Dictionary = sim._weapon_stats(vehicle)
-	check(sim.expected_damage(weapon,first) == 4 and sim.expected_damage(weapon,other) == 6, "Per-missile armor")
+	check(sim.expected_damage(weapon,first) == 4 and sim.expected_damage(weapon,other) == 7, "Per-missile armor")
 	var dt := 1.0 / float(sim.rules.tick_rate)
 	var frame := {"sim":sim,"unit":vehicle,"weapon":weapon,"dt":dt,"moves":{},"hits":{},
 		"motion_margin":0.0,"base_hits":[0.0,0.0],"pending_slows":{}}

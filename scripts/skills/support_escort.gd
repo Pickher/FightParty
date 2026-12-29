@@ -35,7 +35,7 @@ func before_target(ctx: Dictionary) -> bool:
 	return true
 
 func before_action(ctx: Dictionary) -> void:
-	# 先让武器索敌和架设。没有空中目标时避免穿过己方战线，落单时仍按正常路线前进。
+	# 先让武器索敌和架设。没有可攻击目标时避免穿过己方战线，落单时仍按正常路线前进。
 	if not config.get("follow_when_idle", false) or not ctx.can_act or ctx.weapon_engaged or not ctx.target.is_empty():
 		return
 	if not ctx.has("escort_groups") or ctx.escort_groups[owner.team].is_empty():

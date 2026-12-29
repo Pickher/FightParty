@@ -38,7 +38,7 @@ func _check_beams() -> void:
 	var patient: Dictionary = sim.spawn_unit(0, SOLDIER, CENTER + 2 * Vector2.RIGHT)
 	var machine: Dictionary = sim.spawn_unit(0, "expedition_breaker", CENTER + Vector2.DOWN)
 	var stats: Dictionary = sim.catalog[MEDIC]
-	check(a.hp == 60 and stats.armor_type == "light" and stats.armor == 4 and stats.damage == 0, "Defenses and no attack")
+	check(a.hp == 60 and stats.armor_type == "light" and stats.armor == 2 and stats.damage == 0, "Defenses and no attack")
 	check(stats["size"] == sim.catalog[SOLDIER]["size"] and sim.body_radius(a) == sim.body_radius(patient), "Infantry footprint")
 	check(stats.energy_regen == 1 and a.energy == 150 and stats.range == 3, "Energy and reach")
 	patient.hp = 20

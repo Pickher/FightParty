@@ -1,9 +1,9 @@
 {
   "name": "攻坚小队",
   "symbol": "F", "race": "neutral", "status": "force", "color": "f5c36c",
-  "role": "后排防空 · 架设炮组",
-  "counter": "压制密集空军，无法对地，近身需要队友掩护",
-  "cost": 520, "core_cost": 0, "food": 3, "spawn_count": 1,
+  "role": "后排攻坚 · 架设炮组",
+  "counter": "压制密集地面部队和建筑，无法对空，近身需要队友掩护",
+  "cost": 780, "core_cost": 0, "food": 3, "spawn_count": 1,
   "unit_type": "unit", "tags": ["biological"], "layer": "ground",
   "size": [1.4, 1.4], "collision_radius": 0.7,
   "hp": 90, "armor_type": "light", "armor": 1,
@@ -12,7 +12,7 @@
   "speed": 1.85,
   "primary_mode": "flak_shell",
   "attack_modes": [{
-    "id": "flak_shell", "label": "高射榴弹",
+    "id": "flak_shell", "label": "攻坚榴弹",
     "damage": 48, "hit_count": 1, "damage_type": "physical", "bonus": {"heavy": 12},
     "min_range": 3, "range": 12, "range_from_edge": false,
     "attack_duration": 0.2, "interval": 1.8, "windup": 0, "backswing": 0,
@@ -21,7 +21,7 @@
       {"radius": 1, "multiplier": 0.5},
       {"radius": 1.5, "multiplier": 0.25}
     ],
-    "target_layers": ["air"], "attacks_base": false, "attacks_structures": false,
+    "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true,
     "continue_on_target_death": false,
     "delivery": {"type": "projectile", "flight": "distance", "speed": 30, "tracking": true}
   }],

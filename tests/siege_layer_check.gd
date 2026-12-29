@@ -62,7 +62,7 @@ func _artillery() -> void:
 	var squad := _squad()
 	squad.siege_state = "deployed"
 	squad.locked_target_id = 12
-	var target := _unit(12,"test_air",1,Vector2(18.,14.))
+	var target := _unit(12,"test_ground",1,Vector2(18.,14.))
 	_roster([squad])
 	game.sim.by_id[12] = target
 	_sample(5.)
@@ -92,7 +92,7 @@ func _artillery() -> void:
 	host.events([hit],{})
 	_return_to(due+.06)
 	fx = layer._effects[shot.native.id]
-	_expect(fx.burst_visible and not fx._scorch.visible and layer.owns_impact(hit),"Missing airburst or ground mark in air")
+	_expect(fx.burst_visible and fx._scorch.visible and layer.owns_impact(hit),"Missing siege explosion or ground scorch mark")
 	var end: Vector3 = fx.transform*(fx._scorch.position-Vector3.UP*.018)
 	_expect(Vector2(end.x,end.z).is_equal_approx(view.point(hit.to)),"Missed moving target")
 	_expect(start.is_equal_approx(fx.transform*layer._rounds[shot.native.id].muzzle),"Impact changed launch point")
@@ -107,7 +107,7 @@ func _visibility() -> void:
 	_roster([squad])
 	game.fog = true
 	_sample(12.)
-	var shot := _shot(squad,_unit(12,"test_air",0,Vector2(5.,9.)),0,0,12.)
+	var shot := _shot(squad,_unit(12,"test_ground",0,Vector2(5.,9.)),0,0,12.)
 	game.sim.projectiles.append(shot.native)
 	host.events([shot.event],host.before_tick())
 	_sample(12.04)

@@ -30,7 +30,7 @@ func _check_roster() -> void:
 	var sim = Sim.new(42, {"frontier":true})
 	var stats: Dictionary = sim.catalog[SHIP]
 	check(stats.status == "force" and sim.kind_error(0, SHIP) != "", "Force transport stays out of the shop")
-	check(stats.cost == 780 and stats.spawn_count == 1, "One transport per 780 minerals")
+	check(stats.cost == 500 and stats.spawn_count == 1, "One transport per 500 minerals")
 	check(stats.layer == "air" and stats.hp == 300 and stats.armor_type == "heavy" and stats.armor == 4, "Transport protection")
 	check(stats.speed == 2.5 and stats.energy == 0 and stats.initial_energy == 0, "Flight speed and energy")
 	check(stats.damage == 10 and stats.target_layers == ["ground"] and stats.range == 5, "Ground-only machine gun")

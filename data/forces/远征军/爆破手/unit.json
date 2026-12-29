@@ -8,7 +8,7 @@
   "counter": "压制重甲目标，机体过载消耗生命，无法对空",
   "cost": 560, "core_cost": 0, "food": 2,
   "spawn_count": 2,
-  "hp": 125, "armor_type": "heavy", "armor": 4,
+  "hp": 125, "armor_type": "heavy", "armor": 3,
   "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
   "health_regen": 0, "health_regen_delay": 0,
   "shield_regen": 0, "shield_regen_delay": 0,
