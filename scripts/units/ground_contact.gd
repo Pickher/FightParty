@@ -1,5 +1,6 @@
 extends RefCounted
 ## 战场地面占位。读取已决定的行动，只修正位置，不修改攻击、施法或技能状态。
+const Sludge = preload("res://scripts/skills/services/sludge_service.gd")
 const CELL := 2.0
 const EPS := 0.00005
 const MAX_PUSH_DEPTH := 8
@@ -12,6 +13,7 @@ const DETOUR_ANGLES := [0.85, 1.22, PI * 0.5, 1.83, 2.09, 2.45, 2.70]
 var bodies: Dictionary = {}
 var buckets: Dictionary = {}
 var max_radius := 0.0
+var _sludge: Sludge
 
 static func passes_under(first_kind: String, first_massive: bool, first_fixed: bool,
 		second_kind: String, second_massive: bool, second_fixed: bool) -> bool:
@@ -24,6 +26,45 @@ static func passes_ally(first_team: int, first: Dictionary, second_team: int, se
 	return (first_team == second_team and first.tags.has("assimilator") and second.tags.has("assimilator")
 		and not first.structure and not second.structure
 		and first.tags.has("soft_pass") != second.tags.has("soft_pass"))
+
+## 只看泥中舌自己的脚下。显形不恢复碰撞，建筑和另一只泥中舌始终挡路。
+static func _mud_pair(first: Dictionary, second: Dictionary) -> bool:
+	return (not first.structure and not second.structure
+		and first.skills.has("sludge_ambush") != second.skills.has("sludge_ambush"))
+
+static func can_pass(sim, first: Dictionary, second: Dictionary, probe := Vector2.ZERO) -> bool:
+	var a: Dictionary = sim.catalog[first.kind]
+	var b: Dictionary = sim.catalog[second.kind]
+	if passes_ally(first.team, a, second.team, b):return true
+	if not _mud_pair(a, b):return false
+	var tongue := first if a.skills.has("sludge_ambush") else second
+	return sim.sludge.contains(tongue.team, tongue.pos + probe)
+
+## 只检查与挡路者体积相交的路段。按泥面细格分段，步首和步末都有泥也不能跨过干地缺口。
+func _first_dry(team: int, start: Vector2, delta: Vector2, enter: float, leave: float) -> float:
+	var stop := minf(leave, 1.0)
+	# 通常单步不到一个细格，没跨格时无需分段。
+	var entry := start + delta * enter
+	if (entry * Sludge.SCALE).floor() == ((start + delta * stop) * Sludge.SCALE).floor():
+		return INF if _sludge.contains(team, entry) else enter
+	var cuts: Array[float] = [enter, stop]
+	for axis in 2:
+		var origin := start[axis] * Sludge.SCALE
+		var travel := delta[axis] * Sludge.SCALE
+		if travel == 0.0:continue
+		var a := origin + travel * enter
+		var b := origin + travel * stop
+		for boundary in range(floori(minf(a, b)) + 1, ceili(maxf(a, b))):
+			cuts.append((boundary - origin) / travel)
+	cuts.sort()
+	for i in range(1, cuts.size()):
+		var t := cuts[i - 1]
+		if cuts[i] > t and not _sludge.contains(team, start + delta * ((t + cuts[i]) * 0.5)):
+			return maxf(0.0, t - EPS / delta.length())
+	# 终点恰在干地边界上时也不能让占位重叠。
+	if leave > 1.0 and not _sludge.contains(team, start + delta):
+		return maxf(0.0, 1.0 - EPS / delta.length())
+	return INF
 
 func _key(point: Vector2) -> Vector2i:
 	return Vector2i(floori(point.x / CELL), floori(point.y / CELL))
@@ -68,18 +109,27 @@ func _first_block(id: int, start: Vector2, end: Vector2, ignored: int = -1) -> D
 					continue
 				var contact := float(body.radius) + float(other.radius)
 				# 兼容少数旧兵种按圆心配置、短于体积之和的近战距离；仅对其当前敌方目标。
-				if ignored < 0 and int(body.target) == int(candidate):
+				if ignored < 0 and int(body.target) == int(candidate) and not body.ambush:
 					contact = minf(contact, float(body.reach))
 				contact = maxf(0.0, contact - EPS)
 				var offset: Vector2 = start - other.point
 				var toward := offset.dot(delta)
-				if toward >= 0.0:
-					continue
 				var c := offset.length_squared() - contact * contact
+				if toward >= 0.0:
+					# 离开对方脚下时，仍需等到脱离重叠才能踏上干地。脚下泥被清除后允许正常脱离。
+					if not body.ambush or c >= 0.0 or not _mud_pair(body.stats, other.stats) or not _sludge.contains(body.team, start):
+						continue
 				var discriminant := toward * toward - length_sq * c
 				if discriminant <= 0.0:
 					continue
-				var time := maxf(0.0, (-toward - sqrt(discriminant)) / length_sq)
+				var root := sqrt(discriminant)
+				var time := maxf(0.0, (-toward - root) / length_sq)
+				if time >= 1.0 or time > best:continue
+				if (body.ambush or other.ambush) and _mud_pair(body.stats, other.stats):
+					if body.ambush:
+						time = _first_dry(body.team, start, delta, time, (-toward + root) / length_sq)
+					elif _sludge.contains(other.team, other.point):
+						continue
 				if time < best or (time == best and other_id >= 0 and int(candidate) < other_id):
 					best = time
 					other_id = int(candidate)
@@ -250,6 +300,7 @@ func resolve(sim, moves: Dictionary, contacts: Dictionary = {}, spacing: Diction
 				walkers.append(int(id))
 	if walkers.is_empty():
 		return
+	_sludge = sim.sludge
 	for unit in sim.units:
 		if unit.hp <= 0 or sim.catalog[unit.kind].layer != "ground":
 			continue
@@ -260,7 +311,7 @@ func resolve(sim, moves: Dictionary, contacts: Dictionary = {}, spacing: Diction
 		var contact: Array = contacts.get(id, [-1, INF])
 		var structure: bool = sim.is_structure(unit)
 		bodies[id] = {"point":point,"radius":radius,"kind":str(unit.kind),"massive":sim.has_tag(unit,"massive"),
-			"team":unit.team, "stats":sim.catalog[unit.kind],
+			"team":unit.team, "stats":sim.catalog[unit.kind], "ambush":sim.catalog[unit.kind].skills.has("sludge_ambush"),
 			"structure":structure, "fixed":structure or sim.teleports.has(id), "forward":1 if unit.team == 0 else -1,
 			"target":int(contact[0]),"reach":float(contact[1])}
 		_add(id, point)

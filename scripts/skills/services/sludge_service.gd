@@ -44,7 +44,11 @@ func ally_speed(sim, unit: Dictionary) -> float:
 	var stats = sim.definitions[unit.kind]
 	if stats.layer != "ground" or not stats.has_tag("assimilator") or stats.skills.has("sludge_trail") or sim.is_structure(unit):
 		return 1.0
-	return float(sim.rules.get("sludge_speed_multiplier", 1.0)) if contains(unit.team, unit.pos) else 1.0
+	if not contains(unit.team, unit.pos):return 1.0
+	# 指定了泥上移速时直接替换基础速度，仍受定身和减速影响。
+	if stats.skills.has("sludge_ambush"):
+		return float(stats.skills.sludge_ambush.sludge_speed) / float(stats.speed)
+	return float(sim.rules.get("sludge_speed_multiplier", 1.0))
 
 func record_death(sim, unit: Dictionary, event: Dictionary) -> void:
 	# 仅在死亡当步标记，其他单位稍后留下的死亡淤泥不能追溯改变资格。

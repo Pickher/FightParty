@@ -1,6 +1,7 @@
 extends RefCounted
 ## 配置键 → 独立组件类。新增技能只注册一次，兵种只需挂参数。
 const TYPES := {
+	"sludge_ambush":preload("res://scripts/skills/sludge_ambush.gd"),
 	"corrosive_acid":preload("res://scripts/skills/acid_spray.gd"),
 	"sludge_march":preload("res://scripts/skills/sludge_march.gd"),
 	"sludge_trail":preload("res://scripts/skills/sludge_trail.gd"),

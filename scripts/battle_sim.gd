@@ -19,6 +19,7 @@ const WeaponDefinition = preload("res://scripts/units/weapon_definition.gd")
 const BaseDefense = preload("res://scripts/units/base_defense.gd")
 const AttackSequences = preload("res://scripts/skills/services/attack_sequence_service.gd")
 const AttackTypes = preload("res://scripts/attacks/attack_registry.gd")
+const RadialAttack = preload("res://scripts/attacks/radial_attack.gd")
 const SkillSystem = preload("res://scripts/skills/skill_system.gd")
 const DeploymentSkill = preload("res://scripts/skills/deployment.gd")
 const Shield = preload("res://scripts/skills/services/shield_service.gd")
@@ -744,6 +745,11 @@ func debug_infector() -> String:
 		return "本局无法派出感染者"
 	return _debug_force_unit("assimilator_infector", "debug_infector", 2.0, "assimilator")
 
+func debug_mudtongue() -> String:
+	if finished or not rules.get("frontier", false):
+		return "本局无法派出泥中舌"
+	return _debug_force_unit("assimilator_mudtongue", "debug_mudtongue", 2.1, "assimilator")
+
 func _debug_force_unit(kind: String, action: String, offset_x: float, force_id: String) -> String:
 	var radius: float = definitions[kind].collision_radius
 	var origin := layout_pos(0, "force") + Vector2(offset_x, 0)
@@ -802,6 +808,8 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 			return debug_mudbeast()
 		"debug_infector":
 			return debug_infector()
+		"debug_mudtongue":
+			return debug_mudtongue()
 		"debug_spawn":
 			return "调试出兵无效" if debug_spawn(int(action.get("team", -2))).is_empty() else ""
 		"force_strategy":
@@ -927,6 +935,9 @@ func is_interfered(unit: Dictionary) -> bool:
 
 ## 虫族完成埋地后持续隐形，寡妇雷在实弹发射到下次就绪之间显形。其他来源独立生效。
 func is_cloaked(unit: Dictionary) -> bool:
+	# 直接查当前泥面，覆盖刚进入、过期、融化和被干扰时跳过行动的情况。
+	if unit.has("sludge_exposed_until_tick"):
+		return tick >= int(unit.sludge_exposed_until_tick) and sludge.contains(unit.team, unit.pos)
 	if bool(unit.get("cloaked",false)) or tick < int(unit.get("cloak_field_until_tick",0)):
 		return true
 	# 已发射的弹体和技能快照只携带发射时的 cloaked，不依赖发射者是否仍在场。
@@ -1142,7 +1153,7 @@ func _separation(unit: Dictionary) -> Vector2:
 		if other.id == unit.id or catalog[other.kind].get("layer","ground") != catalog[unit.kind].get("layer","ground"):
 			continue
 		if str(catalog[unit.kind].get("layer","ground")) == "ground":
-			if GroundContact.passes_ally(unit.team, catalog[unit.kind], other.team, catalog[other.kind]):
+			if GroundContact.can_pass(self, unit, other):
 				continue
 			var massive := has_tag(unit,"massive")
 			var other_massive := has_tag(other,"massive")
@@ -1186,6 +1197,8 @@ func _weapon_stats(unit: Dictionary) -> Dictionary:
 func attack_reach(unit: Dictionary, target: Dictionary, weapon: Dictionary) -> float:
 	var reach: float = float(weapon.range)
 	if bool(weapon.get("range_from_edge",false)):
+		if not target.is_empty() and weapon.has("footprint_half_size"):
+			return RadialAttack.footprint_reach(self, unit, target, weapon.footprint_half_size, target.pos - unit.pos)
 		reach+=body_radius(unit)
 		if not target.is_empty():reach+=body_radius(target)
 		if float(weapon.range) == 0.0:reach+=0.0001

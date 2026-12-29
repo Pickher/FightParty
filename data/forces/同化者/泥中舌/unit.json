@@ -1,0 +1,33 @@
+{
+  "name": "泥中舌",
+  "symbol": "刺",
+  "race": "neutral",
+  "status": "force",
+  "color": "b7cf69",
+  "role": "潜泥伏击 · 周身背刺",
+  "counter": "潜到密集地面部队脚下突袭，出刺会暴露，离开淤泥行动迟缓",
+  "cost": 480, "core_cost": 0, "food": 1, "spawn_count": 1,
+  "hp": 145, "armor_type": "light", "armor": 1,
+  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "health_regen": 0, "health_regen_delay": 0,
+  "shield_regen": 0, "shield_regen_delay": 0,
+  "energy_regen": 0, "energy_regen_delay": 0,
+  "unit_type": "unit", "tags": ["biological", "assimilator"], "layer": "ground",
+  "size": [1.8, 1.6], "collision_radius": 0.8, "separate_when_stopped": false,
+  "speed": 0.5,
+  "primary_mode": "spine_burst",
+  "attack_modes": [{
+    "id": "spine_burst", "label": "背刺突袭",
+    "damage": 36, "hit_count": 1, "bonus": {}, "bonus_tags": {},
+    "damage_type": "physical", "shield_bonus": 0,
+    "range_from_edge": true, "range": 0,
+    "interval": 1.2, "attack_duration": 0, "windup": 0, "backswing": 0,
+    "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true,
+    "delivery": {"type": "radial", "flight": "contact"}
+  }],
+  "skills": {
+    "sludge_ambush": {
+      "display_name": "潜泥", "sludge_speed": 2.25, "exposure_seconds": 3
+    }
+  }
+}

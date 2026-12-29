@@ -655,6 +655,11 @@ func _draw() -> void:
 						var front := Vector2.from_angle(_front_heading(unit,position))
 						for side in [-1.,1.]:
 							draw_circle(p+(front*.22+front.orthogonal()*side*.36)*team_radius,team_radius*.3,tint)
+				elif unit.has("sludge_exposed_until_tick"):
+					# 正式动作接入前用现有战术棋子，按背刺判定的宽高显示。
+					draw_set_transform(p, 0.0, Vector2(dimensions.x / dimensions.y, 1.0))
+					UnitArt.draw(self, Vector2.ZERO, unit.kind, tint, dimensions.y * 0.5, stats.symbol)
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 				elif unit.kind == InfectorLayer.KIND:
 					if game.medivac_visual == null or not game.medivac_visual.has_model(unit.id):
 						UnitArt.draw(self,p,unit.kind,tint,team_radius,stats.symbol)
