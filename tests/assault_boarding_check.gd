@@ -2,6 +2,8 @@ extends SceneTree
 ## Sweep the paired 3D actors and the hatch in isolation, including backward
 ## seeks. Does not load match state or instantiate units.
 const Boarding := preload("res://scripts/visuals/assault/boarding.gd")
+const SiegeRelease := preload("res://scripts/visuals/assault/siege_release.gd")
+const Flight := preload("res://scripts/visuals/assault/deployment.gd")
 const FPS := 60.
 const HEADROOM := Boarding.Ship.HEADROOM*Boarding.SIZE
 const CLEAR_WIDTH := Boarding.Ship.CLEAR_WIDTH*Boarding.SIZE
@@ -78,6 +80,33 @@ func _sweep(enter: bool) -> void:
 		_expect(soldier.visible!=enter,"wrong endpoint visibility")
 	_expect(stage.door<.001 and is_equal_approx(stage.lift,float(enter)),"invalid landing state")
 
+func _siege_drop() -> void:
+	var kind := "expedition_flak"
+	var distance := 4.
+	stage.craft.position.y = Flight.HOVER
+	stage.craft.sample(0.,1.)
+	stage.sample_release(kind,0.,distance)
+	var drop := stage.releases.get(kind) as SiegeRelease
+	_expect(drop!=null,"missing siege passenger")
+	if not drop: return
+	var belly := stage.craft.transform*stage.craft.hull_frame().origin
+	_expect(drop.visible and is_equal_approx(drop.offset.position.y,belly.y),"trike missed hatch")
+	_expect(drop.actor.crew.size()==3 and is_zero_approx(drop.actor.spread),"crew did not drop packed")
+	stage.sample_release(kind,.3,distance)
+	var midair := drop.offset.transform
+	_expect(midair.origin.y>0. and midair.origin.y<belly.y,"missing trike descent")
+	stage.sample_release(kind,Boarding.CONTACT+.095,distance)
+	_expect(drop.offset.position.is_zero_approx() and drop.actor.frame.offset<-.09,"missing suspension compression")
+	stage.sample_release(kind,1.,distance)
+	_expect(drop.position.is_equal_approx(Vector3.FORWARD*distance) and absf(drop.actor.frame.offset)<.005,"trike did not settle")
+	stage.sample_release("expedition_assault",.3,distance)
+	_expect(not drop.visible,"stale trike on passenger change")
+	stage.sample_release(kind,.3,distance)
+	_expect(stage.releases[kind]==drop and drop.visible and drop.offset.transform.is_equal_approx(midair),"unstable trike seek")
+	_expect(not stage.releases.expedition_assault.visible,"overlapping passengers")
+	stage.sample_release("",0.,distance)
+	_expect(not drop.visible,"trike retained after transfer")
+
 func _check() -> void:
 	root.add_child(stage)
 	stage.setup()
@@ -93,6 +122,7 @@ func _check() -> void:
 		_expect(stage.crew[0].position.is_equal_approx(crew_start),"nondeterministic seek")
 	_expect(min_spacing>1.3,"intersecting crew")
 	_expect(min_clearance>-.001,"sole cutting through ramp")
+	_siege_drop()
 	print("Boarding samples ",samples,", minimum spacing ",min_spacing,", boot clearance ",min_clearance,", failures ",issues.size())
 	for reason in issues: push_error(reason)
 	quit(0 if issues.is_empty() else 1)

@@ -313,6 +313,8 @@ func _draw_transport(unit: Dictionary, p: Vector2, size: Vector2, tint: Color, a
 	if slung: kind = TransportLayer.VEHICLE
 	var passenger_model := modelled and (slung or kind==TransportLayer.TROOPER
 			or (phase=="dropping" and kind=="expedition_demolisher"))
+	if modelled and phase=="dropping" and kind==FrontArt.FLAK:
+		passenger_model = game.medivac_visual.transports.entries[unit.id].releases.has(kind)
 	if not kind.is_empty() and not passenger_model:
 		var member: Dictionary = game.sim.catalog.get(kind,{})
 		if not member.is_empty():
@@ -489,10 +491,14 @@ func _draw() -> void:
 				if projectile.weapon.target_layers.has("air"):upper_shells.append(projectile)
 				else:lower_shells.append(projectile)
 			continue
-		if projectile.kind == FrontArt.BREAKER and projectile.weapon.id == "storm_missiles":
+		var breaker_missile: bool = projectile.kind == FrontArt.BREAKER and projectile.weapon.id == "storm_missiles"
+		if projectile.kind == FrontArt.FLAK or breaker_missile:
 			var source = sim.by_id.get(projectile.source_id)
 			if source != null and not game._unit_visible(source,false):continue
 			if source == null and projectile.get("cloaked",false) and projectile.team != 0:continue
+		if projectile.kind == FrontArt.FLAK and game.medivac_visual != null:
+			if game.medivac_visual.siege_squads.owns_projectile(projectile):continue
+		if breaker_missile:
 			# 未公开阵营时仍走通用匿名弹丸，不显示双舱特效。
 			if not game._hidden_team(int(projectile.team)):
 				if game.medivac_visual != null and game.medivac_visual.breakers.owns_projectile(projectile):continue
@@ -544,6 +550,8 @@ func _draw() -> void:
 			draw_arc(b,maxf(2,pixels(0.22)),0,TAU,12,spark,1.5)
 			continue
 		if effect.type=="area_impact":
+			if effect.get("kind")==FrontArt.FLAK and game.medivac_visual != null:
+				if game.medivac_visual.siege_squads.owns_impact(effect):continue
 			ring(effect.to,float(effect.radius),Color(color,clampf(float(effect.ttl)/0.16,0,1)))
 			continue
 		if effect.type == "snipe_impact":
@@ -630,7 +638,7 @@ func _draw() -> void:
 			if hidden:draw_rect(Rect2(p-dimensions*.5,dimensions),tint)
 			elif frontier:
 				var art_size := minf(dimensions.x,dimensions.y)
-				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT,MudbeastLayer.KIND,TransportLayer.KIND,StarVisual.KIND] else art_size*0.54
+				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT,MudbeastLayer.KIND,TransportLayer.KIND,StarVisual.KIND,FrontArt.FLAK] else art_size*0.54
 				draw_arc(p,team_radius,0,TAU,16,Color(color,0.73),1.0)
 				if unit.kind == RifleVisual.ASSAULT:
 					var aiming: bool = unit.attack_phase == "firing" or unit.locked_target_id != 0
@@ -646,11 +654,12 @@ func _draw() -> void:
 					if game.medivac_visual == null or not game.medivac_visual.breakers.has_model(unit.id):
 						FrontArt.draw(self,p,unit.kind,tint,art_size/3.,_front_heading(unit,position),int(unit.get("salvo_side",0)))
 				elif unit.kind == FrontArt.FLAK:
-					var aim := _front_heading(unit,position)
-					var facing := aim if unit.siege_state == "mobile" else (0.0 if unit.team == 0 else PI)
-					var spread := _siege_progress(sim,unit,stats)
-					if unit.siege_state == "packing":spread = 1.0 - spread
-					FrontArt.draw_flak(self,p,tint,art_size/3.0,facing,aim,spread)
+					if game.medivac_visual == null or not game.medivac_visual.siege_squads.has_model(unit.id):
+						var aim := _front_heading(unit,position)
+						var facing := aim if unit.siege_state == "mobile" else (0.0 if unit.team == 0 else PI)
+						var spread := _siege_progress(sim,unit,stats)
+						if unit.siege_state == "packing":spread = 1.0 - spread
+						FrontArt.draw_flak(self,p,tint,art_size/3.0,facing,aim,spread)
 				elif unit.kind == TransportLayer.KIND:
 					_draw_transport(unit,p,dimensions,tint,alpha)
 				elif unit.kind == StarVisual.KIND:
@@ -834,6 +843,8 @@ func _draw() -> void:
 		if unit.kind == RifleVisual.ASSAULT:
 			# 脚底锚点到头盔约占整帧的三分之一。
 			clearance = dimensions.y * RifleVisual.ASSAULT_FRAME_SCALE / 3.0
+		elif unit.kind == FrontArt.FLAK and game.medivac_visual != null and game.medivac_visual.siege_squads.has_model(unit.id):
+			clearance = dimensions.x * .84
 		elif unit.kind == FrontArt.BREAKER and game.medivac_visual != null and game.medivac_visual.breakers.has_model(unit.id):
 			clearance = dimensions.x * .74
 		elif unit.kind == StarVisual.KIND:

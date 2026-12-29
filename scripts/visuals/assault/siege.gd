@@ -38,7 +38,7 @@ var trunnion: Node3D
 var tube: Node3D
 var gear := Gear.new()
 var frame := Chassis.new()
-var fx := Shot.new()
+var fx: Shot
 var load_round := MeshInstance3D.new()
 var damage: Damage
 var fire: Fire
@@ -53,7 +53,7 @@ var elevation := 0.
 var yaw := 0.
 var spread := 0.
 
-func setup(stats: Dictionary = {}) -> void:
+func setup(stats: Dictionary = {}, external_shots := false) -> void:
 	if stats.is_empty():
 		stats = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	deploy_seconds = stats.skills.deployment.deploy_seconds
@@ -82,9 +82,12 @@ func setup(stats: Dictionary = {}) -> void:
 	gear.setup()
 	add_child(frame)
 	frame.setup()
-	add_child(fx)
-	fx.setup()
-	load_round.mesh = fx.round_mesh()
+	# In battle the projectile can outlive the crew or leave their camera bounds.
+	if not external_shots:
+		fx = Shot.new()
+		add_child(fx)
+		fx.setup()
+	load_round.mesh = Shot.round_mesh()
 	add_child(load_round)
 	add_child(lamp)
 	lamp.shadow_enabled = false
@@ -149,6 +152,11 @@ static func _aim(point: Vector3) -> Vector2:
 	var pitch := REST_ANGLE
 	for i in 4: pitch = Shot.angle_at(_mouth(angle,pitch),point)
 	return Vector2(angle,pitch)
+
+## Shared by detached shells and the rig. Independent of the vehicle yaw.
+static func launch_point(target: Vector3) -> Vector3:
+	var aim := _aim(target)
+	return _mouth(aim.x,aim.y)
 
 func _sight(aim: Vector2, shot: float, feed_time: float) -> void:
 	var lock := smoothstep(.698,.959,spread)
@@ -266,8 +274,9 @@ func sample(time: float, travel := 0., velocity := 0., extension_ratio := 0.,
 			fire.setup(crew)
 	if fire: fire.sample(death_age if charred else -1.)
 	_refill(feed,port)
-	var flight := target.length()/(CELLS_TO_METRES*float(weapon.delivery.speed))
-	fx.sample(t,muzzle,target,flight)
+	if fx:
+		var flight := target.length()/(CELLS_TO_METRES*float(weapon.delivery.speed))
+		fx.sample(t,muzzle,target,flight)
 	lamp.position = muzzle
 	lamp.visible = t>=0. and t<.121
 	lamp.light_energy = 3.67*(1.-smoothstep(.016,.121,t))
