@@ -76,3 +76,16 @@
 - [感染者 C](同化者/感染者/source/model_source.glb) · 已选定的原创静态源模型（Hyper3D Rodin Gen-2.5 Medium，8,018 三角面，2K PBR，约 11.49 MiB），保留独立[发光贴图](同化者/感染者/source/texture_emissive.png)。弓背蠕虫体态、残破异形头部和双绿色液罐。源目录使用 `.gdignore`。[独立动画预览](../../tools/art/infector/README.md)含伺机、蠕行、仰头持续抛射酸液和受击。按 3 再按 F 可查看酸液越过前排蚀泥兽的效果。普通死亡时双罐爆裂并向周围溅射，火焰死亡时蜷缩烤干。按 5 再按 D 可查看溅射目标。实战液流跟随当前目标，两种死亡动作都按死亡位置结算一次半径 1 格的爆炸。
 
 - [泥中舌](同化者/泥中舌/source/model_source.glb) · 已选定的原创静态源模型（Hyper3D Rodin Gen-2.5 Medium，6,955 三角面，2K PBR，约 9.96 MiB）；保留独立[发光贴图](同化者/泥中舌/source/texture_emissive.png)。低伏软体、六根可收缩的背部尖刺，无舌头。原稿由 `.gdignore` 隔离。[独立动画预览](../../tools/art/mudtongue/README.md)含潜伏、潜行、弓身伸刺突袭、收刺潜回、受击、沉没及焚枯。按 V 可隐去泥层查看背刺收放。战斗逻辑已接入，实战仍使用战术棋子。
+
+### 同化之母与转化产物静态原稿（2026-12-30）
+
+用户选定 V4 四向概念图，Hyper3D Rodin Gen-2.5 Medium，8K 三角面目标、Native High 材质、2K PBR。以下仅为静态模型源文件，不注册战斗单位、不修改技能、增援或战场渲染；使用 `.gdignore` 防止原稿自动导入。独立发光贴图供后续美术绑定。
+
+| 设计 | GLB | 独立发光贴图 | 实际三角面 | 造型 |
+| --- | --- | --- | ---: | --- |
+| 同化之母 | [原稿](同化者/同化之母/source/model_source.glb) | [发光](同化者/同化之母/source/texture_emissive.png) | 7,898 | 多眼头部、贴泥下盘、腹部转化仓与背部发射口 |
+| 同化突击部队 | [原稿](同化者/同化突击部队/source/model_source.glb) | [发光](同化者/同化突击部队/source/texture_emissive.png) | 8,302 | 原白橙长枪的近似造型、异化右臂单手持枪 |
+| 同化爆破手 | [原稿](同化者/同化爆破手/source/model_source.glb) | [发光](同化者/同化爆破手/source/texture_emissive.png) | 8,777 | 残破动力装甲、双圆柱形手炮的近似造型 |
+| 活体炮弹 | [原稿](同化者/活体炮弹/source/model_source.glb) | [发光](同化者/活体炮弹/source/texture_emissive.png) | 7,606 | 鼓胀绿色生物囊、小型四足，可在动画中收拢 |
+
+后续制作同化突击部队和同化爆破手动画时，应优先复用远征军已完成的原始武器部件，避免改变原武器外观。活体炮弹的收拢和滚动、同化之母的转化与孵化均尚未制作动画或实现战斗逻辑。
