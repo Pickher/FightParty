@@ -140,13 +140,15 @@ def poses(rig):
         phase = i/STEPS
         yield f'Swim{i:02}', p(horns=tucked, phase=phase, flick=.44*sin(tau*phase-.5))
     yield 'Coil', p(horns=tucked, breath=-1., sway=-.22, flick=.67)
-    yield 'Surface', p(horns=(.38,.29,.19), breath=.65, arch=.16, flick=-.63)
-    yield 'Brace', p(horns=(.9,.79,.68), breath=.96, arch=.33, cock=.10, flick=-.57)
-    yield 'Raise', p(horns=(1.19,.93,.82), arch=.56, cock=.63, flick=-.41)
-    yield 'Pierce', p(horns=(2.28,1.46,1.01), arch=.89, cock=.92, flick=.24)
-    yield 'Strike', p(horns=(2.43,2.36,2.59), arch=1., cock=1., flick=.38)
-    yield 'Set', p(horns=(2.24,2.25,2.47), arch=.87, cock=.98, flick=-.39)
-    yield 'Quiver', p(horns=(2.28,2.31,2.39), arch=.93, cock=1., flick=.18)
+    yield 'Surface', p(horns=(.35,.28,.20), breath=.72, arch=.15, cock=.26, flick=-.58)
+    # Turn the barbs up under compression. All three pairs pass two thirds
+    # of their vertical travel together, with the tail still catching up.
+    yield 'Brace', p(horns=(.28,.25,.22), breath=-.96, arch=.085, cock=.49, flick=-.74)
+    yield 'Raise', p(horns=(.57,.52,.48), arch=.28, breath=-.54, cock=.625, flick=-.64)
+    yield 'Pierce', p(horns=(1.72,1.65,1.72), arch=.79, cock=.99, flick=.12)
+    yield 'Strike', p(horns=(2.43,2.36,2.59), arch=1.04, cock=1., flick=.38)
+    yield 'Set', p(horns=(2.24,2.24,2.44), arch=.82, cock=.975, flick=-.32)
+    yield 'Quiver', p(horns=(2.32,2.30,2.50), arch=.94, cock=1., flick=.21)
     yield 'Fold', p(horns=(1.65,1.09,.65), arch=.70, cock=.81, flick=-.61)
     yield 'Sheathe', p(horns=(.37,.26,.14), arch=.28, cock=.43, breath=-.5, flick=.44)
     yield 'Dive', p(horns=tucked, arch=.04, breath=-.84, flick=-.64)
@@ -166,9 +168,12 @@ def poses(rig):
 CLIPS = {
     'idle': [(0.,'Lurk'),(.82,'Listen'),(1.32,'Fan'),(2.19,'Exhale'),(2.8,'Lurk')],
     'move': [(i*.1,f'Swim{i%STEPS:02}') for i in range(STEPS+1)],
-    'ambush': [(0.,'Lurk'),(.36,'Coil'),(.58,'Surface'),(.76,'Brace'),(.82,'Raise'),
-               (.90,'Pierce'),(1.02,'Strike'),(1.12,'Set'),(1.29,'Quiver'),(1.43,'Set'),
-               (1.58,'Fold'),(1.73,'Sheathe'),(1.91,'Dive'),(2.17,'Coil'),(2.8,'Lurk')],
+    # At the 96 Hz import rate, eight frames drive the thrust and six lock
+    # the tips at full reach before the mantle absorbs the recoil.
+    'ambush': [(0.,'Lurk'),(.36,'Coil'),(.54,'Surface'),(64/96,'Brace'),(66/96,'Raise'),
+               (70/96,'Pierce'),(72/96,'Strike'),(78/96,'Strike'),(.875,'Set'),
+               (.97,'Quiver'),(1.27,'Set'),(1.49,'Fold'),(1.70,'Sheathe'),
+               (1.91,'Dive'),(2.17,'Coil'),(2.8,'Lurk')],
     'hit': [(0.,'Lurk'),(.12,'Flinch'),(.32,'Roll'),(.54,'Shudder'),(.8,'Lurk')],
     'death': [(0.,'Lurk'),(.14,'Flinch'),(.39,'Seize'),(.69,'List'),(1.13,'Leak'),
               (1.65,'Slip'),(2.6,'Slip')],
@@ -184,10 +189,8 @@ def samples(clip, names):
     for (a, start), (b, end) in zip(keys,keys[1:]):
         mask = (t >= a) & (t < b)
         u = (t[mask]-a)/(b-a)
-        if clip=='move' or end in ('Raise','Pierce','Fold','Sheathe'):
+        if clip=='move' or end in ('Raise','Pierce','Strike','Fold','Sheathe'):
             w = u
-        elif end == 'Strike':
-            w = 1.-(1.-u)**2
         else:
             w = ease(u)
         weights[mask,names.index(start)] = 1.-w

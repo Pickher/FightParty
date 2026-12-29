@@ -6,6 +6,9 @@ const MUD = preload("res://scripts/visuals/mudtongue_pool.gdshader")
 const Fire = preload("res://scripts/visuals/infector_fire.gd")
 const STEP := 1.10
 const PERIOD := 1.6
+const STRIKE := .75
+const SHED_START := STRIKE-3./96.
+const SHED_TIME := .50
 const TIPS := ["FrontL","FrontR","MiddleL","MiddleR","RearL","RearR"]
 
 var exposed := false
@@ -69,6 +72,12 @@ func setup() -> void:
 func _pulse(t: float, a: float, b: float, c: float) -> float:
 	return smoothstep(a,b,t)*(1.-smoothstep(b,c,t))
 
+func _ambush_depth(t: float) -> float:
+	# Sink into the mud under load, then drive the bow up with the spines.
+	var depth := .113+.32*_pulse(t,0.,.36,.55)-.113*_pulse(t,.45,STRIKE,1.89)
+	depth += .048*_pulse(t,.54,2./3.,STRIKE)
+	return depth+.33*_pulse(t,1.70,2.12,2.8)
+
 func sample(clip: String, seconds: float) -> void:
 	if player.assigned_animation!=clip: player.play(clip)
 	var travel := maxf(0.,seconds)*STEP/PERIOD if clip=="move" else 0.
@@ -94,12 +103,10 @@ func sample(clip: String, seconds: float) -> void:
 			crest = .67+.22*cos(TAU*t/PERIOD)
 			flow = t
 		"ambush":
-			# The tips shear clear only after the pressure ridge breaks.
-			depth += .32*_pulse(t,0.,.36,.63)-.113*_pulse(t,.47,.80,1.89)
-			depth += .33*_pulse(t,1.70,2.12,2.8)
-			crest = _pulse(t,.18,.52,.87)+.84*_pulse(t,1.65,1.98,2.42)
-			glow += 1.96*_pulse(t,.31,.87,1.54)
-			ripple = t-.52 if t<1.81 else t-1.81
+			depth = _ambush_depth(t)
+			crest = _pulse(t,.18,.54,.81)+.84*_pulse(t,1.65,1.98,2.42)
+			glow += .94*_pulse(t,.31,.65,1.38)+1.52*_pulse(t,.66,STRIKE,.95)
+			ripple = t-.65 if t<1.81 else t-1.81
 		"hit":
 			depth -= .093*_pulse(t,0.,.125,.43)
 			ripple = t-.07
@@ -136,10 +143,9 @@ func sample(clip: String, seconds: float) -> void:
 	if not exposed:
 		match clip:
 			"ambush":
-				_splash(t-.49,1.)
+				_splash(t-.52,1.08)
 				_splash(t-1.77,.54)
-				# Beads pulled off the tines follow the tips only until release.
-				if t>.86 and t<1.47: _shed(t)
+				if t>SHED_START and t<SHED_START+SHED_TIME: _shed(t)
 			"hit": _splash(t-.065,.33)
 			"death": _splash(t-.73,.46)
 			"move": _wake(seconds,travel)
@@ -172,17 +178,19 @@ func _splash(age: float, strength: float) -> void:
 		_bead(p,r,velocity,1.+1.8*absf(1.-2.*flight),seed)
 
 func _shed(t: float) -> void:
+	# Flick the mud off during acceleration so the points are bare on impact.
+	# Sample the release position even if the viewer seeks past the launch.
 	var animation := player.get_animation("ambush")
+	var u := (t-SHED_START)/SHED_TIME
+	var depth := _ambush_depth(SHED_START)
 	for i in tips.size():
-		var launch := .86+.045*floori(i*.5)
-		var u := (t-launch)/.51
-		if u<0. or u>=1.: continue
 		var track := animation.find_track(NodePath(TIPS[i]),Animation.TYPE_POSITION_3D)
-		var origin := animation.position_track_interpolate(track,launch)
-		var vector := Vector3(-.52 if i%2==0 else .52,0.,.31-.14*i)
-		var p := origin*(1.-u)+vector*u+Vector3.UP*(2.2*u*(1.-u))
-		var velocity := vector-origin+Vector3.UP*(2.2-4.4*u)
-		_bead(p,.039-.017*u,velocity,1.75,.39)
+		var origin := animation.position_track_interpolate(track,SHED_START)-Vector3.UP*depth
+		var landing := Vector3(origin.x*1.7+signf(origin.x)*.58,.02,origin.z*1.63)
+		var lift := 5.22+.41*sin(2.4*i)
+		var p := origin.lerp(landing,u)+Vector3.UP*lift*u*(1.-u)
+		var velocity := landing-origin+Vector3.UP*lift*(1.-2.*u)
+		_bead(p,(.026-.015*u)*smoothstep(0.,.04,u),velocity,1.+1.2*absf(velocity.normalized().y),.39)
 
 func _wake(t: float, travel: float) -> void:
 	for i in 14:

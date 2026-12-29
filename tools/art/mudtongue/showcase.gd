@@ -94,7 +94,8 @@ func _view() -> void:
 	var center := Vector3(0., .28, actor.body.position.z)
 	var height := 3.05 if top else 2.43
 	if clip == "ambush":
-		# Hold the same framing through the strike so the spine tips stay in shot.
+		# Separate the three pairs in silhouette and hold the framing through impact.
+		bearing = (-.64 if top else -1.19) + yaw
 		center.y = .89
 		height = 4.48 if top else 4.08
 	elif clip == "burn":

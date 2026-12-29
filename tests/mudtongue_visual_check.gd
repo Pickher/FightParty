@@ -70,13 +70,25 @@ func _ambush() -> void:
 		actor.sample("ambush",i*.05)
 		if actor.drops.visible and actor.drops.multimesh.visible_instance_count>0: splash = true
 	_expect(splash,"missing mud splash")
-	var strike := _tips(1.02)
+	# Five frames at 60 Hz. All three rows accelerate together and lock
+	# briefly at the top, even when the preview seeks across the impact.
+	var braced := _tips(2./3.)
+	var midway := _tips(17./24.)
+	var strike := _tips(.75)
+	var locked := _tips(.80)
+	var recoil := _tips(.875)
 	var retracted := _tips(1.78)
 	var submerged := _tips(2.16)
 	var settled := _tips(2.8)
 	for i in TIPS.size():
 		_expect(hidden[i].y<idle[i].y,TIPS[i]+" missing windup dive")
-		_expect(strike[i].y-idle[i].y>.75,TIPS[i]+" short strike")
+		var rise := strike[i].y-braced[i].y
+		_expect(rise>1.35,TIPS[i]+" short or slow strike")
+		var travel := midway[i].y-braced[i].y
+		_expect(travel>.35*rise and travel<.48*rise,TIPS[i]+" out of sync on thrust")
+		_expect(locked[i].distance_to(strike[i])<.01,TIPS[i]+" no impact hold")
+		var drop := strike[i].y-recoil[i].y
+		_expect(drop>.07 and drop<.25,TIPS[i]+" incorrect recoil")
 		_expect(retracted[i].y<lerpf(idle[i].y,strike[i].y,.5),TIPS[i]+" late retraction")
 		_expect(submerged[i].y<strike[i].y-.75,TIPS[i]+" failed to dive")
 		_expect(settled[i].distance_to(idle[i])<.01,TIPS[i]+" did not settle")
@@ -87,7 +99,7 @@ func _ambush() -> void:
 		if row>0:
 			_expect(strike[2*row-2].z > left.z+.3,"overlapping horn rows")
 	_expect(not actor.drops.visible or actor.drops.multimesh.visible_instance_count==0,"lingering splash")
-	_expect(_tips(1.02)==strike,"strike rewind")
+	_expect(_tips(.75)==strike,"strike rewind")
 
 func _deaths() -> void:
 	actor.sample("idle",0.)
