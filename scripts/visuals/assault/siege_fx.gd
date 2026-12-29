@@ -88,8 +88,7 @@ func _batch(batch: MultiMesh, mesh: Mesh, count: int, data: bool) -> void:
 	add_child(node)
 
 func setup() -> void:
-	if not _round:
-		_round = _build_round()
+	if not _stone:
 		_stone = PrismMesh.new()
 		_stone.size = Vector3.ONE
 		_stone.left_to_right = .32
@@ -111,7 +110,7 @@ func setup() -> void:
 		_smoke = QuadMesh.new()
 		_smoke.size = Vector2(2.,2.)
 		_smoke.material = shader
-	_shell.mesh = _round
+	_shell.mesh = round_mesh()
 	_shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_shell)
 	var ground := PlaneMesh.new()
@@ -172,7 +171,7 @@ func _flight(muzzle: Vector3, target: Vector3, u: float) -> void:
 	_sparks.glow(a,Vector3.ONE*.193,GOLD)
 	_sparks.glow(a,Vector3.ONE*.118,HOT)
 
-func _detonate(t: float, p: Vector3) -> void:
+func _detonate(t: float, p: Vector3, air: bool) -> void:
 	var flash := 1.-smoothstep(.032,.204,t)
 	var size := .92+1.07*smoothstep(.0,.109,t)
 	var core := p+Y*(.19+.46*smoothstep(0.,.17,t))
@@ -191,7 +190,7 @@ func _detonate(t: float, p: Vector3) -> void:
 		at += Y*(.11+flow*(.86+.62*sin(7.*a))+1.34*u*u)+Vector3.RIGHT*(.39*u)
 		var heat := 1.05-smoothstep(.048,.315+.094*cos(a*3.26),u)
 		_puff(at,.26+.53*flow+.34*u,a,u,heat,.95*(1.-smoothstep(.32,1.,u)))
-	for i in 29:
+	for i in (0 if air else 29):
 		var a := i*2.39996
 		var u := (t-.015*(i%5))/(.62+.22*sin(a*3.15))
 		if u<0. or u>=1.: continue
@@ -230,14 +229,14 @@ func _ejecta(t: float, p: Vector3) -> void:
 		var axes := Basis(Y,a)*Basis(Vector3.RIGHT,tilt)*Basis(Vector3.BACK,tilt*.65)
 		_rock.set_instance_transform(i,Transform3D(axes.scaled_local(Vector3(1.37,.85,1.)*extent),center))
 
-func sample(age: float, muzzle: Vector3, target: Vector3, duration: float, hit := true) -> void:
+func sample(age: float, muzzle: Vector3, target: Vector3, duration: float, hit := true, air := false) -> void:
 	var impact := age-duration
 	shell_visible = age>=0. and impact<0.
 	burst_visible = hit and age>=0. and impact>=0. and impact<LIFE
 	var vent := age>=0. and age<.657
 	visible = shell_visible or burst_visible or vent
 	_shell.visible = shell_visible
-	_scorch.visible = burst_visible
+	_scorch.visible = burst_visible and not air
 	_rock.visible_instance_count = 0
 	_count = 0
 	_sparks.begin()
@@ -246,10 +245,11 @@ func sample(age: float, muzzle: Vector3, target: Vector3, duration: float, hit :
 	if burst_visible:
 		_scorch.position = target+Y*.018
 		_paint.set_shader_parameter("age",impact)
-		_detonate(impact,target)
-		_ejecta(impact,target)
+		_detonate(impact,target,air)
+		if not air: _ejecta(impact,target)
 	_sparks.finish()
 	_dust.visible_instance_count = _count
 
-func round_mesh() -> ArrayMesh:
+static func round_mesh() -> ArrayMesh:
+	if not _round: _round = _build_round()
 	return _round

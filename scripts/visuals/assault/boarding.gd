@@ -6,6 +6,8 @@ const Actor = preload("res://scripts/visuals/assault/trooper.gd")
 const Trails = preload("res://scripts/visuals/ground_trails.gd")
 const Drop := preload("res://scripts/visuals/assault/air_drop.gd")
 const DEMOLISHER := "res://scripts/visuals/assault/demolisher.gd"
+const SiegeLayer := preload("res://scripts/visuals/assault/siege_layer.gd")
+const SIEGE_RELEASE := "res://scripts/visuals/assault/siege_release.gd"
 const RELEASE_Z := -1.42
 const CONTACT := .61
 const SIZE := 4.
@@ -110,11 +112,15 @@ func _touchdown(distance_m: float) -> Vector3:
 func sample_release(kind: String, t: float, distance_m: float) -> void:
 	for other in releases:
 		if other != kind: releases[other].hide()
-	if kind not in ["expedition_assault","expedition_demolisher"]: return
+	if kind not in ["expedition_assault","expedition_demolisher",SiegeLayer.KIND]: return
 	if not releases.has(kind):
-		var rig := Drop.new()
+		if kind==SiegeLayer.KIND and not ResourceLoader.exists(SiegeLayer.MODEL): return
+		# The whole folded trike uses one hatch mask and one touchdown.
+		var rig = load(SIEGE_RELEASE).new() if kind==SiegeLayer.KIND else Drop.new()
 		add_child(rig)
-		if kind=="expedition_demolisher":
+		if kind==SiegeLayer.KIND:
+			rig.configure()
+		elif kind=="expedition_demolisher":
 			rig.setup(load(DEMOLISHER),1.57)
 		else:
 			rig.setup(Actor)
