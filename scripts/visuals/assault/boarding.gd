@@ -39,9 +39,6 @@ var releases := {}
 var jets := Trails.new()
 var lift := 0.
 var door := 0.
-var last_transfer := -INF
-var last_release := -INF
-var from_ramp := false
 var boost := 0.
 var rack
 
