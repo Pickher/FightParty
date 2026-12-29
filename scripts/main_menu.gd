@@ -1,7 +1,8 @@
 ## 战前界面。共用 1440 × 900 设计尺寸，原生控件负责触屏命中和方向键导航。
 extends Control
 
-enum Page { HOME, OPTIONS, EXIT, SETUP, LEAVE, BATTLE }
+enum Page { HOME, OPTIONS, EXIT, SETUP, LEAVE, BATTLE, FACTION_PREVIEW }
+const Catalog = preload("res://scripts/catalog.gd")
 const MenuButtonView = preload("res://scripts/menu_button.gd")
 const FONT = preload("res://assets/NotoSansSC.ttf")
 const ART = preload("res://assets/menu/orbit.png")
@@ -28,6 +29,8 @@ var time := 0.0
 var save_error := false
 var slider: HSlider
 var embers: Array[Vector4] = []
+var preview: Dictionary = Catalog.faction_previews.valkyrie
+var preview_art: Texture2D
 
 func _ready() -> void:
 	size = CANVAS.size
@@ -48,6 +51,7 @@ func show_page(next: Page, focus_action := "") -> void:
 		remove_child(child)
 		child.queue_free()
 	slider = null
+	preview_art = null
 	page = next
 	visible = page != Page.BATTLE
 	set_process(page == Page.HOME and game.menu_motion)
@@ -64,6 +68,9 @@ func show_page(next: Page, focus_action := "") -> void:
 			initial = slider
 		Page.SETUP:
 			initial = _build_setup()
+		Page.FACTION_PREVIEW:
+			preview_art = load(preview.art)
+			initial = _button(Rect2(1106,801,268,67),"返回战前设置","menu_back",true)
 		Page.EXIT, Page.LEAVE:
 			initial = _button(Rect2(449,489,247,62),"取消","menu_back")
 			_button(Rect2(744,489,247,62),"退出游戏" if page==Page.EXIT else "返回主页",
@@ -116,6 +123,7 @@ func _toggle(y: float, action: String, on: bool) -> void:
 	_button(Rect2(475,y,170,58),"开启",action+":1",false,on)
 
 func _build_setup() -> Control:
+	_button(Rect2(564,18,312,64),"阵营预览 · "+preview.name,"faction_preview")
 	for team in 2:
 		var x := PANEL_LEFT + team * COLUMN_STEP + PANEL_INSET
 		_choice_row(Vector2(x,202),team,true)
@@ -171,13 +179,15 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	if page != Page.LEAVE:
+	if page not in [Page.LEAVE,Page.FACTION_PREVIEW]:
 		draw_texture_rect(ART,CANVAS,false)
 	match page:
 		Page.HOME:
 			_draw_home()
 		Page.SETUP:
 			_draw_setup()
+		Page.FACTION_PREVIEW:
+			_draw_faction_preview()
 		Page.OPTIONS:
 			_draw_options()
 		Page.EXIT, Page.LEAVE:
@@ -273,6 +283,33 @@ func _draw_setup() -> void:
 	var minutes := roundi((rules.first_wave_seconds + (rules.wave_limit-1)*game.match_settings.wave_seconds)/60.0)
 	var summary := "%d 秒后出首波   ·   共 %d 波   ·   约 %d 分钟出满" % [rules.first_wave_seconds,rules.wave_limit,minutes]
 	draw_string(FONT,Vector2(422,803),summary,HORIZONTAL_ALIGNMENT_CENTER,642,20,MUTED)
+
+## 人物按横幅中的顺序标注，预览只显示定位，不读取战斗单位或触发选人。
+func _draw_faction_preview() -> void:
+	var navy := Color("061422")
+	draw_rect(CANVAS,navy)
+	draw_texture_rect(preview_art,Rect2(0,0,1440,576),false)
+	draw_polygon(PackedVector2Array([Vector2(0,389),Vector2(1440,389),Vector2(1440,576),Vector2(0,576)]),
+		PackedColorArray([Color(navy,0),Color(navy,0),navy,navy]))
+	var width: float = CANVAS.size.x / preview.members.size()
+	for i in preview.members.size():
+		var member: Dictionary = preview.members[i]
+		draw_string(FONT,Vector2(i*width,513),member.name,HORIZONTAL_ALIGNMENT_CENTER,width,28,ICE)
+		draw_string(FONT,Vector2(i*width,549),member.role,HORIZONTAL_ALIGNMENT_CENTER,width,20,CYAN)
+	draw_line(Vector2(66,578),Vector2(1374,578),Color("37637d"),1.5)
+	draw_rect(Rect2(66,576,74,4),GOLD)
+	_text(Vector2(66,624),preview.origin+"   /   "+preview.specialty,21,GOLD)
+	_text(Vector2(64,688),preview.name,46)
+	_tracked(Vector2(414,682),preview.callsign,18,18,CYAN)
+	_text(Vector2(66,740),preview.flavor,23,MUTED)
+	draw_line(Vector2(684,606),Vector2(684,750),Color("304d65"),1.5)
+	_text(Vector2(732,624),"优势",21,Color("73e6b4"))
+	_text(Vector2(732,661),preview.strength,22)
+	_text(Vector2(732,706),"短板",21,RIVAL)
+	_text(Vector2(732,743),preview.weakness,22)
+	draw_line(Vector2(66,778),Vector2(1374,778),Color("37637d"),1.5)
+	draw_circle(Vector2(72,835),5,GOLD)
+	_text(Vector2(93,843),"阵营预览   ·   暂未开放选用",22,MUTED)
 
 func _draw_side(team: int) -> void:
 	var left := PANEL_LEFT + team * COLUMN_STEP

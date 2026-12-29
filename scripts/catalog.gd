@@ -10,7 +10,10 @@ static var extra_units: Dictionary = {}
 
 ## 阵营与规则包只读一次。使用时复制，建局设置和格阵编辑不回写模板。
 static var front_rules: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/front_rules.json"))
-static var front_factions: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/front_factions.json")).races
+static var _faction_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/front_factions.json"))
+# 预览只供战前菜单展示，不进入双方的选人、随机抽取或电脑配兵。
+static var front_factions: Dictionary = _faction_data.races
+static var faction_previews: Dictionary = _faction_data.previews
 
 ## 不同种族使用各自的建造塔；虫族爬虫防御群共用一个可升级的建筑实体。
 static func tower_kind(race: String) -> String:

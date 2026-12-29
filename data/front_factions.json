@@ -36,5 +36,24 @@
       "starter": [{"kind":"gale_guard","cell":84},{"kind":"gale_gunner","cell":80}],
       "ai": {"opener":"gale_gunner","front":"gale_guard","front_min":1}
     }
+  },
+  "previews": {
+    "valkyrie": {
+      "name": "瓦尔基里突击队",
+      "callsign": "VALKYRIE",
+      "origin": "远征军",
+      "specialty": "女子机动步兵",
+      "flavor": "她们最先赶到交火点，护送最后一名伤员撤离。",
+      "strength": "机动灵活，擅长支援友军、精确打击重甲和机械目标。",
+      "weakness": "缺少重型单位和范围火力，怕被包围，后期正面作战吃力。",
+      "art": "res://assets/menu/valkyrie.png",
+      "members": [
+        {"name":"持盾女卫", "role":"轻型机甲"},
+        {"name":"火箭女武神", "role":"空中突击"},
+        {"name":"斯卡蒂猎手", "role":"隐秘狙击"},
+        {"name":"天使", "role":"战地救援"},
+        {"name":"驭鸦者", "role":"无人机指挥"}
+      ]
+    }
   }
 }

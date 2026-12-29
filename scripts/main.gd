@@ -1362,8 +1362,13 @@ func _handle_menu(action: String) -> void:
 			if action == "menu_back":
 				_load_settings()
 				_show_page(Page.HOME)
+			elif action == "faction_preview":
+				_show_page(Page.FACTION_PREVIEW)
 			elif action.begins_with("setup_"):
 				_handle_setup(action)
+		Page.FACTION_PREVIEW:
+			if action == "menu_back":
+				_show_page(Page.SETUP,"faction_preview")
 		Page.EXIT:
 			if action == "menu_back":
 				_show_page(Page.HOME,"menu_exit")
