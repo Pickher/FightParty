@@ -19,7 +19,7 @@ static var _cuff: ArrayMesh
 static var _brake: ArrayMesh
 static var _liner: ArrayMesh
 static var _metal: StandardMaterial3D
-var _soot: StandardMaterial3D
+var _etch: StandardMaterial3D
 var _housing := MeshInstance3D.new()
 var _slide := MeshInstance3D.new()
 var _heat := StandardMaterial3D.new()
@@ -135,14 +135,14 @@ func setup() -> void:
 	_slide.add_child(glow)
 	sample(0.,0.)
 
-func sample(kick: float, heat: float, soot := 0.) -> void:
-	if soot>0.:
-		if not _soot: _soot = _metal.duplicate()
-		_soot.albedo_color = Color.WHITE.lerp(Color(.135,.12,.11),soot)
-		_soot.roughness = lerpf(.47,.97,soot)
-		_housing.material_override = _soot
-		_slide.material_override = _soot
-	elif _soot:
+func sample(kick: float, heat: float, etch := 0.) -> void:
+	if etch>0.:
+		if not _etch: _etch = _metal.duplicate()
+		_etch.albedo_color = Color.WHITE.lerp(Color(.41,.49,.31),etch)
+		_etch.roughness = lerpf(.47,.29,etch)
+		_housing.material_override = _etch
+		_slide.material_override = _etch
+	elif _etch:
 		_housing.material_override = null
 		_slide.material_override = null
 	_slide.position.x = -STROKE*clampf(kick,0.,1.)

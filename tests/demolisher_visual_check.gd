@@ -63,15 +63,32 @@ func _weapons() -> void:
 		_same(recoil,"Overloaded recoil")
 
 func _falls() -> void:
-	for burn in [false,true]:
-		actor.sample(4.,0.,0.,1,INF,-1.,.91,burn)
+	for corrode in [false,true]:
+		actor.sample(4.,0.,0.,1,INF,-1.,.91,corrode)
 		var height := _joint("Hips").origin.y
-		_expect(height>.90 if burn else height<.65,"Burn struggle or impact fall missing")
+		_expect(height>.60 if corrode else height<.60,"Kneel and blast did not separate")
 		var falling := _snapshot()
-		actor.sample(6.,0.,0.,1,INF,-1.,2.7,burn)
-		_expect(_joint("Hips").origin.y<.65 and absf(_joint("Chest").basis.y.y)<.25,"Body did not settle")
-		actor.sample(4.,0.,0.,1,INF,-1.,.91,burn)
-		_same(falling,"Burn" if burn else "Impact")
+		actor.sample(6.,0.,0.,1,INF,-1.,2.6,corrode)
+		var chest := _joint("Chest")
+		_expect(_joint("Hips").origin.y<.65 and absf(chest.basis.y.y)<.25,"Body did not settle")
+		_expect(chest.basis.y.x>.9 if corrode else chest.basis.y.x<-.9,"Wrong fall direction")
+		actor.sample(4.,0.,0.,1,INF,-1.,.91,corrode)
+		_same(falling,"Corrosion" if corrode else "Impact")
+	# Seek from an acid death back to the ordinary explosion on the same rig.
+	for n in 81:
+		var t := n*.04
+		actor.sample(3.+t,0.,0.,1,INF,-1.,t,true)
+		_snapshot()
+		for rail in actor.pose.rail:
+			var lip: Vector3 = rail*Vector3(Actor.Barrel.MOUTH,0.,0.)
+			var lower := lip.y-.14*sqrt(maxf(0.,1.-rail.basis.x.y*rail.basis.x.y))
+			_expect(lower>=-.008,"Wrist launcher buried underground")
+		_expect(actor._damage._shards.visible_instance_count==0,"Acid ejected explosive debris")
+		if n==26:
+			_expect(actor._damage._patch.visible and actor._damage._drops.visible_instance_count>0,"Missing acid pool or drops")
+	actor.sample(3.2,0.,0.,1,INF,-1.,.2,false)
+	_expect(actor._damage._shards.visible_instance_count>0 and not actor._damage._patch.visible and
+			actor._damage._drops.visible_instance_count==0,"Blast inherited corrosion")
 
 func _drop() -> void:
 	actor.pose_drop(-.21)

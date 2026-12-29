@@ -4,17 +4,25 @@ const Trails := preload("res://scripts/visuals/ground_trails.gd")
 const Plume := preload("res://scripts/visuals/assault/siege_fire_plume.gdshader")
 const UP := Vector3.UP
 const BOUNDS := AABB(Vector3(-4.,-1.,-4.),Vector3(8.,6.,8.))
-static var _skin: Shader
+const EtchedSkin := preload("res://scripts/visuals/assault/demolisher_acid.gdshader")
+const Residue := preload("res://scripts/visuals/assault/demolisher_residue.gdshader")
+const ACID := Color(.56,.98,.045)
+static var _bead: SphereMesh
+static var _pool: PlaneMesh
 static var _grain: Texture2D
 static var _quad: QuadMesh
 static var _plate: BoxMesh
 var _body: MeshInstance3D
 var _original: Material
-var _charred := ShaderMaterial.new()
+var _etched := ShaderMaterial.new()
 var _sparks := Trails.new()
 var _plumes: MultiMesh
 var _shards: MultiMesh
 var _count := 0
+var _wet := ShaderMaterial.new()
+var _patch: MeshInstance3D
+var _drops: MultiMesh
+var _used := 0
 
 static func _build() -> void:
 	var noise := FastNoiseLite.new()
@@ -24,38 +32,19 @@ static func _build() -> void:
 	var image := noise.get_seamless_image(192,192)
 	image.generate_mipmaps()
 	_grain = ImageTexture.create_from_image(image)
-	# UV-locked char and break-up work on the compatibility renderer as well.
-	_skin = Shader.new()
-	_skin.code = """
-shader_type spatial;
-render_mode cull_disabled;
-uniform sampler2D paint : source_color;
-uniform sampler2D lamps : source_color, hint_default_black;
-uniform sampler2D relief : hint_normal;
-uniform sampler2D panels;
-uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
-uniform float burn;
-uniform float heat;
-uniform float dissolve;
-void fragment() {
-	vec3 base = texture(paint,UV).rgb;
-	vec3 orm = texture(panels,UV).rgb;
-	float n = texture(grain,UV*3.7).r;
-	float soot = texture(grain,UV*16.8).r;
-	float edge = .57*n+.43*soot;
-	if (edge+.09 < dissolve*1.2) { discard; }
-	float front = edge+.13-1.25*burn;
-	float ash = 1.-smoothstep(-.075,.069,front);
-	float glow = (1.-smoothstep(.0,.065,abs(front)))*smoothstep(.035,.23,burn);
-	vec3 coal = (.21+soot)*vec3(.105,.092,.087)+base*.065;
-	ALBEDO = mix(base,coal,ash);
-	NORMAL_MAP = texture(relief,UV).rgb;
-	ROUGHNESS = mix(orm.g,.95,ash);
-	METALLIC = mix(orm.b,.045,ash);
-	EMISSION = texture(lamps,UV).rgb*(1.-ash)
-		+vec3(1.,.152,.013)*(glow*.88+ash*smoothstep(.71,.91,soot)*.69)*heat;
-}
-"""
+	_pool = PlaneMesh.new()
+	_pool.size = Vector2(3.92,3.59)
+	_bead = SphereMesh.new()
+	_bead.radial_segments = 9
+	_bead.rings = 4
+	_bead.radius = 1.
+	_bead.height = 2.
+	var bead := StandardMaterial3D.new()
+	bead.albedo_color = Color("74c533")
+	bead.roughness = .19
+	bead.emission_enabled = true
+	bead.emission = Color("457d0e")
+	_bead.material = bead
 	var gas := ShaderMaterial.new()
 	gas.shader = Plume
 	gas.set_shader_parameter("grain",_grain)
@@ -87,16 +76,16 @@ func setup(mesh: MeshInstance3D) -> void:
 	_body = mesh
 	_original = mesh.material_override
 	var base := mesh.get_active_material(0) as StandardMaterial3D
-	_charred.shader = _skin
-	_charred.set_shader_parameter("paint",base.albedo_texture)
-	_charred.set_shader_parameter("lamps",base.emission_texture)
-	_charred.set_shader_parameter("relief",base.normal_texture)
-	_charred.set_shader_parameter("panels",base.metallic_texture)
-	_charred.set_shader_parameter("grain",_grain)
+	_etched.shader = EtchedSkin
+	_etched.set_shader_parameter("paint",base.albedo_texture)
+	_etched.set_shader_parameter("lamps",base.emission_texture)
+	_etched.set_shader_parameter("relief",base.normal_texture)
+	_etched.set_shader_parameter("panels",base.metallic_texture)
+	_etched.set_shader_parameter("grain",_grain)
 	_plumes = _batch(_quad,22,true)
 	_shards = _batch(_plate,5,false)
 	add_child(_sparks)
-	_sparks.setup(24)
+	_sparks.setup(42)
 	_sparks.custom_aabb = BOUNDS
 	hide()
 
@@ -140,38 +129,83 @@ func _rupture(chest: Transform3D, t: float) -> void:
 		if tip.y>.04:
 			_sparks.streak(tip,tip-(v-UP*9.8*t)*.055,.024,Color(1.,.68-.47*u,.08,1.-u*u))
 
-func _fire(pose, t: float, impact: float) -> void:
-	_charred.set_shader_parameter("burn",smoothstep(.12,2.06,t))
-	_charred.set_shader_parameter("heat",1.-smoothstep(1.83,2.86,t))
+func _add_acid() -> void:
+	_wet.shader = Residue
+	_wet.set_shader_parameter("grain",_grain)
+	_patch = MeshInstance3D.new()
+	_patch.mesh = _pool
+	_patch.position = Vector3(.37,.018,.067)
+	_patch.material_override = _wet
+	_patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_patch)
+	_drops = _batch(_bead,48,false)
+
+func _drop(p: Vector3, width: float, height: float) -> void:
+	if width<=.002: return
+	_drops.set_instance_transform(_used,Transform3D(Basis.from_scale(Vector3(width,height,width)),p))
+	_used += 1
+
+func _acid(pose, t: float, fade: float) -> void:
+	if not _patch: _add_acid()
 	var chest: Transform3D = pose.chest
-	var core := chest*Vector3(.0,.44,.0)
-	var smoke := smoothstep(.11,.53,t)*(1.-smoothstep(2.42,3.12,t))
-	for j in 6:
-		var u := fposmod(t*(1.01+.066*j)+j*.618,1.)
-		var pos := core+Vector3(-.41*u,.27+u,.29*sin(3.5*t+j*2.4))
-		var size := .39+.67*u
-		_puff(pos,size,UP*size,u,j,.58*smoke*sin(PI*u),true)
-	var flare := smoothstep(-.09,.012,impact)*(1.-smoothstep(.014,.26,impact))
-	var strength := (1.-smoothstep(1.52,2.59,t))+.32*flare
-	if strength<=.001: return
-	for j in 8:
-		var side := -1. if j%2==0 else 1.
-		var arm := j%2
-		var p: Vector3
-		if j<2: p = chest*Vector3(.31,.42,side*.23)
-		elif j<4: p = chest*Vector3(-.35,.5,side*.33)
-		elif j<6: p = pose.upper[arm].origin+UP*.16
-		else: p = pose.rail[arm]*Vector3(.31,.1,.0)
-		p.y = maxf(.13,p.y)
-		var hot := strength*smoothstep(j*.046,.19+j*.046,t)
-		var height := (.99 if j<4 else .69)*(.47+.53*hot)*(1.+.16*sin(t*26.+j*3.7))
-		var rise := Vector3(-.24+.14*sin(12.*t+j*1.4),1.,.14*sin(t*9.+j))*height
-		var width := (.57 if j<4 else .37)*(.44+.56*hot)
-		_puff(p,width,rise,t*(1.+.038*j),j,minf(1.,hot),false)
-		_sparks.glow(p+rise*.13,Vector3.ONE*width*.82,Color(1.,.23,.021,.47*hot))
-		var u := fposmod(t*(1.62+.079*j)+j*.618,1.)
-		var drift := rise+Vector3(.24*cos(j*2.4),.12,.32*sin(j*2.4))
-		_sparks.streak(p+drift*u,p+drift*(u-.09),.016,Color(1.,.58,.093,hot*sin(u*PI)))
+	var etch := smoothstep(.0,.94,t)*.71+smoothstep(.82,1.92,t)*.29
+	var heat := smoothstep(.0,.175,t)*(1.-smoothstep(1.43,2.56,t))
+	var impact := smoothstep(1.53,1.69,t)*(1.-smoothstep(1.72,2.,t))
+	var pool := .44*smoothstep(.28,1.07,t)+.56*smoothstep(1.28,1.91,t)
+	_etched.set_shader_parameter("corrosion",etch)
+	_etched.set_shader_parameter("reaction",heat)
+	_patch.visible = pool>.02 and fade<1.
+	_wet.set_shader_parameter("spread",pool)
+	_wet.set_shader_parameter("agitation",heat)
+	_wet.set_shader_parameter("age",minf(t,2.6))
+	_wet.set_shader_parameter("opacity",1.-fade)
+	_used = 0
+	# First splash on the chest seal, then separate beads run off the two
+	# gauntlets. A second low spray is displaced when the body hits the pool.
+	var core := chest*Vector3(.53,.46,.025)
+	var splash := smoothstep(.0,.068,t)*(1.-smoothstep(.14,.52,t))
+	_sparks.glow(core,Vector3.ONE*.52,Color(ACID,.72*splash))
+	for j in 12:
+		var a := j*2.4
+		var u := t/(.32+.022*j)
+		if u<1.:
+			var v := Vector3(.7+.25*sin(a),1.13*cos(a)+.76,1.54*sin(a))
+			var p := core+v*t-UP*5.4*t*t
+			var size := (.017+.028*absf(sin(j*7.)))*sin(PI*u)
+			_drop(p,size,size*1.21)
+			_sparks.streak(p,p-v*.057,.043,Color(ACID,1.-u))
+		if t>1.64 and t<2.16:
+			var age := (t-1.64)/.52
+			var dir := Vector3(cos(a),0.,sin(a))
+			var p := Vector3(.65,.045,.05)+dir*(.45+age*(1.19+.21*sin(a*4.)))
+			p.y += (.21+.13*cos(j))*sin(PI*age)
+			_drop(p,.051*sin(PI*age),.077*sin(PI*age))
+	for j in 16:
+		var dt := t-(.07+.016*j+.16*fposmod(j*.618,1.))
+		if dt<0.: continue
+		var u := fposmod(dt*(1.68+.034*j),1.)
+		var s := -1. if j%2==0 else 1.
+		var at: Vector3
+		if j<6: at = chest*Vector3(.46,.53+.18*sin(j*4.),s*(.28+.19*cos(3.*j)))
+		elif j<10: at = chest*Vector3(.21,.553,s*.834)
+		else: at = pose.rail[j%2]*Vector3(.58+.24*sin(j),.08,.185*s)
+		var pos := at+Vector3(.22*u,.038-1.69*u*u,s*.095*u)
+		if pos.y<.035: continue
+		var gain := sin(PI*u)*heat
+		_drop(pos,.032*gain,(.068+.052*u)*gain)
+		_sparks.streak(pos+UP*.104,pos-UP*.094,.056,Color(ACID,.38*gain))
+	for j in 9:
+		var a := j*2.4
+		var u := fposmod(t*1.86+.618*j,1.)
+		var pos := Vector3(.37,.022,.06)+Vector3(cos(a),0.,sin(a))*(.87+.28*cos(j))*pool
+		var bead := (.043+.014*cos(j*3.))*heat*sin(PI*u)
+		_drop(pos,bead,bead*.81)
+		var lift := .49+.39*impact+.16*cos(a)
+		var mist := pos+Vector3(-.095*u,lift*u,.084*u)
+		var steam := sin(PI*u)*heat*pool
+		_puff(mist,.31+.42*u,UP*.44,u,j,.68*steam,true)
+		_sparks.glow(mist,Vector3(.19,.32,.19),Color(.61,.94,.29,.59*steam))
+	_drops.visible_instance_count = _used
 
 func _dust(t: float) -> void:
 	if t<0. or t>.56: return
@@ -182,23 +216,26 @@ func _dust(t: float) -> void:
 		var size := .43+.54*u
 		_puff(p,size,UP*size,u,j+9,.48*(1.-u*u),true)
 
-func sample(pose, age: float, burn: bool) -> void:
+func sample(pose, age: float, corrode: bool) -> void:
 	if age<0.:
 		clear()
 		return
 	show()
 	var fade := smoothstep(2.65,3.12,age)
-	_body.material_override = _charred if burn or fade>0. else _original
-	_charred.set_shader_parameter("dissolve",fade)
-	if not burn:
-		_charred.set_shader_parameter("burn",0.)
-		_charred.set_shader_parameter("heat",0.)
+	_body.material_override = _etched if corrode or fade>0. else _original
+	_etched.set_shader_parameter("dissolve",fade)
 	_sparks.begin()
 	_count = 0
 	_shards.visible_instance_count = 0
-	var impact := age-.644-(1.23 if burn else 0.)
-	if burn: _fire(pose,age,impact)
-	elif age<1.51: _rupture(pose.chest,age)
-	_dust(impact)
+	if corrode:
+		_acid(pose,age,fade)
+	else:
+		if _patch:
+			_patch.hide()
+			_drops.visible_instance_count = 0
+		_etched.set_shader_parameter("corrosion",0.)
+		_etched.set_shader_parameter("reaction",0.)
+		if age<1.51: _rupture(pose.chest,age)
+		_dust(age-.644)
 	_plumes.visible_instance_count = _count
 	_sparks.finish()

@@ -1459,6 +1459,12 @@ func queue_hit(hits: Dictionary, victim: Dictionary, raw: float, ranged: bool = 
 		if track_source:hit.direct_source_id=direct_source_id
 		if scan:hit.cloaked_attack=true
 		if source.has("death_style"):hit.death_style=source.death_style
+		# 爆破手的喷酸、酸囊爆炸和持续酸伤沿用致死一击的表现标记。
+		# 已有酸层或脚下淤泥均不决定死因。
+		elif victim.get("kind") == "expedition_demolisher" and (
+				source.get("kind") == StatusService.Acid.KIND or
+				(on_damage is Dictionary and int(on_damage.get(StatusService.Acid.KIND,0)) > 0)):
+			hit.death_style = "corrode"
 		if on_damage != null:
 			# 死亡范围技能结算时来源可能已经离场，只保留施加状态所需的信息。
 			hit.source = {"kind":source.kind, "team":source.team, "cloaked":is_cloaked(source)}

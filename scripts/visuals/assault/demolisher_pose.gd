@@ -75,7 +75,7 @@ func _arm(i: int, side: int, arm: Basis, aim: Basis) -> void:
 	rail[i] = Transform3D(aim,elbow+aim*Vector3(0.,.158,.106*side))
 
 func sample(time: float, distance: float, velocity: float, side: int, shot: float,
-		overload: float, death: float, burn: bool, steering: float) -> void:
+		overload: float, death: float, corrode: bool, steering: float) -> void:
 	bank = side
 	var phase := fposmod(distance/STRIDE,1.)
 	var moving := smoothstep(.035,2.6,velocity)
@@ -108,7 +108,9 @@ func sample(time: float, distance: float, velocity: float, side: int, shot: floa
 	var tilt := -.053*roll-.127*steering*(1.-brace)-.067*side*aim
 	chest = Transform3D(Basis(Y,twist)*Basis(X,tilt)*Basis(Z,lean),hips*Vector3(.025,.11,0.))
 	fall = 0.
-	if death>=0.: _collapse(death,burn)
+	if death>=0.:
+		if corrode: _kneel(death)
+		else: _collapse(death)
 	for i in 2:
 		var s: int = SIDES[i]
 		_leg(i,s)
@@ -124,23 +126,21 @@ func sample(time: float, distance: float, velocity: float, side: int, shot: floa
 		var pitch_gun := -.36+.067*s+.207*swing+.024*breath-.245*other+.293*surge
 		pitch_gun = lerpf(pitch_gun,-.047,active)+.325*drive-.29*rack
 		var attack := Basis(Y,s*(.126+.094*active-.24*surge))*Basis(Z,pitch_gun)*Basis(X,-s*.376*rack)
+		if death>=0. and corrode:
+			_catch(i,s,death,arm,attack)
+			continue
 		if death>=0.:
 			var release := smoothstep(.0,.168,death)
 			var thrown := pulse(death,.02,.24+.044*s,.29,.68+.092*s)
-			var rebound := maxf(0.,death-(1.23 if burn else 0.)-(.79+.073*s))
+			var rebound := maxf(0.,death-(.79+.073*s))
 			var bounce := sin(23.*rebound)*exp(-7.3*rebound)
-			var panic := float(burn)*pulse(death,.05,.26,.96,1.49)
-			var flail := sin(12.2*death+s*1.53)*panic
-			var hit_arm := Basis(Y,-s*.41*fall)*Basis(Z,.235+thrown*.9+.44*flail-.34*fall)*Basis(X,-s*(.14+.54*thrown+.46*fall))
-			var hit_gun := Basis(Y,-s*(.21+.74*thrown+(.88+.28*s)*fall))*Basis(Z,-.37+1.01*thrown+.42*flail+.22*fall+.153*bounce)
+			var hit_arm := Basis(Y,-s*.41*fall)*Basis(Z,.235+thrown*.9-.34*fall)*Basis(X,-s*(.14+.54*thrown+.46*fall))
+			var hit_gun := Basis(Y,-s*(.21+.74*thrown+(.88+.28*s)*fall))*Basis(Z,-.37+1.01*thrown+.22*fall+.153*bounce)
 			arm = arm.slerp(hit_arm,release)
 			attack = attack.slerp(hit_gun,release)
 		_arm(i,s,arm,attack)
 
-func _collapse(age: float, burn: bool) -> void:
-	var t := maxf(0.,age-(1.23 if burn else 0.))
-	var panic := float(burn)*pulse(age,.015,.31,.95,1.59)
-	var stagger := sin(age*9.4)*panic
+func _collapse(t: float) -> void:
 	var brace := pulse(t,.0,.096,.121,.344)
 	var flight := clampf((t-.074)/.57,0.,1.)
 	var hip_down := flight*flight
@@ -148,16 +148,77 @@ func _collapse(age: float, burn: bool) -> void:
 	var settle := sin(thump*19.)*exp(-5.7*thump)
 	fall = smoothstep(.103,.807,t)
 	var slump := minf(1.,t*5.)
-	var lean := .43*brace+1.48*fall-.39*panic+.104*stagger-.088*settle
-	var offset := Vector3(-.18*brace-.84*smoothstep(.0,.739,t),-.682*hip_down+.079*maxf(0.,settle)-.112*panic,.14*fall+.084*stagger)
+	var lean := .43*brace+1.48*fall-.088*settle
+	var offset := Vector3(-.18*brace-.84*smoothstep(.0,.739,t),-.682*hip_down+.079*maxf(0.,settle),.14*fall)
 	hips.origin = hips.origin.lerp(HIPS,slump)+offset
 	hips.basis = hips.basis.slerp(Basis(Y,.18*fall)*Basis(Z,.62*fall),slump)
-	chest = Transform3D(Basis(Y,-.191*fall)*Basis(X,.133*stagger+.103*brace)*Basis(Z,lean),hips*Vector3(.025,.11,0.))
+	chest = Transform3D(Basis(Y,-.191*fall)*Basis(X,.103*brace)*Basis(Z,lean),hips*Vector3(.025,.11,0.))
 	for i in 2:
 		var s: int = SIDES[i]
 		var slide := smoothstep(.08,.57+.1*s,t)
 		var foot := Vector3(.045+.064*s-.135*slide,.296+.12*slide,(.475+.098*slide)*s)
 		var air := pulse(t,.08,.312,.32,.567+.103*s)
-		foot.y += (.22-.067*s)*air+.173*panic*maxf(0.,s*stagger)
+		foot.y += (.22-.067*s)*air
 		foot.x -= .17*air
-		boot[i] = boot[i].interpolate_with(Transform3D(Basis(Y,-.33*s*slide)*Basis(Z,1.01*slide+.31*air),foot),smoothstep(0.,.212,age))
+		boot[i] = boot[i].interpolate_with(Transform3D(Basis(Y,-.33*s*slide)*Basis(Z,1.01*slide+.31*air),foot),smoothstep(0.,.212,t))
+
+# Acid locks the right shoulder. The left knee buckles first. Weight then
+# transfers to the forearms, which slip out from under the breastplate.
+func _kneel(t: float) -> void:
+	var recoil := pulse(t,.0,.107,.136,.37)
+	var curl := smoothstep(.146,.49,t)
+	var spasm := sin(29.*t)*pulse(t,.12,.23,.43,.85)
+	var left := smoothstep(.32,.79,t)
+	var right := smoothstep(.637,1.056,t)
+	var lurch := left-right
+	var tip := clampf((t-1.09)/.59,0.,1.)
+	var land := maxf(0.,t-1.68)
+	var bounce := sin(19.*land)*exp(-7.*land)*(1.-smoothstep(.59,.85,land))
+	fall = tip*tip
+	var squash := .045*pulse(t,.65,.79,.805,.99)
+	hips.origin += Vector3(-.073*recoil-.108*left+.35*fall,
+			-.375*left-.198*right-.012*fall-squash+.038*bounce,
+			-.15*lurch+.072*right)
+	hips.basis = Basis(Y,-.16*lurch)*Basis(X,.24*lurch)*Basis(Z,-.2*curl-1.13*fall)
+	var pitch := .258*recoil-.337*curl-.31*left+.253*right-1.068*fall+.054*spasm+.156*bounce
+	var lean := -.19*curl+.37*lurch+.115*right+.055*spasm
+	var twist := -.37*recoil+.42*curl-.29*right-.201*fall
+	var axis_chest := Basis(Y,twist)*Basis(X,lean)*Basis(Z,pitch)
+	chest.basis = chest.basis.slerp(axis_chest,smoothstep(.0,.098,t))
+	chest.origin = hips*Vector3(.025,.11,0.)+Y*(.046*fall+.036*maxf(0.,bounce))
+	for i in 2:
+		var s: int = SIDES[i]
+		var knee := left if i==0 else right
+		var trailing := smoothstep(1.12+.052*s,1.86+.052*s,t)
+		var boot_pitch := -.12*knee-.20*trailing
+		var angle := -1.37*knee*s-.27*trailing*s
+		var bend := Basis(Y,angle)*Basis(Z,boot_pitch)
+		var pivot := Vector3(.58,-.296,0.)
+		var anchor := Vector3(.045+.064*s-.512*knee-.170*trailing,.296,(.475+.11*knee+.083*trailing)*s)
+		anchor.y += (pivot-bend*pivot).y+.046*sin(PI*knee)
+		anchor.x -= .064*s*knee
+		boot[i] = Transform3D(bend,anchor)
+
+func _catch(i: int, s: int, t: float, arm: Basis, aim: Basis) -> void:
+	var shield := pulse(t,.06,.32,.44,.88) if s>0 else 0.
+	var shake := sin(t*30.+s)*pulse(t,.08,.22,.47,.78)
+	var reach := smoothstep(.395+.098*s,1.01+.098*s,t)
+	var buckle := smoothstep(1.31+.094*s,1.81+.094*s,t)
+	var slip := smoothstep(1.48,2.04+.087*s,t)
+	var rebound := maxf(0.,t-1.68-.035*s)
+	var shock := sin(18.*rebound)*exp(-6.1*rebound)*(1.-smoothstep(.54,.8,rebound))
+	var pitch := .06+.57*shield+.53*reach-(.49+.41*s)*slip+.065*shake+.17*shock
+	var swing := Basis(Y,-s*.27*slip)*Basis(Z,pitch)*Basis(X,-s*(.282-.78*buckle))
+	var level := lerpf(-.54+.063*shake+.93*shield,-1.31,reach)+1.068*buckle+.035*shock+(.052-.025*s)*slip
+	var spread := .082+1.20*shield-(1.13+.67*s)*slip
+	var roll := s*(.38*shield+.42*slip)
+	var bore := Basis(Y,s*spread)*Basis(Z,level)*Basis(X,roll)
+	var react := smoothstep(.0,.156,t)
+	_arm(i,s,arm.slerp(swing,react),aim.slerp(bore,react))
+	# Once a muzzle touches down, let the wrist pivot instead of driving
+	# the tube into the ground as the shoulder continues to sink.
+	var lip := .158*cos(roll)-.146
+	var limit := asin(clampf((.011-gun[i].origin.y)/sqrt(Barrel.MOUTH*Barrel.MOUTH+lip*lip),-1.,0.))-atan2(lip,Barrel.MOUTH)
+	if level<limit and reach>.05:
+		bore = Basis(Y,s*spread)*Basis(Z,limit)*Basis(X,roll)
+		_arm(i,s,swing,bore)

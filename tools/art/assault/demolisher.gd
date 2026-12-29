@@ -8,8 +8,8 @@ const DATA := "res://data/forces/远征军/爆破手/unit.json"
 const INK := Color("edf7ff")
 const GOLD := Color("ffca83")
 const ICE := Color("6be3f5")
-const TITLES := ["待命与转向","负重行进","左右臂交替开火","震荡榴弹","机体过载","过载连射","低空投放","背甲破裂","燃烧阵亡"]
-const NOTES := ["重装步兵","步态跟拍","发射动作  ·  0.60 ×","命中重甲  ·  0.40 ×","启动与加速","战场视角  ·  1.50 倍攻速","着地缓冲","冲击倒地","挣扎与碳化"]
+const TITLES := ["待命与转向","负重行进","左右臂交替开火","震荡榴弹","机体过载","过载连射","低空投放","背甲爆裂","酸蚀阵亡"]
+const NOTES := ["重装步兵","步态跟拍","发射动作  ·  0.60 ×","命中重甲  ·  0.40 ×","启动与加速","战场视角  ·  1.50 倍攻速","着地缓冲","普通及火焰击杀","装甲腐蚀  ·  失力跪倒"]
 const LENGTH := [2.25,2.50,4.50,2.75,2.75,3.50,2.25,3.50,3.50]
 const HIT := Vector3(6.45,.96,0.)
 var data: Dictionary
@@ -26,6 +26,7 @@ var seconds := 0.
 var paused := false
 var loop := false
 var top := false
+var hold := false
 var yaw := 0.
 var speed := 1.
 var frame := 0
@@ -85,6 +86,9 @@ func _ready() -> void:
 	font.font_weight = 600
 	hud.draw.connect(_caption)
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("first="): scene = clampi(int(arg.trim_prefix("first="))-1,0,LENGTH.size()-1)
+		if arg=="top": top = true
+		if arg=="hold": hold = true
 		if arg.begins_with("out="): output = arg.trim_prefix("out=")
 		if arg.begins_with("fps="): fps = maxi(1,int(arg.trim_prefix("fps=")))
 		if arg.begins_with("sheets="): sheets = int(arg.trim_prefix("sheets="))
@@ -183,14 +187,23 @@ func _sample() -> void:
 			var height := drop.offset.position.y
 			contact = 1.-.86*smoothstep(.0,1.98,height)
 			_view(Vector3(.04,1.13+height*.69,0.),4.48+.61*height,.59+.31*u,.28)
-		7,8:
+		7:
 			var age := t-.26
-			var fall := smoothstep(.14,.95,age-(1.23 if scene==8 else 0.))
-			actor.sample(t,0.,0.,1,INF,-1.,age,scene==8)
+			var fall := smoothstep(.14,.95,age)
+			actor.sample(t,0.,0.,1,INF,-1.,age,false)
 			shadow = Vector2(0.,-.76*fall)
 			radius = radius.lerp(Vector2(1.52,1.41),fall)
 			contact = 1.-smoothstep(2.65,3.12,age)
 			_view(Vector3(-.37-.47*fall,1.13-.59*fall,0.),4.49,.31+.49*u,.4+.41*fall)
+		8:
+			var age := minf(t-.26,2.6) if hold else t-.26
+			var down := smoothstep(.33,1.02,age)
+			var fall := smoothstep(1.19,1.85,age)
+			actor.sample(t,0.,0.,1,INF,-1.,age,true)
+			shadow = Vector2(0.,.42*fall)
+			radius = radius.lerp(Vector2(1.36,1.6),fall)
+			contact = 1.-smoothstep(2.65,3.12,age)
+			_view(Vector3(.2+.21*fall,1.14-.22*down-.36*fall,0.),3.83+.54*fall,1.02-.75*u,.29+.41*fall)
 	deck.set_shader_parameter("contact",contact)
 	deck.set_shader_parameter("radius",radius)
 	deck.set_shader_parameter("center",shadow)
@@ -234,7 +247,7 @@ func _caption() -> void:
 	_text(52,47,"远征军    /    爆破手",17,GOLD)
 	_text(50,79,TITLES[scene],27,INK)
 	_text(w-117,50,"%02d  /  09"%(scene+1),17,ICE)
-	_text(36,600,NOTES[scene],18,INK)
+	_text(36,600,"酸蚀倒地  ·  保留转化姿态" if scene==8 and hold else NOTES[scene],18,INK)
 	if not output:
 		_text(w-343,600,"空格 暂停     1–9 切换     V 俯视     L 循环",14,ICE)
 	var span := (w-72.)/9.
@@ -258,6 +271,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_SPACE: paused = not paused
 		KEY_L: loop = not loop
 		KEY_V: top = not top
+		KEY_H: hold = not hold
 		KEY_S: speed = .35 if speed==1. else 1.
 		KEY_LEFT, KEY_RIGHT:
 			paused = true

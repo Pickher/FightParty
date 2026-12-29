@@ -7,6 +7,7 @@ const RIG := "res://scripts/visuals/assault/demolisher.gd"
 const RoundFX := preload("res://scripts/visuals/assault/demolisher_round.gd")
 const TILT := -atan2(7.,8.)
 const FALL_TIME := 3.2
+const CORRODED_AT := 2.6
 var entries := {}
 var _available := ResourceLoader.exists(MODEL)
 var _motion := {}
@@ -22,6 +23,15 @@ func has_model(id: int) -> bool:
 
 func owns_projectile(p: Dictionary) -> bool:
 	return _effects.has(p.id)
+
+## Transfer a settled, eligible body once. The death event owns eligibility,
+## independent of subsequent changes to the ground or camera.
+func take_corroded(id: int) -> Dictionary:
+	var body: Dictionary = _fallen.get(id,{})
+	if not body.get("ready",false): return {}
+	_fallen.erase(id)
+	_remove(entries,id)
+	return body
 
 func _remove(nodes: Dictionary, id: int) -> void:
 	if not nodes.has(id): return
@@ -135,11 +145,13 @@ func observe(events: Array, before: Dictionary, game) -> void:
 				var pose: Dictionary = _motion.get(e.id,{})
 				_motion.erase(e.id)
 				if pose.is_empty() or e.type!="death" or not before.has(e.id) or game._hidden_team(pose.team): continue
-				pose.pos = e.pos
-				pose.at = float(sim.tick-1)/float(sim.rules.tick_rate)
-				pose.heading = _facing(pose,pose.at)
-				pose.burn = e.get("death_style","")=="burn"
-				_fallen[e.id] = pose
+				var at := float(sim.tick-1)/float(sim.rules.tick_rate)
+				var corrode: bool = e.get("death_style","")=="corrode"
+				# Fire and all other deaths use the normal backplate rupture.
+				_fallen[e.id] = {"id":e.id,"kind":KIND,"team":pose.team,"pos":e.pos,"at":at,
+						"travel":pose.travel,"side":pose.side,"heading":_facing(pose,at),
+						"corrode":corrode,"hold":corrode and e.has("sludge_team"),"ready":false,
+						"sludge_team":e.get("sludge_team",-1),"tick":e.get("tick",sim.tick)}
 
 func _place(node: Node3D, center: Vector2, px: float, heading: float) -> void:
 	var axes := Basis(Vector3.RIGHT,TILT)*Basis(Vector3.UP,-heading)
@@ -195,13 +207,19 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 	for id in _fallen.keys():
 		var pose: Dictionary = _fallen[id]
 		var age: float = now-pose.at
-		if age>=FALL_TIME:
+		if not pose.hold and age>=FALL_TIME:
 			_fallen.erase(id)
 			continue
+		var frozen: bool = pose.ready and entries.has(id)
+		pose.ready = pose.hold and now>=pose.at+CORRODED_AT
 		if not bounds.has_point(pose.pos) or game._hidden_team(pose.team): continue
 		retained[id] = true
 		var actor = _actor(scene,id,pose.heading,pose.pos,view)
-		actor.sample(now,pose.travel*actor.CELLS_TO_METRES,0.,pose.side,INF,-1.,age,pose.burn)
+		# Reproject every frame but only pose once after settling or re-entry.
+		if pose.ready:
+			if frozen: continue
+			age = CORRODED_AT
+		actor.sample(pose.at+age,pose.travel*actor.CELLS_TO_METRES,0.,pose.side,INF,-1.,age,pose.corrode)
 	for id in entries.keys():
 		if not retained.has(id): _remove(entries,id)
 	_sync_rounds(scene,game,view,bounds,now)

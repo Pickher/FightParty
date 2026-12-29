@@ -127,7 +127,7 @@ func _shoot() -> void:
 	_roster([])
 	host.events([{"type":"death","id":7,"team":0,"pos":soldier.pos,"death_style":"burn"}],before)
 	_return_to(3.32)
-	_expect(not host.has_model(7) and layer._fallen[7].burn and layer.entries.has(7),"Missing burned body")
+	_expect(not host.has_model(7) and not layer._fallen[7].corrode and layer.entries.has(7),"Fire did not use rupture")
 	_expect(layer._effects[id].shell_visible,"Killing shooter cancelled the grenade")
 	game.sim.projectiles.clear()
 	_sample(shot.native.impact_time+.01)
@@ -159,6 +159,62 @@ func _hidden() -> void:
 	_clear()
 	_expect(not layer.active() and layer._motion.is_empty(),"Reset retained poses")
 
+func _casualty(style: String, on_sludge: bool) -> void:
+	var soldier := _trooper()
+	_sample(10.)
+	var before: Dictionary = host.before_tick()
+	var event := {"type":"death","id":7,"team":0,"pos":soldier.pos}
+	if style: event.death_style = style
+	if on_sludge:
+		event.merge({"kind":KIND,"biological":true,"tick":game.sim.tick,"sludge_team":1})
+	_roster([])
+	host.events([event],before)
+	_sample(10.73)
+
+func _deaths() -> void:
+	var layer = host.demolishers
+	_casualty("",false)
+	var blast: Transform3D = layer.entries[7].pose.chest
+	_clear()
+	_casualty("burn",true)
+	_expect(blast.is_equal_approx(layer.entries[7].pose.chest),"Fire and impact used different falls")
+	_sample(13.3)
+	_expect(layer._fallen.is_empty() and not layer.active(),"Fire on sludge left a convertible body")
+	_clear()
+	_casualty("corrode",false)
+	_expect(not blast.is_equal_approx(layer.entries[7].pose.chest),"Acid reused explosion")
+	_sample(12.8)
+	_expect(layer.take_corroded(7).is_empty(),"Acid away from sludge became convertible")
+	_sample(13.3)
+	_expect(layer._fallen.is_empty() and not layer.active(),"Ineligible acid corpse did not expire")
+	_clear()
+	_casualty("corrode",true)
+	_sample(12.59)
+	_expect(layer.take_corroded(7).is_empty(),"Early handoff during corrosion")
+	_sample(12.6)
+	var settled: Transform3D = layer.entries[7].pose.chest
+	_sample(25.)
+	_expect(layer.entries.has(7) and not layer.has_model(7),"Lost held corpse or counted it as living")
+	_return_to(25.)
+	_expect(settled.is_equal_approx(layer.entries[7].pose.chest),"Offscreen corpse missed settled pose")
+	_expect(layer.take_corroded(8).is_empty(),"Wrong body transferred")
+	var body: Dictionary = layer.take_corroded(7)
+	_expect(body.get("id")==7 and body.pos==Vector2(6.,9.) and body.heading==0. and body.sludge_team==1,
+			"Missing conversion location or team")
+	_expect(layer.take_corroded(7).is_empty() and not layer.active(),"Handoff did not consume body once")
+	_clear()
+	_casualty("corrode",true)
+	var area: Rect2 = game.area
+	game.area = Rect2(100,100,40,24)
+	_sample(12.7)
+	_expect(not layer.active() and not layer.take_corroded(7).is_empty(),"Offscreen handoff required a model")
+	game.area = area
+	_clear()
+	_casualty("corrode",true)
+	_sample(14.)
+	_clear()
+	_expect(layer._fallen.is_empty() and not layer.active(),"Reset retained a held corpse")
+
 func _run() -> void:
 	game = CameraGame.new()
 	game.paused = true
@@ -170,7 +226,8 @@ func _run() -> void:
 		_turn()
 		_shoot()
 		_hidden()
+		_deaths()
 	host.free()
 	for failure in failures: push_error(failure)
-	if failures.is_empty(): print("PASS demolisher stride, alternating launch, overload, direct hits, visibility and expiry")
+	if failures.is_empty(): print("PASS demolisher stride, alternating launch, overload, visibility, rupture, acid and handoff")
 	quit(int(not failures.is_empty()))

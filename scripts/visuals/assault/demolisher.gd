@@ -74,12 +74,12 @@ static func launch_point(side: int) -> Vector3:
 	return release.muzzle(side)
 
 func sample(time: float, distance := 0., velocity := 0., side := 1, shot_age := INF,
-		overload_age := -1., death_age := -1., burn := false, turn := 0.) -> void:
+		overload_age := -1., death_age := -1., corrode := false, turn := 0.) -> void:
 	if _dropping:
 		player.stop(true)
 		skeleton.reset_bone_poses()
 		_dropping = false
-	pose.sample(time-maxf(0.,death_age),distance,velocity,side,shot_age,overload_age,death_age,burn,turn)
+	pose.sample(time-maxf(0.,death_age),distance,velocity,side,shot_age,overload_age,death_age,corrode,turn)
 	var hip_inverse := pose.hips.affine_inverse()
 	var chest_inverse := pose.chest.affine_inverse()
 	skeleton.set_bone_pose(_hips,pose.hips)
@@ -100,7 +100,7 @@ func sample(time: float, distance := 0., velocity := 0., side := 1, shot_age := 
 			var fade := 1.-smoothstep(2.65,3.12,death_age)
 			_tubes[i].visible = fade>.002
 			_tubes[i].scale = Vector3.ONE*maxf(.001,fade)
-		_tubes[i].sample(pose.kick if firing else 0.,heat,smoothstep(.38,1.64,death_age) if burn else 0.)
+		_tubes[i].sample(pose.kick if firing else 0.,heat,smoothstep(.28,1.57,death_age) if corrode else 0.)
 	_fx.visible = death_age<0. and (boost>0. or (shot_age>=0. and shot_age<.25))
 	if _fx.visible:
 		_fx.begin()
@@ -112,7 +112,7 @@ func sample(time: float, distance := 0., velocity := 0., side := 1, shot_age := 
 			_damage = Damage.new()
 			add_child(_damage)
 			_damage.setup(skeleton.get_node("Demolisher"))
-		_damage.sample(pose,death_age,burn)
+		_damage.sample(pose,death_age,corrode)
 	elif _damage: _damage.clear()
 
 func _discharge(t: float, side: int) -> void:
