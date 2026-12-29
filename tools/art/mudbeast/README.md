@@ -18,6 +18,8 @@ Godot 4.6 独立动作预览。在完整项目中打开 [showcase.tscn](showcase
 
 GLB 内含原地形变与五段动画。预览脚本按绝对时间取样，演示位移、囊体亮度、地面泥迹、飞溅和气泡。[战场表现层](../../../scripts/visuals/mudbeast_layer.gd)按实际行程推进步态，移除预览的前进位移与示意泥滩。铺泥俯压对齐出手时刻，消融期间的地表由[战斗规则](../../../data/forces/同化者/蚀泥兽/DESIGN.md)决定。
 
+镜头移开时释放模型，只保留单位的步末位置、累计行程和最后移动方向。静止攻击沿用最后朝向，消融时读取阵亡快照。可用 `godot --headless --script res://tests/mudbeast_layer_check.gd` 检查暂停时移出再返回、离屏转弯、阵亡以及姿态清理。
+
 ## 在完整项目中重建
 
 保留 `data/forces/同化者/蚀泥兽/source/model_source.glb`。重建只需 Python 3 和 NumPy，普通播放无需重建。导入时保留形态权重归零轨道，避免切换动作时残留上一段的姿势。

@@ -5,6 +5,7 @@ const RIG := "res://scripts/visuals/mudbeast.gd"
 const MODEL := "res://assets/models/assimilator_mudbeast/assimilator_mudbeast.glb"
 const PRESS_TIME := 1.1 # spread 中身体完全压下的时刻
 var entries := {}
+var _motion := {} # 只存步末格坐标、累计格数与朝向，模型离屏时仍可释放。
 var _fallen := {}
 
 func _remove(id: int) -> void:
@@ -15,23 +16,51 @@ func _remove(id: int) -> void:
 
 func reset() -> void:
 	for id in entries.keys(): _remove(id)
+	_motion.clear()
 	_fallen.clear()
 
+func _track(unit: Dictionary) -> Dictionary:
+	var delta: Vector2 = unit.pos-unit.prev
+	if not _motion.has(unit.id):
+		_motion[unit.id] = {"pos":unit.prev,"distance":0.,"heading":0. if unit.team==0 else PI}
+	var state: Dictionary = _motion[unit.id]
+	# 只提交完整的步末坐标。重复同步和镜头插值都不会多算行程。
+	if state.pos != unit.pos:
+		state.distance += unit.pos.distance_to(state.pos)
+		state.pos = unit.pos
+	if not delta.is_zero_approx(): state.heading = delta.angle()
+	return state
+
 func observe(events: Array, before: Dictionary, game) -> void:
+	# 一帧可能走多个逻辑步。步初快照即上一步的终点，逐段计入离屏转弯。
+	for id in before:
+		var snapshot: Dictionary = before[id]
+		if snapshot.get("kind") == KIND and snapshot.has("prev") and snapshot.pos != snapshot.prev:
+			_track(snapshot)
 	for event in events:
+		if event.type == "expired":
+			_motion.erase(event.id)
+			continue
 		if event.type != "death": continue
+		var state: Dictionary = _motion.get(event.id,{})
+		_motion.erase(event.id)
 		var old: Dictionary = before.get(event.id,{})
 		if old.get("kind") != KIND or game._hidden_team(old.team): continue
-		_fallen[event.id] = {"pos":event.pos,"team":old.team,"tick":game.sim.tick}
+		_fallen[event.id] = {"pos":event.pos,"team":old.team,"tick":game.sim.tick,
+				"heading":state.get("heading",0. if old.team==0 else PI),"distance":state.get("distance",0.)}
 
-func _entry(scene: Node3D, id: int, pos: Vector2, team: int) -> Dictionary:
+func _entry(scene: Node3D, id: int, pos: Vector2, state: Dictionary, diameter: float) -> Dictionary:
 	if not entries.has(id):
 		var actor = load(RIG).new()
 		scene.add_child(actor)
 		actor.setup()
-		entries[id] = {"actor":actor,"pos":pos,"heading":0. if team==0 else PI,"distance":0.,
-				"length":actor.mesh.mesh.get_aabb().size.z}
-	return entries[id]
+		entries[id] = {"actor":actor,"length":actor.mesh.mesh.get_aabb().size.z}
+	var entry: Dictionary = entries[id]
+	entry.pos = pos
+	entry.heading = state.heading
+	# 显示位置落后于步末时，只扣除本次采样还没走到的距离。
+	entry.distance = maxf(0.,float(state.distance)-pos.distance_to(state.pos))*float(entry.length)/diameter
+	return entry
 
 func _place(entry: Dictionary, screen: Vector2, diameter: float) -> void:
 	var actor = entry.actor
@@ -64,7 +93,7 @@ func _sample(entry: Dictionary, unit: Dictionary, weapon: Dictionary, rate: floa
 		actor.sample("idle",now+float(unit.id)*.37)
 
 func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
-	if units.is_empty() and entries.is_empty() and _fallen.is_empty(): return
+	if units.is_empty() and entries.is_empty() and _motion.is_empty() and _fallen.is_empty(): return
 	if not ResourceLoader.exists(MODEL): return
 	var rate := float(game.sim.rules.tick_rate)
 	var lag := (1.-alpha)/rate
@@ -73,17 +102,17 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 	var stats: Dictionary = game.sim.catalog[KIND]
 	var diameter := float(stats.size[0])
 	var retained := {}
+	var live := {}
 	for unit in units:
+		var state := _track(unit)
+		live[unit.id] = state
 		var pos: Vector2 = unit.prev.lerp(unit.pos,alpha)
 		if not bounds.has_point(pos) or not game._unit_visible(unit): continue
 		retained[unit.id] = true
-		var entry := _entry(scene,unit.id,pos,unit.team)
-		var motion: Vector2 = unit.pos-unit.prev
-		if not motion.is_zero_approx(): entry.heading = motion.angle()
-		entry.distance += pos.distance_to(entry.pos)*float(entry.length)/diameter
-		entry.pos = pos
+		var entry := _entry(scene,unit.id,pos,state,diameter)
 		_sample(entry,unit,stats.attack_modes[0],rate,now,lag)
 		_place(entry,view.point(pos),view.pixels(diameter))
+	_motion = live
 	for id in _fallen.keys():
 		var body: Dictionary = _fallen[id]
 		var age := now-float(body.tick)/rate
@@ -92,7 +121,7 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 			continue
 		if not bounds.has_point(body.pos) or game._hidden_team(body.team): continue
 		retained[id] = true
-		var entry := _entry(scene,id,body.pos,body.team)
+		var entry := _entry(scene,id,body.pos,body,diameter)
 		entry.actor.sample("death",age)
 		_place(entry,view.point(body.pos),view.pixels(diameter))
 	for id in entries.keys():
