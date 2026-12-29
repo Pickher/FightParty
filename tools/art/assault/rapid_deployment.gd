@@ -8,6 +8,7 @@ const SPEC = "res://data/forces/远征军/防卫运输机/unit.json"
 const LEAD := .87
 var actor := Boarding.new()
 var renderer := Layer.new()
+var history := Layer.TransferHistory.new()
 var members: Array[Drop] = []
 var unit_data: Dictionary
 var config: Dictionary
@@ -129,7 +130,7 @@ func _sample() -> void:
 	actor.position = position
 	actor.visible = phase!="transit"
 	if actor.visible:
-		renderer.sample_aircraft(actor,{"airlift_phase":phase},time*time_scale,progress,Vector3.INF,0.,loaded,config.ramp_distance/cells,bank)
+		renderer.sample_aircraft(actor,{"airlift_phase":phase},history,time*time_scale,progress,Vector3.INF,0.,loaded,config.ramp_distance/cells,bank)
 		var hover := 0. if approaches_only else .065*sin(6.*time)
 		actor.position.y += hover*(1.-smoothstep(0.,LEAD,time))
 	var boots := PackedVector3Array([EMPTY,EMPTY,EMPTY,EMPTY])
