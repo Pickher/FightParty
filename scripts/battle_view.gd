@@ -1,8 +1,10 @@
 extends Node2D
 const Yamato = preload("res://scripts/skills/yamato.gd")
+const Status = preload("res://scripts/skills/services/status_service.gd")
 const InfestedEggs = preload("res://scripts/visuals/infested_eggs.gd")
 const RifleVisual = preload("res://scripts/rifle_visual.gd")
 const MudbeastLayer = preload("res://scripts/visuals/mudbeast_layer.gd")
+const InfectorLayer = preload("res://scripts/visuals/infector_layer.gd")
 const TransportLayer = preload("res://scripts/visuals/assault/transport_layer.gd")
 const StarVisual = preload("res://scripts/visuals/expedition_star.gd")
 const FirebikeVisual = preload("res://scripts/visuals/firebike_visual.gd")
@@ -463,6 +465,7 @@ func _draw() -> void:
 			draw_polyline(sector,Color(color,0.6),1.5)
 	for beam in sim.active_beams:
 		if game.medivac_visual!=null and game.medivac_visual.owns_heal(beam):continue
+		if beam.mode == "acid_spray" and game.medivac_visual != null and game.medivac_visual.has_model(beam.source_id):continue
 		if beam.mode == "pulsar_beam":continue
 		if not sim.beam_endpoint_visible(0, beam.source_id) or not sim.beam_endpoint_visible(0, beam.target_id):continue
 		var from: Vector2 = beam.from
@@ -474,6 +477,7 @@ func _draw() -> void:
 		var tint: Color = game.MINT if int(beam.team)==0 else game.CORAL
 		if bool(beam.get("shield_restore",false)):tint=game.SHIELD
 		elif bool(beam.healing):tint=Color("85efd9") if int(beam.team)==0 else game.CORAL
+		elif beam.mode == "acid_spray" and not game._hidden_team(beam.team):tint=Color(sim.catalog[beam.kind].color)
 		draw_line(point(from),point(to),Color(tint,0.25),maxf(3,pixels(0.16)))
 		draw_line(point(from),point(to),tint,maxf(1.5,pixels(0.06)))
 	var missiles: Array = []
@@ -544,6 +548,7 @@ func _draw() -> void:
 			draw_arc(b,maxf(2,pixels(0.22)),0,TAU,12,spark,1.5)
 			continue
 		if effect.type=="area_impact":
+			if effect.get("kind") == InfectorLayer.KIND and not game._hidden_team(effect.team):color=Color(sim.catalog[effect.kind].color)
 			ring(effect.to,float(effect.radius),Color(color,clampf(float(effect.ttl)/0.16,0,1)))
 			continue
 		if effect.type == "snipe_impact":
@@ -642,6 +647,9 @@ func _draw() -> void:
 						var front := Vector2.from_angle(_front_heading(unit,position))
 						for side in [-1.,1.]:
 							draw_circle(p+(front*.22+front.orthogonal()*side*.36)*team_radius,team_radius*.3,tint)
+				elif unit.kind == InfectorLayer.KIND:
+					if game.medivac_visual == null or not game.medivac_visual.has_model(unit.id):
+						UnitArt.draw(self,p,unit.kind,tint,team_radius,stats.symbol)
 				elif unit.kind == FrontArt.BREAKER:
 					if game.medivac_visual == null or not game.medivac_visual.breakers.has_model(unit.id):
 						FrontArt.draw(self,p,unit.kind,tint,art_size/3.,_front_heading(unit,position),int(unit.get("salvo_side",0)))
@@ -867,6 +875,10 @@ func _draw() -> void:
 		if unit.kind == "medivac" and p.y >= 0.0:
 			bar_origin = _medivac_bar_origin(bar_origin, medivac_rows)
 		bar(bar_origin + Vector2.UP * 5, dimensions.x, float(unit.hp) / float(stats.hp), color)
+		if unit.has("dots") and not unit.dots.is_empty():
+			var acid := Status.acid_stacks(unit, 1 - int(unit.team))
+			if acid > 0:
+				label(bar_origin + Vector2(dimensions.x + 2, 0), str(acid), Color("bcfa65"), 11)
 		if unit.kind == TransportLayer.KIND and unit.get("cargo_used",0) > 0:
 			var capacity := int(stats.skills.airlift.capacity)
 			var segment := dimensions.x / capacity

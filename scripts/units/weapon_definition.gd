@@ -37,7 +37,7 @@ var _data: Dictionary = {}
 
 func _init(parameters: Dictionary = {}, weapon_id: String = "primary") -> void:
 	# 只保留武器字段，避免把整份兵种/技能配置递归复制进每套武器。
-	for key in ["label"]:
+	for key in ["label", "on_damage"]:
 		if parameters.has(key):
 			var value = parameters[key]
 			_data[key] = value.duplicate(true) if value is Dictionary or value is Array else value

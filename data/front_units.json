@@ -8,7 +8,8 @@
     "expedition_breaker": "res://data/forces/远征军/破阵战车/unit.json",
     "expedition_star": "res://data/forces/远征军/远征之星/unit.json",
     "expedition_firebike": "res://data/forces/远征军/纵火狂徒/unit.json",
-    "assimilator_mudbeast": "res://data/forces/同化者/蚀泥兽/unit.json"
+    "assimilator_mudbeast": "res://data/forces/同化者/蚀泥兽/unit.json",
+    "assimilator_infector": "res://data/forces/同化者/感染者/unit.json"
   },
   "units": {
     "forge_guard": {

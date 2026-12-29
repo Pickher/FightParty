@@ -1,0 +1,45 @@
+{
+  "name": "感染者",
+  "symbol": "酸",
+  "race": "neutral",
+  "status": "force",
+  "color": "98da55",
+  "role": "后排对地 · 持续喷酸",
+  "counter": "持续喷射叠加腐蚀酸，怕远程集火、净化与空军",
+  "cost": 420, "core_cost": 0, "food": 1, "spawn_count": 2,
+  "hp": 65, "armor_type": "light", "armor": 1,
+  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "health_regen": 0, "health_regen_delay": 0,
+  "shield_regen": 0, "shield_regen_delay": 0,
+  "energy_regen": 0, "energy_regen_delay": 0,
+  "unit_type": "unit", "tags": ["biological", "assimilator"], "layer": "ground",
+  "size": [1.4, 1], "collision_radius": 0.5, "separate_when_stopped": true,
+  "speed": 2.25,
+  "primary_mode": "acid_spray",
+  "attack_modes": [{
+    "id": "acid_spray", "label": "酸液喷射",
+    "damage": 6, "hit_count": 1, "bonus": {"heavy": 2}, "bonus_tags": {},
+    "damage_type": "physical", "armor_multiplier": 0.5, "shield_bonus": 0,
+    "range_from_edge": false, "range": 5.5,
+    "interval": 0, "attack_duration": 0.2, "windup": 0, "backswing": 0,
+    "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true,
+    "delivery": {"type": "beam", "tick_interval": 0.2, "switch_delay": 0.3, "tracking": true},
+    "on_damage": {"corrosive_acid": 1}
+  }],
+  "skills": {
+    "corrosive_acid": {
+      "display_name": "腐蚀酸", "max_stacks": 16, "damage_per_stack": 1,
+      "grace": 3, "decay_interval": 0.5, "decay_stacks": 2, "sludge_decay_stacks": 1
+    },
+    "on_death": {
+      "display_name": "双酸囊破裂",
+      "area": {
+        "effect": "acid_burst", "radius": 1, "intersect_body": true,
+        "damage": 6, "damage_type": "spell", "target_layers": ["ground"],
+        "attacks_structures": false, "attacks_base": false, "friendly_fire": false,
+        "on_damage": {"corrosive_acid": 3}
+      }
+    },
+    "sludge_march": {"display_name": "跟随铺泥者", "radius": 3, "min_pace": 0.5}
+  }
+}

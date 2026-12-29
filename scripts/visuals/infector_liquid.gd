@@ -24,6 +24,8 @@ var tanks := PackedVector3Array()
 var muzzle: Animation
 var mouth_track := -1
 var count := 0
+## 独立预览沿用固定靶位，实战由光束端点提供模型局部坐标。
+var aim_point := TARGET
 
 func setup(player: AnimationPlayer, origins: PackedVector3Array) -> void:
 	tanks = origins
@@ -87,7 +89,7 @@ func _drop(point: Vector3, radius: float, axis := Vector3.FORWARD, stretch := 1.
 func stream_point(t: float, u: float) -> Vector3:
 	var departure := clampf(t-u*TRAVEL,RELEASE,STOP)
 	var origin := muzzle.position_track_interpolate(mouth_track,departure)
-	var target := TARGET + Vector3(.21*sin(departure*7.)+.037*sin(29.*departure),0.,.14*cos(departure*9.))
+	var target := aim_point + Vector3(.21*sin(departure*7.)+.037*sin(29.*departure),0.,.14*cos(departure*9.))
 	var p := origin.lerp(target,u)
 	p.y += ARC*u*(1.-u)
 	return p
@@ -152,7 +154,7 @@ func _spray(t: float, mouth: Vector3) -> void:
 				_drop(p,.012+.017*fposmod(i*.4142,1.),velocity,2.7)
 	var age := t-(RELEASE+TRAVEL)
 	if age<0.: return
-	_pool(TARGET,age,1.)
+	_pool(aim_point,age,1.)
 	patch.material_override.set_shader_parameter("fade",smoothstep(STOP+TRAVEL,3.4,t))
 	for i in 54:
 		var seed := fposmod(.619*i+.21,1.)

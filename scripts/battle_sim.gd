@@ -739,6 +739,11 @@ func debug_mudbeast() -> String:
 		return "本局无法派出蚀泥兽"
 	return _debug_force_unit("assimilator_mudbeast", "debug_mudbeast", 4.0, "assimilator")
 
+func debug_infector() -> String:
+	if finished or not rules.get("frontier", false):
+		return "本局无法派出感染者"
+	return _debug_force_unit("assimilator_infector", "debug_infector", 2.0, "assimilator")
+
 func _debug_force_unit(kind: String, action: String, offset_x: float, force_id: String) -> String:
 	var radius: float = definitions[kind].collision_radius
 	var origin := layout_pos(0, "force") + Vector2(offset_x, 0)
@@ -795,6 +800,8 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 			return debug_star()
 		"debug_mudbeast":
 			return debug_mudbeast()
+		"debug_infector":
+			return debug_infector()
 		"debug_spawn":
 			return "调试出兵无效" if debug_spawn(int(action.get("team", -2))).is_empty() else ""
 		"force_strategy":
@@ -1438,7 +1445,8 @@ func queue_base_hit(base_hits: Array, team: int, amount: float, source: Dictiona
 	if amount > 0 and _triggers_radar(team, source):
 		RadarScan.on_damage(self, team, -team - 1, base_pos(team))
 
-func queue_hit(hits: Dictionary, victim: Dictionary, raw: float, ranged: bool = false, ignore_armor: bool = false, shield_bonus: float = 0.0, armor_multiplier: float = 1.0, direct_source_id: int = 0, source: Dictionary = {}) -> void:
+func queue_hit(hits: Dictionary, victim: Dictionary, raw: float, ranged: bool = false, ignore_armor: bool = false,
+		shield_bonus: float = 0.0, armor_multiplier: float = 1.0, direct_source_id: int = 0, source: Dictionary = {}, on_damage = null) -> void:
 	if raw<=0:return
 	if ranged:
 		raw=maxf(float(rules.min_damage),raw-float(aura_modifiers.get(victim.id,{}).get("reduction",0)))
@@ -1446,11 +1454,15 @@ func queue_hit(hits: Dictionary, victim: Dictionary, raw: float, ranged: bool = 
 		hits[victim.id] = []
 	var track_source: bool = direct_source_id!=0 and victim.has("direct_hit_sources")
 	var scan := _triggers_radar(victim.team, source)
-	if scan or track_source or ignore_armor or shield_bonus>0 or armor_multiplier!=1.0 or source.has("death_style"):
+	if scan or track_source or ignore_armor or shield_bonus>0 or armor_multiplier!=1.0 or source.has("death_style") or on_damage != null:
 		var hit := {"raw":raw,"ignore_armor":ignore_armor,"shield_bonus":shield_bonus,"armor_multiplier":armor_multiplier}
 		if track_source:hit.direct_source_id=direct_source_id
 		if scan:hit.cloaked_attack=true
 		if source.has("death_style"):hit.death_style=source.death_style
+		if on_damage != null:
+			# 死亡范围技能结算时来源可能已经离场，只保留施加状态所需的信息。
+			hit.source = {"kind":source.kind, "team":source.team, "cloaked":is_cloaked(source)}
+			hit.on_damage = on_damage
 		hits[victim.id].append(hit)
 	else:hits[victim.id].append(raw)
 
@@ -1464,7 +1476,8 @@ func queue_shield_damage(hits: Dictionary, victim: Dictionary, amount: float, so
 
 ## 普通、传播、弹射武器共用伤害属性。true 额外跳过远程光环减伤。
 func queue_weapon_hit(hits: Dictionary, victim: Dictionary, weapon: Dictionary, raw: float, ranged: bool = false, bonus_multiplier: float = 1.0, direct_source_id: int = 0, source: Dictionary = {}) -> void:
-	queue_hit(hits, victim, raw, ranged and str(weapon.get("damage_type", "physical")) != "true", WeaponDefinition.ignores_armor(weapon),float(weapon.get("shield_bonus",0))*bonus_multiplier,float(weapon.get("armor_multiplier",1)),direct_source_id,source)
+	queue_hit(hits, victim, raw, ranged and str(weapon.get("damage_type", "physical")) != "true", WeaponDefinition.ignores_armor(weapon),
+			float(weapon.get("shield_bonus",0))*bonus_multiplier,float(weapon.get("armor_multiplier",1)),direct_source_id,source,weapon.get("on_damage"))
 
 static func splash_radius_for_target(weapon: Dictionary, target_radius: float) -> float:
 	var limit := float(weapon.get("splash_target_radius_limit", 0.0))
@@ -1506,7 +1519,8 @@ func queue_strike_hit(ctx: Dictionary, weapon: Dictionary, victim: Dictionary, s
 		return
 	# 无伤害的法术弹只投送命中效果，不生成普通伤害记录。
 	if raw > 0.0:
-		var amount := expected_damage({"damage":raw,"damage_type":weapon.damage_type,"shield_bonus":float(weapon.get("shield_bonus",0))*multiplier},victim)
+		var amount := expected_damage({"damage":raw,"damage_type":weapon.damage_type,"armor_multiplier":weapon.get("armor_multiplier",1),
+				"shield_bonus":float(weapon.get("shield_bonus",0))*multiplier},victim)
 		queue_weapon_hit(ctx.hits,victim,weapon,raw,float(weapon.range)>1.5,multiplier,int(unit.id) if direct else 0,unit)
 		damage_done[int(unit.team)]+=amount
 		events.append({"type":"attack_hit","id":victim.id,"source_id":unit.id,"kind":unit.kind,"team":unit.team,"strike":strike,"amount":amount,"mode":weapon.get("id","primary"),"time":float(ctx.get("impact_time",float(tick)/float(rules.tick_rate)))})
@@ -1772,10 +1786,14 @@ func step() -> Array:
 				hp_loss += lost_hp
 				if hit is Dictionary and hit.get("cloaked_attack", false) and (lost_hp > 0 or unit.shield < prior_shield or hit.get("barrier_absorbed", false)):
 					hit_by_cloaked_enemy = true
-				if hit is Dictionary and hit.has("direct_source_id") and (lost_hp>0 or unit.shield<prior_shield):
-					if int(unit.get("direct_hit_tick",-1))!=tick:unit.direct_hit_sources.clear()
-					unit.direct_hit_tick=tick
-					unit.direct_hit_sources[hit.direct_source_id]=true
+				if hit is Dictionary and (lost_hp>0 or unit.shield<prior_shield):
+					if hit.has("on_damage"):
+						StatusService.on_damage(self,unit,hit)
+					if hit.has("direct_source_id"):
+						if int(unit.get("direct_hit_tick",-1))!=tick:unit.direct_hit_sources.clear()
+						unit.direct_hit_tick=tick
+						unit.direct_hit_sources[hit.direct_source_id]=true
+			StatusService.after_hits(self,unit)
 			if hit_by_cloaked_enemy:
 				RadarScan.on_damage(self, unit.team, unit.id, unit.pos)
 			lost += hp_loss

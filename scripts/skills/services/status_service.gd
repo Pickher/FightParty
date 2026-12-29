@@ -1,4 +1,5 @@
 extends RefCounted
+const Acid = preload("res://scripts/skills/services/corrosive_acid.gd")
 
 ## 只处理附着在单位上的普通减益。地面火区、直接伤害、强制位移等不属于可清除状态。
 const DEBUFF_TIMERS := ["slow_until_tick", "root_until_tick", "armor_reduction_until_tick",
@@ -57,10 +58,33 @@ static func tick(sim, dt: float, hits: Dictionary, heals: Dictionary = {}) -> vo
 		var active: Array = []
 		for dot in unit.get("dots",[]):
 			if sim.tick>=int(dot.until_tick):continue
+			if dot.get("kind") == Acid.KIND and not Acid.catch_up(dot, sim.tick):
+				continue
 			active.append(dot)
 			sim.queue_hit(hits,unit,float(dot.rate)*dt,false,true,0.0,1.0,0,dot)
 			sim.damage_done[int(dot.team)]+=float(dot.rate)*dt
 		unit.dots=active
+
+## 腐蚀酸只在喷酸或爆炸的实际伤害结算时叠加。持续伤害没有叠层标记。
+static func on_damage(sim, unit: Dictionary, hit: Dictionary) -> void:
+	var stacks := int(hit.on_damage.get(Acid.KIND, 0))
+	if stacks > 0:
+		add_acid(sim, hit.source, unit, sim.catalog[hit.source.kind].skills[Acid.KIND], stacks)
+
+static func add_acid(sim, source: Dictionary, target: Dictionary, config: Dictionary, stacks: int) -> void:
+	if stacks <= 0 or target.hp <= 0 or target.team == source.team or sim.is_structure(target):
+		return
+	if sim.definitions[target.kind].layer != "ground" or is_protected(target, sim.tick) or sim.tick < int(target.get("invulnerable_until_tick", 0)):
+		return
+	Acid.add(sim, source, target, config, stacks)
+
+static func acid_stacks(unit: Dictionary, team: int) -> int:
+	return int(Acid.find_group(unit, team).get("stacks", 0))
+
+## 本步伤害用步初层数。等所有命中处理完再减层，恰逢衰减的命中可保留全部层数。
+static func after_hits(sim, unit: Dictionary) -> void:
+	if unit.has("dots") and not unit.dots.is_empty():
+		Acid.decay(sim, unit)
 
 static func queue_dot(sim, victim: Dictionary, config: Dictionary, source: Dictionary) -> void:
 	if config.is_empty():return
