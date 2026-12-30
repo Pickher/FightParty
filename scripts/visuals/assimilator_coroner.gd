@@ -5,8 +5,10 @@ const Passenger = preload("res://scripts/visuals/assimilator_cargo.gd")
 const CARGO = preload("res://assets/models/expedition_assault/expedition_assault.glb")
 const MEMBRANE = preload("res://scripts/visuals/assimilator_coroner.gdshader")
 const CLIPS := ["idle","move","hook","carry","release","hit","death"]
-const NAMES := ["悬停","巡飞","勾取","负重","卸载","受击","坠落"]
+const NAMES := ["悬停","巡飞","吸取","负重","卸载","受击","坠落"]
 const LENGTHS := [2.4,1.6,3.4,2.4,2.4,.7,2.2]
+# Crown of the belt on the scaled, supine assault model.
+const BELT := Vector3(-.048,.1956,-.005)
 var body: Node3D
 var cargo: Node3D
 var passenger: Passenger
@@ -72,7 +74,7 @@ func sample(clip: String, seconds: float) -> void:
 			drift = 0.
 			tilt = 0.
 			bank = 0.
-			h = .81-.57*smoothstep(.12,.77,t)+.14*smoothstep(1.06,1.45,t)
+			h = .81-.57*smoothstep(.12,.77,t)+.14*smoothstep(1.11,1.45,t)
 			h += .035*_pulse(t,1.5,1.86,2.11)+.23*smoothstep(2.1,3.22,t)
 			glow += .89*_pulse(t,.48,1.,1.69)+.68*_pulse(t,1.6,2.,2.6)
 		"carry":
@@ -114,13 +116,15 @@ func sample(clip: String, seconds: float) -> void:
 		cargo.position = grip+Vector3(0.,0.,slip)
 		cargo.rotation = Vector3(tilt*.63,0.,swing+.6*bank)
 		if clip=="hook":
-			# The hook first raises the belt, then draws it between
-			# the open limbs. Transfer the weight before gaining altitude.
-			var tip: Vector3 = body.transform*body.get_node("Hook").position
-			var tow := Vector3(0.,maxf(.008,tip.y-.154),tip.z+.028)
-			var pull := smoothstep(1.03,1.17,t)
-			cargo.position = ground.lerp(tow,pull).lerp(grip,smoothstep(1.58,1.98,t))
-			cargo.rotation.z = -.040*_pulse(t,1.1,1.45,1.94)
+			# The edge seats before tension builds. Once the claws have
+			# closed, the disc peels free without lifting the belt again.
+			cargo.position = ground
+			if t>1.11 and t<1.91:
+				cargo.rotation.z = -.023*_pulse(t,1.11,1.45,1.91)
+				var socket: Vector3 = body.transform*body.get_node("Hook").position
+				cargo.position = socket-cargo.basis.orthonormalized()*BELT
+			elif t>=1.91:
+				cargo.position = grip
 			# The boots and wrists trail the pull, overshoot at the claws,
 			# then settle as the carrier climbs.
 			trail = .50*_pulse(t,1.12,1.61,1.97)-.33*_pulse(t,1.76,2.03,2.39)

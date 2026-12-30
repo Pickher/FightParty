@@ -57,9 +57,12 @@ func _approach(t: float) -> void:
 		carrier.position = START
 		var heading := TURN-START
 		carrier.rotation.y = atan2(heading.x,heading.z)
-		var pull := remap(t,.91,1.41,.91,2.13)
-		if t<.91: pull = t
-		if t>=1.41: pull = remap(t,1.41,LIFT,2.13,3.4)
+		# Reserve the first 0.12 s of the half-second pickup for the seal.
+		# The disc peels away at normal speed after the claws take over.
+		var pull := t
+		if t>=.91: pull = remap(t,.91,1.03,.91,1.11)
+		if t>=1.03: pull = remap(t,1.03,1.41,1.11,2.05)
+		if t>=1.41: pull = remap(t,1.41,LIFT,2.05,3.4)
 		carrier.sample("hook",pull)
 		return
 	var u := (t-LIFT)/(RELEASE-LIFT)

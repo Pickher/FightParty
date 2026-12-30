@@ -70,6 +70,31 @@ func _hanging(bones: Skeleton3D) -> void:
 		_check(y["Thigh"+side]>y["Shin"+side],"knee below hip "+side)
 		_check(y["Shin"+side]-y["Boot"+side]>.15,"boot below knee "+side)
 
+func _suction(a) -> void:
+	var center: Node3D = a.body.get_node("Hook")
+	var lip: Node3D = a.body.get_node("Lip")
+	var neck: Node3D = a.body.get_node("Neck")
+	a.sample("hook",.91)
+	var ground: Transform3D = a.cargo.transform
+	var open_radius := lip.position.distance_to(center.position)
+	var open_height := neck.position.y-center.position.y
+	a.sample("hook",1.)
+	var sealed_height := neck.position.y-center.position.y
+	_check(lip.position.distance_to(center.position)>open_radius+.012,"suction rim spreads")
+	_check(sealed_height<open_height*.66,"cup compresses")
+	a.sample("hook",1.11)
+	_check(neck.position.y-center.position.y>sealed_height+.025,"tongue takes tension")
+	_check(a.cargo.transform.is_equal_approx(ground),"lift before attachment")
+	for i in 64:
+		a.sample("hook",1.+i/60.)
+		var belt: Vector3 = a.cargo.position+a.cargo.basis.orthonormalized()*a.BELT
+		_check(center.global_position.distance_to(a.to_global(belt))<.002,"disc slipped off belt")
+		_check(lip.position.x-center.position.x>.073,"disc closed under load")
+	a.sample("hook",2.29)
+	var gripped: Vector3 = a.body.transform*Vector3(0.,.134,.196)
+	_check(a.cargo.position.is_equal_approx(gripped),"load followed recoiling tongue")
+	_check(center.global_position.distance_to(a.to_global(gripped+a.BELT))>.3,"suction did not release")
+
 func _coroner() -> void:
 	stage._switch(0)
 	var a = stage.actor
@@ -84,12 +109,10 @@ func _coroner() -> void:
 			_check(slot>=0,"wing layer")
 			if slot>=0: stroke += m.get_blend_shape_value(slot)*sin(TAU*k/8.)
 		_check(stroke>.75 if t<.05 else stroke<-.75,"wing beat")
+	_suction(a)
 	var bones: Skeleton3D = a.cargo.get_node("Skeleton3D")
 	a.sample("hook",.96)
 	var ground := _pose(bones)
-	var tip: Vector3 = a.body.get_node("Hook").global_position
-	var plate: Vector3 = a.cargo.global_transform*Vector3(0.,.24,0.)
-	_check(tip.distance_to(plate)<.11,"hook missed armour")
 	for t in [1.8,2.05,2.38,3.4]:
 		a.sample("hook",t)
 		_hanging(bones)
@@ -175,5 +198,5 @@ func _run() -> void:
 	_key(KEY_Q)
 	_check(stage.unit==0 and stage.index==0 and is_zero_approx(stage.elapsed),"unit reset")
 	for message in failures: push_error(message)
-	if failures.is_empty(): print("PASS 33 actions, pickup and release, transfer, conversion, launch and burst, seek and viewer controls")
+	if failures.is_empty(): print("PASS 33 actions, suction, pickup and release, transfer, conversion, launch and burst, seek and viewer controls")
 	quit(int(not failures.is_empty()))

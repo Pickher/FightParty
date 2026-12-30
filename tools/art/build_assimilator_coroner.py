@@ -2,6 +2,7 @@
 from math import sin, cos, tau
 import numpy as np
 from assimilation_glb import Source
+from coroner_sucker import Sucker
 
 
 def smooth(x):
@@ -44,7 +45,8 @@ class Rig:
         self.pairs = []
         self.wings = []
         self.mask = np.zeros((len(x),2))
-        self.tips = {'Hook': self.tongue[np.argmin(y[self.tongue])]}
+        self.sucker = Sucker(s,self.p,self.tongue)
+        self.tips = {}
         for side, letter in [(-1,'L'),(1,'R')]:
             wing = part((y>.815)&(x*side>.245)&(z<.062), (.94*side,1.1,-.61))
             self.wings.append((wing,side))
@@ -76,7 +78,8 @@ class Rig:
         return v[self.s.weld]
 
     def pose(self, name, *, wave=0., breath=0., spread=0., hold=0.,
-             hook=(0.,0.), drag=0., whip=0., stun=0., fall=0.):
+             drag=0., whip=0., stun=0., fall=0., cup=None,
+             pitch=.66, flare=.82, length=1., seal=0., bow=0.):
         v = self.p.copy()
         x,y,z = self.p.T
         sack = smooth((abs(x)-.16)/.11)*smooth((y-.59)/.12)*smooth((.94-y)/.11)
@@ -86,13 +89,6 @@ class Rig:
         face[self.tongue] = 1.
         v[:,1] += face*(.019*breath-.067*stun)
         v[:,0] -= face*.06*stun
-        # Lengthen the tongue along the working shaft only. Keep the terminal
-        # hook curved and the root attached to the rolling mouth.
-        a = self.tongue
-        w = smooth((.739-y[a])/.39)
-        v[a,0] += .079*wave*w-.064*stun*w
-        v[a,1] += w*(hook[0]+.026*wave)
-        v[a,2] += w*(hook[1]-.11*drag)+.06*wave*np.sin(np.pi*w)
         a = self.tail
         bend = smooth((-.13-z[a]+.83*(.73-y[a]))/.91)
         v[a] = [.0,.72,-.17]+rotate(v[a]-[.0,.72,-.17], [1,0,0], bend*(.64*drag+.22*wave+.4*stun+.14*hold))
@@ -136,6 +132,12 @@ class Rig:
             height = np.interp(v[:,1],[0.,.18,.58,.82,1.3],[0.,.064,.20,.33,.804])
             v[:,1] += fall*(height-v[:,1])
             v[:,1] -= v[:,1].min()
+        if cup is None:
+            cup = (.075*wave-.08*stun,.35+.035*wave,.705-.12*drag)
+        if fall:
+            cup = (.12*wave,.071,.89)
+            pitch, length = 1.35,.68
+        self.sucker.pose(name,v,np.array(cup),pitch,flare,length,seal,bow)
         self.poses[name] = v[self.s.weld]
 
 
@@ -145,19 +147,39 @@ def main():
     p = rig.pose
     p('Rest')
     p('Breathe', wave=.8, breath=.88, whip=-.83)
-    p('Taste', wave=-.96, breath=.31, spread=.19, whip=.47, hook=(-.08,.10))
+    p('Taste', wave=-.96, breath=.31, spread=.19, whip=.47, cup=(-.08,.29,.78), pitch=1.06, flare=.96)
     p('Glide', drag=1., wave=.48, whip=.83)
     p('Bank', drag=.8, wave=-.55, whip=-.73, breath=.56)
-    p('Spot', breath=.81, spread=.51, hook=(.06,.10), whip=-.50)
-    p('Reach', spread=1., hook=(-.412,.463), whip=.85, breath=-.32)
-    p('Taut', spread=.93, hook=(-.305,.314), whip=.52, breath=.33)
-    p('Tow', spread=.74, hook=(-.203,-.054), whip=-.51, breath=.74)
-    p('Draw', spread=.35, hook=(-.026,-.325), breath=1., whip=-.87)
-    p('Grip', hold=1., hook=(.087,-.123), breath=.73, whip=.36)
-    p('Haul', hold=1., hook=(.13,-.075), whip=-.9, breath=1.)
-    p('Sling', hold=1., hook=(.092,-.087), whip=.78, breath=.1)
-    p('Uncoil', spread=.84, hook=(.096,.13), breath=-.27, whip=.72)
-    p('Flinch', wave=.7, stun=1., spread=1.1, whip=1.03, hook=(.045,.04))
+    p('Spot', breath=.81, spread=.51, cup=(0.,.421,.786), pitch=1.05, whip=-.50)
+    p('Cast', spread=.86, cup=(-.032,.219,.965), pitch=.46, flare=.92, whip=.48)
+    # Seat the mouth on the belt. Compress it with no movement of the
+    # sealing edge, then draw the neck up before the weight comes off the floor.
+    contact = (-.048,-.0364,1.121)
+    p('Reach', spread=1., cup=(-.048,-.043,1.121), pitch=0., flare=.79, whip=.85, breath=-.32)
+    p('Seal', spread=1., cup=contact, pitch=0., flare=1., length=.52, seal=1.,
+      bow=.057, breath=-.94, whip=.75)
+    p('Taut', spread=.96, cup=contact, pitch=0., flare=1., length=.85, seal=1.,
+      bow=-.025, breath=.14, whip=.56)
+    p('Lift', spread=.89, cup=(-.048,.076,.985), pitch=0., flare=1., seal=1.,
+      whip=.21, breath=.43)
+    p('Tow', spread=.74, cup=(-.048,.186,.61), pitch=0., flare=1., seal=1.,
+      whip=-.51, breath=.74)
+    p('Draw', spread=.35, cup=(-.048,.325,.229), pitch=0., flare=1., length=.86,
+      seal=1., breath=1., whip=-.87)
+    seat = (-.048,.3296,.191)
+    p('Seat', spread=.16, hold=.28, cup=seat, pitch=0., flare=1., length=.77,
+      seal=1., breath=.96, whip=-.55)
+    p('Clamp', hold=1., cup=seat, pitch=0., flare=1., length=.72, seal=1.,
+      breath=.79, whip=.2)
+    p('Peel', hold=1., cup=(-.04,.409,.24), pitch=.64, flare=.88, length=.78,
+      seal=.34, breath=.73, whip=.36)
+    p('Recoil', hold=1., cup=(-.017,.5,.617), pitch=.98, flare=.77, length=.78,
+      breath=.64, whip=.62, bow=.054)
+    p('Grip', hold=1., cup=(.014,.431,.585), pitch=.67, flare=.73, breath=.73, whip=.36)
+    p('Haul', hold=1., cup=(.055,.471,.63), pitch=.81, flare=.74, whip=-.9, breath=1.)
+    p('Sling', hold=1., cup=(-.04,.44,.593), pitch=.61, flare=.75, whip=.78, breath=.1)
+    p('Uncoil', spread=.84, cup=(.06,.435,.83), pitch=.82, breath=-.27, whip=.72)
+    p('Flinch', wave=.7, stun=1., spread=1.1, whip=1.03, cup=(-.14,.436,.784))
     p('Tremor', wave=-.79, breath=.8, stun=-.44, whip=-1.12)
     p('Plunge', drag=-.52, spread=.85, whip=-1., breath=-.83)
     p('Crumple', fall=1., spread=1., wave=-.18, whip=.71, breath=-1.)
@@ -165,9 +187,10 @@ def main():
     clips = {
         'idle': [(0.,'Rest'),(.65,'Breathe'),(1.44,'Taste'),(2.4,'Rest')],
         'move': [(0.,'Glide'),(.8,'Bank'),(1.6,'Glide')],
-        'hook': [(0.,'Rest'),(.47,'Spot'),(.71,'Spot'),(.91,'Reach','linear'),
-                 (1.06,'Reach'),(1.26,'Taut'),(1.52,'Tow'),(1.80,'Draw'),
-                 (2.13,'Grip'),(2.65,'Haul'),(3.4,'Grip')],
+        'hook': [(0.,'Rest'),(.47,'Spot'),(.71,'Spot'),(.81,'Cast','linear'),
+                 (.91,'Reach','linear'),(1.,'Seal'),(1.11,'Taut'),(1.30,'Lift'),
+                 (1.53,'Tow'),(1.80,'Draw'),(1.91,'Seat'),(2.05,'Clamp'),
+                 (2.14,'Peel'),(2.29,'Recoil'),(2.47,'Grip'),(2.77,'Haul'),(3.4,'Grip')],
         'carry': [(0.,'Grip'),(.65,'Haul'),(1.63,'Sling'),(2.4,'Grip')],
         'release': [(0.,'Grip'),(.63,'Haul'),(.94,'Grip'),(1.21,'Uncoil'),
                     (1.68,'Spot'),(2.4,'Rest')],
@@ -180,6 +203,20 @@ def main():
         phase = tau*i/8
         rig.poses['Wing%d'%i] = rig.beat(.67*sin(phase),.35*cos(phase))
     def flap(clip, names, t, w):
+        # A single continuous pull. Round the intermediate keys with
+        # quadratic arcs instead of bringing the load to rest at each one.
+        if clip=='hook':
+            guides = [(at,label) for at,label,*_ in clips[clip] if 1.11<=at<=1.91]
+            for j,(at,label) in enumerate(guides):
+                before,prev = guides[max(0,j-1)]
+                after,nxt = guides[min(len(guides)-1,j+1)]
+                lo,hi = .5*(before+at),.5*(after+at)
+                inside = (t>=lo)&(t<hi)
+                u = (t[inside]-lo)/(hi-lo)
+                w[inside] = 0.
+                w[inside,names.index(prev)] += .5*(1.-u)**2
+                w[inside,names.index(label)] += .5+u*(1.-u)
+                w[inside,names.index(nxt)] += .5*u*u
         duration = clips[clip][-1][0]
         phase = t*round(duration*({'carry':11.,'move':10.}.get(clip,9.)))*8/duration
         if clip=='death':
@@ -193,7 +230,8 @@ def main():
     # Absolute-position tracks use the base marker only once.
     for track in markers.values():
         track[-8:] = 0.
-    s.write('coroner', rig.poses, clips, markers, rig.mask[s.weld], 'Coroner', overlay=flap)
+    mask = rig.sucker.splice(s,rig.poses,markers,rig.mask[s.weld])
+    s.write('coroner', rig.poses, clips, markers, mask, 'Coroner', overlay=flap)
 
 
 if __name__=='__main__':
