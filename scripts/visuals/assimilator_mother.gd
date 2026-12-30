@@ -1,31 +1,38 @@
 extends Node3D
-## V4 mother study. All times below are visual cues, independent of combat.
+## Animated body only. No combat timer is started, advanced or consumed here.
+## Pass a snapshot to pose() in seconds and model units. Negative ages mean
+## that the corresponding event is absent, including before a seek.
 const MODEL = preload("res://assets/models/assimilator_mother/assimilator_mother.glb")
 const SKIN = preload("res://scripts/visuals/assimilator_mother.gdshader")
-const MUD = preload("res://scripts/visuals/mudtongue_pool.gdshader")
-const HUMAN := "res://assets/models/expedition_assault/expedition_assault.glb"
-const BROOD := "res://assets/models/assimilator_converted_assault/assimilator_converted_assault.glb"
-const RAT := "res://assets/models/assimilator_blastrat/assimilator_blastrat.glb"
-const CLIPS := ["idle","move","convert","hatch","hit","death"]
-const NAMES := ["巡视","蠕行","转化","孵化","受击","崩解"]
-const LENGTHS := [3.2,3.6,3.4,3.,.8,2.6]
-const LAUNCH := 1.2
-const AIR := .89
 const STRIDE := .8
+
+class Pose:
+	var clock := 0.
+	var travel := 0.
+	var gait := 0. # blend to a stop without snapping the foot
+	var retreating := false
+	var brood := 0. # fraction, held while at capacity
+	var hatched := -1.
+	var loading := -1. # time from start of external intake
+	var guard := 0. # seconds into the reversible opening of the eye crown
+	var empty := 0.
+	var converting := -1.
+	var heavy := false
+	var exit_age := -1. # requires a confirmed destination
+	var shot := -1.
+	var hit := -1.
+	var death := -1.
 
 var body: Node3D
 var player: AnimationPlayer
 var skin := ShaderMaterial.new()
-var mud := ShaderMaterial.new()
-var pool := MeshInstance3D.new()
-var sap := MultiMeshInstance3D.new()
-var cargo: Dictionary = {}
-var players: Dictionary = {}
-var muzzle: Vector3
-var rupture: Vector3
+var mesh: MeshInstance3D
 var intake: Node3D
 var vent: Node3D
-
+var flank: Node3D
+var _rest := {}
+var _tracks := {}
+var _weights := PackedFloat32Array()
 
 func setup() -> void:
 	body = MODEL.instantiate()
@@ -34,230 +41,109 @@ func setup() -> void:
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	intake = body.get_node("Intake")
 	vent = body.get_node("Vent")
-	muzzle = _vent_at("hatch",LAUNCH)+Vector3.UP*.052
-	rupture = _vent_at("death",.45)
-	var shell: MeshInstance3D = body.get_node("Mother")
-	var mat: StandardMaterial3D = shell.get_active_material(0)
+	flank = body.get_node("Flank")
+	mesh = body.get_node("Mother")
+	var mat: StandardMaterial3D = mesh.get_active_material(0)
 	skin.shader = SKIN
 	skin.set_shader_parameter("pigment",mat.albedo_texture)
 	skin.set_shader_parameter("finish",mat.roughness_texture)
 	skin.set_shader_parameter("pores",mat.normal_texture)
 	skin.set_shader_parameter("glands",mat.emission_texture)
-	shell.material_override = skin
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(4.,9.)
-	plane.subdivide_width = 72
-	plane.subdivide_depth = 162
-	pool.position = Vector3(0.,.003,1.65)
-	pool.mesh = plane
-	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mud.shader = MUD
-	mud.render_priority = -10
-	pool.material_override = mud
-	add_child(pool)
-	var drop := SphereMesh.new()
-	drop.radius = 1.
-	drop.height = 2.
-	drop.radial_segments = 8
-	drop.rings = 4
-	var gel := StandardMaterial3D.new()
-	gel.vertex_color_use_as_albedo = true
-	gel.roughness = .16
-	gel.emission_enabled = true
-	gel.emission = Color(.13,.18,.017)
-	drop.material = gel
-	sap.multimesh = MultiMesh.new()
-	sap.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	sap.multimesh.use_colors = true
-	sap.multimesh.mesh = drop
-	sap.multimesh.instance_count = 40
-	sap.multimesh.custom_aabb = AABB(Vector3(-2.,-.1,-2.),Vector3(4.,3.,5.))
-	add_child(sap)
-	sample("idle",0.)
+	mesh.material_override = skin
+	_weights.resize(mesh.get_blend_shape_count())
+	# Imported track order is not a stable identifier. Resolve it once.
+	for clip in player.get_animation_list():
+		var anim := player.get_animation(clip)
+		var tracks := {}
+		for i in anim.get_track_count():
+			var path := anim.track_get_path(i)
+			match anim.track_get_type(i):
+				Animation.TYPE_BLEND_SHAPE:
+					var key := path.get_subname(0)
+					if key != &"Rest": tracks[i] = mesh.find_blend_shape_by_name(key)
+				Animation.TYPE_POSITION_3D:
+					var point: Node3D = body.get_node(path)
+					_rest[point] = point.position
+					tracks[i] = point
+		_tracks[clip] = tracks
 
+# The base vertices are Rest. Each shape is a delta, as is each marker
+# relative to its rest transform. A reaction must never restart the gait.
+func _add(clip: StringName, age: float, strength := 1.) -> void:
+	if age<0. or strength<=0.: return
+	var anim := player.get_animation(clip)
+	var t := minf(anim.length,age)
+	var tracks: Dictionary = _tracks[clip]
+	for i in tracks:
+		var dst = tracks[i]
+		if dst is int:
+			_weights[dst] += anim.blend_shape_track_interpolate(i,t)*strength
+		else:
+			dst.position += (anim.position_track_interpolate(i,t)-_rest[dst])*strength
 
 func _pulse(t: float, a: float, b: float, c: float) -> float:
 	return smoothstep(a,b,t)*(1.-smoothstep(b,c,t))
 
+func pose(p: Pose) -> void:
+	body.position.z = p.travel
+	_weights.fill(0.)
+	for point in _rest: point.position = _rest[point]
+	var alive := 1.-smoothstep(0.,.16,p.death)
+	var idle := fposmod(p.clock,3.2)
+	var phase := fposmod(absf(p.travel)/STRIDE,1.)
+	var firing := 1.-smoothstep(.15,.56,p.shot) if p.shot>=0. else 0.
+	var busy := p.converting>=0. or p.exit_age>=0.
+	var recoil := 1.-.68*firing
+	var watching := smoothstep(0.,.18,p.guard)
+	# Reserve room at the shared flank and jaw when several organs pull
+	# in opposite directions. Keep full extension for an isolated action.
+	var overlap := maxf(watching,p.gait if busy else 0.)
+	overlap = maxf(overlap,_pulse(p.loading,0.,.17,.53) if busy or p.gait>0. else 0.)
+	var quiet := (1.-.44*overlap)*recoil*(.41 if busy else .86)
+	_add(&"retreat" if p.retreating else &"move",phase*1.8,alive*p.gait*(1.-.38*overlap))
+	_add(&"idle",idle,alive*quiet*(1.-p.gait))
+	var factory := alive*(1.-.33*overlap)
+	if p.exit_age>=0.:
+		_add(&"emerge",p.exit_age,factory)
+	else:
+		_add(&"convert_heavy" if p.heavy else &"convert",p.converting,factory)
+	var brood_weight := alive*recoil*(.6 if busy else 1.)*(1.-.42*overlap)
+	if p.hatched>=0. and p.hatched<.36:
+		_add(&"settle",p.hatched,brood_weight)
+	else:
+		_add(&"hatch",p.brood*10.,brood_weight)
+	_add(&"load",p.loading,alive*(1.-.60*overlap))
+	_add(&"alert",p.guard,alive*.53)
+	_add(&"empty",p.empty,alive*recoil)
+	_add(&"fire",p.shot,alive*(1.-.18*overlap))
+	_add(&"hit",p.hit,alive*(1.-.43*firing)*(1.-.43*overlap))
+	_add(&"death",p.death)
+	for i in _weights.size(): mesh.set_blend_shape_value(i,_weights[i])
+	_light(p,idle,phase,alive)
 
-func _vent_at(clip: String, t: float) -> Vector3:
-	var anim := player.get_animation(clip)
-	var track := anim.find_track(NodePath("Vent"),Animation.TYPE_POSITION_3D)
-	return anim.position_track_interpolate(track,t)
-
-
-func sample(clip: String, seconds: float) -> void:
-	var t := clampf(seconds,0.,LENGTHS[CLIPS.find(clip)])
-	if player.assigned_animation!=clip: player.play(clip)
-	var moving := clip=="move"
-	var period := player.current_animation_length
-	var z := STRIDE*t/period if moving else 0.
-	player.seek(fposmod(t,period) if moving else t,true)
-	body.position.z = z
-	body.visible = true
-	for prop in cargo.values(): prop.visible = false
-	sap.visible = false
-	var pressure := .54
-	var current := 0.
-	var wave := 0.
-	var blink := 0.
-	var spent := 0.
-	var throat := 0.
-	var duct := 0.
-	var ripple := -1.
-	match clip:
-		"idle":
-			pressure += .42*_pulse(t,0.,1.18,2.85)
-			blink = _pulse(t,1.67,1.75,1.88)
-		"move":
-			pressure += .25*cos(TAU*t/period)
-			current = .95-1.9*fposmod(t,period)/period
-			wave = .58*sin(PI*t/period)**2
-		"convert":
-			_convert(t)
-			throat = 1.24*_pulse(t,.12,.84,1.33)+1.35*_pulse(t,1.76,2.1,2.45)
-			pressure += .84*_pulse(t,.84,1.57,2.24)
-			current = -.88+1.62*_pulse(t,.88,1.52,2.07)
-			wave = 2.17*_pulse(t,.87,1.47,2.19)
-			blink = _pulse(t,1.,1.12,1.33)
-			ripple = t-1.03 if t<2.12 else t-2.12
-			if t>2.08: _spray(t-2.08,Vector3(0.,.23,-.98),.42,.58)
-		"hatch":
-			_hatch(t)
-			pressure += .77*_pulse(t,.16,.87,1.32)
-			duct = 1.83*_pulse(t,.43,LAUNCH,1.61)
-			blink = _pulse(t,1.18,1.3,1.52)
-			ripple = t-LAUNCH
-			_spray(ripple,muzzle,.91,1.)
-		"hit":
-			blink = _pulse(t,.03,.12,.29)
-			pressure += 1.1*_pulse(t,0.,.11,.42)
-			ripple = t-.05
-		"death":
-			pressure += 1.6*_pulse(t,.16,.43,.74)+.89*_pulse(t,.89,1.07,1.26)
-			spent = smoothstep(.87,1.66,t)
-			ripple = t-.61 if t<1.57 else t-1.57
-			_spray(t-.45,rupture,.88,.86)
-	skin.set_shader_parameter("pressure",pressure)
-	skin.set_shader_parameter("intake",throat)
-	skin.set_shader_parameter("vent",duct)
-	skin.set_shader_parameter("wave",wave)
+func _light(p: Pose, idle: float, phase: float, alive: float) -> void:
+	var flash := _pulse(p.hit,0.,.1,.39)
+	var pressure := .49+.31*_pulse(idle,0.,1.18,2.85)+flash
+	var blink := maxf(_pulse(idle,1.67,1.75,1.88),_pulse(p.hit,.03,.11,.26))
+	var wave := .48*sin(PI*phase)**2
+	var current := .95-1.9*phase
+	if p.converting>=0. and p.exit_age<0.:
+		var progress := clampf((p.converting-.57)/(6.43 if p.heavy else 4.43),0.,1.)
+		current = -.84+1.74*progress
+		wave = smoothstep(.26,.96,p.converting)*(1.6+.51*cos(TAU*progress*3.))
+	elif p.exit_age>=0.:
+		current = .89
+		wave = 1.98*(1.-smoothstep(.1,.62,p.exit_age))
+	var pocket := _pulse(p.loading,.04,.3,.53)
+	var valve := 1.7*(1.-smoothstep(.04,.44,p.shot)) if p.shot>=0. else 0.
+	skin.set_shader_parameter("pressure",pressure*alive+.68*_pulse(p.death,0.,.24,1.13))
+	skin.set_shader_parameter("intake",1.45*_pulse(p.converting,.08,.55,1.17)*alive)
+	skin.set_shader_parameter("vent",valve*alive)
+	skin.set_shader_parameter("wave",wave*alive)
 	skin.set_shader_parameter("current",current)
 	skin.set_shader_parameter("blink",blink)
-	skin.set_shader_parameter("spent",spent)
-	mud.set_shader_parameter("travel",z)
-	mud.set_shader_parameter("moving",moving)
-	mud.set_shader_parameter("ripple",ripple)
-	mud.set_shader_parameter("flow",sin(TAU*t/period) if clip=="idle" else t)
-	mud.set_shader_parameter("crest",.14+.15*wave)
-	mud.set_shader_parameter("dead",spent)
-
-
-# Load a guest mesh only on its first appearance.
-func _pose(path: String, clip: String, t: float) -> Node3D:
-	if not cargo.has(path):
-		var source: PackedScene = load(path)
-		var actor: Node3D = source.instantiate()
-		add_child(actor)
-		cargo[path] = actor
-		var motor: AnimationPlayer = actor.find_child("AnimationPlayer",true,false)
-		motor.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		players[path] = motor
-	var actor: Node3D = cargo[path]
-	actor.visible = true
-	var anim: AnimationPlayer = players[path]
-	if anim.assigned_animation!=clip: anim.play(clip)
-	if clip=="move": t = fposmod(t,anim.current_animation_length)
-	anim.seek(minf(t,anim.current_animation_length),true)
-	return actor
-
-
-func _convert(t: float) -> void:
-	if t<1.14:
-		# The original assault unit lies along -X in the last frame. Pull the
-		# helmet through the chamber first and let the feet leave the floor last.
-		var fallen := _pose(HUMAN,"death",1.)
-		var pull := smoothstep(.34,1.17,t)
-		var squeeze := smoothstep(.43,.94,t)
-		fallen.transform = Transform3D(Basis(Vector3.UP,PI*.5).scaled_local(
-				Vector3(1.,1.,1.-.44*squeeze)*.475),Vector3(0.,
-				.029+squeeze*.079,lerpf(-1.65,-.28,pull)))
-		if t>.11 and t<.72:
-			_draw_in(t,fallen.transform*Vector3(-.606,.21,0.))
-	elif t>=1.88:
-		# Unfold the newborn, then translate at the exact stride of its walk.
-		var emerge := smoothstep(1.88,2.46,t)
-		var clear_lip := smoothstep(1.88,2.34,t)
-		var run := maxf(0.,t-2.46)*1.64
-		var trooper := _pose(BROOD,"move",run)
-		var facing := Basis(Vector3.UP,2.94)
-		var orient := facing*Basis(Vector3.RIGHT,1.26*(1.-emerge))
-		var position_local := Vector3(0.,.238*(1.-emerge),lerpf(-.38,-1.36,clear_lip))
-		position_local += facing.z*(.45*.94*run/1.16)
-		trooper.transform = Transform3D(orient*(.20+.25*emerge),position_local)
-
-
-func _hatch(t: float) -> void:
-	if t<.98: return
-	var age := maxf(0.,t-LAUNCH)
-	var u := clampf(age/AIR,0.,1.)
-	var land := maxf(0.,age-AIR)
-	var bounce := minf(1.,land/.24)
-	var rise := smoothstep(.98,LAUNCH,t)
-	var scale_rat := .268
-	var radius := .65*scale_rat
-	var rat := _pose(RAT,"curl",maxf(0.,.56-land))
-	var center := muzzle.lerp(Vector3(0.,radius,2.34),u)
-	center.y += 4.16*u*(1.-u)+.54*bounce*(1.-bounce)
-	center.z += .33*bounce
-	if t<LAUNCH: center = vent.position+Vector3.UP*lerpf(-.27,.052,rise)
-	var spin := Basis(Vector3.RIGHT,TAU*(2.7*u+.3*bounce))
-	rat.transform = Transform3D(spin*scale_rat,center-spin.y*radius)
-
-
-func _draw_in(t: float, helmet: Vector3) -> void:
-	# Viscous strands attach before the first tug and shorten with the body.
-	var reach := smoothstep(.11,.35,t)
-	var width := .011*reach*(1.-smoothstep(.55,.72,t))
-	var count := 0
-	for i in 3:
-		var edge := Vector3(.086*(i-1),.063 if i==1 else -.01,0.)
-		var a := intake.position+edge
-		var b := a.lerp(helmet+edge*.46,reach)
-		if b.z>a.z-.018: continue
-		var prev := a
-		for j in range(1,9):
-			var u := j*.125
-			var p := a.lerp(b,u)-Vector3.UP*(.19-.15*reach)*u*(1.-u)
-			var basis := Basis.looking_at(p-prev,Vector3.UP)
-			basis = basis.scaled_local(Vector3(width,width,.75*p.distance_to(prev)))
-			sap.multimesh.set_instance_transform(count,Transform3D(basis,(p+prev)*.5))
-			sap.multimesh.set_instance_color(count,Color("8aaf35"))
-			count+=1
-			prev = p
-	sap.multimesh.visible_instance_count = count
-	sap.visible = count>0
-
-
-func _spray(age: float, start: Vector3, duration: float, force: float) -> void:
-	if age<=0. or age>duration+.1: return
-	var count := 0
-	for i in sap.multimesh.instance_count:
-		var f := fposmod(17.51*sin(i*83.73+1.26),1.)
-		var angle := 2.4*i
-		var u := (age-.082*f)/((.64+.36*f)*duration)
-		if u<=0. or u>=1.: continue
-		var ray := Vector3(sin(angle),0.,cos(angle))
-		if start.z<-.9: ray.z = -absf(ray.z)
-		var end := start+ray*(.48+1.12*f)*force
-		end.y = .037
-		var lift := (1.9+1.76*f)*force
-		var p := start.lerp(end,u)+Vector3.UP*lift*u*(1.-u)
-		var tangent := end-start+Vector3.UP*lift*(1.-2.*u)
-		var radius := (.017+.018*f)*(1.-.57*u)*force
-		var basis := Basis.looking_at(tangent,Vector3.UP).scaled_local(Vector3(1.,1.,1.82)*radius)
-		sap.multimesh.set_instance_transform(count,Transform3D(basis,p))
-		sap.multimesh.set_instance_color(count,Color("678021").lerp(Color("d5ef75"),f))
-		count+=1
-	sap.multimesh.visible_instance_count = count
-	sap.visible = count>0
+	skin.set_shader_parameter("guard",smoothstep(0.,.18,p.guard)*alive)
+	skin.set_shader_parameter("pocket",pocket*alive)
+	skin.set_shader_parameter("brood",p.brood)
+	skin.set_shader_parameter("seal",(1.-smoothstep(0.,.35,p.hatched)) if p.hatched>=0. else 0.)
+	skin.set_shader_parameter("spent",smoothstep(.24,1.66,p.death))

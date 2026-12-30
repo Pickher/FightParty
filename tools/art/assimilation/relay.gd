@@ -1,91 +1,66 @@
 extends Node3D
-## Two reversible studies. All participants sample the same clock, even on seek.
+## Both studies sample a shared clock, even on seek.
 const Carrier = preload("res://scripts/visuals/assimilator_coroner.gd")
-const Mother = preload("res://scripts/visuals/assimilator_mother.gd")
-const Rat = preload("res://scripts/visuals/assimilator_blastrat.gd")
-const CLIPS := ["transfer","launch"]
-const NAMES := ["收运转化","孵化突进"]
-const LENGTHS := [10.65,7.07]
+const Mother = preload("res://tools/art/assimilation/mother_study.gd")
+const CLIPS := ["transfer","combined"]
+const NAMES := ["收运转化","边退边打"]
 const CARRIER_SCALE := .475/.62
-const RAT_SCALE := .268
-const HANDOFF := 7.25
-const LAND := 2.09
-const ROLL := 2.33
-const STOP := ROLL+2.52
-const BURST := STOP+.47
+const LIFT := 2.64
+const RELEASE := LIFT+1.76*CARRIER_SCALE/(4.*Mother.CELL)
+const HANDOFF := RELEASE+.93+.5
+const LENGTHS := [HANDOFF+6.52,Mother.COMBINED]
 var carrier := Carrier.new()
 var mother := Mother.new()
-var rat := Rat.new()
 var focus: Vector3
 var height: float
 var bearing: float
 
 func setup() -> void:
-	for unit in [carrier,mother,rat]:
+	for unit in [carrier,mother]:
 		add_child(unit)
 		unit.setup()
 	carrier.scale = Vector3.ONE*CARRIER_SCALE
 	carrier.rotation.y = PI*.5
-	rat.scale = Vector3.ONE*RAT_SCALE
 	sample("transfer",0.)
 
 func sample(clip: String, t: float) -> void:
-	carrier.visible = clip=="transfer" and t<9.36
-	rat.visible = clip=="launch" and t>=LAND
+	carrier.visible = clip=="transfer" and t<HANDOFF+1.72
 	if clip=="transfer":
 		_transfer(t)
 	else:
-		_launch(t)
+		mother.sample("combined",t)
+		var settle := smoothstep(2.1,3.58,t)
+		focus = Vector3(0.,.83,1.15-1.12*settle)
+		height = 4.46
+		bearing = -1.36
 
 func _transfer(t: float) -> void:
-	# Turn the load lengthwise to the intake. At the exchange both actors
-	# place the same posed infantry at the same world transform.
+	# The load touches down at the intake with exactly the same transform
+	# in both actors. Hook contact and release each last half a second.
 	var dock := Vector3(-.20*CARRIER_SCALE,.029-.008*CARRIER_SCALE,-1.65)
 	var start := dock-Vector3.RIGHT*1.76*CARRIER_SCALE
-	carrier.position = start if t<5.8 else dock
-	var travel := smoothstep(3.4,5.8,t)
-	carrier.position.x -= .94*(1.-travel)
-	if t<3.4:
-		carrier.sample("hook",t)
-	elif t<5.8:
-		carrier.sample("carry",t-3.4)
+	carrier.position = start if t<RELEASE else dock
+	if t<LIFT:
+		var pull := remap(t,.91,1.41,.91,2.13)
+		if t<.91: pull = t
+		if t>=1.41: pull = remap(t,1.41,LIFT,2.13,3.4)
+		carrier.sample("hook",pull)
+	elif t<RELEASE:
+		carrier.sample("carry",remap(t,LIFT,RELEASE,0.,2.4))
 	else:
-		carrier.sample("release",minf(2.4,t-5.8))
-		var retreat := smoothstep(HANDOFF,9.36,t)
-		carrier.position += Vector3(-2.1,3.3,-.48)*retreat
+		var drop := minf(t-RELEASE,.93)+maxf(0.,t-RELEASE-.93)*1.04
+		carrier.sample("release",drop)
+		carrier.position += Vector3(-2.1,3.3,-.48)*smoothstep(HANDOFF,HANDOFF+1.72,t)
 	if t<HANDOFF:
-		mother.sample("idle",fposmod(t-HANDOFF,3.2))
+		var patrol := fposmod(t-HANDOFF,3.2)
+		mother.sample("idle",patrol,t-patrol)
+		mother.trail.sample(t+1.2,0.,0.,0.,-1.)
 	else:
 		carrier.cargo.hide()
-		mother.sample("convert",t-HANDOFF)
-		if mother.cargo.has(Mother.HUMAN):
-			mother.cargo[Mother.HUMAN].get_node("Skeleton3D/Carbine").hide()
-	var approach := smoothstep(3.,6.04,t)
-	var enter := smoothstep(6.7,8.6,t)
-	focus = Vector3(-1.95*(1.-approach),.87-.29*enter,-1.65+.68*approach)
-	height = 2.86+.36*approach-.46*enter
-	bearing = -2.98+.69*smoothstep(4.6,9.6,t)
-
-func _launch(t: float) -> void:
-	mother.sample("hatch",minf(3.,t))
-	if t>=LAND:
-		mother.cargo[Mother.RAT].hide()
-		var offset := Vector3(0.,0.,2.67)
-		if t<ROLL:
-			var f := (t-LAND)/(ROLL-LAND)
-			rat.position = Vector3(0.,Rat.RADIUS*RAT_SCALE+.54*f*(1.-f),2.34+.33*f)
-			rat.sample_ball(TAU*(2.7+.3*f))
-		elif t<STOP:
-			rat.position = offset
-			rat.sample("roll",t-ROLL)
-		else:
-			rat.position = offset+Vector3.BACK*3.*TAU*Rat.RADIUS*RAT_SCALE
-			if t<BURST: rat.sample("curl",BURST-t)
-			else: rat.sample("burst",t-BURST)
-	# Follow the ball through the first bounce and settle before it detonates.
-	var close := smoothstep(1.52,3.39,t)
-	var follow := clampf((t-ROLL)/2.52,0.,1.)
-	var target := 2.67+3.*TAU*Rat.RADIUS*RAT_SCALE*follow
-	focus = Vector3(0.,lerpf(.94,.21,close),lerpf(.98,target,close))
-	height = lerpf(3.32,1.18,close)+.37*smoothstep(4.98,5.65,t)
-	bearing = -1.14
+		mother.sample("convert",t-HANDOFF,HANDOFF)
+	var approach := smoothstep(1.94,RELEASE+.87,t)
+	var enter := smoothstep(HANDOFF-.48,HANDOFF+.9,t)
+	var forward := smoothstep(HANDOFF+1.,HANDOFF+4.68,t)
+	focus = Vector3(-1.43*(1.-approach),.88-.32*enter,-1.65+.80*approach+1.24*forward)
+	height = 2.92+.56*approach-.52*enter-.24*forward
+	bearing = -2.99+.72*smoothstep(2.3,HANDOFF+1.24,t)+1.41*forward

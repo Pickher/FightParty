@@ -33,7 +33,10 @@ func _clips() -> void:
 				stage._display()
 				_check(a.body.transform.is_finite(),label+" body transform")
 				_check(stage.camera.transform.is_finite(),label+" camera")
-			_check(a.player.assigned_animation==clip,label+" playback")
+			if unit==1:
+				_check(not a.player.is_playing(),label+" layered sampling")
+			else:
+				_check(a.player.assigned_animation==clip,label+" playback")
 			if clip=="move": _check(a.body.position.z>.6,label+" travel")
 			a.sample(clip,duration*.41)
 			var before: Transform3D = a.body.transform
@@ -41,7 +44,7 @@ func _clips() -> void:
 			a.sample(clip,duration*.41)
 			_check(a.body.transform.is_equal_approx(before),label+" seek")
 			total+=1
-	_check(total==29,"unexpected number of solo actions")
+	_check(total==33,"unexpected number of solo actions")
 
 func _coroner() -> void:
 	stage._switch(0)
@@ -78,29 +81,24 @@ func _coroner() -> void:
 func _relay() -> void:
 	stage._switch(5)
 	var pair = stage.actor
-	pair.sample("transfer",7.249)
+	var dock: float = pair.HANDOFF
+	pair.sample("transfer",dock-.001)
+	var progress: float = pair.mother.state.brood
 	var before: Transform3D = pair.carrier.cargo.global_transform
-	pair.sample("transfer",7.25)
-	var sample_body: Node3D = pair.mother.cargo[pair.mother.HUMAN]
+	pair.sample("transfer",dock)
+	var sample_body: Node3D = pair.mother.factory.fallen
+	_check(absf(pair.mother.state.brood-progress)<.001,"brood clock at handoff")
 	_check(not pair.carrier.cargo.visible and sample_body.visible,"duplicate corpse")
 	_check(before.is_equal_approx(sample_body.global_transform),"handoff alignment")
-	pair.sample("transfer",9.74)
-	_check(pair.mother.cargo[pair.mother.BROOD].visible and not sample_body.visible,"conversion")
-	pair.sample("launch",2.0899)
-	var ball: Node3D = pair.mother.cargo[pair.mother.RAT]
-	var center := ball.global_transform*Vector3(0.,.65,0.)
-	pair.sample("launch",2.09)
-	_check(pair.rat.visible and not ball.visible,"duplicate projectile")
-	_check(center.distance_to(pair.rat.global_position)<.002,"launch to bounce")
-	pair.sample("launch",2.32999)
-	center = pair.rat.global_position
-	pair.sample("launch",2.33)
-	var rolled: Vector3 = pair.rat.body.global_transform*Vector3(0.,.65,0.)
-	_check(rolled.distance_to(center)<.002,"bounce to roll")
-	pair.sample("launch",6.14)
-	_check(pair.rat.spray.visible and not pair.rat.body.visible,"burst")
-	pair.sample("transfer",7.249)
-	_check(not pair.rat.visible and pair.carrier.cargo.global_transform.is_equal_approx(before),"relay rewind")
+	pair.sample("transfer",dock+5.54)
+	_check(pair.mother.factory.newborn.visible and not sample_body.visible,"conversion")
+	pair.sample("combined",2.07)
+	_check(not pair.carrier.visible and pair.mother.shell.airborne,"retreat and fire")
+	_check(pair.mother.state.hit>0. and pair.mother.state.converting>3.,"uninterrupted job")
+	pair.sample("combined",4.36)
+	_check(pair.mother.factory.newborn.visible,"concurrent exit")
+	pair.sample("transfer",dock-.001)
+	_check(not pair.mother.shell.visible and pair.carrier.cargo.global_transform.is_equal_approx(before),"relay rewind")
 
 func _run() -> void:
 	stage = SHOW.instantiate()
@@ -115,8 +113,10 @@ func _run() -> void:
 	_key(KEY_3)
 	_key(KEY_BRACKETRIGHT)
 	_check(stage.unit==1 and stage.index==2 and stage.paused,"unit and clip controls")
+	_key(KEY_0)
+	_check(stage.index==9,"tenth tab")
 	_key(KEY_Q)
 	_check(stage.unit==0 and stage.index==0 and is_zero_approx(stage.elapsed),"unit reset")
 	for message in failures: push_error(message)
-	if failures.is_empty(): print("PASS 29 actions, pickup and release, transfer, conversion, launch and burst, seek and viewer controls")
+	if failures.is_empty(): print("PASS 33 actions, pickup and release, transfer, conversion, launch and burst, seek and viewer controls")
 	quit(int(not failures.is_empty()))

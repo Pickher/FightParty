@@ -3,7 +3,7 @@ extends Node3D
 const UNITS := ["验尸官","同化之母","爆鼠","同化突击部队","同化爆破手","联动"]
 const TYPES := [
 	preload("res://scripts/visuals/assimilator_coroner.gd"),
-	preload("res://scripts/visuals/assimilator_mother.gd"),
+	preload("res://tools/art/assimilation/mother_study.gd"),
 	preload("res://scripts/visuals/assimilator_blastrat.gd"),
 	preload("res://scripts/visuals/assimilator_converted_assault.gd"),
 	preload("res://scripts/visuals/assimilator_converted_demolisher.gd"),
@@ -16,6 +16,7 @@ const INK := Color("ecf6f8")
 const DIM := Color("a5c3cb")
 const LIME := Color("d0ed79")
 const STEP := 1.0 / 24.0
+@export var initial_unit := 0
 var actor
 var unit := 0
 var actors := {}
@@ -67,7 +68,7 @@ func _ready() -> void:
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.draw.connect(_draw_hud)
 	get_viewport().size_changed.connect(_view)
-	_switch(0)
+	_switch(initial_unit)
 
 func _switch(which: int) -> void:
 	if actor: actor.hide()
@@ -138,18 +139,36 @@ func _view() -> void:
 			elif clip=="hit": height = 3.4
 		1:
 			az = -.65
-			center = Vector3(0.,.61,actor.body.position.z)
+			center = Vector3(0.,.59,actor.body.position.z)
 			height = 2.53
-			if clip=="convert":
-				az = -2.28
-				center = Vector3(0.,.54,-.63)
-				height = 2.87
-			elif clip=="hatch":
-				az = -1.17
-				el = .4
-				center = Vector3(0.,.95,.94)
-				height = 3.31
-			elif clip=="death": center.y = .36
+			match clip:
+				"move":
+					az = -1.10
+					el = .44
+					center.z -= .32
+					height = 2.96
+				"fire","retreat":
+					az = -1.36
+					center = Vector3(0.,.83,2.48 if clip=="fire" else .13)
+					height = 4.65
+				"convert","convert_heavy":
+					var front := smoothstep(1.,4.68 if clip=="convert" else 6.66,elapsed)
+					az = lerpf(-2.32,-.85 if clip=="convert" else -1.48,front)
+					center.z = lerpf(-.86,.38,front)
+					center.y = .52
+					height = lerpf(3.04,2.7,front)
+				"load":
+					az = -.72-.37*smoothstep(.12,.98,elapsed)+.53*smoothstep(1.29,3.26,elapsed)
+					center.x = -.95*(1.-smoothstep(.13,1.54,elapsed))
+					height = 3.16-.64*smoothstep(.46,1.75,elapsed)
+				"hatch":
+					az = -1.47
+					el = .28
+				"death":
+					var close := smoothstep(.77,1.7,elapsed)
+					center = Vector3(0.,.74-.43*close,1.04*(1.-close))
+					height = lerpf(3.95,2.14,close)
+					az = lerpf(-1.27,-.65,close)
 		2:
 			center = actor.focus
 			az = -1.08
@@ -213,10 +232,13 @@ func _draw_hud() -> void:
 			hud.draw_rect(Rect2(r.position.x,r.end.y-2.,r.size.x,2.),LIME)
 		_text(r.position.x+19.,58.,UNITS[i],19,LIME if i==unit else INK)
 	_text(w-403.,104.,"Q / E   切换    F  联动    T  "+("俯视" if top else "近景")+"     拖动旋转",15,DIM)
+	if unit==1 or unit==5:
+		var mother = actor if unit==1 else actor.mother
+		_draw_magazine(mother)
 	for i in clips.size():
 		var origin := _tab(i).position
 		_text(origin.x,origin.y+29.,"%02d"%(i+1),15,LIME if i==index else DIM)
-		_text(origin.x+26.,origin.y+29.,labels[i],23,LIME if i==index else INK)
+		_text(origin.x+23.,origin.y+29.,labels[i],18 if clips.size()>8 else 23,LIME if i==index else INK)
 	var mode := ("暂停" if paused else "播放")+("    循环" if loop else "    顺播")
 	_text(w-366.,h-87.,mode+("    0.4×" if slow else "    1.0×"),17,LIME)
 	_text(w-194.,h-87.,"%0.2f  /  %0.2f  s" % [elapsed,lengths[index]],17,INK)
@@ -227,6 +249,14 @@ func _draw_hud() -> void:
 	hud.draw_circle(Vector2(bar.end.x,bar.get_center().y),4.,LIME)
 	_text(40.,h-21.,"数字键   选动作      空格   暂停      [   ]   逐帧      L   循环      S   慢放",15,DIM)
 	_text(w-356.,h-21.,"滚轮缩放      R   复位重播      H   隐藏界面",15,DIM)
+
+func _draw_magazine(mother) -> void:
+	var count := int(mother.magazine.capacity)
+	var tint := Color("ffc16e") if mother.alert or mother.blocked else LIME
+	_text(42.,143.,"弹仓   %d / %d"%[mother.ammo,count],18,INK)
+	for i in count:
+		hud.draw_rect(Rect2(42.+i*15.,155.,12.,6.),LIME if i<mother.ammo else Color("38505a"))
+	_text(42.,190.,mother.status(),16,tint)
 
 func _select(i: int) -> void:
 	index = posmod(i, clips.size())
@@ -267,7 +297,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_display()
 		return
 	if event.echo: return
-	if event.keycode >= KEY_1 and event.keycode < KEY_1 + clips.size():
+	if event.keycode==KEY_0 and clips.size()==10:
+		_select(9)
+		return
+	if KEY_1<=event.keycode and event.keycode<=KEY_9 and event.keycode<KEY_1+clips.size():
 		_select(event.keycode - KEY_1)
 		return
 	match event.keycode:

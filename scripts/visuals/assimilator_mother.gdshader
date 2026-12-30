@@ -14,6 +14,10 @@ uniform float intake;
 uniform float vent;
 uniform float blink;
 uniform float spent;
+uniform float pocket;
+uniform float guard;
+uniform float brood;
+uniform float seal;
 varying vec3 pos;
 
 void vertex() {
@@ -30,6 +34,10 @@ void fragment() {
 	float transit = pos.z+.27*pos.y-current;
 	float surge = wave*exp(-12.*transit*transit)*(1.-lens);
 	float pulse = pressure+surge+vent*UV2.x+intake*UV2.y;
+	float pouch = smoothstep(.39,.69,abs(pos.x))*(1.-smoothstep(.57,.9,pos.y));
+	float vein = pos.y+.19*pos.z-mix(-.27,.69,brood);
+	pulse += pouch*(1.6*exp(-37.*vein*vein)+seal+2.*pocket*step(pos.x,0.));
+	pulse += lens*guard*.86;
 	// Compress only the brightest valves so the embryo stays readable.
 	pulse /= 1.+.67*valve*pulse;
 	float shutter = 1.-blink*smoothstep(.28,.85,lens);
@@ -38,5 +46,5 @@ void fragment() {
 	ROUGHNESS = clamp(packed_mr.g-.13*wet-.11*valve-.15*phosphor.g,.22,.84);
 	METALLIC = packed_mr.b;
 	NORMAL_MAP = texture(pores,UV).rgb;
-	EMISSION = phosphor*mix(vec3(.52,.73,.11),vec3(1.,.86,.27),lens)*pulse*shutter*(1.-spent);
+	EMISSION = phosphor*mix(vec3(.52,.73,.11),vec3(1.,.86-.42*guard,.27-.16*guard),lens)*pulse*shutter*(1.-spent);
 }

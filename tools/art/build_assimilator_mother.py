@@ -13,7 +13,8 @@ def rise(a, b, x):
 # The mouth, dorsal vent and eye anchors use the very same deformation as
 # the body. +Z is the broad seven-eyed crown. The intake opens towards -Z.
 ANCHORS = {'Intake': (0., .146, -.903), 'Vent': (0., 1.137, -.153),
-           'Crown': (0., .758, .84)}
+           'Crown': (0., .758, .84), 'Outlet': (0., .128, .869),
+           'Flank': (-.85, .239, -.018)}
 
 
 def rig(points):
@@ -30,10 +31,16 @@ def rig(points):
     vent = rise(.77, 1.09, h)*(1.-rise(.22, .50, r))
     jaw = rise(.61, .85, -z)*(1.-rise(.13, .45, np.hypot(x, y-.146)))
     sac = rise(.10, .44, y)*(1.-rise(.54, .98, y))
+    # The broad anterior apron raises at birth. A separate pocket along
+    # the lower left flank accepts the rolling ammunition.
+    apron = rise(.36, .82, z)*(1.-rise(.24,.54,y))*(1.-rise(.26,.68,a))
+    pocket = rise(.50,.80,-x)*(1.-rise(.14,.50,y))*(1.-rise(.18,.53,abs(z)))
+    brood = sac*rise(.28,.61,a)
     masks = np.stack([vent, jaw], axis=1)[:len(points)]
 
-    def pose(*, breath=0., lift=0., yaw=0., fan=0., slant=0., intake=0.,
-             swallow=0., open_vent=0., push=0., aim=0., step=None, collapse=0.):
+    def pose(*, breath=0., lift=0., yaw=0., fan=0., slant=0., intake=-.27,
+             swallow=0., open_vent=-.32, push=0., aim=0., step=None, collapse=0.,
+             pouch=0., receive=0., birth=0., recoil=0., guard=0.):
         # Inflate the paired chambers in sequence, with the mass shifting from
         # the rear to the upper flanks before the launch muscles contract.
         swell = breath*.10*sac + .23*swallow*sac*rise(-.06, .61, -z)
@@ -56,6 +63,21 @@ def rig(points):
         dx += jaw*x*.66*intake
         dy += jaw*y*.50*intake
         dz -= jaw*.113*intake
+        # Reaction passes through the upper mantle only. The foot still
+        # adheres to the ground while retreat and recoil overlap.
+        dy += .172*pouch*brood
+        dx += .104*pouch*np.sign(x)*brood
+        shoulder = rise(.31,.91,y)
+        dz -= .154*recoil*shoulder
+        dy -= .098*recoil*shoulder
+        dy += .156*receive*pocket*rise(.012,.16,y)
+        dx += .143*receive*pocket
+        dz += .23*receive*pocket*z
+        dy += .16*birth*apron*rise(.018,.158,y)
+        dx += .42*birth*x*apron
+        dz += .112*birth*apron
+        dy += guard*(.116*fringe+.058*crown)
+        dx += guard*.186*fringe*x
         # Neck lift precedes a delayed opening of the two wing-like crests.
         dx += crown*yaw*(z-.24)*.27+fringe*x*fan*.14
         dz -= crown*yaw*x*.27
@@ -79,7 +101,7 @@ def build():
     source = Source('同化之母')
     pose, masks = rig(source.points)
     shapes = {
-        'Rest': pose(open_vent=-.32, intake=-.27),
+        'Rest': pose(),
         'Listen': pose(breath=.86, lift=.90, yaw=.94, fan=.32, slant=.38, open_vent=-.48),
         'Watch': pose(breath=.50, lift=.74, yaw=1., fan=.92, slant=.24, open_vent=-.16),
         'Relax': pose(breath=-.67, lift=-.58, yaw=-.48, fan=-.63, slant=-.44,
@@ -99,36 +121,57 @@ def build():
     move.append((1.8, move[0][1], 'linear'))
 
     shapes.update({
-        'Open': pose(intake=1., breath=.46, lift=.63, fan=.42, open_vent=-.68),
-        'Pull': pose(intake=.94, breath=-.71, lift=-.54, fan=-.46, swallow=.37),
-        'Gulp': pose(intake=-.69, swallow=1.08, breath=.68, lift=.55, fan=.97),
-        'Fill': pose(intake=-.57, swallow=.28, breath=1.43, fan=.64, open_vent=-.65, push=.19),
-        'Deliver': pose(intake=1.05, breath=.69, swallow=.51, slant=.35, open_vent=-.68),
-        'Spit': pose(intake=.63, breath=-.87, slant=-.43, lift=-.38, fan=-.42),
-        'Draw': pose(breath=1.11, lift=.86, fan=.84, intake=-.67, open_vent=.12, push=.19),
-        'Brace': pose(breath=-1.06, lift=-.71, fan=-.62, intake=-.51,
-                      open_vent=-.43, push=-.21, aim=.06),
-        'Load': pose(open_vent=.82, push=.49, aim=.37, lift=-.21, fan=-.37),
-        'Fire': pose(open_vent=.93, push=1., aim=.78, breath=.4, lift=.72, fan=.62),
-        'Kick': pose(open_vent=.81, push=-.26, aim=-.35, breath=-1.44, lift=-.71, fan=.96),
-        'Rebound': pose(open_vent=.38, push=.38, aim=.1, lift=.67, breath=.38, fan=-.28),
-        'Flinch': pose(breath=-1.18, lift=-.62, yaw=.63, slant=1.06, fan=-.69, aim=-.26),
-        'Counter': pose(breath=.41, lift=.47, yaw=-.61, slant=-.69, fan=.48, aim=.15),
-        'Rupture': pose(intake=.70, breath=1.31, slant=-1.12, fan=.77, push=.52, open_vent=.76),
-        'Fold': pose(breath=-.63, collapse=.43, fan=-.86, lift=-.86, slant=-.87, aim=-.17),
-        'Gasp': pose(breath=.26, collapse=.56, fan=.11, slant=.52, lift=.44, push=.52),
-        'Husk': pose(collapse=1., lift=-.58, fan=-.77, open_vent=-.77, intake=-.61),
+        'Open': pose(intake=1., breath=.19),
+        'Pull': pose(intake=.91, breath=-.46, swallow=.43),
+        'Gulp': pose(intake=-.56, swallow=1., breath=.38),
+        'Fill': pose(swallow=.26, breath=.26, pouch=.44),
+        'Work': pose(swallow=.45, slant=.17, pouch=.12),
+        'Ready': pose(pouch=.61, birth=.24, lift=.16),
+        'Deliver': pose(birth=1., lift=.56, fan=.36, breath=.38),
+        'Spit': pose(birth=.60, breath=-.52, slant=-.27, lift=-.18),
+        'Swell': pose(pouch=.68, breath=.17),
+        'Pack': pose(pouch=.97, open_vent=-.53, push=.09),
+        'Seal': pose(pouch=-.43, breath=-.17),
+        'Empty': pose(open_vent=-.91, push=-.34),
+        'Receive': pose(receive=1., slant=.24),
+        'Feed': pose(receive=.34, pouch=.38),
+        'Guard': pose(guard=1., lift=.47, fan=.4),
+        'Fire': pose(open_vent=.92, push=.98, aim=.81, fan=.38),
+        'Kick': pose(open_vent=.65, push=-.34, aim=-.17, recoil=1., fan=.54),
+        'Rebound': pose(open_vent=.23, push=.23, aim=.15, lift=.29, fan=-.23),
+        'Flinch': pose(breath=-.59, lift=-.48, yaw=.48, slant=.77, fan=-.49),
+        'Counter': pose(breath=.24, lift=.24, yaw=-.45, slant=-.36, fan=.32),
+        'Fail': pose(intake=.35, breath=-.76, slant=-1.04, fan=.3, open_vent=-.85, push=-.43),
+        'Fold': pose(breath=-.63, collapse=.43, fan=-.73, lift=-.63, slant=-.64),
+        'Gasp': pose(breath=.26, collapse=.56, fan=.11, slant=.52, lift=.44, push=.13),
+        'Husk': pose(collapse=1., lift=-.58, fan=-.77, open_vent=-.77, intake=-.61)
     })
+
+    def conversion(seconds):
+        return [(0.,'Rest'),(.22,'Open'),(.71,'Pull'),(.95,'Gulp'),
+                (1.31,'Fill'),(seconds*.47,'Work'),(seconds*.67,'Fill'),
+                (seconds*.82,'Work'),(seconds,'Ready')]
+
+    # Every channel except the base gait is relative to Rest. The motion
+    # controller can compose them without restarting any other clock.
     clips = {
         'idle': [(0.,'Rest'),(.83,'Listen'),(1.23,'Watch'),(2.04,'Relax'),
                  (2.71,'Glance'),(3.2,'Rest')],
         'move': move,
-        'convert': [(0.,'Rest'),(.47,'Open'),(.96,'Pull'),(1.14,'Gulp'),(1.57,'Fill'),
-                    (1.81,'Gulp'),(2.03,'Deliver'),(2.26,'Spit'),(2.56,'Gulp'),(3.4,'Rest')],
-        'hatch': [(0.,'Rest'),(.47,'Draw'),(.92,'Brace'),(1.10,'Load'),(1.2,'Fire','linear'),
-                  (1.32,'Kick'),(1.58,'Rebound'),(2.15,'Relax'),(3.,'Rest')],
-        'hit': [(0.,'Rest'),(.108,'Flinch'),(.33,'Counter'),(.59,'Relax'),(.8,'Rest')],
-        'death': [(0.,'Rest'),(.17,'Flinch'),(.45,'Rupture'),(.89,'Fold'),(1.14,'Gasp'),
+        'retreat': [(1.8-t, key, mode) for t,key,mode in reversed(move)],
+        'convert': conversion(5.),
+        'convert_heavy': conversion(7.),
+        'emerge': [(0.,'Ready'),(.115,'Deliver'),(.30,'Spit'),(.62,'Rest')],
+        'hatch': [(0.,'Rest'),(3.1,'Swell'),(4.,'Rest'),(6.2,'Swell'),
+                  (7.3,'Rest'),(9.77,'Pack'),(10.,'Seal')],
+        'settle': [(0.,'Seal'),(.36,'Rest')],
+        'load': [(0.,'Rest'),(.17,'Receive'),(.30,'Feed'),(.53,'Rest')],
+        'alert': [(0.,'Rest'),(.18,'Guard')],
+        'empty': [(0.,'Rest'),(.24,'Empty')],
+        # Zero windup. The pressure peak is the launch event itself.
+        'fire': [(0.,'Fire'),(.04,'Fire'),(.129,'Kick'),(.28,'Rebound'),(.59,'Rest')],
+        'hit': [(0.,'Rest'),(.094,'Flinch'),(.28,'Counter'),(.58,'Rest')],
+        'death': [(0.,'Rest'),(.16,'Flinch'),(.45,'Fail'),(.89,'Fold'),(1.14,'Gasp'),
                   (1.72,'Husk'),(2.6,'Husk')]
     }
     count = len(source.points)
