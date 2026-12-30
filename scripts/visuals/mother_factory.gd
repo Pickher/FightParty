@@ -19,7 +19,6 @@ var silk := MultiMeshInstance3D.new()
 var _models: Dictionary = {}
 var _players: Dictionary = {}
 var _count := 0
-var _shoulders := {}
 
 func setup() -> void:
 	add_child(fallen)
@@ -59,6 +58,7 @@ func _guest(holder: Node3D, path: String) -> AnimationPlayer:
 			guest.get_node("Skeleton3D/Carbine").hide()
 			motor.play("death")
 			motor.seek(motor.current_animation_length,true)
+			Carrier.Passenger.new(guest.get_node("Skeleton3D")).cradle(0.,1.)
 		elif path==INPUT[1]:
 			# The original unconverted suit has only a drop clip. Rest it on
 			# its backpack, allowing the gauntlets to fall to the floor.
@@ -96,19 +96,6 @@ static func handoff() -> Transform3D:
 	# The assault pose lies along local -X. Turn the helmet towards +Z.
 	return Transform3D(Basis(Vector3.UP,PI*.5)*.475,Vector3(0.,.163,-1.025))
 
-# Fold both arms against the suit before the shoulders cross the valve.
-# Both instances start from the same last frame of the assault death clip.
-func _tuck_arms(guest: Node3D, weight: float) -> void:
-	var bones: Skeleton3D = guest.get_node("Skeleton3D")
-	for side in ["UpperL","UpperR"]:
-		var joint := bones.find_bone(side)
-		if not _shoulders.has(side):
-			_shoulders[side] = bones.get_bone_global_pose(joint)
-		var rest: Transform3D = _shoulders[side]
-		var angle := -.56 if side=="UpperL" else .67
-		rest.basis = Basis(Vector3.UP,weight*angle)*rest.basis
-		bones.set_bone_global_pose(joint,rest)
-
 func deliver(age: float) -> void:
 	var c := get_carrier()
 	c.show()
@@ -124,7 +111,8 @@ func deliver(age: float) -> void:
 	c.cargo.visible = age<0.
 	if age<=0.:
 		# Slide the load forward through the cradle as the rear gate opens.
-		_tuck_arms(c.cargo,smoothstep(-.44,-.13,age))
+		var tuck := smoothstep(-.44,-.09,age)
+		c.passenger.cradle(c.cargo.position.y,tuck)
 		var grip := c.transform*c.cargo.transform
 		grip.basis = handoff().basis
 		var pushed := grip.interpolate_with(handoff(),press)
@@ -134,7 +122,6 @@ func sample(t: float, heavy: bool, exit_age: float, destination: Vector3, intake
 	if t>=0. and t<1.1 and exit_age<0.:
 		deliver(t)
 	elif _carrier:
-		if _carrier.visible: _tuck_arms(_carrier.cargo,0.)
 		_carrier.hide()
 		_carrier.cargo.hide()
 	fallen.visible = t>=0. and t<.42 and exit_age<0.
@@ -157,7 +144,6 @@ func _consume(t: float, heavy: bool, intake: Vector3) -> void:
 		var size := Vector3(.29-.08*tuck,.36,.29-.06*tuck)
 		fallen.transform = Transform3D(flat.scaled_local(size),Vector3(0.,.26,-1.44))
 	else:
-		_tuck_arms(_models[INPUT[0]],1.)
 		fallen.transform = handoff()
 		fallen.scale.z *= 1.-.1*tuck
 	var center := intake+Vector3.UP*(.024 if heavy else -.033)

@@ -1,6 +1,7 @@
 extends Node3D
 ## Load carrier art study. The cargo is a posed model with no battle state.
 const MODEL = preload("res://assets/models/assimilator_coroner/assimilator_coroner.glb")
+const Passenger = preload("res://scripts/visuals/assimilator_cargo.gd")
 const CARGO = preload("res://assets/models/expedition_assault/expedition_assault.glb")
 const MEMBRANE = preload("res://scripts/visuals/assimilator_coroner.gdshader")
 const CLIPS := ["idle","move","hook","carry","release","hit","death"]
@@ -8,6 +9,7 @@ const NAMES := ["悬停","巡飞","勾取","负重","卸载","受击","坠落"]
 const LENGTHS := [2.4,1.6,3.4,2.4,2.4,.7,2.2]
 var body: Node3D
 var cargo: Node3D
+var passenger: Passenger
 var player: AnimationPlayer
 var skin := ShaderMaterial.new()
 var focus := Vector3.ZERO
@@ -33,6 +35,7 @@ func setup() -> void:
 	fallen.play("death")
 	fallen.seek(fallen.current_animation_length,true)
 	cargo.get_node("Skeleton3D/Carbine").hide()
+	passenger = Passenger.new(cargo.get_node("Skeleton3D"))
 	cargo.scale = Vector3.ONE*.62
 	sample("idle",0.)
 
@@ -54,6 +57,9 @@ func sample(clip: String, seconds: float) -> void:
 	var load_at := Vector3(0.,.134,.196)
 	var swing := 0.
 	var slip := 0.
+	var trail := 0.
+	var sway := 0.
+	var lag := 0.
 	var ground := Vector3(0.,.008,1.126)
 	cargo.visible = clip in ["hook","carry","release"]
 	match clip:
@@ -76,6 +82,9 @@ func sample(clip: String, seconds: float) -> void:
 			tilt = .125*sin(a*.5)
 			swing = .092*sin(a*2.)
 			slip = -.043*sin(a)
+			trail = -.14*sin(a*.5)-.09*sin(a*2.)
+			sway = -.12*sin(a)-.08*sin(a*2.)
+			lag = .067*(cos(2.*a)-cos(a))
 		"release":
 			drift = 0.
 			bank = 0.
@@ -105,14 +114,23 @@ func sample(clip: String, seconds: float) -> void:
 		cargo.position = grip+Vector3(0.,0.,slip)
 		cargo.rotation = Vector3(tilt*.63,0.,swing+.6*bank)
 		if clip=="hook":
-			# The hook first raises the breastplate, then draws it between
+			# The hook first raises the belt, then draws it between
 			# the open limbs. Transfer the weight before gaining altitude.
 			var tip: Vector3 = body.transform*body.get_node("Hook").position
 			var tow := Vector3(0.,maxf(.008,tip.y-.154),tip.z+.028)
 			var pull := smoothstep(1.03,1.17,t)
 			cargo.position = ground.lerp(tow,pull).lerp(grip,smoothstep(1.58,1.98,t))
-			cargo.rotation.z = -.22*_pulse(t,1.05,1.35,1.94)
+			cargo.rotation.z = -.040*_pulse(t,1.1,1.45,1.94)
+			# The boots and wrists trail the pull, overshoot at the claws,
+			# then settle as the carrier climbs.
+			trail = .50*_pulse(t,1.12,1.61,1.97)-.33*_pulse(t,1.76,2.03,2.39)
+			trail += .20*_pulse(t,2.18,2.49,2.91)-.08*_pulse(t,2.67,2.96,3.4)
+			sway = .13*_pulse(t,1.37,1.79,2.11)-.11*_pulse(t,1.94,2.24,2.72)
+			lag = -.14*_pulse(t,1.21,1.42,1.65)+.22*_pulse(t,1.61,1.84,2.03)
+			lag += -.14*_pulse(t,1.98,2.21,2.50)+.06*_pulse(t,2.48,2.73,3.15)
 		elif clip=="release":
 			var fall := clampf((t-.96)/.30,0.,1.)
 			cargo.position = grip.lerp(Vector3(0.,.008,.20),fall*fall)
 			cargo.position.y += .037*_pulse(t,1.26,1.32,1.41)
+			trail = .09*_pulse(t,0.,.41,.91)-.06*_pulse(t,.56,.85,1.17)
+		passenger.suspend(cargo.position.y-ground.y,trail,sway,lag)

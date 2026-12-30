@@ -46,6 +46,30 @@ func _clips() -> void:
 			total+=1
 	_check(total==33,"unexpected number of solo actions")
 
+# Compare the skinned actor's joints, not just the carrier's position.
+func _pose(bones: Skeleton3D) -> Dictionary:
+	var result := {}
+	for i in bones.get_bone_count():
+		result[bones.get_bone_name(i)] = bones.get_bone_global_pose(i)
+	return result
+
+func _same_pose(bones: Skeleton3D, expected: Dictionary, label: String) -> void:
+	for i in bones.get_bone_count():
+		var joint := bones.get_bone_name(i)
+		_check(bones.get_bone_global_pose(i).is_equal_approx(expected[joint]),label+" "+joint)
+
+func _hanging(bones: Skeleton3D) -> void:
+	var y := {}
+	for i in bones.get_bone_count():
+		var pivot := bones.global_transform*bones.get_bone_global_pose(i)
+		y[bones.get_bone_name(i)] = pivot.origin.y
+	_check(y.Head<y.Hips-.02,"head hangs below the belt")
+	for side in ["L","R"]:
+		_check(y["Upper"+side]-y["Fore"+side]>.09,"elbow below shoulder "+side)
+		_check(y["Fore"+side]-y["Hand"+side]>.09,"wrist below elbow "+side)
+		_check(y["Thigh"+side]>y["Shin"+side],"knee below hip "+side)
+		_check(y["Shin"+side]-y["Boot"+side]>.15,"boot below knee "+side)
+
 func _coroner() -> void:
 	stage._switch(0)
 	var a = stage.actor
@@ -60,11 +84,16 @@ func _coroner() -> void:
 			_check(slot>=0,"wing layer")
 			if slot>=0: stroke += m.get_blend_shape_value(slot)*sin(TAU*k/8.)
 		_check(stroke>.75 if t<.05 else stroke<-.75,"wing beat")
+	var bones: Skeleton3D = a.cargo.get_node("Skeleton3D")
 	a.sample("hook",.96)
+	var ground := _pose(bones)
 	var tip: Vector3 = a.body.get_node("Hook").global_position
 	var plate: Vector3 = a.cargo.global_transform*Vector3(0.,.24,0.)
 	_check(tip.distance_to(plate)<.11,"hook missed armour")
-	a.sample("hook",3.4)
+	for t in [1.8,2.05,2.38,3.4]:
+		a.sample("hook",t)
+		_hanging(bones)
+	var lifted := _pose(bones)
 	var grip: Transform3D = a.cargo.global_transform
 	_check(grip.origin.y>.65,"failed lift")
 	for suffix in ["L","R"]:
@@ -73,7 +102,14 @@ func _coroner() -> void:
 		_check(front.y<grip.origin.y+.04 and rear.y<grip.origin.y+.04,"load cradle")
 	a.sample("carry",0.)
 	_check(a.cargo.global_transform.is_equal_approx(grip),"carry discontinuity")
+	_same_pose(bones,lifted,"claw transfer")
+	for i in 25:
+		a.sample("carry",.1*i)
+		_hanging(bones)
+	a.sample("release",0.)
+	_same_pose(bones,lifted,"release start")
 	a.sample("release",2.)
+	_same_pose(bones,ground,"landed pose")
 	_check(a.cargo.visible and a.cargo.position.y<.015,"cargo drop")
 	a.sample("death",2.2)
 	_check(not a.cargo.visible and is_zero_approx(a.body.position.y),"landing")
@@ -82,6 +118,9 @@ func _relay() -> void:
 	stage._switch(5)
 	var pair = stage.actor
 	var dock: float = pair.HANDOFF
+	for t in [pair.LIFT,3.,3.9,4.4,pair.RELEASE]:
+		pair.sample("transfer",t)
+		_hanging(pair.carrier.cargo.get_node("Skeleton3D"))
 	pair.sample("transfer",dock-.55)
 	var start: Vector3 = pair.carrier.cargo.global_position
 	_check(absf(start.x)<.001 and start.z<-1.25,"carrier behind the mother")
@@ -97,6 +136,7 @@ func _relay() -> void:
 	for hand in ["HandL","HandR"]:
 		var wrist := bones.global_transform*bones.get_bone_global_pose(bones.find_bone(hand))
 		_check(absf(wrist.origin.x)<.23,"hands clear the valve")
+	var tucked := _pose(bones)
 	var progress: float = pair.mother.state.brood
 	var before: Transform3D = pair.carrier.cargo.global_transform
 	pair.sample("transfer",dock)
@@ -104,6 +144,8 @@ func _relay() -> void:
 	_check(absf(pair.mother.state.brood-progress)<.001,"brood clock at handoff")
 	_check(not pair.carrier.cargo.visible and sample_body.visible,"duplicate corpse")
 	_check(before.is_equal_approx(sample_body.global_transform),"handoff alignment")
+	var guest: Node3D = pair.mother.factory._models[pair.mother.factory.INPUT[0]]
+	_same_pose(guest.get_node("Skeleton3D"),tucked,"handoff pose")
 	pair.sample("transfer",dock+5.54)
 	_check(pair.mother.factory.newborn.visible and not sample_body.visible,"conversion")
 	pair.sample("combined",2.07)
@@ -112,6 +154,7 @@ func _relay() -> void:
 	pair.sample("combined",4.36)
 	_check(pair.mother.factory.newborn.visible,"concurrent exit")
 	pair.sample("transfer",dock-.001)
+	_same_pose(bones,tucked,"rewound handoff")
 	_check(not pair.mother.shell.visible and pair.carrier.cargo.global_transform.is_equal_approx(before),"relay rewind")
 
 func _run() -> void:

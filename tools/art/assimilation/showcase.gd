@@ -127,12 +127,15 @@ func _view() -> void:
 			if clip=="move": height = 3.38
 			el = .26
 			if clip in ["hook","release"]:
-				az = -1.01
-				center = Vector3(0.,1.10,.35 if clip=="hook" else -.26)
-				height = 3.45
+				# Keep both wrists and the trailing boot clear of the action tabs.
+				az = -.73 if clip=="hook" else -.54
+				el = .16
+				center = Vector3(0.,1.04,.60) if clip=="hook" else Vector3(0.,1.17,-.15)
+				height = 3.45 if clip=="hook" else 3.84
 			elif clip=="carry":
-				center.y = 1.38
-				az = -.68
+				center.y = 1.18
+				az = -.52
+				el = .18
 			elif clip=="death":
 				center.y = 1.02
 				height = 3.48
