@@ -1413,6 +1413,15 @@ func _debug_action(action: String) -> void:
 		"debug_mudtongue":
 			var error: String = sim.debug_mudtongue()
 			debug_message = "我方已派出 1 只泥中舌，仅本次生效" if error.is_empty() else error
+		"debug_mother":
+			var error: String = sim.debug_mother()
+			debug_message = "我方已派出 1 只同化之母，附带 1 只验尸官" if error.is_empty() else error
+		"debug_bomb_rat":
+			var error: String = sim.debug_bomb_rat()
+			debug_message = "我方已派出 1 只爆鼠，仅本次生效" if error.is_empty() else error
+		"debug_coroner":
+			var error: String = sim.debug_coroner()
+			debug_message = "我方已派出 1 只验尸官，仅本次生效" if error.is_empty() else error
 		"debug_firebike":
 			var error: String = sim.debug_firebike()
 			debug_message = "我方已派出 1 辆纵火狂徒，仅本次生效" if error.is_empty() else error

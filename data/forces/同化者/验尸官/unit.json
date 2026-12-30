@@ -1,0 +1,31 @@
+{
+  "name": "验尸官",
+  "symbol": "验",
+  "race": "neutral",
+  "status": "force",
+  "color": "abdcad",
+  "role": "飞行支援 · 尸体回收",
+  "counter": "搬运淤泥上的敌军遗体，载尸时减速，无武装",
+  "cost": 180, "core_cost": 0, "food": 1, "spawn_count": 1,
+  "hp": 75, "armor_type": "light", "armor": 1,
+  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "health_regen": 0, "health_regen_delay": 0,
+  "shield_regen": 0, "shield_regen_delay": 0,
+  "energy_regen": 0, "energy_regen_delay": 0,
+  "unit_type": "unit", "tags": ["biological", "assimilator"], "layer": "air",
+  "size": [1.2, 1], "collision_radius": 0.48, "separate_when_stopped": false,
+  "speed": 5,
+  "primary_mode": "unarmed",
+  "attack_modes": [{
+    "id": "unarmed", "label": "无武装",
+    "damage": 0, "range": 0, "interval": 1, "attack_duration": 0,
+    "target_layers": [], "attacks_base": false, "attacks_structures": false,
+    "delivery": {"type": "instant"}
+  }],
+  "skills": {
+    "corpse_carrier": {
+      "display_name": "尸体回收", "loaded_speed": 4, "follow_distance": 2,
+      "pickup_radius": 0.6, "pickup_seconds": 0.5, "delivery_seconds": 0.5
+    }
+  }
+}

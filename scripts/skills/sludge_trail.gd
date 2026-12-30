@@ -51,6 +51,7 @@ func spread(sim, point: Vector2) -> void:
 	_entered = now
 
 func on_death(ctx: Dictionary) -> void:
+	if not config.has("death_radius"):return
 	var sim = ctx.sim
 	var end_tick: int = sim.tick + ceili(float(config.death_duration) * float(sim.rules.tick_rate))
 	for pixel in Sludge.disk(sim, owner.pos, config.death_radius):

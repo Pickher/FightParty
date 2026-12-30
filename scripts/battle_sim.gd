@@ -82,6 +82,8 @@ var incendiaries: Array[Dictionary] = []
 var gamma_waves: Array[Dictionary] = []
 var gamma_blasts: Array[Dictionary] = []
 var sludge := preload("res://scripts/skills/services/sludge_service.gd").new()
+var assimilation := preload("res://scripts/skills/services/assimilation_service.gd").new()
+var brood_carriers: Dictionary = {}
 # 保留已有整格铺设接口。圆形泥迹和计时由同一地表服务管理。
 var sludge_cells: Dictionary = sludge.cells
 var attack_sequences: Array = []
@@ -750,6 +752,21 @@ func debug_mudtongue() -> String:
 		return "本局无法派出泥中舌"
 	return _debug_force_unit("assimilator_mudtongue", "debug_mudtongue", 2.1, "assimilator")
 
+func debug_mother() -> String:
+	if finished or not rules.get("frontier", false):
+		return "本局无法派出同化之母"
+	return _debug_force_unit("assimilator_mother", "debug_mother", -2.25, "assimilator")
+
+func debug_bomb_rat() -> String:
+	if finished or not rules.get("frontier", false):
+		return "本局无法派出爆鼠"
+	return _debug_force_unit("assimilator_bomb_rat", "debug_bomb_rat", -4.4, "assimilator")
+
+func debug_coroner() -> String:
+	if finished or not rules.get("frontier", false):
+		return "本局无法派出验尸官"
+	return _debug_force_unit("assimilator_coroner", "debug_coroner", -4.25, "assimilator")
+
 func _debug_force_unit(kind: String, action: String, offset_x: float, force_id: String) -> String:
 	var radius: float = definitions[kind].collision_radius
 	var origin := layout_pos(0, "force") + Vector2(offset_x, 0)
@@ -810,6 +827,12 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 			return debug_infector()
 		"debug_mudtongue":
 			return debug_mudtongue()
+		"debug_mother":
+			return debug_mother()
+		"debug_bomb_rat":
+			return debug_bomb_rat()
+		"debug_coroner":
+			return debug_coroner()
 		"debug_spawn":
 			return "调试出兵无效" if debug_spawn(int(action.get("team", -2))).is_empty() else ""
 		"force_strategy":
@@ -916,6 +939,7 @@ func spawn_unit(team: int, kind: String, pos: Vector2) -> Dictionary:
 	skill_system.attach(self,unit)
 	next_id += 1
 	units.append(unit)
+	if definitions[kind].skills.has("assimilation_factory"):assimilation.escort(self,unit)
 	return unit
 
 func unit_model(unit: Dictionary) -> Unit:
@@ -1507,8 +1531,10 @@ func queue_direct_strike(ctx: Dictionary, weapon: Dictionary, target: Dictionary
 		target_radius = body_radius(direct)
 	var splash := splash_radius_for_target(weapon, target_radius)
 	var victims: Array = []
+	var intersect_body: bool = splash > 0.0 and weapon.get("delivery",{}).get("intersect_body",false)
 	if splash > 0.0:
-		victims = nearby_team(center, splash + float(ctx.get("motion_margin", 0)), 1 - int(unit.team))
+		var margin: float = float(ctx.get("motion_margin", 0)) + (max_body_radius if intersect_body else 0.0)
+		victims = nearby_team(center, splash + margin, 1 - int(unit.team))
 	elif direct != null:
 		victims.append(direct)
 	for victim in victims:
@@ -1516,6 +1542,7 @@ func queue_direct_strike(ctx: Dictionary, weapon: Dictionary, target: Dictionary
 		var position: Vector2 = victim.pos
 		if ctx.has("impact_fraction"):position=victim.pos.lerp(ctx.moves.get(victim.id,victim.pos),float(ctx.impact_fraction))
 		var distance: float = center.distance_to(position)
+		if intersect_body:distance = maxf(0.0, distance - body_radius(victim))
 		if splash > 0.0 and distance > splash:continue
 		if splash <= 0.0 and ctx.has("impact_position") and not bool(weapon.get("delivery",{}).get("tracking",true)) and distance>body_radius(victim):continue
 		var multiplier: float = float(ctx.get("damage_multiplier",1.0))
@@ -1850,10 +1877,12 @@ func step() -> Array:
 		AttackTypes.target_died(self,dead)
 		skill_system.death({"sim":self,"dead":dead})
 	units = alive
+	for carrier in brood_carriers.values():carrier.settle_loads(self)
 	SummonService.flush(self)
 	skill_system.prune(self,units)
 	_prune_unit_instances()
 	NeuralParasite.settle(self)
+	assimilation.settle(self)
 	skill_system.end_frame(units)
 	RadarScan.advance(self)
 	for team in range(2):

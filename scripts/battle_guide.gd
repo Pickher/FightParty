@@ -60,17 +60,17 @@ static func draw_debug(game) -> void:
 		hud.center_text(Rect2(218,615,1004,40),game.debug_message,21,GOLD)
 	else:
 		hud.center_text(Rect2(218,615,1004,40),"可连续操作。增援包含势力兵，空兵营也能出兵。",17,game.MUTED)
+	# 每个势力一行，关闭按钮独占最右一列。
 	if not game.sim.forces.is_empty() and game.sim.forces[0] == "expedition":
-		var kinds := ["breaker","transport","firebike","medic","flak","star"]
-		for i in kinds.size():
-			var unit_name: String = game.sim.catalog["expedition_" + kinds[i]].name
-			var rect := Rect2(218 + 203 * (i % 5),674 + 76 * floori(i / 5.0),192,64)
-			hud.button(rect,"我方派出" + unit_name,"debug_" + kinds[i],false,"",false,20)
+		_debug_row(game,674,"expedition",["breaker","transport","firebike","medic","flak","star"])
 	if game.sim.rules.get("frontier", false):
-		hud.button(Rect2(421,750,192,64),"我方派出蚀泥兽","debug_mudbeast",false,"",false,20)
-		hud.button(Rect2(624,750,192,64),"我方派出感染者","debug_infector",false,"",false,20)
-		hud.button(Rect2(827,750,192,64),"我方派出泥中舌","debug_mudtongue",false,"",false,20)
-	hud.button(Rect2(1030,750,192,64),"关闭面板","debug",false,"",true,22)
+		_debug_row(game,750,"assimilator",["mudbeast","infector","mudtongue","mother","bomb_rat","coroner"])
+	hud.button(Rect2(1112,674,110,140),"关闭面板","debug",false,"",true,21)
+
+static func _debug_row(game, y: int, force_id: String, kinds: Array) -> void:
+	for i in kinds.size():
+		var unit_name: String = game.sim.catalog[force_id + "_" + kinds[i]].name
+		game.hud.button(Rect2(218 + 149 * i,y,139,64),"我方派出" + unit_name,"debug_" + kinds[i],false,"",false,18)
 
 static func draw_economy(game) -> void:
 	_frame(game,"潮汐枢纽","FIELD REPORT")
