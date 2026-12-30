@@ -97,7 +97,7 @@ func _drop(p: Vector3, shape: Vector3) -> void:
 	drops.multimesh.set_instance_transform(liquid,Transform3D(Basis.from_scale(shape),p))
 	liquid += 1
 
-func _corrode(u: float) -> void:
+func _corrode(u: float, dissolve: float) -> void:
 	var chest := _joint("Chest")
 	var active := smoothstep(.018,.141,u)*(1.-smoothstep(.678,.993,u))
 	light.position = chest+.21*Vector3.RIGHT
@@ -115,7 +115,7 @@ func _corrode(u: float) -> void:
 			_drop(p,Vector3(w,w*(1.4+f),w))
 			flare.glow(p,Vector3.ONE*w*1.52,Color(ACID,gain))
 	# Pool and corrosion marks remain stationary on the final frame.
-	var pool := smoothstep(.45,.89,u)
+	var pool := smoothstep(.45,.89,u)*(1.-dissolve)
 	if pool<=0.: return
 	var center := Vector3(chest.x,.012,chest.z)
 	for i in 19:
@@ -133,23 +133,30 @@ func _corrode(u: float) -> void:
 		_puff(mist,Vector2(.21,.41),u,i,true,.75*sin(age*PI)*active*pool)
 		flare.glow(mist,Vector3(.105,.29,.095),Color(ACID,.38*active*pool*sin(age*PI)))
 
-func display(state: String, u: float) -> void:
+func display(state: String, u: float, dissolve := 0.) -> void:
 	visible = state in ["burn","corrode","death"]
 	var weathered := state in ["burn","corrode"]
-	mesh.material_override = surface if weathered else null
+	mesh.material_override = surface if weathered or dissolve>0. else null
 	if not visible: return
 	used = 0
 	liquid = 0
 	flare.begin()
 	light.light_energy = 0.
 	var t := clampf(u,0.,1.)
-	if weathered:
+	if weathered or dissolve>0.:
+		surface.set_shader_parameter("dissolve",dissolve)
+		surface.set_shader_parameter("clean",not weathered)
 		surface.set_shader_parameter("acid",state=="corrode")
 		surface.set_shader_parameter("progress",t)
 	if state=="burn":
 		_burn(t)
+		if dissolve>0. and dissolve<1.:
+			for i in 35:
+				var f := clampf(1.63*dissolve-.63*fposmod(i*.618,1.),0.,1.)
+				var p := _joint(ANCHORS[i%11])+Vector3(.135*cos(i*2.4)-.37*f,.06+.53*f,.135*sin(i*2.4))
+				flare.streak(p,p+Vector3(-.023,.035,.009),.018,Color(1.,.56,.17,sin(PI*f)))
 	elif state=="corrode":
-		_corrode(t)
+		_corrode(t,dissolve)
 	elif t>.62:
 		var f := clampf((t-.62)/.38,0.,1.)
 		for i in 8:
