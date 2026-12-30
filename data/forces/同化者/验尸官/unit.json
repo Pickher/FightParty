@@ -25,7 +25,7 @@
   "skills": {
     "corpse_carrier": {
       "display_name": "尸体回收", "loaded_speed": 4, "follow_distance": 2,
-      "pickup_radius": 0.6, "pickup_seconds": 0.5, "delivery_seconds": 0.5
+      "pickup_radius": 0.6, "pickup_seconds": 0.5, "delivery_radius": 0.6, "delivery_seconds": 0.5
     }
   }
 }

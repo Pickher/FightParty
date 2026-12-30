@@ -4,7 +4,9 @@ extends Node3D
 ## that the corresponding event is absent, including before a seek.
 const MODEL = preload("res://assets/models/assimilator_mother/assimilator_mother.glb")
 const SKIN = preload("res://scripts/visuals/assimilator_mother.gdshader")
+const Eyes = preload("res://scripts/visuals/mother_eyes.gd")
 const STRIDE := .8
+const BREAK := .32 # matches the Pressure key in mother_fragments.py
 
 class Pose:
 	var clock := 0.
@@ -16,6 +18,7 @@ class Pose:
 	var loading := -1. # time from start of external intake
 	var guard := 0. # seconds into the reversible opening of the eye crown
 	var empty := 0.
+	var receiving := -1. # elapsed since the carrier began a handoff
 	var converting := -1.
 	var heavy := false
 	var exit_age := -1. # requires a confirmed destination
@@ -23,6 +26,7 @@ class Pose:
 	var hit := -1.
 	var death := -1.
 
+var eyes := Eyes.new()
 var body: Node3D
 var player: AnimationPlayer
 var skin := ShaderMaterial.new()
@@ -37,6 +41,8 @@ var _weights := PackedFloat32Array()
 func setup() -> void:
 	body = MODEL.instantiate()
 	add_child(body)
+	add_child(eyes)
+	eyes.setup()
 	player = body.get_node("AnimationPlayer")
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	intake = body.get_node("Intake")
@@ -50,6 +56,7 @@ func setup() -> void:
 	skin.set_shader_parameter("pores",mat.normal_texture)
 	skin.set_shader_parameter("glands",mat.emission_texture)
 	mesh.material_override = skin
+	mesh.custom_aabb = AABB(Vector3(-2.6,-.32,-2.6),Vector3(5.2,3.25,5.2))
 	_weights.resize(mesh.get_blend_shape_count())
 	# Imported track order is not a stable identifier. Resolve it once.
 	for clip in player.get_animation_list():
@@ -86,6 +93,9 @@ func _pulse(t: float, a: float, b: float, c: float) -> float:
 
 func pose(p: Pose) -> void:
 	body.position.z = p.travel
+	body.visible = p.death<BREAK+1.68
+	eyes.position = body.position
+	eyes.sample(p.death-BREAK)
 	_weights.fill(0.)
 	for point in _rest: point.position = _rest[point]
 	var alive := 1.-smoothstep(0.,.16,p.death)
@@ -99,15 +109,18 @@ func pose(p: Pose) -> void:
 	# in opposite directions. Keep full extension for an isolated action.
 	var overlap := maxf(watching,p.gait if busy else 0.)
 	overlap = maxf(overlap,_pulse(p.loading,0.,.17,.53) if busy or p.gait>0. else 0.)
-	var quiet := (1.-.44*overlap)*recoil*(.41 if busy else .86)
+	var mouth := 1. if busy else smoothstep(0.,.28,p.receiving)
+	var quiet := (1.-.44*overlap)*recoil*lerpf(.86,.41,mouth)
 	_add(&"retreat" if p.retreating else &"move",phase*1.8,alive*p.gait*(1.-.38*overlap))
 	_add(&"idle",idle,alive*quiet*(1.-p.gait))
 	var factory := alive*(1.-.33*overlap)
-	if p.exit_age>=0.:
+	if p.receiving>=0.:
+		_add(&"receive",p.receiving,factory)
+	elif p.exit_age>=0.:
 		_add(&"emerge",p.exit_age,factory)
 	else:
 		_add(&"convert_heavy" if p.heavy else &"convert",p.converting,factory)
-	var brood_weight := alive*recoil*(.6 if busy else 1.)*(1.-.42*overlap)
+	var brood_weight := alive*recoil*(1.-.4*mouth)*(1.-.42*overlap)
 	if p.hatched>=0. and p.hatched<.36:
 		_add(&"settle",p.hatched,brood_weight)
 	else:
@@ -136,8 +149,12 @@ func _light(p: Pose, idle: float, phase: float, alive: float) -> void:
 		wave = 1.98*(1.-smoothstep(.1,.62,p.exit_age))
 	var pocket := _pulse(p.loading,.04,.3,.53)
 	var valve := 1.7*(1.-smoothstep(.04,.44,p.shot)) if p.shot>=0. else 0.
-	skin.set_shader_parameter("pressure",pressure*alive+.68*_pulse(p.death,0.,.24,1.13))
-	skin.set_shader_parameter("intake",1.45*_pulse(p.converting,.08,.55,1.17)*alive)
+	var surge := _pulse(p.death,.09,BREAK,.57)
+	var opening := smoothstep(0.,.28,p.receiving)
+	if p.converting>=0.: opening = 1.-smoothstep(.17,.55,p.converting)
+	skin.set_shader_parameter("pressure",pressure*alive+1.87*surge+.23*smoothstep(0.,.18,p.death))
+	skin.set_shader_parameter("intake",opening*alive)
+	skin.set_shader_parameter("rupture",p.death>=BREAK)
 	skin.set_shader_parameter("vent",valve*alive)
 	skin.set_shader_parameter("wave",wave*alive)
 	skin.set_shader_parameter("current",current)
@@ -146,4 +163,4 @@ func _light(p: Pose, idle: float, phase: float, alive: float) -> void:
 	skin.set_shader_parameter("pocket",pocket*alive)
 	skin.set_shader_parameter("brood",p.brood)
 	skin.set_shader_parameter("seal",(1.-smoothstep(0.,.35,p.hatched)) if p.hatched>=0. else 0.)
-	skin.set_shader_parameter("spent",smoothstep(.24,1.66,p.death))
+	skin.set_shader_parameter("spent",smoothstep(.40,1.33,p.death))

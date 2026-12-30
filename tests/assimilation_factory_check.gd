@@ -133,9 +133,29 @@ func _convert(team: int, original: String, converted: String, seconds: int) -> v
 	check(sim.skill_system.before_target(ctx), "Transport owns movement")
 	check(is_equal_approx(flyer.pos.distance_to(ctx.moves[flyer.id]),4.0/rate), "Return at 4 tiles/s")
 	sim.tick += 31*rate
-	flyer.pos = mother.pos
+	var rear := Vector2.LEFT if team == 0 else Vector2.RIGHT
+	var intake: Vector2 = mother.pos + rear * sim.body_radius(mother)
+	flyer.pos = mother.pos + Vector2.UP * sim.body_radius(mother)
+	_settle(sim)
+	check(flyer.carry_phase == "return" and flyer.transfer_until_tick == 0, "Cannot unload at the flank")
+	sim.skill_system.before_target(ctx)
+	check(ctx.moves[flyer.id].is_equal_approx(flyer.pos.move_toward(intake,4.0/rate)), "Fly to rear intake")
+	flyer.pos = intake
 	_settle(sim)
 	check(flyer.carry_phase == "deliver" and flyer.corpse_id == id, "No decay in flight")
+	# Break contact during a retreat. Return to the moving intake and
+	# require a full uninterrupted delivery interval at the new location.
+	sim.tick += half-1
+	mother.pos += rear*.9
+	_settle(sim)
+	check(flyer.carry_phase == "return" and flyer.transfer_until_tick == 0, "Lost contact resets delivery")
+	for step in rate:
+		sim.tick += 1
+		sim.skill_system.before_target(ctx)
+		flyer.pos = ctx.moves[flyer.id]
+		_settle(sim)
+		if flyer.carry_phase == "deliver":break
+	check(flyer.transfer_until_tick == sim.tick+half and flyer.pos.distance_to(intake+rear*.9)<=.6, "Resume at new rear intake")
 	sim.tick += half-1
 	_settle(sim)
 	check(mother.conversion_queue.is_empty(), "Cannot deliver early")
@@ -170,7 +190,7 @@ func _redirect_and_drop() -> void:
 	var remaining: int = 30*rate - sim.tick
 	var backup = sim.assimilation.factories[second.id]
 	for i in 5:backup.accept(sim, {"id":100+i,"kind":RIFLE})
-	carrier.pos = first.pos
+	carrier.pos = first.pos + Vector2.LEFT * sim.body_radius(first)
 	sim.tick += 1
 	_settle(sim)
 	check(carrier.carry_phase == "deliver", "Delivery started")

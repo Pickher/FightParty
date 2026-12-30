@@ -1,30 +1,30 @@
 extends Node3D
 ## Both studies sample a shared clock, even on seek.
-const Carrier = preload("res://scripts/visuals/assimilator_coroner.gd")
 const Mother = preload("res://tools/art/assimilation/mother_study.gd")
 const CLIPS := ["transfer","combined"]
 const NAMES := ["收运转化","边退边打"]
-const CARRIER_SCALE := .475/.62
 const LIFT := 2.64
-const RELEASE := LIFT+1.76*CARRIER_SCALE/(4.*Mother.CELL)
-const HANDOFF := RELEASE+.93+.5
+const HANDOFF := 6.
+const RELEASE := HANDOFF-.94
 const LENGTHS := [HANDOFF+6.52,Mother.COMBINED]
-var carrier := Carrier.new()
+# Fly around the left flank, then square up on the -Z rear approach.
+const START := Vector3(-2.70,.025,-.23)
+const TURN := Vector3(-1.45,.025,-1.88)
+const REAR := Vector3(0.,.025,-3.46)
+const STAGING := Mother.Factory.STAGING
+var carrier: Mother.Factory.Carrier
 var mother := Mother.new()
 var focus: Vector3
 var height: float
 var bearing: float
 
 func setup() -> void:
-	for unit in [carrier,mother]:
-		add_child(unit)
-		unit.setup()
-	carrier.scale = Vector3.ONE*CARRIER_SCALE
-	carrier.rotation.y = PI*.5
+	add_child(mother)
+	mother.setup()
+	carrier = mother.factory.get_carrier()
 	sample("transfer",0.)
 
 func sample(clip: String, t: float) -> void:
-	carrier.visible = clip=="transfer" and t<HANDOFF+1.72
 	if clip=="transfer":
 		_transfer(t)
 	else:
@@ -35,32 +35,43 @@ func sample(clip: String, t: float) -> void:
 		bearing = -1.36
 
 func _transfer(t: float) -> void:
-	# The load touches down at the intake with exactly the same transform
-	# in both actors. Hook contact and release each last half a second.
-	var dock := Vector3(-.20*CARRIER_SCALE,.029-.008*CARRIER_SCALE,-1.65)
-	var start := dock-Vector3.RIGHT*1.76*CARRIER_SCALE
-	carrier.position = start if t<RELEASE else dock
-	if t<LIFT:
-		var pull := remap(t,.91,1.41,.91,2.13)
-		if t<.91: pull = t
-		if t>=1.41: pull = remap(t,1.41,LIFT,2.13,3.4)
-		carrier.sample("hook",pull)
-	elif t<RELEASE:
-		carrier.sample("carry",remap(t,LIFT,RELEASE,0.,2.4))
-	else:
-		var drop := minf(t-RELEASE,.93)+maxf(0.,t-RELEASE-.93)*1.04
-		carrier.sample("release",drop)
-		carrier.position += Vector3(-2.1,3.3,-.48)*smoothstep(HANDOFF,HANDOFF+1.72,t)
 	if t<HANDOFF:
 		var patrol := fposmod(t-HANDOFF,3.2)
 		mother.sample("idle",patrol,t-patrol)
 		mother.trail.sample(t+1.2,0.,0.,0.,-1.)
+		mother.open_intake(t-HANDOFF)
+		if t<RELEASE: _approach(t)
+		else: mother.factory.deliver(t-HANDOFF)
 	else:
-		carrier.cargo.hide()
 		mother.sample("convert",t-HANDOFF,HANDOFF)
-	var approach := smoothstep(1.94,RELEASE+.87,t)
-	var enter := smoothstep(HANDOFF-.48,HANDOFF+.9,t)
-	var forward := smoothstep(HANDOFF+1.,HANDOFF+4.68,t)
-	focus = Vector3(-1.43*(1.-approach),.88-.32*enter,-1.65+.80*approach+1.24*forward)
-	height = 2.92+.56*approach-.52*enter-.24*forward
-	bearing = -2.99+.72*smoothstep(2.3,HANDOFF+1.24,t)+1.41*forward
+	var follow := smoothstep(LIFT-.34,RELEASE,t)
+	var enter := smoothstep(RELEASE-.18,HANDOFF,t)
+	var forward := smoothstep(HANDOFF+.5,HANDOFF+4.63,t)
+	focus = Vector3(-1.36*(1.-follow),.79-.13*enter,-.46-.84*follow+.45*enter+1.24*forward)
+	height = 3.12+.23*follow-.92*enter+.33*forward
+	bearing = -3.24+.84*smoothstep(LIFT+.59,RELEASE+.47,t)+1.55*forward
+
+func _approach(t: float) -> void:
+	carrier.show()
+	if t<LIFT:
+		carrier.position = START
+		var heading := TURN-START
+		carrier.rotation.y = atan2(heading.x,heading.z)
+		var pull := remap(t,.91,1.41,.91,2.13)
+		if t<.91: pull = t
+		if t>=1.41: pull = remap(t,1.41,LIFT,2.13,3.4)
+		carrier.sample("hook",pull)
+		return
+	var u := (t-LIFT)/(RELEASE-LIFT)
+	carrier.sample("carry",u*2.4)
+	# The curve supplies the whole displacement. Keep the carrier's bank
+	# and bob, rotating the passenger lengthwise during the turn.
+	var along := u-sin(TAU*u)*.40/TAU
+	var tangent := START.bezier_derivative(TURN,REAR,STAGING,along)
+	var position_local := START.bezier_interpolate(TURN,REAR,STAGING,along)
+	position_local.y += .17*pow(sin(PI*u),2.)
+	carrier.rotation.y = atan2(tangent.x,tangent.z)
+	carrier.position = position_local
+	carrier.cargo.position.z -= carrier.body.position.z
+	carrier.body.position.z = 0.
+	carrier.cargo.rotation.y = PI*.5*smoothstep(.30,.94,u)

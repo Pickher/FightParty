@@ -153,10 +153,10 @@ func _view() -> void:
 					height = 4.65
 				"convert","convert_heavy":
 					var front := smoothstep(1.,4.68 if clip=="convert" else 6.66,elapsed)
-					az = lerpf(-2.32,-.85 if clip=="convert" else -1.48,front)
-					center.z = lerpf(-.86,.38,front)
-					center.y = .52
-					height = lerpf(3.04,2.7,front)
+					az = lerpf(-2.64,-.85 if clip=="convert" else -1.48,front)
+					center.z = lerpf(-.71,.38,front)
+					center.y = .64-.12*front
+					height = lerpf(3.12,2.7,front)
 				"load":
 					az = -.72-.37*smoothstep(.12,.98,elapsed)+.53*smoothstep(1.29,3.26,elapsed)
 					center.x = -.95*(1.-smoothstep(.13,1.54,elapsed))
@@ -165,10 +165,12 @@ func _view() -> void:
 					az = -1.47
 					el = .28
 				"death":
-					var close := smoothstep(.77,1.7,elapsed)
-					center = Vector3(0.,.74-.43*close,1.04*(1.-close))
-					height = lerpf(3.95,2.14,close)
-					az = lerpf(-1.27,-.65,close)
+					var open := smoothstep(.20,.95,elapsed)
+					var settle := smoothstep(1.36,2.88,elapsed)
+					center = Vector3(0.,.80-.73*settle,.56*(1.-open))
+					height = 3.66+.6*open-.40*settle
+					az = lerpf(-1.02,-.42,open)
+					el = .29+.09*open+.21*settle
 		2:
 			center = actor.focus
 			az = -1.08

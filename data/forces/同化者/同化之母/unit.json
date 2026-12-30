@@ -36,7 +36,8 @@
     "sludge_trail": {
       "display_name": "母巢淤泥", "radius": 2.3, "duration": 15,
       "rear_seconds": 0.4, "side_seconds": 0.8, "front_seconds": 1.2,
-      "coverage_threshold": 0.75, "fast_speed": 1.65
+      "coverage_threshold": 0.75, "fast_speed": 1.65,
+      "death_radius": 3.36, "death_duration": 30
     }
   }
 }

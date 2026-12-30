@@ -30,11 +30,16 @@ func reserve(corpse: Dictionary, factory_id: int) -> void:
 func movement_multiplier(sim) -> float:
 	return float(config.loaded_speed) / sim.definitions[owner.kind].speed if state.carrying_corpse else 1.0
 
+# 后口始终背向进攻方向。母体倒退时仍从同一侧交付。
+func _intake(sim, mother: Dictionary) -> Vector2:
+	var rear := Vector2.LEFT if mother.team == 0 else Vector2.RIGHT
+	return sim.clamp_to_field(mother.pos + rear * sim.body_radius(mother))
+
 func _destination(sim) -> Vector2:
 	var service = sim.assimilation
 	if state.factory_id != 0 and service.factories.has(state.factory_id):
 		if state.carrying_corpse:
-			return service.factories[state.factory_id].owner.pos
+			return _intake(sim,service.factories[state.factory_id].owner)
 		return service.corpses[state.corpse_id].pos
 	# 没有母体时只跟随地面友军，不主动接敌。
 	var home: Dictionary = service.nearest_factory(owner.team, owner.pos)
@@ -58,8 +63,8 @@ func before_target(ctx: Dictionary) -> bool:
 
 func transfer(sim, corpse: Dictionary, factory) -> void:
 	var loaded: bool = state.carrying_corpse
-	var point: Vector2 = factory.owner.pos if loaded else corpse.pos
-	var reach: float = sim.body_radius(factory.owner) if loaded else config.pickup_radius
+	var point: Vector2 = _intake(sim,factory.owner) if loaded else corpse.pos
+	var reach: float = config.delivery_radius if loaded else config.pickup_radius
 	if sim.is_interfered(owner) or owner.pos.distance_to(point) > reach:
 		state.carry_phase = "return" if loaded else "retrieve"
 		state.transfer_until_tick = 0

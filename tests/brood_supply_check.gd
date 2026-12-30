@@ -53,7 +53,15 @@ func _hatching() -> void:
 	check(is_equal_approx(sim._march_speed(mother),1.65),"No double sludge bonus")
 	sim.sludge.clear()
 	sim.skill_system.death({"sim":sim,"dead":mother})
-	check(sim.sludge.pixels.is_empty() and sim.skill_areas.is_empty(),"No death puddle or ammo explosion")
+	check(sim.skill_areas.is_empty(),"The stockpile does not explode")
+	var edge := CENTER + Vector2(3.1,0.)
+	check(sim.sludge.contains(0,edge) and not sim.sludge.contains(0,CENTER+Vector2(3.6,0.)),"Mother death pool")
+	check(not sim.sludge.contains(1,edge),"Only the mother’s team owns the sludge")
+	var end_tick: int = sim.tick+30*sim.rules.tick_rate
+	for tick in range(sim.tick+1,end_tick):sim.sludge.expire(tick)
+	check(sim.sludge.contains(0,edge),"Death pool persists beyond normal trail")
+	sim.sludge.expire(end_tick)
+	check(sim.sludge.pixels.is_empty(),"Death pool expires after 30 seconds")
 
 func _loading() -> void:
 	var sim = Sim.new(42, {"frontier":true,"structures":false})

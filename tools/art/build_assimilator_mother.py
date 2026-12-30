@@ -2,7 +2,7 @@
 from math import sin, cos, tau
 
 import numpy as np
-from assimilation_glb import Source
+from mother_fragments import BREAK, MotherSource
 
 
 def rise(a, b, x):
@@ -39,7 +39,7 @@ def rig(points):
     masks = np.stack([vent, jaw], axis=1)[:len(points)]
 
     def pose(*, breath=0., lift=0., yaw=0., fan=0., slant=0., intake=-.27,
-             swallow=0., open_vent=-.32, push=0., aim=0., step=None, collapse=0.,
+             swallow=0., open_vent=-.32, push=0., aim=0., step=None,
              pouch=0., receive=0., birth=0., recoil=0., guard=0.):
         # Inflate the paired chambers in sequence, with the mass shifting from
         # the rear to the upper flanks before the launch muscles contract.
@@ -60,9 +60,14 @@ def rig(points):
             dx += .037*np.sin(phase-.42)*foot+.082*x*np.cos(phase)*foot
             dy += .061*sac*np.cos(phase-.4)
         # Plant the outer lip while the central conversion chamber dilates.
-        dx += jaw*x*.66*intake
-        dy += jaw*y*.50*intake
-        dz -= jaw*.113*intake
+        # The centre valve spreads sideways as the roof lifts. Sink the
+        # original luminous membrane inward to form an actual deep throat.
+        dx += jaw*x*(.66 if intake<0. else .73)*intake
+        dy += jaw*y*(.50 if intake<0. else .57)*intake
+        dz -= jaw*(.113 if intake<0. else .095)*intake
+        inside = rise(.52,.67,-z)*(1.-rise(.66,.86,-z))
+        inside *= 1.-rise(.095,.26,np.hypot(x,y-.22))
+        dz += .126*inside*max(intake,0.)
         # Reaction passes through the upper mantle only. The foot still
         # adheres to the ground while retreat and recoil overlap.
         dy += .172*pouch*brood
@@ -88,17 +93,13 @@ def rig(points):
         dy += vent*(.267*push-.45*aim*(z+.153))
         dz += vent*(.327*open_vent*(z+.153)+.048*push+.013*aim)
         dx += .126*slant*chest
-        if collapse:
-            dx += collapse*(.17*x-.24*chest)
-            dz += collapse*(.114*z-.115*chest)
-            dy *= 1.-collapse*(.71-.081*x+.028*np.sin(6.*z))
         return np.stack([dx, dy, dz], axis=1)
 
     return pose, masks
 
 
 def build():
-    source = Source('同化之母')
+    source = MotherSource()
     pose, masks = rig(source.points)
     shapes = {
         'Rest': pose(),
@@ -121,8 +122,8 @@ def build():
     move.append((1.8, move[0][1], 'linear'))
 
     shapes.update({
-        'Open': pose(intake=1., breath=.19),
-        'Pull': pose(intake=.91, breath=-.46, swallow=.43),
+        'Open': pose(intake=1., breath=.15),
+        'Pull': pose(intake=.82, breath=-.29, swallow=.32),
         'Gulp': pose(intake=-.56, swallow=1., breath=.38),
         'Fill': pose(swallow=.26, breath=.26, pouch=.44),
         'Work': pose(swallow=.45, slant=.17, pouch=.12),
@@ -141,14 +142,13 @@ def build():
         'Rebound': pose(open_vent=.23, push=.23, aim=.15, lift=.29, fan=-.23),
         'Flinch': pose(breath=-.59, lift=-.48, yaw=.48, slant=.77, fan=-.49),
         'Counter': pose(breath=.24, lift=.24, yaw=-.45, slant=-.36, fan=.32),
-        'Fail': pose(intake=.35, breath=-.76, slant=-1.04, fan=.3, open_vent=-.85, push=-.43),
-        'Fold': pose(breath=-.63, collapse=.43, fan=-.73, lift=-.63, slant=-.64),
-        'Gasp': pose(breath=.26, collapse=.56, fan=.11, slant=.52, lift=.44, push=.13),
-        'Husk': pose(collapse=1., lift=-.58, fan=-.77, open_vent=-.77, intake=-.61)
+        'Tense': pose(breath=-.69, lift=-.71, fan=-.58, open_vent=-.84,
+                      push=-.42, pouch=-.27, slant=-.45),
+        'Pressure': pose()*[1.16,1.16,1.14],
     })
 
     def conversion(seconds):
-        return [(0.,'Rest'),(.22,'Open'),(.71,'Pull'),(.95,'Gulp'),
+        return [(0.,'Open'),(.12,'Open'),(.30,'Pull'),(.57,'Gulp'),(.95,'Gulp'),
                 (1.31,'Fill'),(seconds*.47,'Work'),(seconds*.67,'Fill'),
                 (seconds*.82,'Work'),(seconds,'Ready')]
 
@@ -159,6 +159,7 @@ def build():
                  (2.71,'Glance'),(3.2,'Rest')],
         'move': move,
         'retreat': [(1.8-t, key, mode) for t,key,mode in reversed(move)],
+        'receive': [(0.,'Rest'),(.28,'Open'),(.5,'Open')],
         'convert': conversion(5.),
         'convert_heavy': conversion(7.),
         'emerge': [(0.,'Ready'),(.115,'Deliver'),(.30,'Spit'),(.62,'Rest')],
@@ -171,13 +172,14 @@ def build():
         # Zero windup. The pressure peak is the launch event itself.
         'fire': [(0.,'Fire'),(.04,'Fire'),(.129,'Kick'),(.28,'Rebound'),(.59,'Rest')],
         'hit': [(0.,'Rest'),(.094,'Flinch'),(.28,'Counter'),(.58,'Rest')],
-        'death': [(0.,'Rest'),(.16,'Flinch'),(.45,'Fail'),(.89,'Fold'),(1.14,'Gasp'),
-                  (1.72,'Husk'),(2.6,'Husk')]
+        'death': [(0.,'Rest'),(.102,'Tense'),(BREAK,'Pressure')]
     }
     count = len(source.points)
+    source.burst(shapes,clips['death'],masks)
     markers = {name: np.array([v[count+i] for v in shapes.values()])
                for i, name in enumerate(ANCHORS)}
-    source.write('mother', {key: v[:count] for key, v in shapes.items()}, clips,
+    geometry = {key: v[:count] for key, v in shapes.items()}
+    source.write('mother', geometry, clips,
                  markers=markers, uv2=masks, name='Mother')
 
 

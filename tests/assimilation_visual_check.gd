@@ -82,7 +82,21 @@ func _relay() -> void:
 	stage._switch(5)
 	var pair = stage.actor
 	var dock: float = pair.HANDOFF
+	pair.sample("transfer",dock-.55)
+	var start: Vector3 = pair.carrier.cargo.global_position
+	_check(absf(start.x)<.001 and start.z<-1.25,"carrier behind the mother")
+	var last := start.z
+	for i in 25:
+		pair.sample("transfer",dock-.25+.01*i)
+		var cargo: Vector3 = pair.carrier.cargo.global_position
+		_check(absf(cargo.x)<.001 and cargo.z>=last-.001 and cargo.y>.08,"aligned delivery without a ground drop")
+		_check(pair.mother.intake.position.z<-.93 and pair.mother.intake.position.y>.19,"mouth opens before release")
+		last = cargo.z
 	pair.sample("transfer",dock-.001)
+	var bones: Skeleton3D = pair.carrier.cargo.get_node("Skeleton3D")
+	for hand in ["HandL","HandR"]:
+		var wrist := bones.global_transform*bones.get_bone_global_pose(bones.find_bone(hand))
+		_check(absf(wrist.origin.x)<.23,"hands clear the valve")
 	var progress: float = pair.mother.state.brood
 	var before: Transform3D = pair.carrier.cargo.global_transform
 	pair.sample("transfer",dock)

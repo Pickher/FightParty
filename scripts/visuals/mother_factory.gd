@@ -1,6 +1,9 @@
 extends Node3D
 ## Guest actors for one conversion lane. t runs from the start of processing.
 ## Only a non-negative exit_age means the simulation found an open exit.
+const Carrier = preload("res://scripts/visuals/assimilator_coroner.gd")
+const CARRIER_SCALE := .475/.62
+const STAGING := Vector3(0.,.025,-2.09)
 const INPUT := [
 	"res://assets/models/expedition_assault/expedition_assault.glb",
 	"res://assets/models/expedition_demolisher/expedition_demolisher.glb"
@@ -9,12 +12,14 @@ const OUTPUT := [
 	"res://assets/models/assimilator_converted_assault/assimilator_converted_assault.glb",
 	"res://assets/models/assimilator_converted_demolisher/assimilator_converted_demolisher.glb"
 ]
+var _carrier: Carrier
 var fallen := Node3D.new()
 var newborn := Node3D.new()
 var silk := MultiMeshInstance3D.new()
 var _models: Dictionary = {}
 var _players: Dictionary = {}
 var _count := 0
+var _shoulders := {}
 
 func setup() -> void:
 	add_child(fallen)
@@ -77,8 +82,62 @@ func _bend(skeleton: Skeleton3D, joint: String, axis: Vector3, angle: float) -> 
 	var i := skeleton.find_bone(joint)
 	skeleton.set_bone_pose_rotation(i,Quaternion(axis,angle)*skeleton.get_bone_pose_rotation(i))
 
+# The relay and the solo studies share one carrier. Both switch the
+# passenger at the same transform, before the carrier opens its claws.
+func get_carrier() -> Carrier:
+	if not _carrier:
+		_carrier = Carrier.new()
+		add_child(_carrier)
+		_carrier.setup()
+		_carrier.scale = Vector3.ONE*CARRIER_SCALE
+	return _carrier
+
+static func handoff() -> Transform3D:
+	# The assault pose lies along local -X. Turn the helmet towards +Z.
+	return Transform3D(Basis(Vector3.UP,PI*.5)*.475,Vector3(0.,.163,-1.025))
+
+# Fold both arms against the suit before the shoulders cross the valve.
+# Both instances start from the same last frame of the assault death clip.
+func _tuck_arms(guest: Node3D, weight: float) -> void:
+	var bones: Skeleton3D = guest.get_node("Skeleton3D")
+	for side in ["UpperL","UpperR"]:
+		var joint := bones.find_bone(side)
+		if not _shoulders.has(side):
+			_shoulders[side] = bones.get_bone_global_pose(joint)
+		var rest: Transform3D = _shoulders[side]
+		var angle := -.56 if side=="UpperL" else .67
+		rest.basis = Basis(Vector3.UP,weight*angle)*rest.basis
+		bones.set_bone_global_pose(joint,rest)
+
+func deliver(age: float) -> void:
+	var c := get_carrier()
+	c.show()
+	c.sample("release",.94+age)
+	var approach := smoothstep(-.94,-.25,age)
+	var press := smoothstep(-.35,0.,age)
+	var back := smoothstep(0.,.49,age)
+	var climb := smoothstep(.09,1.1,age)
+	c.position = STAGING+Vector3(0.,-.08*approach,.33*approach+.379*press)
+	c.position += Vector3(.44*climb,.06*back+1.97*climb,-.37*back-1.29*climb)
+	c.rotation.y = -.42*climb
+	c.body.rotation.x = -.18*press+.29*back
+	c.cargo.visible = age<0.
+	if age<=0.:
+		# Slide the load forward through the cradle as the rear gate opens.
+		_tuck_arms(c.cargo,smoothstep(-.44,-.13,age))
+		var grip := c.transform*c.cargo.transform
+		grip.basis = handoff().basis
+		var pushed := grip.interpolate_with(handoff(),press)
+		c.cargo.transform = c.transform.affine_inverse()*pushed
+
 func sample(t: float, heavy: bool, exit_age: float, destination: Vector3, intake: Vector3) -> void:
-	fallen.visible = t>=0. and t<.90 and exit_age<0.
+	if t>=0. and t<1.1 and exit_age<0.:
+		deliver(t)
+	elif _carrier:
+		if _carrier.visible: _tuck_arms(_carrier.cargo,0.)
+		_carrier.hide()
+		_carrier.cargo.hide()
+	fallen.visible = t>=0. and t<.42 and exit_age<0.
 	newborn.visible = t>=0. and exit_age>=0.
 	_count = 0
 	if fallen.visible: _consume(t,heavy,intake)
@@ -88,30 +147,22 @@ func sample(t: float, heavy: bool, exit_age: float, destination: Vector3, intake
 
 func _consume(t: float, heavy: bool, intake: Vector3) -> void:
 	_guest(fallen,INPUT[int(heavy)])
-	var pull := smoothstep(.24,.90,t)
-	var squeeze := smoothstep(.29,.78,t)
-	var hook: Vector3
+	# The leading half is across the lip at t=0. Continue through the
+	# opening on the mother's longitudinal axis, without a floor drop.
+	var feed := smoothstep(0.,.42,t)
+	var tuck := smoothstep(0.,.34,t)
 	if heavy:
-		# Local +X is the breastplate normal and local +Y the long axis.
+		# The bulky suit lies on its back, boots trailing the open gate.
 		var flat := Basis(Vector3.UP,Vector3.BACK,Vector3.RIGHT)
-		var scale_suit := Vector3(1.-.49*squeeze,1.,1.-.61*squeeze)*.36
-		fallen.transform = Transform3D(flat.scaled_local(scale_suit),
-			Vector3(0.,.018+.635*scale_suit.x,lerpf(-2.09,-.43,pull)))
-		hook = fallen.transform*Vector3(.23,2.13,0.)
+		var size := Vector3(.29-.08*tuck,.36,.29-.06*tuck)
+		fallen.transform = Transform3D(flat.scaled_local(size),Vector3(0.,.26,-1.44))
 	else:
-		# Match the coroner's release frame exactly at the handoff.
-		fallen.transform = Transform3D(Basis(Vector3.UP,PI*.5).scaled_local(
-			Vector3(1.,1.,1.-.44*squeeze)*.475),
-			Vector3(0.,.029+squeeze*.079,lerpf(-1.65,-.28,pull)))
-		hook = fallen.transform*Vector3(-.606,.21,0.)
-	if t<.085 or t>.53: return
-	var reach := smoothstep(.085,.245,t)
-	var radius := .012*reach*(1.-smoothstep(.35,.53,t))
-	for i in 3:
-		var spread := Vector3(.09*(i-1),.046 if i==1 else -.012,0.)
-		var a := intake+spread
-		var b := a.lerp(hook+spread*.6,reach)
-		if b.z<a.z-.008: _strand(a,b,radius,.17-.126*reach)
+		_tuck_arms(_models[INPUT[0]],1.)
+		fallen.transform = handoff()
+		fallen.scale.z *= 1.-.1*tuck
+	var center := intake+Vector3.UP*(.024 if heavy else -.033)
+	center.z = -.36 if heavy else -.06
+	fallen.position = fallen.position.lerp(center,feed)
 
 func _emerge(age: float, heavy: bool, destination: Vector3) -> void:
 	var motor := _guest(newborn,OUTPUT[int(heavy)])

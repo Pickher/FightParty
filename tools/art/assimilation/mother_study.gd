@@ -1,11 +1,12 @@
 extends "res://scripts/visuals/assimilator_mother.gd"
 ## Deterministic example events for an art viewer. This never writes to a unit.
+const Spill = preload("res://scripts/visuals/mother_spill.gd")
 const Shell = preload("res://scripts/visuals/mother_shell.gd")
 const Trail = preload("res://scripts/visuals/mother_trail.gd")
 const Factory = preload("res://scripts/visuals/mother_factory.gd")
 const CLIPS := ["idle","move","fire","retreat","hatch","load","convert","convert_heavy","hit","death"]
 const NAMES := ["巡视","前进","炮击","退射","孵化","装填","轻转化","重转化","受击","死亡"]
-const LENGTHS := [3.2,3.6,4.86,3.36,11.,4.21,6.52,9.72,1.48,3.28]
+const LENGTHS := [3.2,3.6,4.86,3.36,11.,4.21,6.52,9.72,1.48,4.04]
 const CELL := .55
 const UNTIL := 2.64
 const COMBINED := 6.12
@@ -20,6 +21,7 @@ class Frame extends Pose:
 	var alert := false
 	var blocked := false
 
+var spill := Spill.new()
 var shell := Shell.new()
 var trail := Trail.new()
 var factory := Factory.new()
@@ -45,7 +47,7 @@ func setup() -> void:
 	magazine = rules.skills.brood_ammo
 	gun = rules.attack_modes[0]
 	recipes = rules.skills.assimilation_factory.recipes
-	for part in [shell,trail,factory,supply]:
+	for part in [shell,trail,factory,supply,spill]:
 		add_child(part)
 		part.setup()
 	supply.scale = Vector3.ONE*(Shell.RADIUS/Shell.Rat.RADIUS)
@@ -148,6 +150,10 @@ func sample(clip: String, seconds: float, offset := 0.) -> void:
 		distance = float(rules.speed)*CELL*pass_time*(1. if clip=="move" else -1.)
 	var age := state.clock+(1.2 if pass_time==0. and clip!="idle" else 0.)
 	trail.sample(age,state.travel,pass_time,distance,ripple)
+	var burst := state.death-BREAK
+	spill.position = body.position
+	spill.sample(burst,float(rules.skills.sludge_trail.death_radius)*CELL)
+	trail.visible = burst<.4
 
 func _supply(clip: String, t: float) -> void:
 	var duration := float(rat.skills.brood_supply.load_seconds)
@@ -160,8 +166,16 @@ func _supply(clip: String, t: float) -> void:
 	supply.position.y += .30*u*(1.-u)
 	supply.sample_ball((u*.53-remaining)/Shell.RADIUS)
 
+# The carrier's grip and the mouth are sampled on opposite sides of
+# the same handoff. The factory clock only begins on release.
+func open_intake(relative_time: float) -> void:
+	state.receiving = minf(.5,relative_time+.5)
+	pose(state)
+
 func status() -> String:
+	if state.death>=BREAK: return "死亡铺泥   ·   30 s"
 	if state.death>=0.: return "库存清空"
+	if state.receiving>=0.: return "后口接收"
 	if blocked: return "出口受阻   ·   成品等待"
 	if state.exit_age>=0.: return "爆破手出舱" if state.heavy else "突击部队出舱"
 	if state.converting>=0.:

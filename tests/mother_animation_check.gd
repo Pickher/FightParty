@@ -44,8 +44,28 @@ func _artillery() -> void:
 	_check(m.ammo==0 and m.shell.airborne,"stock lost but shell persists")
 	m.sample("death",.43+m.flight+.01)
 	_check(m.shell.impacted and m.shell.center.z>2.,"round survives owner")
+
+func _burst() -> void:
+	var pop := Mother.FATAL+Mother.BREAK
+	m.sample("death",pop-.001)
+	_check(m.body.visible and _weight("Pressure")>.99,"body expands before tearing")
+	_check(not m.spill.visible and not m.eyes.visible,"no early debris")
+	m.sample("death",pop+.21)
+	var weights := m._weights.duplicate()
+	var drops := m.spill.spray.multimesh.visible_instance_count
+	_check(m.eyes.globes.multimesh.visible_instance_count==7,"seven eyes detach")
+	_check(_weight("Burst03")>.97 and drops>0 and m.spill.visible,"torn mantle and spray")
 	m.sample("death",3.2)
-	_check(not m.shell.visible and not m.factory.newborn.visible and _weight("Husk")>.99,"silent collapse")
+	_check(not m.shell.visible and not m.factory.newborn.visible,"no guest actors")
+	_check(not m.body.visible and not m.eyes.visible and not m.trail.visible,"no dry husk")
+	_check(m.spill.visible and is_equal_approx(m.spill.pool.get_shader_parameter("radius"),3.36*Mother.CELL),"large death pool")
+	m.sample("idle",.61)
+	_check(not m.spill.visible and m.body.visible and m.trail.visible,"reset after burst")
+	m.sample("death",pop+.21)
+	_check(m._weights==weights and m.spill.spray.multimesh.visible_instance_count==drops,"burst seek")
+	m.spill.sample(30.,1.848)
+	_check(not m.spill.visible,"death pool expires")
+
 
 func _supply() -> void:
 	m.sample("hatch",9.9999)
@@ -70,8 +90,11 @@ func _factory() -> void:
 		var clip := "convert_heavy" if heavy else "convert"
 		var done := 7. if heavy else 5.
 		var exit_at := Mother.REOPEN if heavy else done
-		m.sample(clip,.32)
-		_check(m.factory.fallen.visible and m.factory.silk.visible,clip+" uptake")
+		m.sample(clip,.06)
+		_check(m.factory.get_carrier().visible and m.factory.fallen.visible and not m.factory.silk.visible,clip+" direct handoff")
+		_check(_weight("Open")>.99 and m.factory.fallen.position.z<-.9,clip+" open rear gate")
+		m.sample(clip,.44)
+		_check(not m.factory.fallen.visible,clip+" inside")
 		m.sample(clip,done-.001)
 		_check(not m.factory.newborn.visible and not m.blocked,clip+" not ready")
 		if heavy:
@@ -97,11 +120,12 @@ func _factory() -> void:
 func _run() -> void:
 	root.add_child(m)
 	m.setup()
-	for clip in Mother.CLIPS+["emerge","settle","alert","empty"]:
+	for clip in Mother.CLIPS+["receive","emerge","settle","alert","empty"]:
 		_check(m.player.has_animation(clip),clip+" missing")
 	_artillery()
+	_burst()
 	_supply()
 	_factory()
 	for message in failures: push_error(message)
-	if failures.is_empty(): print("PASS mother animation: volley, retreat, loading, alert, factory, obstruction, death, rewind")
+	if failures.is_empty(): print("PASS mother animation: volley, retreat, loading, alert, rear intake, obstruction, burst, eyes, sludge, rewind")
 	quit(int(not failures.is_empty()))
