@@ -1,0 +1,42 @@
+shader_type spatial;
+render_mode cull_disabled;
+
+// The three visceral channels share the original phosphor texture.
+// UV2.x follows the dorsal tube and UV2.y follows the basal intake.
+uniform sampler2D pigment : source_color, filter_linear_mipmap;
+uniform sampler2D finish : filter_linear_mipmap;
+uniform sampler2D pores : hint_normal, filter_linear_mipmap;
+uniform sampler2D glands : source_color, filter_linear_mipmap;
+uniform float pressure;
+uniform float current;
+uniform float wave;
+uniform float intake;
+uniform float vent;
+uniform float blink;
+uniform float spent;
+varying vec3 pos;
+
+void vertex() {
+	pos = VERTEX;
+}
+
+void fragment() {
+	vec3 paint = texture(pigment,UV).rgb;
+	vec3 packed_mr = texture(finish,UV).rgb;
+	vec3 phosphor = texture(glands,UV).rgb;
+	float wet = 1.-smoothstep(.03,.23,pos.y);
+	float valve = max(UV2.x,UV2.y);
+	float lens = smoothstep(.53,.78,pos.y)*smoothstep(.25,.48,pos.z);
+	float transit = pos.z+.27*pos.y-current;
+	float surge = wave*exp(-12.*transit*transit)*(1.-lens);
+	float pulse = pressure+surge+vent*UV2.x+intake*UV2.y;
+	// Compress only the brightest valves so the embryo stays readable.
+	pulse /= 1.+.67*valve*pulse;
+	float shutter = 1.-blink*smoothstep(.28,.85,lens);
+	ALBEDO = mix(paint,paint*vec3(.34,.54,.41),.70*wet)*(.23+.77*shutter);
+	ALBEDO = mix(ALBEDO,ALBEDO*vec3(.57,.39,.48)+vec3(.026,.012,.024),spent);
+	ROUGHNESS = clamp(packed_mr.g-.13*wet-.11*valve-.15*phosphor.g,.22,.84);
+	METALLIC = packed_mr.b;
+	NORMAL_MAP = texture(pores,UV).rgb;
+	EMISSION = phosphor*mix(vec3(.52,.73,.11),vec3(1.,.86,.27),lens)*pulse*shutter*(1.-spent);
+}
