@@ -5,6 +5,7 @@ const InfestedEggs = preload("res://scripts/visuals/infested_eggs.gd")
 const RifleVisual = preload("res://scripts/rifle_visual.gd")
 const MudbeastLayer = preload("res://scripts/visuals/mudbeast_layer.gd")
 const InfectorLayer = preload("res://scripts/visuals/infector_layer.gd")
+const DemolisherLayer = preload("res://scripts/visuals/assault/demolisher_layer.gd")
 const TransportLayer = preload("res://scripts/visuals/assault/transport_layer.gd")
 const StarVisual = preload("res://scripts/visuals/expedition_star.gd")
 const FirebikeVisual = preload("res://scripts/visuals/firebike_visual.gd")
@@ -314,7 +315,7 @@ func _draw_transport(unit: Dictionary, p: Vector2, size: Vector2, tint: Color, a
 	var slung: bool = kind==TransportLayer.VEHICLE or TransportLayer.VEHICLE in unit.get("cargo_kinds",[])
 	if slung: kind = TransportLayer.VEHICLE
 	var passenger_model := modelled and (slung or kind==TransportLayer.TROOPER
-			or (phase=="dropping" and kind=="expedition_demolisher"))
+			or (phase=="dropping" and kind==DemolisherLayer.KIND))
 	if modelled and phase=="dropping" and kind==FrontArt.FLAK:
 		passenger_model = game.medivac_visual.transports.entries[unit.id].releases.has(kind)
 	if not kind.is_empty() and not passenger_model:
@@ -509,13 +510,15 @@ func _draw() -> void:
 			continue
 		var breaker_missile: bool = projectile.kind == FrontArt.BREAKER and projectile.weapon.id == "storm_missiles"
 		var living_shell: bool = projectile.weapon.id == "living_shell"
-		if projectile.kind == FrontArt.FLAK or breaker_missile or living_shell:
+		if projectile.kind == FrontArt.FLAK or projectile.kind == DemolisherLayer.KIND or breaker_missile or living_shell:
 			var source = sim.by_id.get(projectile.source_id)
 			if source != null and not game._unit_visible(source,false):continue
 			if source == null and projectile.get("cloaked",false) and projectile.team != 0:continue
 		if living_shell and not game._hidden_team(int(projectile.team)):
 			if view.grow(3.0).has_point(projectile.pos):living_shells.append(projectile)
 			continue
+		if projectile.kind == DemolisherLayer.KIND and game.medivac_visual != null:
+			if game.medivac_visual.demolishers.owns_projectile(projectile):continue
 		if projectile.kind == FrontArt.FLAK and game.medivac_visual != null:
 			if game.medivac_visual.siege_squads.owns_projectile(projectile):continue
 		if breaker_missile:
@@ -659,7 +662,7 @@ func _draw() -> void:
 			if hidden:draw_rect(Rect2(p-dimensions*.5,dimensions),tint)
 			elif frontier:
 				var art_size := minf(dimensions.x,dimensions.y)
-				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT,MudbeastLayer.KIND,TransportLayer.KIND,StarVisual.KIND,FrontArt.FLAK] else art_size*0.54
+				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT,DemolisherLayer.KIND,MudbeastLayer.KIND,TransportLayer.KIND,StarVisual.KIND,FrontArt.FLAK] else art_size*0.54
 				draw_arc(p,team_radius,0,TAU,16,Color(color,0.73),1.0)
 				if unit.kind == RifleVisual.ASSAULT:
 					var aiming: bool = unit.attack_phase == "firing" or unit.locked_target_id != 0
@@ -679,6 +682,9 @@ func _draw() -> void:
 				elif stats.tags.has("assimilator"):
 					if game.medivac_visual == null or not game.medivac_visual.has_model(unit.id):
 						UnitArt.draw(self,p,unit.kind,tint,team_radius,stats.symbol)
+				elif unit.kind == DemolisherLayer.KIND:
+					if game.medivac_visual == null or not game.medivac_visual.demolishers.has_model(unit.id):
+						UnitArt.draw_front(self,p,unit.kind,tint,art_size/3.,_front_heading(unit,position))
 				elif unit.kind == FrontArt.BREAKER:
 					if game.medivac_visual == null or not game.medivac_visual.breakers.has_model(unit.id):
 						FrontArt.draw(self,p,unit.kind,tint,art_size/3.,_front_heading(unit,position),int(unit.get("salvo_side",0)))
@@ -874,6 +880,8 @@ func _draw() -> void:
 		if unit.kind == RifleVisual.ASSAULT:
 			# 脚底锚点到头盔约占整帧的三分之一。
 			clearance = dimensions.y * RifleVisual.ASSAULT_FRAME_SCALE / 3.0
+		elif unit.kind == DemolisherLayer.KIND and game.medivac_visual != null and game.medivac_visual.demolishers.has_model(unit.id):
+			clearance = dimensions.x * .84
 		elif unit.kind == FrontArt.FLAK and game.medivac_visual != null and game.medivac_visual.siege_squads.has_model(unit.id):
 			clearance = dimensions.x * .84
 		elif unit.kind == FrontArt.BREAKER and game.medivac_visual != null and game.medivac_visual.breakers.has_model(unit.id):
