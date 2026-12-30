@@ -2,6 +2,7 @@ extends RefCounted
 ## Shared battle viewport for the force transport. Flight and passenger changes
 ## come from the simulation. Re-entering the camera never starts a new trip.
 const Flight := preload("res://scripts/visuals/assault/deployment.gd")
+const MedicLayer := preload("res://scripts/visuals/assault/medic_layer.gd")
 const KIND := "expedition_transport"
 const BOARDING := "res://scripts/visuals/assault/boarding.gd"
 const TROOPER := "expedition_assault"
@@ -175,7 +176,7 @@ func sample_aircraft(actor, unit: Dictionary, history: TransferHistory, now: flo
 		"boarding":
 			lift = 0.
 			door = 1.
-			if passenger == TROOPER and t<1.: passage = t
+			if passenger in [TROOPER,MedicLayer.KIND] and t<1.: passage = t
 	if slung:
 		door = 0.
 		lift = 1.
@@ -186,6 +187,6 @@ func sample_aircraft(actor, unit: Dictionary, history: TransferHistory, now: flo
 		var pivot := Vector3.UP*(height+1.8)
 		actor.craft.position += bank.transposed()*pivot-pivot
 	actor.boost = Flight.power(phase,t)
-	actor.sample_battle(now,door,lift,passage,true,aim,flash)
+	actor.sample_battle(now,door,lift,passage,true,aim,flash,passenger)
 	actor.sample_sling(slung)
 	actor.sample_release(passenger if phase=="dropping" else "",t,ramp_metres)

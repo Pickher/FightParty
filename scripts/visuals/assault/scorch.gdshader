@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D original : source_color, filter_linear_mipmap;
+uniform float dissolve = 0.;
+uniform bool clean = false;
 uniform bool acid = false;
 uniform float progress : hint_range(0.,1.);
 float hash(vec2 p) {
@@ -19,7 +21,11 @@ void fragment(){
 	float field=noise(UV*25.)*.51+noise(UV*67.)*.27+noise(UV*147.)*.17+noise(UV*295.)*.05;
 	float fine=noise(UV*445.);
 	float p=progress;
-	if (acid) {
+	if (dissolve > 0. && field < dissolve * 1.04) discard;
+	if (clean) {
+		ALBEDO = base;
+		ROUGHNESS = .6;
+	} else if (acid) {
 		float spread=smoothstep(.025,.74,p);
 		float d=field-.86*spread+.115;
 		float edge=exp(-abs(d)*25.)*spread;

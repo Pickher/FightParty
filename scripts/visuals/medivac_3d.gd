@@ -1,6 +1,8 @@
 extends Node
 const MudbeastLayer := preload("res://scripts/visuals/mudbeast_layer.gd")
 const InfectorLayer := preload("res://scripts/visuals/infector_layer.gd")
+const DemolisherLayer := preload("res://scripts/visuals/assault/demolisher_layer.gd")
+const MedicLayer := preload("res://scripts/visuals/assault/medic_layer.gd")
 const SiegeLayer := preload("res://scripts/visuals/assault/siege_layer.gd")
 const BreakerLayer := preload("res://scripts/visuals/assault/breaker_layer.gd")
 const TransportLayer := preload("res://scripts/visuals/assault/transport_layer.gd")
@@ -37,6 +39,8 @@ const MAX_WRECKS := 12
 const MAX_TARGET_EDGE := 1024
 var game
 var breakers := BreakerLayer.new()
+var demolishers := DemolisherLayer.new()
+var medics := MedicLayer.new()
 var siege_squads := SiegeLayer.new()
 var mudbeasts := MudbeastLayer.new()
 var infectors := InfectorLayer.new()
@@ -127,7 +131,7 @@ func _ready() -> void:
 	terran_bunkers.load_model()
 	zerg_towers.load_model()
 	brood_lords.load_model()
-	if brood_lords.model == null and adepts.model == null and tempests.model == null and ghosts.model == null and dark_templars.model == null and vanguards.model == null and stalkers.model == null and cyclones.model == null and banshees.model == null and protoss.models.is_empty() and photon_cannons.model == null and terran_bunkers.model == null and zerg_towers.model == null and packed == null and flagship == null and walker == null and infantry == null and mech == null and tank == null and fighter == null and gunship == null and not ResourceLoader.exists(TransportLayer.BOARDING) and not ResourceLoader.exists(MudbeastLayer.MODEL) and not ResourceLoader.exists(InfectorLayer.MODEL) and not ResourceLoader.exists(SiegeLayer.MODEL):return
+	if brood_lords.model == null and adepts.model == null and tempests.model == null and ghosts.model == null and dark_templars.model == null and vanguards.model == null and stalkers.model == null and cyclones.model == null and banshees.model == null and protoss.models.is_empty() and photon_cannons.model == null and terran_bunkers.model == null and zerg_towers.model == null and packed == null and flagship == null and walker == null and infantry == null and mech == null and tank == null and fighter == null and gunship == null and not ResourceLoader.exists(TransportLayer.BOARDING) and not ResourceLoader.exists(MudbeastLayer.MODEL) and not ResourceLoader.exists(InfectorLayer.MODEL) and not ResourceLoader.exists(SiegeLayer.MODEL) and not ResourceLoader.exists(DemolisherLayer.MODEL) and not ResourceLoader.exists(MedicLayer.MODEL):return
 	viewport=SubViewport.new()
 	viewport.transparent_bg=true
 	viewport.own_world_3d=true
@@ -199,6 +203,8 @@ func reset() -> void:
 	bursts.clear()
 	transports.reset()
 	breakers.reset()
+	demolishers.reset()
+	medics.reset()
 	siege_squads.reset()
 	mudbeasts.reset()
 	infectors.reset()
@@ -270,7 +276,7 @@ func _create(unit: Dictionary) -> Dictionary:
 func before_tick() -> Dictionary:
 	var result: Dictionary = {}
 	for unit in game.sim.units:
-		if ((unit.kind == BreakerLayer.KIND or unit.kind == SiegeLayer.KIND or unit.kind == MudbeastLayer.KIND or unit.kind == InfectorLayer.KIND or unit.kind == PiercerLayer.KIND or unit.kind in SwarmLayer.KINDS
+		if ((unit.kind == BreakerLayer.KIND or unit.kind == DemolisherLayer.KIND or unit.kind == MedicLayer.KIND or unit.kind == SiegeLayer.KIND or unit.kind == MudbeastLayer.KIND or unit.kind == InfectorLayer.KIND or unit.kind == PiercerLayer.KIND or unit.kind in SwarmLayer.KINDS
 				or unit.kind in HeavyGroundLayer.KINDS or unit.kind in FleetSpawnLayer.KINDS
 				or unit.kind == "interceptor") and ready_model) or (
 				unit.kind == "brood_lord" and brood_lords.model != null) or (
@@ -337,6 +343,8 @@ func events(tick_events: Array, before: Dictionary) -> Dictionary:
 	liberators.observe_step(game, before)
 	if not ready_model:return {}
 	breakers.observe(tick_events, before, game)
+	demolishers.observe(tick_events, before, game)
+	medics.observe(tick_events, before, game)
 	siege_squads.observe(tick_events, before, game)
 	mudbeasts.observe(tick_events, before, game)
 	infectors.observe(tick_events, before, game)
@@ -396,11 +404,13 @@ func sync(view, delta: float) -> void:
 	camera.position=Vector3(view_size.x*0.5,1500,view_size.y*0.5)
 	var healing: Dictionary = {}
 	for beam in game.sim.active_beams:
-		if bool(beam.get("healing",false)):healing[beam.source_id]=true
+		if bool(beam.get("healing",false)):healing[beam.source_id]=beam.target_id
 	var retained: Dictionary = {}
 	var count := 0
 	var transport_units: Array = []
 	var breaker_units: Array = []
+	var demolisher_units: Array = []
+	var medic_units: Array = []
 	var siege_units: Array = []
 	var mudbeast_units: Array = []
 	var infector_units: Array = []
@@ -417,6 +427,10 @@ func sync(view, delta: float) -> void:
 			transport_units.append(unit)
 		elif unit.kind == BreakerLayer.KIND:
 			breaker_units.append(unit)
+		elif unit.kind == DemolisherLayer.KIND:
+			demolisher_units.append(unit)
+		elif unit.kind == MedicLayer.KIND:
+			medic_units.append(unit)
 		elif unit.kind == SiegeLayer.KIND:
 			siege_units.append(unit)
 		elif unit.kind == MudbeastLayer.KIND:
@@ -492,6 +506,8 @@ func sync(view, delta: float) -> void:
 	bursts=bursts.filter(func(b):return clock-float(b.at)<1.0 and not game._hidden_team(int(b.team)))
 	transports.sync(scene,transport_units,game,view,alpha)
 	breakers.sync(scene,breaker_units,game,view,alpha)
+	demolishers.sync(scene,demolisher_units,game,view,alpha)
+	medics.sync(scene,medic_units,game,view,alpha,healing)
 	siege_squads.sync(scene,siege_units,game,view,alpha)
 	mudbeasts.sync(scene,mudbeast_units,game,view,alpha)
 	infectors.sync(scene,infector_units,game,view,alpha)
@@ -519,11 +535,11 @@ func sync(view, delta: float) -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _has_actors() else SubViewport.UPDATE_DISABLED
 
 func _has_actors() -> bool:
-	if breakers.active() or siege_squads.active() or not mudbeasts.entries.is_empty() or not infectors.entries.is_empty():return true
+	if breakers.active() or demolishers.active() or medics.active() or siege_squads.active() or not mudbeasts.entries.is_empty() or not infectors.entries.is_empty():return true
 	return not transports.entries.is_empty() or not entries.is_empty() or not battlecruisers.entries.is_empty() or not thors.entries.is_empty() or not marauders.entries.is_empty() or not hellbat_mechs.entries.is_empty() or not tanks.entries.is_empty() or not liberators.entries.is_empty() or not vikings.entries.is_empty() or not assault_vikings.entries.is_empty() or not protoss.entries.is_empty() or not photon_cannons.entries.is_empty() or not terran_bunkers.entries.is_empty() or not zerg_towers.entries.is_empty() or brood_lords.active() or piercers.active() or swarm_units.active() or heavy_ground.active() or fleet_spawn.active() or summons.active() or eggs.active() or not adepts.entries.is_empty() or not adepts.projection.entries.is_empty() or not tempests.entries.is_empty() or not ghosts.entries.is_empty() or not cyclones.entries.is_empty() or not banshees.entries.is_empty() or not dark_templars.entries.is_empty() or not vanguards.entries.is_empty() or not stalkers.entries.is_empty()
 
 func has_model(id: int) -> bool:
-	if ready_model and (breakers.has_model(id) or siege_squads.has_model(id) or mudbeasts.entries.has(id) or infectors.entries.has(id)):return true
+	if ready_model and (breakers.has_model(id) or demolishers.has_model(id) or medics.has_model(id) or siege_squads.has_model(id) or mudbeasts.entries.has(id) or infectors.entries.has(id)):return true
 	return ready_model and (transports.entries.has(id) or (entries.has(id) and not bool(entries[id].dead)) or battlecruisers.has_model(id) or thors.has_model(id) or marauders.has_model(id) or hellbat_mechs.has_model(id) or tanks.has_model(id) or liberators.has_model(id) or vikings.has_model(id) or assault_vikings.has_model(id) or protoss.entries.has(id) or adepts.has_model(id) or tempests.has_model(id) or brood_lords.has_model(id) or piercers.has_model(id) or swarm_units.has_model(id) or heavy_ground.has_model(id) or fleet_spawn.has_model(id) or summons.has_model(id) or ghosts.has_model(id) or cyclones.has_model(id) or banshees.has_model(id) or dark_templars.has_model(id) or vanguards.has_model(id) or stalkers.has_model(id))
 
 func draw_layer(canvas: CanvasItem, view) -> void:
@@ -539,14 +555,16 @@ func draw_layer(canvas: CanvasItem, view) -> void:
 			var at: Vector2 = p+Vector2(cos(angle),sin(angle))*view.pixels(age*0.8)
 			canvas.draw_circle(at,maxf(1,view.pixels(0.09*(1-age))),Color(0.7,0.72,0.75,fade))
 
-## Only redraw beams owned by visible 3D craft; old path handles every fallback.
+## Suppress the generic stroke only while an actor owns this beam. The medic
+## draws it inside the shared 3D viewport, the aircraft on the overlay below.
 func owns_heal(beam: Dictionary) -> bool:
-	return bool(beam.get("healing",false)) and entries.has(beam.source_id) and not entries[beam.source_id].dead
+	if not beam.get("healing",false): return false
+	return medics.owns_heal(beam.source_id) or (entries.has(beam.source_id) and not entries[beam.source_id].dead)
 
 func draw_healing(canvas: CanvasItem, view) -> void:
 	var alpha: float = clampf(float(game.accumulator)*float(game.sim.rules.tick_rate),0,1)
 	for beam in game.sim.active_beams:
-		if not owns_heal(beam):continue
+		if not entries.has(beam.source_id) or not owns_heal(beam):continue
 		var entry: Dictionary = entries[int(beam.source_id)]
 		var target = game.sim.by_id.get(int(beam.target_id))
 		if target != null and not game.sim.is_visible_to(0, target):continue

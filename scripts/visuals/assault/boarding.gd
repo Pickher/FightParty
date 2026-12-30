@@ -6,6 +6,7 @@ const Actor = preload("res://scripts/visuals/assault/trooper.gd")
 const Trails = preload("res://scripts/visuals/ground_trails.gd")
 const Drop := preload("res://scripts/visuals/assault/air_drop.gd")
 const DEMOLISHER := "res://scripts/visuals/assault/demolisher.gd"
+const MedicLayer := preload("res://scripts/visuals/assault/medic_layer.gd")
 const SiegeLayer := preload("res://scripts/visuals/assault/siege_layer.gd")
 const SIEGE_RELEASE := "res://scripts/visuals/assault/siege_release.gd"
 const RELEASE_Z := -1.42
@@ -35,6 +36,7 @@ const EXIT_CLEAR := EXIT_START+3.*EXIT_GAP
 const EXIT_DURATION := EXIT_CLEAR+2.55
 var craft := Ship.new()
 var crew: Array[Actor] = []
+var medic
 var releases := {}
 var jets := Trails.new()
 var lift := 0.
@@ -72,21 +74,45 @@ func _add_member() -> void:
 	member.setup()
 	crew.append(member)
 
-## The match owns passenger timing. A single rig crosses the ramp only for a real
-## assault member. The preview below keeps its own three-person choreography.
+func has_medic_passenger() -> bool:
+	return (medic != null and medic.visible) or (releases.has(MedicLayer.KIND) and releases[MedicLayer.KIND].visible)
+
+func _select_boarder(kind := "") -> void:
+	if medic: medic.visible = kind==MedicLayer.KIND
+	for i in crew.size():
+		crew[i].visible = i==0 and kind=="expedition_assault"
+
+func _board_medic(passage: float) -> void:
+	if not medic:
+		if not ResourceLoader.exists(MedicLayer.MODEL): return
+		medic = load(MedicLayer.RIG).new()
+		add_child(medic)
+		medic.setup()
+	var distance := PASSAGE*passage
+	var z := TOE.z+distance
+	# Smooth the transition under the boots as they straddle either lip.
+	var slope := atan2(_height(z+.23)-_height(z-.23),.46)
+	medic.position = Vector3(0.,_height(z),z)
+	medic.pose_board(passage,distance,slope)
+
+## The match owns passenger timing. Only the passenger named on the manifest
+## crosses the ramp. The preview below keeps its own three-person choreography.
 func sample_battle(t: float, opening: float, altitude: float, passage: float, entering: bool,
-		aim: Vector3, flash: float) -> void:
+		aim: Vector3, flash: float, kind := "expedition_assault") -> void:
 	lift = altitude
 	door = opening
 	craft.sample(door,lift)
 	if boost>.001: craft.vector_thrust(boost)
 	_exhaust(t,aim,flash)
-	if passage < 0.:
-		if not crew.is_empty(): crew[0].hide()
+	_select_boarder(kind if passage>=0. else "")
+	if passage < 0.: return
+	for other in releases: releases[other].hide()
+	if kind==MedicLayer.KIND:
+		_board_medic(passage)
 		return
+	if kind!="expedition_assault": return
 	if crew.is_empty(): _add_member()
 	var member := crew[0]
-	member.show()
 	var z := lerpf(TOE.z,BAY,passage if entering else 1.-passage)
 	var phase := fposmod(PASSAGE * passage / STRIDE,1.)
 	member.position = Vector3(0.,_height(z),z)
@@ -108,15 +134,20 @@ func _touchdown(distance_m: float) -> Vector3:
 ## repeatedly holds the recovered pose without a second impact or dust burst.
 func sample_release(kind: String, t: float, distance_m: float) -> void:
 	for other in releases:
-		if other != kind: releases[other].hide()
-	if kind not in ["expedition_assault","expedition_demolisher",SiegeLayer.KIND]: return
+		if t<0. or other!=kind: releases[other].hide()
+	if t<0.: return
+	if kind not in ["expedition_assault","expedition_demolisher",SiegeLayer.KIND,MedicLayer.KIND]: return
+	_select_boarder()
 	if not releases.has(kind):
 		if kind==SiegeLayer.KIND and not ResourceLoader.exists(SiegeLayer.MODEL): return
+		if kind==MedicLayer.KIND and not ResourceLoader.exists(MedicLayer.MODEL): return
 		# The whole folded trike uses one hatch mask and one touchdown.
 		var rig = load(SIEGE_RELEASE).new() if kind==SiegeLayer.KIND else Drop.new()
 		add_child(rig)
 		if kind==SiegeLayer.KIND:
 			rig.configure()
+		elif kind==MedicLayer.KIND:
+			rig.setup(load(MedicLayer.RIG))
 		elif kind=="expedition_demolisher":
 			rig.setup(load(DEMOLISHER),1.57)
 		else:
@@ -130,7 +161,8 @@ func sample_release(kind: String, t: float, distance_m: float) -> void:
 	var velocity := (drop.position-Vector3(0.,0.,RELEASE_Z))/fall
 	# Reach peak compression before the last visible tick of a 0.45 s transfer.
 	var age := fall*(t/CONTACT-1.) if t<=CONTACT else (t-CONTACT)+.34*smoothstep(.81,1.,t)
-	drop.sample(age,height,velocity,-PI*.5)
+	# The medic faces +Z at rest, the other rigs +X. Face aft on release.
+	drop.sample(age,height,velocity,PI if kind==MedicLayer.KIND else -PI*.5)
 
 ## Scrub from the spawn tick so pausing or moving the camera cannot restart the sequence.
 func sample_passage(seconds: float) -> void:
