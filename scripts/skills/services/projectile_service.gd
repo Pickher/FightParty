@@ -85,7 +85,8 @@ static func advance(sim, frame: Dictionary) -> void:
 				sim.queue_base_hit(frame.base_hits,enemy,(float(projectile.weapon.damage)+structure_bonus)*float(projectile.damage_multiplier),source)
 				var summon: Dictionary = projectile.impact_skills.get("summon",{})
 				if summon.get("on","")=="hit":Summons.queue(sim,source,str(summon.kind),int(summon.count),projectile.goal,summon)
-			continue
+			# 显式按体积判定的范围弹落在基地时，也波及爆心附近的地面部队。
+			if not projectile.weapon.delivery.get("intersect_body",false):continue
 		var target_radius := float(projectile.get("target_radius", 0.0))
 		if target == null or float(target.hp) <= 0.0:
 			if sim.splash_radius_for_target(projectile.weapon, target_radius) <= 0.0:

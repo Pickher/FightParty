@@ -5,6 +5,7 @@
   "counter": "压制密集地面部队和建筑，无法对空，近身需要队友掩护",
   "cost": 780, "core_cost": 0, "food": 3, "spawn_count": 1,
   "unit_type": "unit", "tags": ["biological"], "layer": "ground",
+  "burn_death": "destroy_corpse",
   "size": [1.4, 1.4], "collision_radius": 0.7,
   "hp": 90, "armor_type": "light", "armor": 1,
   "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,

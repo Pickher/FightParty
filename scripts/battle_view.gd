@@ -359,6 +359,17 @@ func _draw_storm_missiles(shots: Array, now: float) -> void:
 		draw_line(base,tip,Color("ff923f"),width+1.)
 		draw_circle(tip,width*.68,Color("fff4c6"))
 
+## 爆鼠按发射和命中时间投影到抛物线上，影子标出地面位置，不参与命中判断。
+func _draw_living_shell(shot: Dictionary, now: float) -> void:
+	if now < shot.launch_time or now >= shot.impact_time:return
+	var t := (now - float(shot.launch_time)) / (float(shot.impact_time) - float(shot.launch_time))
+	var ground := point(shot.origin.lerp(shot.goal, t))
+	var height := pixels(minf(2.0, shot.origin.distance_to(shot.goal) * 0.18) * 4.0 * t * (1.0 - t))
+	var radius := maxf(2.0, pixels(0.24))
+	var tint: Color = game.MINT if shot.team == 0 else game.CORAL
+	draw_circle(ground, radius, Color("15222a", 0.42))
+	draw_circle(ground + Vector2.UP * height, radius, tint)
+
 ## 淤泥随格子生灭。只从场地状态取色，冲击波清除后当帧就能看见原地表。
 func _draw_sludge(cells: Dictionary, view: Rect2) -> void:
 	var size := pixels(1.0)
@@ -483,6 +494,7 @@ func _draw() -> void:
 		draw_line(point(from),point(to),Color(tint,0.25),maxf(3,pixels(0.16)))
 		draw_line(point(from),point(to),tint,maxf(1.5,pixels(0.06)))
 	var missiles: Array = []
+	var living_shells: Array = []
 	var flagships: Array = []
 	var upper_shells: Array = []
 	var lower_shells: Array = []
@@ -496,10 +508,14 @@ func _draw() -> void:
 				else:lower_shells.append(projectile)
 			continue
 		var breaker_missile: bool = projectile.kind == FrontArt.BREAKER and projectile.weapon.id == "storm_missiles"
-		if projectile.kind == FrontArt.FLAK or breaker_missile:
+		var living_shell: bool = projectile.weapon.id == "living_shell"
+		if projectile.kind == FrontArt.FLAK or breaker_missile or living_shell:
 			var source = sim.by_id.get(projectile.source_id)
 			if source != null and not game._unit_visible(source,false):continue
 			if source == null and projectile.get("cloaked",false) and projectile.team != 0:continue
+		if living_shell and not game._hidden_team(int(projectile.team)):
+			if view.grow(3.0).has_point(projectile.pos):living_shells.append(projectile)
+			continue
 		if projectile.kind == FrontArt.FLAK and game.medivac_visual != null:
 			if game.medivac_visual.siege_squads.owns_projectile(projectile):continue
 		if breaker_missile:
@@ -660,7 +676,7 @@ func _draw() -> void:
 					draw_set_transform(p, 0.0, Vector2(dimensions.x / dimensions.y, 1.0))
 					UnitArt.draw(self, Vector2.ZERO, unit.kind, tint, dimensions.y * 0.5, stats.symbol)
 					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-				elif unit.kind == InfectorLayer.KIND:
+				elif stats.tags.has("assimilator"):
 					if game.medivac_visual == null or not game.medivac_visual.has_model(unit.id):
 						UnitArt.draw(self,p,unit.kind,tint,team_radius,stats.symbol)
 				elif unit.kind == FrontArt.BREAKER:
@@ -782,6 +798,8 @@ func _draw() -> void:
 		FirebikeVisual.draw_incendiaries(self, view, alpha, true)
 	if frontier:
 		var now := (float(sim.tick) - 1.0 + alpha) / float(sim.rules.tick_rate)
+		for shot in living_shells:
+			_draw_living_shell(shot, now)
 		# 腹部炮弹先于舰体绘制，让舰身遮住出膛的一小段；背部炮口闪光始终在上层。
 		StarVisual.draw_shells(self,lower_shells,now)
 		for ship in flagships:
@@ -891,6 +909,17 @@ func _draw() -> void:
 		if unit.kind == "medivac" and p.y >= 0.0:
 			bar_origin = _medivac_bar_origin(bar_origin, medivac_rows)
 		bar(bar_origin + Vector2.UP * 5, dimensions.x, float(unit.hp) / float(stats.hp), color)
+		if unit.has("brood_ammo"):
+			var ammo := "%d/%d" % [unit.brood_ammo, stats.skills.brood_ammo.capacity]
+			label(bar_origin + Vector2.UP * 9, ammo, Color("ffd482"), 11)
+			if not unit.conversion_queue.is_empty():
+				label(bar_origin + Vector2(dimensions.x - 18,-9), "转%d" % unit.conversion_queue.size(), Color("bcfa65"), 11)
+		elif unit.get("carrying_corpse", false):
+			label(bar_origin + Vector2.UP * 9, "载尸", Color("bcfa65"), 11)
+		elif unit.has("expires_tick") and stats.tags.has("converted"):
+			var remaining := ceili(float(unit.expires_tick - sim.tick) / float(sim.rules.tick_rate))
+			if remaining <= 5:
+				label(bar_origin + Vector2.UP * 9, "%ds" % remaining, Color("ff9276"), 11)
 		if unit.has("dots") and not unit.dots.is_empty():
 			var acid := Status.acid_stacks(unit, 1 - int(unit.team))
 			if acid > 0:

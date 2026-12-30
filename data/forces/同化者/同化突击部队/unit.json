@@ -1,0 +1,22 @@
+{
+  "name": "同化突击部队", "symbol": "突", "race": "neutral", "status": "force", "color": "aed78b",
+  "role": "转化产物 · 对空掩护",
+  "counter": "优先射击威胁母体和验尸官的空军，生命短暂，容易被范围攻击消灭",
+  "cost": 0, "core_cost": 0, "food": 1, "spawn_count": 1,
+  "hp": 35, "armor_type": "light", "armor": 1,
+  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "health_regen": 0, "shield_regen": 0, "energy_regen": 0,
+  "unit_type": "unit", "tags": ["biological", "assimilator", "converted"], "layer": "ground",
+  "size": [0.8, 0.8], "collision_radius": 0.4, "separate_when_stopped": true,
+  "speed": 1.8, "primary_mode": "assault_rifle",
+  "attack_modes": [{
+    "id": "assault_rifle", "label": "突击步枪",
+    "damage": 9, "hit_count": 1, "bonus": {}, "damage_type": "physical",
+    "range": 5, "interval": 0.54, "attack_duration": 0.1, "windup": 0, "backswing": 0,
+    "target_layers": ["ground", "air"], "attacks_base": true, "attacks_structures": true,
+    "delivery": {"type": "projectile", "flight": "fixed", "seconds": 0, "tracking": true}
+  }],
+  "skills": {
+    "assimilated": {"display_name": "组织衰败", "lifetime": 30, "priority": "air_threat", "retarget_on_higher_priority": true}
+  }
+}

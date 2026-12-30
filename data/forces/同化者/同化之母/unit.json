@@ -1,0 +1,42 @@
+{
+  "name": "同化之母", "symbol": "母", "race": "neutral", "status": "force", "color": "bbd954",
+  "role": "巨型生物 · 远程炮击 · 尸体转化",
+  "counter": "消耗爆鼠打击地面集群，依赖验尸官运回兵源，移动缓慢且无法对空",
+  "cost": 1480, "core_cost": 0, "food": 8, "spawn_count": 1,
+  "hp": 560, "armor_type": "heavy", "armor": 3,
+  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "health_regen": 0, "shield_regen": 0, "energy_regen": 0,
+  "unit_type": "unit", "tags": ["biological", "assimilator", "massive"], "layer": "ground",
+  "size": [3.6, 3.2], "collision_radius": 1.6, "separate_when_stopped": false,
+  "speed": 1.5, "primary_mode": "living_shell",
+  "attack_modes": [{
+    "id": "living_shell", "label": "活体炮击",
+    "damage": 35, "damage_type": "physical", "hit_count": 1, "bonus": {"light": 8, "heavy": 10},
+    "range": 12, "interval": 1.5, "attack_duration": 0, "windup": 0, "backswing": 0,
+    "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true,
+    "splash": 0.6, "splash_multiplier": 1, "continue_on_target_death": false,
+    "delivery": {"type": "projectile", "flight": "distance", "speed": 24, "tracking": false, "interceptable": false, "intersect_body": true}
+  }],
+  "skills": {
+    "living_artillery": {"display_name": "活体炮击", "preferred_distance": 9},
+    "brood_ammo": {
+      "display_name": "爆鼠孵化", "initial": 4, "capacity": 8, "production_seconds": 10, "load_margin": 0.1,
+      "alert_radius": 5, "safe_radius": 7, "safe_seconds": 1
+    },
+    "assimilation_factory": {
+      "display_name": "同化工厂", "escort": "assimilator_coroner",
+      "corpse_seconds": 30, "waiting_slots": 4,
+      "recipes": {
+        "expedition_assault": {"kind": "assimilator_assault", "seconds": 5},
+        "expedition_medic": {"kind": "assimilator_assault", "seconds": 5},
+        "expedition_flak": {"kind": "assimilator_assault", "seconds": 5},
+        "expedition_demolisher": {"kind": "assimilator_demolisher", "seconds": 7}
+      }
+    },
+    "sludge_trail": {
+      "display_name": "母巢淤泥", "radius": 2.3, "duration": 15,
+      "rear_seconds": 0.4, "side_seconds": 0.8, "front_seconds": 1.2,
+      "coverage_threshold": 0.75, "fast_speed": 1.65
+    }
+  }
+}

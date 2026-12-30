@@ -18,6 +18,8 @@ var size: Vector2
 var collision_radius: float
 var separate_when_stopped: bool
 var burrow_cloak: bool
+var has_burn_death: bool
+var burn_destroys_corpse: bool
 var health_regen: float
 var health_regen_delay: float
 var shield_regen: float
@@ -59,6 +61,10 @@ func _init(unit_kind: String, parameters: Dictionary, rules: Dictionary = {}) ->
 	collision_radius = maxf(0.01, float(parameters.get("collision_radius", default_radius)))
 	separate_when_stopped = bool(parameters.get("separate_when_stopped",false))
 	burrow_cloak = has_burrow_cloak(parameters)
+	# 火焰致死时按兵种决定遗体是否烧毁。感染者等只播放燃烧动画。
+	var burn_death: String = parameters.get("burn_death", "")
+	burn_destroys_corpse = burn_death == "destroy_corpse" and armor_type == "light" and has_tag("biological")
+	has_burn_death = burn_destroys_corpse or burn_death == "visual_only"
 	health_regen = maxf(0.0, float(parameters.get("health_regen", 0)))
 	health_regen_delay = maxf(0.0, float(parameters.get("health_regen_delay", 0)))
 	shield_regen = maxf(0.0, float(parameters.get("shield_regen", rules.get("shield_regen_per_second", 7.5))))

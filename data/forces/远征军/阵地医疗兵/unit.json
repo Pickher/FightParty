@@ -14,6 +14,7 @@
   "shield_regen": 0, "shield_regen_delay": 0,
   "energy_regen": 1, "energy_regen_delay": 0,
   "unit_type": "unit", "tags": ["biological", "caster"], "layer": "ground",
+  "burn_death": "destroy_corpse",
   "size": [0.8, 0.8], "collision_radius": 0.4, "separate_when_stopped": true,
   "speed": 2.25,
   "primary_mode": "medical_support",

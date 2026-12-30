@@ -1,0 +1,26 @@
+{
+  "name": "爆鼠", "symbol": "爆", "race": "neutral", "status": "force", "color": "baf640",
+  "role": "滚动自爆 · 活体弹药",
+  "counter": "无母体时冲击地面集群，平时装填或护卫母体，途中被击杀不会爆炸",
+  "cost": 240, "core_cost": 0, "food": 1, "spawn_count": 3,
+  "hp": 28, "armor_type": "light", "armor": 0,
+  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "health_regen": 0, "shield_regen": 0, "energy_regen": 0,
+  "unit_type": "unit", "tags": ["biological", "assimilator"], "layer": "ground",
+  "size": [0.6, 0.6], "collision_radius": 0.3, "separate_when_stopped": false,
+  "speed": 4.5, "primary_mode": "rolling_blast",
+  "attack_modes": [{
+    "id": "rolling_blast", "label": "接触自爆",
+    "damage": 35, "damage_type": "physical", "hit_count": 1, "bonus": {"light": 8},
+    "range_from_edge": true, "range": 0, "splash": 0.6,
+    "interval": 1, "attack_duration": 0.15, "windup": 0, "backswing": 0,
+    "target_layers": ["ground"], "attacks_base": true, "attacks_structures": true,
+    "delivery": {"type": "radial", "flight": "contact"}
+  }],
+  "skills": {
+    "brood_supply": {
+      "display_name": "装填与护卫", "load_seconds": 0.3, "guard_radius": 10,
+      "standby_distance": 2.5, "search_radius": 5
+    }
+  }
+}

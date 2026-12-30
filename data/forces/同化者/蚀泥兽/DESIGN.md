@@ -17,7 +17,7 @@
 
 ## 后续兵种接口
 
-- 同化者部队使用 `assimilator` 标签。带 `soft_pass` 的蚀泥兽可穿过同队不带该标签的同化者部队。其他同化者地面部队中心处于己方淤泥时享受 [front_rules.json](../../../front_rules.json) 的 20% 移速加成，蚀泥兽不重复享受。空军、建筑及阵营兵不享受该加成。
+- 同化者部队使用 `assimilator` 标签。带 `soft_pass` 的蚀泥兽可穿过同队不带该标签的同化者部队。没有专属泥地移速的同化者地面部队中心处于己方淤泥时享受 [front_rules.json](../../../front_rules.json) 的 20% 移速加成，蚀泥兽不重复享受。空军、建筑及阵营兵不享受该加成。
 - [淤泥服务](../../../../scripts/skills/services/sludge_service.gd)通过 `sim.sludge.contains(team, point)` 查询脚下，通过 `coverage(sim, team, point, radius)` 查询圆内覆盖率。保留 `sim.place_sludge(team, point)` 整格接口。
-- 淤泥不给敌人附加伤害或减益。地面生物死于敌方淤泥上时，死亡事件另带 `kind`、`tick`、`biological` 和 `sludge_team`，可结合原有编号、队伍和死亡位置判断后续转化资格。尚未启用转化，事后铺泥不会追溯标记。
+- 淤泥不给敌人附加伤害或减益。地面生物死于敌方淤泥上时，死亡事件另带 `kind`、`tick`、`biological` 和 `sludge_team`，可结合原有编号、队伍和死亡位置判断后续转化资格。[同化之母](../同化之母/DESIGN.md#同化工厂)按兵种和致死一击判断能否回收，事后铺泥不会追溯标记。
 - [战场动作](../../../../scripts/visuals/mudbeast_layer.gd)按实际移动距离、攻击阶段、受击时间和死亡事件取样。技能另发布 `sludge_heading`、`sludge_coverage`、`sludge_fast` 供读取。

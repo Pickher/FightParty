@@ -1,6 +1,12 @@
 extends RefCounted
 ## 配置键 → 独立组件类。新增技能只注册一次，兵种只需挂参数。
 const TYPES := {
+	"assimilation_factory":preload("res://scripts/skills/assimilation_factory.gd"),
+	"corpse_carrier":preload("res://scripts/skills/corpse_carrier.gd"),
+	"assimilated":preload("res://scripts/skills/assimilated.gd"),
+	"living_artillery":preload("res://scripts/skills/living_artillery.gd"),
+	"brood_ammo":preload("res://scripts/skills/brood_ammo.gd"),
+	"brood_supply":preload("res://scripts/skills/brood_supply.gd"),
 	"sludge_ambush":preload("res://scripts/skills/sludge_ambush.gd"),
 	"corrosive_acid":preload("res://scripts/skills/acid_spray.gd"),
 	"sludge_march":preload("res://scripts/skills/sludge_march.gd"),
