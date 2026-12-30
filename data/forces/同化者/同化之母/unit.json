@@ -28,6 +28,8 @@
       "corpse_seconds": 30, "waiting_slots": 4,
       "recipes": {
         "expedition_assault": {"kind": "assimilator_assault", "seconds": 5},
+        "expedition_medic": {"kind": "assimilator_assault", "seconds": 5},
+        "expedition_flak": {"kind": "assimilator_assault", "seconds": 5},
         "expedition_demolisher": {"kind": "assimilator_demolisher", "seconds": 7}
       }
     },

@@ -4,6 +4,8 @@ const Sim = preload("res://scripts/battle_sim.gd")
 const MOTHER := "assimilator_mother"
 const CORONER := "assimilator_coroner"
 const RIFLE := "expedition_assault"
+const MEDIC := "expedition_medic"
+const FLAK := "expedition_flak"
 const GUNNER := "expedition_demolisher"
 const CENTER := Vector2(74,36)
 var failures := 0
@@ -15,7 +17,10 @@ func check(ok: bool, label: String) -> void:
 
 func _initialize() -> void:
 	_eligible()
+	_fire_deaths()
 	_convert(0, RIFLE, "assimilator_assault", 5)
+	_convert(1, MEDIC, "assimilator_assault", 5)
+	_convert(0, FLAK, "assimilator_assault", 5)
 	_convert(1, GUNNER, "assimilator_demolisher", 7)
 	_redirect_and_drop()
 	_capacity()
@@ -28,10 +33,11 @@ func _remove(sim, unit: Dictionary) -> void:
 	sim.skill_system.prune(sim,sim.units)
 	sim._prune_unit_instances()
 
-func _death(sim, team: int, kind: String, at: Vector2) -> int:
+func _death(sim, team: int, kind: String, at: Vector2, style := "") -> int:
 	var dead: Dictionary = sim.spawn_unit(team,kind,at)
 	var event := {"type":"death","id":dead.id,"team":team,"pos":at}
 	sim.sludge.record_death(sim,dead,event)
+	if not style.is_empty():event.death_style = style
 	sim.events.append(event)
 	_remove(sim,dead)
 	return dead.id
@@ -61,7 +67,7 @@ func _eligible() -> void:
 	_death(sim,1,RIFLE,dry)
 	sim.place_sludge(0,dry)
 	_death(sim,0,RIFLE,CENTER)
-	_death(sim,1,"expedition_medic",CENTER)
+	_death(sim,1,"expedition_breaker",CENTER)
 	_death(sim,1,"assimilator_assault",CENTER)
 	var id := _death(sim,1,RIFLE,CENTER)
 	sim.melt_sludge(CENTER,3)
@@ -76,6 +82,36 @@ func _eligible() -> void:
 	_remove(sim,mother)
 	_settle(sim)
 	check(sim.assimilation.corpses.is_empty(), "No corpses if last mother dies in same batch")
+
+func _fire_deaths() -> void:
+	var sim = Sim.new(42, {"frontier":true,"structures":false})
+	sim.spawn_unit(0,MOTHER,CENTER + Vector2.RIGHT*2)
+	var flyer: Dictionary = sim.units.back()
+	sim.place_sludge(0,CENTER)
+	# 同一火区的命中彼此独立。感染者保留专用动画，爆破手照常受伤但没有燃烧死法。
+	var bike: Dictionary = sim.spawn_unit(0,"expedition_firebike",CENTER - Vector2.RIGHT*3)
+	var weapon: Dictionary = sim._weapon_stats(bike)
+	var victims := []
+	for kind in [RIFLE, GUNNER, MEDIC, FLAK, "assimilator_infector"]:
+		victims.append(sim.spawn_unit(1,kind,CENTER))
+	sim._build_buckets()
+	var fire = Sim.AttackTypes.for_weapon(weapon)
+	var frame := {"sim":sim,"unit":bike,"weapon":weapon,"goal":CENTER,"source_position":bike.pos,
+		"fire_offset":0.0,"dt":weapon.delivery.seconds + weapon.delivery.tick_interval,
+		"moves":{},"motion_margin":0.0,"hits":{},"base_hits":[0.0,0.0]}
+	fire.emit(frame, {"source_id":bike.id,"kind":bike.kind,"team":0,"weapon":weapon,"damage_multiplier":1.0})
+	fire.advance(sim,frame)
+	for victim in victims:
+		var kind: String = victim.kind
+		var hit: Dictionary = frame.hits[victim.id].front()
+		check(hit.raw == (2.5 if kind == GUNNER else 7.5) and hit.ignore_armor, "Fire damage unchanged: " + kind)
+		check((hit.get("death_style") == "burn") == (kind != GUNNER), "Burn presentation: " + kind)
+		check(sim.definitions[kind].burn_destroys_corpse == (kind in [RIFLE, MEDIC, FLAK]), "Corpse rule: " + kind)
+	# 即使外部传入带旧通用 burn 标记的死亡事件，也要保留爆破手。
+	for kind in [RIFLE, MEDIC, FLAK]:_death(sim,1,kind,CENTER,"burn")
+	var id := _death(sim,1,GUNNER,CENTER,"burn")
+	_settle(sim)
+	check(sim.assimilation.corpses.keys() == [id] and flyer.corpse_id == id, "Only the demolisher remains for pickup")
 
 func _convert(team: int, original: String, converted: String, seconds: int) -> void:
 	var sim = Sim.new(42, {"frontier":true,"structures":false})

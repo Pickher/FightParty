@@ -80,6 +80,8 @@ func _record(sim) -> void:
 		if mother.is_empty():continue
 		var config: Dictionary = factories[mother.id].config
 		if not config.recipes.has(event.kind):continue
+		# 只有致死一击能烧毁指定兵种的遗体。单独的燃烧表现不影响回收。
+		if event.get("death_style") == "burn" and sim.definitions[event.kind].burn_destroys_corpse:continue
 		corpses[event.id] = {"id":event.id, "kind":event.kind, "team":event.sludge_team,
 			"pos":event.pos, "carrier_id":0, "expires_tick":sim.tick + ceili(config.corpse_seconds * sim.rules.tick_rate)}
 

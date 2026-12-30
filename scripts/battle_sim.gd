@@ -1495,7 +1495,9 @@ func queue_hit(hits: Dictionary, victim: Dictionary, raw: float, ranged: bool = 
 		var hit := {"raw":raw,"ignore_armor":ignore_armor,"shield_bonus":shield_bonus,"armor_multiplier":armor_multiplier}
 		if track_source:hit.direct_source_id=direct_source_id
 		if scan:hit.cloaked_attack=true
-		if source.has("death_style"):hit.death_style=source.death_style
+		# 同一片火区可能同时命中多种兵，只在本次命中上筛选，不能改写共享火区。
+		if source.has("death_style") and (source.death_style != "burn" or definitions[victim.kind].has_burn_death):
+			hit.death_style = source.death_style
 		if on_damage != null:
 			# 死亡范围技能结算时来源可能已经离场，只保留施加状态所需的信息。
 			hit.source = {"kind":source.kind, "team":source.team, "cloaked":is_cloaked(source)}

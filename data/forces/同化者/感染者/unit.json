@@ -13,6 +13,7 @@
   "shield_regen": 0, "shield_regen_delay": 0,
   "energy_regen": 0, "energy_regen_delay": 0,
   "unit_type": "unit", "tags": ["biological", "assimilator"], "layer": "ground",
+  "burn_death": "visual_only",
   "size": [1.4, 1], "collision_radius": 0.5, "separate_when_stopped": true,
   "speed": 2.25,
   "primary_mode": "acid_spray",
