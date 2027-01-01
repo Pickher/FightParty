@@ -4,7 +4,7 @@ const UNITS := ["验尸官","同化之母","爆鼠","同化突击部队","同化
 const TYPES := [
 	preload("res://tools/art/assimilation/coroner_study.gd"),
 	preload("res://tools/art/assimilation/mother_study.gd"),
-	preload("res://scripts/visuals/assimilator_blastrat.gd"),
+	preload("res://tools/art/assimilation/blastrat_study.gd"),
 	preload("res://scripts/visuals/assimilator_converted_assault.gd"),
 	preload("res://scripts/visuals/assimilator_converted_demolisher.gd"),
 	preload("res://tools/art/assimilation/relay.gd")
@@ -192,7 +192,22 @@ func _view() -> void:
 			center = actor.focus
 			az = -1.08
 			el = .36
-			height = 4.3 if clip=="burst" else 2.68
+			height = 2.68
+			match clip:
+				"burst":
+					center = Vector3(0.,.96,actor.focus.z*.47+.34)
+					height = 4.64
+					az = -1.62
+					el = .38
+				"release":
+					center.y = 1.91
+					height = 5.52
+				"death":
+					center.z = .22
+					az = -.81
+				"standby","guard":
+					az = -.65-.49*smoothstep(.41,.94,elapsed) if clip=="guard" else -.52
+					el = .29
 		3,4:
 			var heavy := unit==4
 			az = (-.73 if clip=="attack" else -.55) if heavy else -.80
@@ -213,6 +228,7 @@ func _view() -> void:
 			height = actor.height
 			az = actor.bearing
 			el = .34 if clip=="transfer" else .41
+			if actor.nest.visible: el = .35 if clip=="load" else .52
 	var bearing := az+yaw
 	var angle := clampf((.89 if top else el)+pitch,.08,1.51)
 	var viewport := get_viewport().get_visible_rect().size
@@ -251,11 +267,12 @@ func _draw_hud() -> void:
 			hud.draw_rect(Rect2(r.position.x,r.end.y-2.,r.size.x,2.),LIME)
 		_text(r.position.x+19.,58.,UNITS[i],19,LIME if i==unit else INK)
 	_text(w-403.,104.,"Q / E   切换    F  联动    T  "+("俯视" if top else "近景")+"     拖动旋转",15,DIM)
-	if unit==0 and not actor.status.is_empty():
+	if unit in [0,2] and not actor.status.is_empty():
 		_text(42.,143.,actor.status,17,LIME)
 	if unit==1 or unit==5:
 		var mother = actor if unit==1 else actor.mother
-		_draw_magazine(mother)
+		var state: String = actor.nest.status if unit==5 and actor.nest.visible else mother.status()
+		_draw_magazine(mother,state)
 	for i in clips.size():
 		var origin := _tab(i).position
 		_text(origin.x,origin.y+29.,"%02d"%(i+1),15,LIME if i==index else DIM)
@@ -273,13 +290,13 @@ func _draw_hud() -> void:
 	_text(40.,h-21.,"数字键   选动作      空格   暂停      [   ]   逐帧      L   循环      S   慢放",15,DIM)
 	_text(w-356.,h-21.,"滚轮缩放      R   复位重播      H   隐藏界面",15,DIM)
 
-func _draw_magazine(mother) -> void:
+func _draw_magazine(mother, state: String) -> void:
 	var count := int(mother.magazine.capacity)
 	var tint := Color("ffc16e") if mother.alert or mother.blocked else LIME
 	_text(42.,143.,"弹仓   %d / %d"%[mother.ammo,count],18,INK)
 	for i in count:
 		hud.draw_rect(Rect2(42.+i*15.,155.,12.,6.),LIME if i<mother.ammo else Color("38505a"))
-	_text(42.,190.,mother.status(),16,tint)
+	_text(42.,190.,state,16,tint)
 
 func _select(i: int) -> void:
 	index = posmod(i, clips.size())
@@ -335,7 +352,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			pitch = 0.
 		KEY_Q: _switch(unit-1)
 		KEY_E: _switch(unit+1)
-		KEY_F: _switch(0 if unit==5 else 5)
+		KEY_F:
+			if unit==2:
+				_switch(5)
+				_select(2)
+			elif unit==5:
+				_switch(2 if actor.nest.visible else 0)
+			else: _switch(5)
 		KEY_L: loop = not loop
 		KEY_S: slow = not slow
 		KEY_H: hud.visible = not hud.visible

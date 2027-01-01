@@ -12,6 +12,6 @@
 
 ## 动作接口
 
-兵种编号为 `assimilator_bomb_rat`。[装填技能](../../../../scripts/skills/brood_supply.gd)发布 `brood_id`、`load_ticks` 和 `rat_phase`。状态包括滚动 `roll`、接近 `approach`、装填 `load`、待命 `standby`、护卫 `guard` 和引爆 `fuse`。装填完成读取 `brood_loaded` 的 `rat_id` 和母体编号。自爆读取 `attack` 中的 `rolling_blast`，不会随普通死亡重复播放。当前使用战术棋子。
+兵种编号为 `assimilator_bomb_rat`。[装填技能](../../../../scripts/skills/brood_supply.gd)发布 `brood_id`、`load_ticks` 和 `rat_phase`。状态包括滚动 `roll`、接近 `approach`、装填 `load`、待命 `standby`、护卫 `guard` 和引爆 `fuse`。装填完成读取 `brood_loaded` 的 `rat_id` 和母体编号。自爆读取 `attack` 中的 `rolling_blast`，不会随普通死亡重复播放。[战场显示](../../../../scripts/visuals/blastrat_layer.gd)按实际行程驱动三维模型，普通阵亡时侧翻熄灭。模型不可用时沿用战术棋子。
 
-母体阵亡时，按 `brood_released` 事件中的 `rat_id` 关联落地的爆鼠，`from` 和 `to` 给出掉落起点和落点。
+母体阵亡时，按 `brood_released` 事件中的 `rat_id` 关联落地的爆鼠，`from` 和 `to` 给出掉落起点和落点。抛落与缓冲仅影响显示，爆鼠仍可正常行动。可打开[爆鼠预览](../../../../tools/art/assimilation/blastrat.tscn)，按 F 查看装填护卫，按 4 查看破仓脱出。

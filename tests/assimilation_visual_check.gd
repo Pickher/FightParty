@@ -33,7 +33,9 @@ func _clips() -> void:
 				stage._display()
 				_check(a.body.transform.is_finite(),label+" body transform")
 				_check(stage.camera.transform.is_finite(),label+" camera")
-			if unit==1:
+			if unit==2 and clip=="guard":
+				_check(a.player.assigned_animation=="roll","guard charge")
+			elif unit==1:
 				_check(not a.player.is_playing(),label+" layered sampling")
 			else:
 				_check(a.player.assigned_animation==clip,label+" playback")
@@ -44,7 +46,7 @@ func _clips() -> void:
 			a.sample(clip,duration*.41)
 			_check(a.body.transform.is_equal_approx(before),label+" seek")
 			total+=1
-	_check(total==36,"unexpected number of solo actions")
+	_check(total==40,"unexpected number of solo actions")
 
 # Compare the skinned actor's joints, not just the carrier's position.
 func _pose(bones: Skeleton3D) -> Dictionary:
@@ -249,11 +251,41 @@ func _relay() -> void:
 	_same_pose(bones,tucked,"rewound handoff")
 	_check(not pair.mother.shell.visible and pair.carrier.cargo.global_transform.is_equal_approx(before),"relay rewind")
 
+func _blastrat() -> void:
+	stage._switch(2)
+	var a = stage.actor
+	_key(KEY_0)
+	_check(stage.clips[stage.index]=="death","rat tenth tab")
+	a.sample("roll",a.MUD_AT)
+	var entry: float = a.focus.z
+	a.sample("roll",a.MUD_AT+.4)
+	_check(is_equal_approx(a.focus.z-entry,.4*a.fast) and a.mud.visible,"speed on friendly sludge")
+	a.sample("burst",a.BREAK+.096)
+	for soldier in a.soldiers:
+		var bones: Skeleton3D = soldier.get_node("Skeleton3D")
+		var rifle := bones.find_bone("Carbine")
+		var pose := _pose(bones)
+		var held := bones.get_bone_global_pose(rifle)
+		a.sample("burst",.22)
+		_check(not held.is_equal_approx(bones.get_bone_global_pose(rifle)),"carbine did not recoil")
+		a.sample("burst",a.BREAK+.096)
+		_same_pose(bones,pose,"blast victim seek")
+		_check(held.is_equal_approx(bones.get_bone_global_pose(rifle)),"carbine drift after seek")
+	a.sample("standby",.4)
+	_check(not a.mud.visible and not a.soldiers[0].visible,"stale charge scene")
+	_key(KEY_F)
+	_check(stage.unit==5 and stage.clips[stage.index]=="load","supply shortcut")
+	_key(KEY_4)
+	_check(stage.actor.nest.visible and stage.clips[stage.index]=="release","release shortcut")
+	_key(KEY_F)
+	_check(stage.unit==2,"return to rat")
+
 func _run() -> void:
 	stage = SHOW.instantiate()
 	root.add_child(stage)
 	stage.set_process(false)
 	_clips()
+	_blastrat()
 	_coroner()
 	_coroner_skills()
 	_relay()
@@ -268,5 +300,5 @@ func _run() -> void:
 	_key(KEY_Q)
 	_check(stage.unit==0 and stage.index==0 and is_zero_approx(stage.elapsed),"unit reset")
 	for message in failures: push_error(message)
-	if failures.is_empty(): print("PASS 36 actions, airborne release, ground brace, retract, defensive fog, suction, pickup and release, transfer, conversion, launch and burst, seek and viewer controls")
+	if failures.is_empty(): print("PASS 40 actions, airborne release, ground brace, retract, defensive fog, suction, pickup and release, transfer, conversion, launch and burst, seek and viewer controls")
 	quit(int(not failures.is_empty()))

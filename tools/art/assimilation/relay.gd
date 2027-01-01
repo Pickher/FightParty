@@ -1,18 +1,20 @@
 extends Node3D
 ## Both studies sample a shared clock, even on seek.
 const Mother = preload("res://tools/art/assimilation/mother_study.gd")
-const CLIPS := ["transfer","combined"]
-const NAMES := ["收运转化","边退边打"]
+const Nest = preload("res://tools/art/assimilation/rat_nest.gd")
+const CLIPS := ["transfer","combined",Nest.CLIPS[0],Nest.CLIPS[1]]
+const NAMES := ["收运转化","边退边打",Nest.NAMES[0],Nest.NAMES[1]]
 const LIFT := 2.64
 const HANDOFF := 6.
 const RELEASE := HANDOFF-.94
-const LENGTHS := [HANDOFF+6.52,Mother.COMBINED]
+const LENGTHS := [HANDOFF+6.52,Mother.COMBINED,Nest.LENGTHS[0],Nest.LENGTHS[1]]
 # Fly around the left flank, then square up on the -Z rear approach.
 const START := Vector3(-2.70,.025,-.23)
 const TURN := Vector3(-1.45,.025,-1.88)
 const REAR := Vector3(0.,.025,-3.46)
 const STAGING := Mother.Factory.STAGING
 var carrier: Mother.Factory.Carrier
+var nest := Nest.new()
 var mother := Mother.new()
 var focus: Vector3
 var height: float
@@ -21,11 +23,19 @@ var bearing: float
 func setup() -> void:
 	add_child(mother)
 	mother.setup()
+	add_child(nest)
+	nest.setup(mother)
 	carrier = mother.factory.get_carrier()
 	sample("transfer",0.)
 
 func sample(clip: String, t: float) -> void:
-	if clip=="transfer":
+	nest.visible = clip in Nest.CLIPS
+	if nest.visible:
+		nest.sample(clip,t)
+		focus = nest.focus
+		height = nest.height
+		bearing = nest.bearing
+	elif clip=="transfer":
 		_transfer(t)
 	else:
 		mother.sample("combined",t)

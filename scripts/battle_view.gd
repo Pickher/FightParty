@@ -5,6 +5,7 @@ const Status = preload("res://scripts/skills/services/status_service.gd")
 const InfestedEggs = preload("res://scripts/visuals/infested_eggs.gd")
 const RifleVisual = preload("res://scripts/rifle_visual.gd")
 const MudbeastLayer = preload("res://scripts/visuals/mudbeast_layer.gd")
+const BlastratLayer = preload("res://scripts/visuals/blastrat_layer.gd")
 const InfectorLayer = preload("res://scripts/visuals/infector_layer.gd")
 const DemolisherLayer = preload("res://scripts/visuals/assault/demolisher_layer.gd")
 const MedicLayer = preload("res://scripts/visuals/assault/medic_layer.gd")
@@ -23,7 +24,7 @@ const DarkTemplarLayer = preload("res://scripts/visuals/dark_templar_layer.gd")
 const WalkerLayer = preload("res://scripts/visuals/protoss_walker_layer.gd")
 const TankLayer = preload("res://scripts/visuals/tank_layer.gd")
 # 只隐藏普通攻击连线和弹丸尾线，保留命中效果与动作。
-const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault",FirebikeVisual.KIND,MudbeastLayer.KIND,TransportLayer.KIND,StarVisual.KIND,FrontArt.BREAKER,FrontArt.FLAK,"mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
+const NO_ATTACK_TRACER_KINDS := ["rifle","expedition_assault",FirebikeVisual.KIND,MudbeastLayer.KIND,BlastratLayer.KIND,TransportLayer.KIND,StarVisual.KIND,FrontArt.BREAKER,FrontArt.FLAK,"mortar","ghost","marauder","terran_bunker","viking_assault","infested_terran"]
 ## 独立的战场画布由 SubViewport 裁剪；缩放只影响显示，不改模拟单位。
 var game
 @onready var liberators: LiberatorLayer = game.medivac_visual.liberators if game != null and game.medivac_visual != null else LiberatorLayer.new()
@@ -38,6 +39,9 @@ var game
 func _unit_position(unit: Dictionary, alpha: float, tick: int) -> Vector2:
 	if unit.kind == TransportLayer.KIND:
 		return TransportLayer.display_position(unit,alpha,float(game.sim.rules.tick_rate),game._camera_rect())
+	if unit.kind == BlastratLayer.KIND and game.medivac_visual != null:
+		var rat: Dictionary = game.medivac_visual.blastrats.entries.get(unit.id,{})
+		if not rat.is_empty():return rat.pos
 	if unit.kind == "herc" and game.medivac_visual != null:
 		return game.medivac_visual.heavy_ground.display_position(unit, alpha)
 	if unit.kind == "locust" and game.medivac_visual != null:
@@ -692,7 +696,7 @@ func _draw() -> void:
 			if hidden:draw_rect(Rect2(p-dimensions*.5,dimensions),tint)
 			elif frontier:
 				var art_size := minf(dimensions.x,dimensions.y)
-				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT,DemolisherLayer.KIND,MedicLayer.KIND,MudbeastLayer.KIND,TransportLayer.KIND,StarVisual.KIND,FrontArt.FLAK] else art_size*0.54
+				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT,DemolisherLayer.KIND,MedicLayer.KIND,MudbeastLayer.KIND,BlastratLayer.KIND,TransportLayer.KIND,StarVisual.KIND,FrontArt.FLAK] else art_size*0.54
 				draw_arc(ground,team_radius,0,TAU,16,Color(color,0.73),1.0)
 				if unit.kind == RifleVisual.ASSAULT:
 					var aiming: bool = unit.attack_phase == "firing" or unit.locked_target_id != 0
@@ -875,6 +879,9 @@ func _draw() -> void:
 		if hidden:
 			label(p+Vector2(-3,4),"?",color)
 			continue
+		if unit.kind == BlastratLayer.KIND and game.medivac_visual != null:
+			var rat: Dictionary = game.medivac_visual.blastrats.entries.get(unit.id,{})
+			if not rat.is_empty():p.y -= pixels(rat.lift)
 		if unit.has("tongue_immune_until_tick"):
 			p.y += pixels(CaptureMotion.offset(CaptureMotion.progress(unit,sim,alpha)).z)
 		if unit.get("watch_state","") == "deployed":

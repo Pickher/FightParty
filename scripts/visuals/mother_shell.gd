@@ -72,7 +72,7 @@ func sample(age: float, flight: float, origin: Vector3, target: Vector3) -> void
 		rat.position = target
 		rat.rotation.y = 0.
 		rat.scale = Vector3.ONE*(BLAST_RADIUS/1.66)
-		rat.sample("burst",lerpf(Rat.BREAK+.001,Rat.LENGTHS[-1],after/FADE))
+		rat.sample("burst",lerpf(Rat.BREAK+.001,Rat.BURST_LENGTH,after/FADE))
 		rat.body.visible = false
 		rat.shade.visible = false
 	if flight>0. and after<.085:
