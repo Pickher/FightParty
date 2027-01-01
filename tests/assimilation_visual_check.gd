@@ -44,7 +44,7 @@ func _clips() -> void:
 			a.sample(clip,duration*.41)
 			_check(a.body.transform.is_equal_approx(before),label+" seek")
 			total+=1
-	_check(total==33,"unexpected number of solo actions")
+	_check(total==36,"unexpected number of solo actions")
 
 # Compare the skinned actor's joints, not just the carrier's position.
 func _pose(bones: Skeleton3D) -> Dictionary:
@@ -94,6 +94,53 @@ func _suction(a) -> void:
 	var gripped: Vector3 = a.body.transform*Vector3(0.,.134,.196)
 	_check(a.cargo.position.is_equal_approx(gripped),"load followed recoiling tongue")
 	_check(center.global_position.distance_to(a.to_global(gripped+a.BELT))>.3,"suction did not release")
+
+func _coroner_skills() -> void:
+	stage._switch(0)
+	var a = stage.actor
+	var cup: Node3D = a.body.get_node("Hook")
+	var live: Dictionary = a.skills.capture_tongue
+	var hit: float = a.START+a.flight(live)
+	for i in 25:
+		var u := i/24.
+		a.sample("capture",hit+u*live.pull_duration)
+		var contact: Vector3 = a.medic_pose.contact()-a.medic_pose.normal()*.012
+		_check(cup.global_position.distance_to(contact)<.002,"suction lost moving breastplate")
+		_check(is_equal_approx(a.medic.position.z,a.CELL*lerpf(a.DISTANCE,a.LAND,u)),"pull velocity")
+		_check(not a.cargo.visible,"live target turned into cargo")
+	a.sample("capture",hit+live.pull_duration+.18)
+	_check(cup.global_position.distance_to(a.medic_pose.contact())>.3,"failed to release live target")
+	_check(a.flecks.visible_instance_count>0,"stun missing at landing")
+	a.sample("capture",hit+live.stun_seconds)
+	_check(a.flecks.visible_instance_count==0,"stun timer restarted at landing")
+
+	var dead: Dictionary = a.skills.corpse_carrier
+	hit = a.START+a.flight(dead)
+	a.sample("retrieve",hit-.01)
+	_check(is_equal_approx(a.cargo.position.y,.008),"corpse lifted before impact")
+	for i in 19:
+		a.sample("retrieve",hit+dead.retract_seconds*i/18.)
+		var belt: Vector3 = a.to_global(a.cargo.position+a.BELT)
+		_check(cup.global_position.distance_to(belt)<.002,"suction lost belt during retract")
+	for dt in [0.,.24,1.15]:
+		a.sample("retrieve",hit+dead.retract_seconds+dt)
+		_check(a.cargo.position.is_equal_approx(a.body.transform*a.FOLD),"retract missed claws")
+		_hanging(a.cargo.get_node("Skeleton3D"))
+
+	var fog: Dictionary = a.skills.defensive_fog
+	a.sample("vent",a.START-.01)
+	_check(not a.cloud.visible,"fog before hit")
+	a.sample("vent",a.START+.34)
+	var patch: Transform3D = a.cloud.global_transform
+	_check(a.cloud.visible and is_equal_approx(a.cloud.scale.x,a.CELL*fog.radius),"fog radius")
+	a.sample("vent",a.START+fog.duration-.01)
+	_check(a.cloud.visible and a.cloud.global_transform.is_equal_approx(patch),"fog followed caster")
+	_check(a.body.position.z>a.cloud.scale.x,"caster did not leave fog")
+	a.sample("vent",a.START+fog.duration)
+	_check(not a.cloud.visible,"expired fog")
+	a.sample("vent",a.START+.34)
+	a.sample("idle",.6)
+	_check(not a.cloud.visible and not a.medic.visible and a.flecks.visible_instance_count==0,"stale cast")
 
 func _coroner() -> void:
 	stage._switch(0)
@@ -186,6 +233,7 @@ func _run() -> void:
 	stage.set_process(false)
 	_clips()
 	_coroner()
+	_coroner_skills()
 	_relay()
 	_key(KEY_F)
 	_check(stage.unit==0,"relay toggle")
@@ -198,5 +246,5 @@ func _run() -> void:
 	_key(KEY_Q)
 	_check(stage.unit==0 and stage.index==0 and is_zero_approx(stage.elapsed),"unit reset")
 	for message in failures: push_error(message)
-	if failures.is_empty(): print("PASS 33 actions, suction, pickup and release, transfer, conversion, launch and burst, seek and viewer controls")
+	if failures.is_empty(): print("PASS 36 actions, capture, retract, defensive fog, suction, pickup and release, transfer, conversion, launch and burst, seek and viewer controls")
 	quit(int(not failures.is_empty()))

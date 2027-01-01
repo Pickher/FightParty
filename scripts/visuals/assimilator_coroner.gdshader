@@ -8,6 +8,28 @@ uniform sampler2D spots : source_color, filter_linear_mipmap;
 uniform float charge;
 uniform float still;
 
+// UV2.y measures distance from the tongue root. Bend the shaft to the
+// actual impact and rotate the entire bell rigidly about its seating point.
+uniform float battle_highlight = 0.;
+uniform bool aiming;
+uniform vec3 cup;
+uniform vec3 offset;
+uniform mat3 swivel;
+void vertex() {
+	if (aiming && UV2.x < 0.) {
+		// At tactical zoom the unlit side of the stretched shaft can be subpixel.
+		float shaft = smoothstep(.01,.052,UV2.y)*(1.-smoothstep(.20,.30,UV2.y));
+		VERTEX += NORMAL * (.017 * battle_highlight * shaft);
+		float u = clamp((UV2.y+.0025)/.225,0.,1.);
+		float weight = 1.-(1.-u)*(1.-u)*(1.+1.1*u);
+		float turn = smoothstep(.164,.225,UV2.y);
+		VERTEX = mix(VERTEX,cup+swivel*(VERTEX-cup),turn)+offset*weight;
+		NORMAL = normalize(mix(NORMAL,swivel*NORMAL,turn));
+		TANGENT = normalize(mix(TANGENT,swivel*TANGENT,turn));
+		BINORMAL = normalize(mix(BINORMAL,swivel*BINORMAL,turn));
+	}
+}
+
 void fragment() {
 	vec3 base = texture(paint, UV).rgb;
 	vec3 mr = texture(finish, UV).rgb;
@@ -43,6 +65,9 @@ void fragment() {
 		NORMAL_MAP_DEPTH = .34;
 		float seam = 1.-smoothstep(.0,.046,abs(zone-.535));
 		EMISSION = (lip*vec3(.053,.026,.003)+seam*vec3(.21,.14,.013))*charge*(1.-still);
+	}
+	if (aiming && UV2.x < 0.) {
+		EMISSION += vec3(.52,.109,.048)*battle_highlight*smoothstep(.01,.055,UV2.y);
 	}
 	ALPHA = mix(1.,clamp(.23+vein*.47+edge*.32+.18*rim,.28,.94),wing);
 }

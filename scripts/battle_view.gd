@@ -853,6 +853,17 @@ func _draw() -> void:
 		if sim.tick < int(unit.get("interference_until_tick",0)):
 			var half := maxf(4,dimensions.x*0.46)
 			draw_rect(Rect2(p-Vector2(half,half),Vector2(half,half)*2),Color("a7c9ff"),false,1.5)
+		if sim.tick < int(unit.get("stun_until_tick",0)) and sim.tick < int(unit.get("tongue_immune_until_tick",0)):
+			# 落点后仍在眩晕，星芒随目标转动；免疫期本身不显示眩晕。
+			var spin := (float(sim.tick)-1.+alpha)*TAU/float(sim.rules.tick_rate)
+			var orbit := maxf(6.,dimensions.x*.42)
+			for i in 3:
+				var angle := spin+TAU*i/3.
+				var star := p+Vector2(cos(angle),.34*sin(angle)-.48)*orbit
+				var ray := clampf(orbit*.21,1.8,4.)*(1.+.2*sin(angle))
+				draw_circle(star,ray*.72,Color("7e5125"))
+				draw_line(star-Vector2.RIGHT*ray,star+Vector2.RIGHT*ray,Color("ffdb69"),1.5,true)
+				draw_line(star-Vector2.UP*ray,star+Vector2.UP*ray,Color("fff1a3"),1.5,true)
 		if sim.tick < int(unit.get("armor_reduction_until_tick",0)):
 			var marker := maxf(3,dimensions.x*0.3)
 			draw_polyline(PackedVector2Array([p+Vector2(-marker,0),p+Vector2(0,marker),p+Vector2(marker,0)]),Color("ffb963"),2)

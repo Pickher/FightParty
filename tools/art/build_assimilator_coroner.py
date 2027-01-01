@@ -184,6 +184,29 @@ def main():
     p('Plunge', drag=-.52, spread=.85, whip=-1., breath=-.83)
     p('Crumple', fall=1., spread=1., wave=-.18, whip=.71, breath=-1.)
     p('Still', fall=.91, spread=.89, wave=.37, whip=.48, breath=-1.)
+    # Reference length for an eight-grid cast. The renderer retargets the
+    # same continuous mesh to the chosen enemy or the belt of the fallen.
+    p('Brace', spread=.60, breath=.92, cup=(0.,.515,.704), pitch=1.48, whip=-.67)
+    p('Lash', spread=.97, breath=-.35, cup=(0.,.44,2.48), pitch=1.45, whip=.88)
+    p('Latch', spread=.82, breath=-.55, cup=(0.,.28,4.2), pitch=1.57, flare=.85)
+    p('HoldFast', spread=.56, breath=.56, cup=(0.,.28,4.12), pitch=1.57, flare=1.,
+      seal=1., length=.55, whip=.91)
+    p('Winch', spread=.22, breath=1., cup=(0.,.24,2.9), pitch=1.57, flare=1.,
+      seal=1., length=.94, whip=-.80)
+    p('Land', spread=.46, breath=.38, cup=(0.,.31,1.64), pitch=1.57, flare=1.,
+      seal=1., length=.84, whip=-.61)
+    p('Flick', wave=-.48, cup=(-.16,.49,1.04), pitch=1.16, flare=.76,
+      length=.83, bow=.05, whip=.95)
+    p('Dive', spread=.97, breath=-.36, cup=(-.024,.22,2.56), pitch=.81, whip=.95)
+    p('Find', spread=1., breath=-.51, cup=(-.048,-.45,4.39), pitch=0., flare=.83)
+    p('Fasten', spread=1., breath=-.91, cup=(-.048,-.45,4.39), pitch=0., flare=1.,
+      length=.56, seal=1., bow=.05, whip=.78)
+    p('Rescue', spread=.87, breath=1., cup=(-.048,.13,2.42), pitch=0., flare=1.,
+      length=.94, seal=1., whip=-.83)
+    # Opposing flank contractions vent the gas, independently of the wings.
+    p('Inflate', spread=.78, breath=1.94, whip=-.87, cup=(0.,.45,.74))
+    p('Vent', spread=1., breath=-1.28, drag=.37, whip=1., cup=(.03,.48,.715))
+    p('Purge', wave=-.72, spread=.66, breath=-.57, whip=-1., cup=(-.09,.39,.65))
     clips = {
         'idle': [(0.,'Rest'),(.65,'Breathe'),(1.44,'Taste'),(2.4,'Rest')],
         'move': [(0.,'Glide'),(.8,'Bank'),(1.6,'Glide')],
@@ -194,11 +217,21 @@ def main():
         'carry': [(0.,'Grip'),(.65,'Haul'),(1.63,'Sling'),(2.4,'Grip')],
         'release': [(0.,'Grip'),(.63,'Haul'),(.94,'Grip'),(1.21,'Uncoil'),
                     (1.68,'Spot'),(2.4,'Rest')],
+        'capture': [(0.,'Rest'),(.32,'Brace'),(.4,'Brace'),(.57,'Lash','linear'),
+                    (.75,'Latch','linear'),(.798,'HoldFast'),(1.06,'Winch','linear'),
+                    (1.35,'Land','linear'),(1.46,'Flick'),(1.59,'Recoil'),
+                    (1.85,'Rest'),(2.54,'Breathe'),(3.25,'Rest')],
+        'retrieve': [(0.,'Rest'),(.31,'Brace'),(.4,'Brace'),(.58,'Dive','linear'),
+                     (.75,'Find','linear'),(.79,'Fasten'),(.92,'Rescue'),(1.05,'Clamp'),
+                     (1.115,'Peel'),(1.21,'Recoil'),(1.29,'Grip'),(1.85,'Haul'),(2.4,'Grip')],
+        'vent': [(0.,'Rest'),(.36,'Breathe'),(.4,'Breathe'),(.465,'Flinch'),
+                 (.55,'Inflate'),(.67,'Vent'),(.83,'Purge'),(1.08,'Tremor'),(1.31,'Rest'),
+                 (2.05,'Glide'),(2.88,'Bank'),(3.73,'Breathe'),(4.66,'Taste'),(5.85,'Rest')],
         'hit': [(0.,'Rest'),(.11,'Flinch'),(.31,'Tremor'),(.7,'Rest')],
         'death': [(0.,'Rest'),(.16,'Flinch'),(.51,'Plunge'),(.86,'Crumple'),
                   (1.03,'Still'),(1.25,'Crumple'),(1.61,'Still'),(2.2,'Still')]
     }
-    # Relative wing shapes are an independent layer over the seven actions.
+    # Relative wing shapes are an independent layer over all actions.
     for i in range(8):
         phase = tau*i/8
         rig.poses['Wing%d'%i] = rig.beat(.67*sin(phase),.35*cos(phase))
@@ -218,7 +251,7 @@ def main():
                 w[inside,names.index(label)] += .5+u*(1.-u)
                 w[inside,names.index(nxt)] += .5*u*u
         duration = clips[clip][-1][0]
-        phase = t*round(duration*({'carry':11.,'move':10.}.get(clip,9.)))*8/duration
+        phase = t*round(duration*({'carry':11.,'move':10.,'capture':11.,'retrieve':11.,'vent':10.}.get(clip,9.)))*8/duration
         if clip=='death':
             phase = np.minimum(t,.53)*68.
         k = np.floor(phase).astype(int)

@@ -2,6 +2,7 @@ extends Node3D
 ## Metres, +Z forward. The march, right hand, left hand and impacts have
 ## independent clocks. Every sample can be reconstructed without preroll.
 const Beam := preload("res://scripts/visuals/assault/medic_beam.gd")
+const Capture := preload("res://scripts/visuals/assault/medic_capture.gd")
 const Dose := preload("res://scripts/visuals/assault/medic_dose.gd")
 const Wounds := preload("res://scripts/visuals/assault/wounds.gd")
 const MODEL := "res://assets/models/expedition_medic/expedition_medic.glb"
@@ -16,6 +17,7 @@ var beam_enabled := true
 var beam := Beam.new()
 var drug := Dose.new()
 var wounds: Wounds
+var _capture: Capture
 var _player: AnimationPlayer
 var _bone := {}
 var _bind := {}
@@ -188,6 +190,12 @@ func sample(time: float, distance := 0., velocity := 0., travel_angle := 0., tur
 	_stride(time,distance,smoothstep(.035,2.35,velocity),travel_angle,turn,heal)
 	if heal>0.: _treat(target,heal,phase)
 	if dose>=0. and dose<Dose.LIFE: _inject(dose_target,dose)
+
+func pose_captured(age: float, rule: Dictionary) -> Vector3:
+	_reset()
+	if not _capture: _capture = Capture.new(skeleton)
+	_capture.sample(age,rule.pull_duration,rule.stun_seconds)
+	return _capture.contact()
 
 func pose_board(progress: float, distance: float, slope: float) -> void:
 	_reset()

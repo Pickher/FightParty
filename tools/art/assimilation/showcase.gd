@@ -2,7 +2,7 @@ extends Node3D
 ## Independent animation study. Playback and camera can seek in either direction.
 const UNITS := ["验尸官","同化之母","爆鼠","同化突击部队","同化爆破手","联动"]
 const TYPES := [
-	preload("res://scripts/visuals/assimilator_coroner.gd"),
+	preload("res://tools/art/assimilation/coroner_study.gd"),
 	preload("res://tools/art/assimilation/mother_study.gd"),
 	preload("res://scripts/visuals/assimilator_blastrat.gd"),
 	preload("res://scripts/visuals/assimilator_converted_assault.gd"),
@@ -17,6 +17,7 @@ const DIM := Color("a5c3cb")
 const LIME := Color("d0ed79")
 const STEP := 1.0 / 24.0
 @export var initial_unit := 0
+@export var initial_clip := 0
 var actor
 var unit := 0
 var actors := {}
@@ -69,6 +70,7 @@ func _ready() -> void:
 	hud.draw.connect(_draw_hud)
 	get_viewport().size_changed.connect(_view)
 	_switch(initial_unit)
+	if initial_clip: _select(initial_clip)
 
 func _switch(which: int) -> void:
 	if actor: actor.hide()
@@ -124,8 +126,20 @@ func _view() -> void:
 			center = actor.focus
 			height = 2.96
 			center.y += .10
-			if clip=="move": height = 3.38
 			el = .26
+			if clip=="move": height = 3.38
+			if clip in ["capture","retrieve"]:
+				var pulled := smoothstep(.70,1.58,elapsed)
+				var track := 1.9-1.18*pulled
+				if clip=="retrieve": track += .81*smoothstep(1.34,2.38,elapsed)
+				center = Vector3(0.,1.07+.04*pulled,track)
+				az = -1.27+.48*pulled
+				el = .125
+				height = 4.38-(.44 if clip=="capture" else 1.08)*pulled
+			elif clip=="vent":
+				az = -1.09
+				center.y = 1.11
+				height = 3.6
 			if clip in ["hook","release"]:
 				# Keep both wrists and the trailing boot clear of the action tabs.
 				az = -.73 if clip=="hook" else -.54
@@ -237,13 +251,17 @@ func _draw_hud() -> void:
 			hud.draw_rect(Rect2(r.position.x,r.end.y-2.,r.size.x,2.),LIME)
 		_text(r.position.x+19.,58.,UNITS[i],19,LIME if i==unit else INK)
 	_text(w-403.,104.,"Q / E   切换    F  联动    T  "+("俯视" if top else "近景")+"     拖动旋转",15,DIM)
+	if unit==0 and not actor.status.is_empty():
+		_text(42.,143.,actor.status,17,LIME)
 	if unit==1 or unit==5:
 		var mother = actor if unit==1 else actor.mother
 		_draw_magazine(mother)
 	for i in clips.size():
 		var origin := _tab(i).position
 		_text(origin.x,origin.y+29.,"%02d"%(i+1),15,LIME if i==index else DIM)
-		_text(origin.x+23.,origin.y+29.,labels[i],18 if clips.size()>8 else 23,LIME if i==index else INK)
+		var px := 18 if clips.size()>8 else 23
+		if unit==0: px = mini(px, floori((_tab(i).size.x-25.)/labels[i].length()))
+		_text(origin.x+21.,origin.y+29.,labels[i],px,LIME if i==index else INK)
 	var mode := ("暂停" if paused else "播放")+("    循环" if loop else "    顺播")
 	_text(w-366.,h-87.,mode+("    0.4×" if slow else "    1.0×"),17,LIME)
 	_text(w-194.,h-87.,"%0.2f  /  %0.2f  s" % [elapsed,lengths[index]],17,INK)

@@ -8,6 +8,7 @@ const TILT := -atan2(7.,8.)
 const FALL_TIME := 3.2
 const SETTLE := 2.6
 var entries := {}
+var captured := {}
 var _available := ResourceLoader.exists(MODEL)
 var _motion := {}
 var _fallen := {}
@@ -29,6 +30,7 @@ func _remove(id: int) -> void:
 	entries.erase(id)
 
 func reset() -> void:
+	captured.clear()
 	for id in entries.keys(): _remove(id)
 	_motion.clear()
 	_fallen.clear()
@@ -137,6 +139,7 @@ func _endpoint(patient: Dictionary, pos: Vector2, heading: float, alpha: float, 
 	return Basis(Vector3.UP,-heading)*point
 
 func sync(scene: Node3D, units: Array, game, view, alpha: float, healing: Dictionary) -> void:
+	captured.clear()
 	if not _available: return
 	if units.is_empty() and _motion.is_empty() and _fallen.is_empty() and not active(): return
 	var rate := float(game.sim.rules.tick_rate)
@@ -160,6 +163,16 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float, healing: Dictio
 		retained[unit.id] = true
 		var heading := _facing(pose,now)
 		var actor = _actor(scene,unit.id,heading,pos,view)
+		# The tongue immunity clock starts at impact, even when another
+		# stun overlaps this one. Only override the pose during this stun.
+		var immune: int = unit.get("tongue_immune_until_tick",0)
+		if immune>game.sim.tick and unit.get("stun_until_tick",0)>game.sim.tick:
+			var rule: Dictionary = game.sim.catalog.assimilator_coroner.skills.capture_tongue
+			var hit := immune-ceili(rule.immunity_seconds*rate)
+			var age: float = (game.sim.tick+alpha-hit)/rate
+			if age>=0. and age<rule.stun_seconds:
+				captured[unit.id] = actor.pose_captured(age,rule)
+				continue
 		var cell: float = actor.CELLS_TO_METRES
 		var distance := maxf(0.,pose.travel-pos.distance_to(pose.pos))*cell
 		var velocity: float = pose.speed*cell

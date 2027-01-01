@@ -32,6 +32,9 @@ def tongue(start, tip, pitch, flare, length, seal, bow, pulse):
     end = tip+normal*length*PROFILE[0,1]
     span = np.linalg.norm(end-start)
     a = start+np.array([0.,-.30,.16])*span
+    if span>1.:
+        # Keep the long cast clear of intervening ground units.
+        a = start+.30*(end-start)+[0.,.26,0.]
     b = end+normal*min(.21*span,.135)
     rings = []
     for u in np.arange(1,SHAFT+1)/(SHAFT+1):
@@ -79,7 +82,7 @@ class Sucker:
 
     def pose(self, name, points, tip, pitch, flare, length, seal, bow):
         self.centers[name] = tip
-        pulse = {'Seal':.87,'Taut':.62,'Lift':.26}.get(name,-1.)
+        pulse = {'Seal':.87,'Taut':.62,'Lift':.26,'HoldFast':.83,'Fasten':.83,'Rescue':.40,'Winch':.35}.get(name,-1.)
         self.mesh[name] = tongue(points[self.root].mean(0),tip,pitch,flare,length,seal,bow,pulse)
 
     def splice(self, s, poses, markers, mask):
