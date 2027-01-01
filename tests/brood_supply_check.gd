@@ -1,5 +1,5 @@
 extends SceneTree
-## 分别驱动弹仓、装填决策、出手序列与转化兵技能，不推进整场战斗。
+## 弹仓、装填决策、出手序列、阵亡爆炸与转化兵技能。
 const Sim = preload("res://scripts/battle_sim.gd")
 const MOTHER := "assimilator_mother"
 const RAT := "assimilator_bomb_rat"
@@ -21,8 +21,11 @@ func _initialize() -> void:
 	_loading()
 	_alert()
 	_fuse()
+	_death_blast()
+	_chain(false)
+	_chain(true)
 	_converted()
-	if not failures:print("PASS brood, loading, guard, self-destruct and converted units")
+	if not failures:print("PASS brood, loading, guard, self-destruct, death blasts and converted units")
 	quit(int(failures != 0))
 
 func _ctx(sim,unit: Dictionary) -> Dictionary:
@@ -132,6 +135,7 @@ func _loading() -> void:
 		bay.settle_loads(sim)
 	check(not sim.units.has(first) and sim.units.has(second) and bay.state.brood_ammo == 8,"Load exactly one after 0.3 seconds")
 	check(sim.kills == [0,0] and sim.losses == [0,0] and not sim.by_id.has(first.id),"Loading gives no kills")
+	check(sim.skill_areas.is_empty(),"Loading does not detonate a rat")
 	check(bay.consume(sim),"Can spend loaded ammo")
 	for i in ceili(0.3 * sim.rules.tick_rate):sim.skill_system.before_target(wait)
 	second.hp = 0
@@ -206,9 +210,46 @@ func _fuse() -> void:
 	check(sim.self_destruct.has(rat.id) and sim.attack_sequences.is_empty(),"Detonate once")
 	check(ctx.hits.size() == 2 and ctx.hits.get(first.id) == [43.0] and ctx.hits.get(heavy.id) == [35.0],"0.6 radius and no heavy bonus")
 	sim.skill_system.death({"sim":sim,"dead":rat})
-	var fresh: Dictionary = sim.spawn_unit(1,RAT,CENTER)
-	sim.skill_system.death({"sim":sim,"dead":fresh})
-	check(sim.skill_areas.is_empty() and sim.self_destruct.size() == 1,"No posthumous explosion")
+	check(sim.skill_areas.is_empty() and sim.self_destruct.size() == 1,"Self-destruct must not hit twice")
+
+func _death_blast() -> void:
+	var sim = Sim.new(42, {"frontier":true,"structures":false})
+	var rat: Dictionary = sim.spawn_unit(1,RAT,CENTER)
+	var light: Dictionary = sim.spawn_unit(0,LIGHT,CENTER+Vector2(0.99,0))
+	var heavy: Dictionary = sim.spawn_unit(0,HEAVY,CENTER-Vector2(1.19,0))
+	sim.spawn_unit(0,LIGHT,CENTER+Vector2(0,1.01))
+	sim.spawn_unit(0,"expedition_transport",CENTER)
+	sim.spawn_unit(1,LIGHT,CENTER)
+	sim._build_buckets()
+	rat.hp = 0
+	sim.skill_system.death({"sim":sim,"dead":rat})
+	check(sim.skill_areas.size() == 1 and sim.skill_areas[0].pos == CENTER,"One blast at the death position")
+	var hits := {}
+	sim.tick += 1
+	Sim.AreaService.advance(sim,1./sim.rules.tick_rate,{},hits,[0.,0.])
+	check(hits.size() == 2 and hits.get(light.id) == [43.] and hits.get(heavy.id) == [35.],
+		"Enemy ground bodies touching the blast, light bonus only")
+	check(sim.skill_areas.is_empty(),"No lingering blast")
+
+func _chain(simultaneous: bool) -> void:
+	var sim = Sim.new(42, {"frontier":true,"structures":false})
+	var rat: Dictionary = sim.spawn_unit(0,RAT,CENTER)
+	var enemy: Dictionary = sim.spawn_unit(1,RAT,CENTER+Vector2(.59,0))
+	var ally: Dictionary = sim.spawn_unit(0,LIGHT,CENTER+Vector2(1.36,0))
+	# 眩晕时由范围伤害触发连锁。否则这只爆鼠正好在受致命伤的同一步主动引爆。
+	if not simultaneous:enemy.stun_until_tick = 10
+	ally.stun_until_tick = 10
+	sim.step()
+	check(rat.rat_phase == "fuse","Contact before being killed")
+	rat.hp = 0.
+	sim.step()
+	check(sim.skill_areas.size() == 1 and ally.hp == sim.catalog[LIGHT].hp,"Shot during fuse")
+	sim.step()
+	check(enemy.hp <= 0 and sim.self_destruct.has(enemy.id) == simultaneous,"Enemy rat detonated")
+	check(sim.skill_areas.size() == (0 if simultaneous else 1),"Chain reaction only when not self-destructing")
+	sim.step()
+	check(ally.hp == sim.catalog[LIGHT].hp-43+sim.catalog[LIGHT].armor and sim.skill_areas.is_empty(),
+		"Second explosion hits nearby enemy once after armor")
 
 func _converted() -> void:
 	var sim = Sim.new(42, {"frontier":true,"structures":false})

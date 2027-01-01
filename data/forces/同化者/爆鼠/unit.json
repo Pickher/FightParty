@@ -1,7 +1,7 @@
 {
   "name": "爆鼠", "symbol": "爆", "race": "neutral", "status": "force", "color": "baf640",
   "role": "滚动自爆 · 活体弹药",
-  "counter": "无母体时冲击地面集群，平时装填或护卫母体，途中被击杀不会爆炸",
+  "counter": "无母体时冲击地面集群，平时装填或护卫母体，阵亡时爆炸并伤害周围的敌方地面目标",
   "cost": 240, "core_cost": 0, "food": 1, "spawn_count": 3,
   "hp": 28, "armor_type": "light", "armor": 0,
   "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,

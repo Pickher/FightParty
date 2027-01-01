@@ -1,5 +1,5 @@
 extends "res://scripts/visuals/assimilator_blastrat.gd"
-## Reconstruct a roll, a contact attack and a failed charge at any frame.
+## Reconstruct a roll and a contact attack at any frame.
 ## The battle layer supplies these distances and events directly.
 const Soldier = preload("res://assets/models/expedition_assault/expedition_assault.glb")
 const Trail = preload("res://scripts/visuals/mother_trail.gd")
@@ -89,9 +89,6 @@ func sample(clip: String, seconds: float) -> void:
 			play_state("release",t,0.,false,LAND,1)
 			_travel((minf(t,LAND)-LAND)*4.1)
 			status = "破仓脱出" if t<LAND else "落地    /    无伤害"
-		"death":
-			super.sample(clip,t)
-			status = "途中阵亡    /    不引爆"
 		"standby":
 			super.sample(clip,t)
 			status = "满仓待命"

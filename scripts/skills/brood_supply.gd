@@ -1,5 +1,7 @@
 extends "res://scripts/skills/skill.gd"
 ## 外部爆鼠只在接到护卫任务或没有母体时作战。已经点燃的爆鼠不再参与调度。
+const Areas = preload("res://scripts/skills/services/area_service.gd")
+
 func _init() -> void:
 	view_fields = ["rat_phase", "brood_id", "load_ticks"]
 
@@ -125,3 +127,12 @@ func on_attack(ctx: Dictionary) -> bool:
 	ctx.weapon.range = maxf(0.0, ctx.weapon.splash - ctx.sim.body_radius(owner))
 	ctx.sim.self_destruct[owner.id] = true
 	return false
+
+func on_death(ctx: Dictionary) -> void:
+	# 主动引爆已通过周身攻击结算。被击杀时，沿用同一武器的伤害和碰撞半径。
+	var sim = ctx.sim
+	if sim.self_destruct.has(owner.id):return
+	var blast: Dictionary = sim.definitions[owner.kind].primary_weapon_data.duplicate()
+	blast.radius = blast.splash
+	blast.intersect_body = true
+	Areas.launch(sim,owner,owner.pos,blast)

@@ -61,9 +61,9 @@ func observe(events: Array, before: Dictionary, game) -> void:
 				at = event.time
 			"death":
 				id = event.id
-				# 攻击和死亡可能在同一步，只有 rolling_blast 允许喷溅。
+				# 主动自爆也会产生死亡事件，同一只爆鼠只播放一次。
 				if _ends.has(id):continue
-				phase = "death"
+				phase = "burst"
 				pos = event.pos
 			"brood_loaded":
 				id = event.rat_id
@@ -74,7 +74,8 @@ func observe(events: Array, before: Dictionary, game) -> void:
 		if old.get("kind")!=KIND or game._hidden_team(old.team):continue
 		var state: Dictionary = _motion[id]
 		_ends[id] = {"phase":phase,"at":at,"pos":pos,"team":old.team,
-				"distance":state.distance,"heading":state.heading,"to":event.get("to",pos)}
+				"distance":state.distance,"heading":state.heading,"to":event.get("to",pos),
+				"contact":event.type=="attack","previous":state.phase,"since":state.since}
 		_drops.erase(id)
 
 func _entry(scene: Node3D, id: int, stats: Dictionary) -> Dictionary:
@@ -172,7 +173,7 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 		var last: Dictionary = _ends[id]
 		var age: float = frame/rate-last.at
 		var phase: String = last.phase
-		var lifetime := 0. if phase=="load" else (1.14 if phase=="burst" else 1.34)
+		var lifetime := 0. if phase=="load" else 1.14
 		if age>=lifetime:
 			_ends.erase(id)
 			continue
@@ -187,9 +188,14 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 			heading = (last.to-pos).angle()
 			pos = _dock(pos,last.to,age/duration)
 		elif phase=="burst" and age<-.000001:
-			phase = "fuse"
-			duration = stats.attack_modes[0].attack_duration
-			age += duration
+			# 阵亡前的插值帧保留原姿态，不给被击杀的爆鼠补播点燃。
+			if last.contact:
+				phase = "fuse"
+				duration = stats.attack_modes[0].attack_duration
+				age += duration
+			else:
+				phase = last.previous
+				age = (frame-last.since)/rate
 		keep[id] = true
 		_pose(scene,view,stats,id,pos,heading,phase,maxf(age,0.),last.distance,false,duration)
 	for id in entries.keys():

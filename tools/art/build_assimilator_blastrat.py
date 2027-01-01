@@ -147,23 +147,6 @@ def animation(rig):
     table['Bounce'] = ball*[.91,1.13,.91]
     table['Seal'] = ball*[.87,1.04,.94]
     table['Hot'] = ball*[1.11,.88,1.09]
-    # A lethal interruption rolls the body onto one flank. The soft
-    # chamber gives under its own weight and the exposed foreclaw kicks.
-    def topple(angle, weight, kick):
-        v = p(crouch=.22*weight, sniff=-.47*weight, puff=-.77*weight,
-              bite=.4+.59*kick, fold=.37*(1.-weight))
-        for sign,end,toe,w in rig.legs:
-            if sign>0.:
-                v += w[:,None]*np.array([.13*kick,-.21*kick,.11*end*kick])
-        c,s = cos(angle),sin(angle)
-        v = (v-[0.,RADIUS,0.]) @ np.array([[c,s,0.],[-s,c,0.],[0.,0.,1.]])
-        v[:,1] -= v[:,1].min()
-        v[:,1] *= 1.-weight*(.17+.11*rig.sac)
-        v[:,2] *= 1.+.12*weight*rig.sac
-        return v
-    table.update(Pitch=topple(.51,.08,1.), Side=topple(1.12,.16,.67),
-                 Slump=topple(1.96,1.,.47), Kick=topple(1.64,.4,1.),
-                 CurlToe=topple(1.87,.88,.66), Spent=topple(1.88,.98,-.35))
     for i in range(FRAMES):
         table[f'Step{i:02}'] = p(phase=i/FRAMES)
     clips = {
@@ -176,9 +159,7 @@ def animation(rig):
         'guard': [(0.,'Rest'),(.083,'Creep'),(.196,'Alarm'),(.31,'Sniff'),(.47,'Alarm'),
                   (.67,'Creep'),(.79,'Tense'),(.9,'Ball')],
         'load': [(0.,'Ball'),(.061,'Flatten'),(.146,'Bounce'),(.237,'Ball'),(.3,'Seal')],
-        'fuse': [(0.,'Ball'),(.035,'Hot'),(.068,'Huddle'),(.102,'Swell'),(.15,'Pressure')],
-        'death': [(0.,'Ball'),(.042,'Shock'),(.119,'Pitch'),(.184,'Side'),(.262,'Slump'),
-                  (.382,'Kick'),(.52,'Spent'),(.63,'CurlToe'),(.735,'Spent'),(1.34,'Spent')]
+        'fuse': [(0.,'Ball'),(.035,'Hot'),(.068,'Huddle'),(.102,'Swell'),(.15,'Pressure')]
     }
     # A rolling shell is not quite a perfect sphere. Bake the changing
     # contact height around its axle, keeping the studio ground at Y=0.

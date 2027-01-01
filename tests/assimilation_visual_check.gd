@@ -46,7 +46,7 @@ func _clips() -> void:
 			a.sample(clip,duration*.41)
 			_check(a.body.transform.is_equal_approx(before),label+" seek")
 			total+=1
-	_check(total==40,"unexpected number of solo actions")
+	_check(total==39,"unexpected number of solo actions")
 
 # Compare the skinned actor's joints, not just the carrier's position.
 func _pose(bones: Skeleton3D) -> Dictionary:
@@ -254,8 +254,8 @@ func _relay() -> void:
 func _blastrat() -> void:
 	stage._switch(2)
 	var a = stage.actor
-	_key(KEY_0)
-	_check(stage.clips[stage.index]=="death","rat tenth tab")
+	_key(KEY_6)
+	_check(stage.clips[stage.index]=="burst" and not stage.clips.has("death"),"one explosion for both causes")
 	a.sample("roll",a.MUD_AT)
 	var entry: float = a.focus.z
 	a.sample("roll",a.MUD_AT+.4)
@@ -300,5 +300,5 @@ func _run() -> void:
 	_key(KEY_Q)
 	_check(stage.unit==0 and stage.index==0 and is_zero_approx(stage.elapsed),"unit reset")
 	for message in failures: push_error(message)
-	if failures.is_empty(): print("PASS 40 actions, airborne release, ground brace, retract, defensive fog, suction, pickup and release, transfer, conversion, launch and burst, seek and viewer controls")
+	if failures.is_empty(): print("PASS 39 actions, airborne release, ground brace, retract, defensive fog, suction, pickup and release, transfer, conversion, launch and burst, seek and viewer controls")
 	quit(int(not failures.is_empty()))

@@ -202,9 +202,6 @@ func _view() -> void:
 				"release":
 					center.y = 1.91
 					height = 5.52
-				"death":
-					center.z = .22
-					az = -.81
 				"standby","guard":
 					az = -.65-.49*smoothstep(.41,.94,elapsed) if clip=="guard" else -.52
 					el = .29

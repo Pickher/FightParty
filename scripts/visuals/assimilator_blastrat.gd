@@ -4,9 +4,9 @@ extends Node3D
 const MODEL = preload("res://assets/models/assimilator_blastrat/assimilator_blastrat.glb")
 const Shock = preload("res://scripts/visuals/blastrat_shock.gd")
 const SPILL = preload("res://scripts/visuals/blastrat_spill.gdshader")
-const CLIPS := ["idle","move","curl","roll","hit","burst","standby","guard","release","death"]
-const NAMES := ["蓄液","奔行","收拢","滚动","受击","自爆","待命","护卫","落地","阵亡"]
-const LENGTHS := [2.4,2.4,1.,2.52,.68,1.75,2.6,2.06,.90,1.34]
+const CLIPS := ["idle","move","curl","roll","hit","burst","standby","guard","release"]
+const NAMES := ["蓄液","奔行","收拢","滚动","受击","自爆","待命","护卫","落地"]
+const LENGTHS := [2.4,2.4,1.,2.52,.68,1.75,2.6,2.06,.90]
 const BURST_LENGTH := 1.75
 const FUSE := .15
 const LAND := .48
@@ -199,7 +199,7 @@ func _landing(age: float) -> void:
 func play_state(phase: String, age: float, distance: float = 0., moving: bool = false,
 		duration: float = 0., variant: int = 0) -> void:
 	var t := maxf(age,0.)
-	if phase=="burst":
+	if phase in ["burst","death"]:
 		sample("burst",BREAK+t)
 		return
 	_reset()
@@ -225,18 +225,6 @@ func play_state(phase: String, age: float, distance: float = 0., moving: bool = 
 			flash.visible = u>.14
 			flash.light_energy = 7.*smoothstep(-.13,.03,(u-1.)*FUSE)
 			shade.scale = Vector3.ONE*(.68+.32*u)
-		"death":
-			_pose("death",minf(t,1.34))
-			body.position.z = .36*(1.-exp(-10.*t))
-			body.position.y = .21*sin(PI*clampf(t/.262,0.,1.))
-			shade.position.z = body.position.z
-			glow *= 1.-smoothstep(.03,.29,t)
-			skin.albedo_color = Color.WHITE.lerp(Color("766678"),smoothstep(.11,.69,t))
-			var scale_left := 1.-smoothstep(.95,1.34,t)
-			body.visible = scale_left>0.
-			shade.visible = body.visible
-			body.scale = Vector3.ONE*maxf(.001,scale_left)
-			shade.scale *= maxf(.001,scale_left)
 		"hit":
 			sample("hit",minf(.68,t*1.94))
 			return
