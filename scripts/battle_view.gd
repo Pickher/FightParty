@@ -513,11 +513,13 @@ func _draw() -> void:
 		var source = sim.by_id.get(int(beam.source_id))
 		var target = sim.by_id.get(int(beam.target_id))
 		if source!=null:from=source.pos
-		if target!=null:to=target.pos
+		if beam.has("prev_to"):
+			to=beam.prev_to.lerp(to,clampf(float(game.accumulator)*float(sim.rules.tick_rate),0,1))
+		elif target!=null:to=target.pos
 		var tint: Color = game.MINT if int(beam.team)==0 else game.CORAL
 		if bool(beam.get("shield_restore",false)):tint=game.SHIELD
 		elif bool(beam.healing):tint=Color("85efd9") if int(beam.team)==0 else game.CORAL
-		elif beam.mode == "acid_spray" and not game._hidden_team(beam.team):tint=Color(sim.catalog[beam.kind].color)
+		elif beam.mode in ["acid_spray","sludge_jet"] and not game._hidden_team(beam.team):tint=Color(sim.catalog[beam.kind].color)
 		draw_line(point(from),point(to),Color(tint,0.25),maxf(3,pixels(0.16)))
 		draw_line(point(from),point(to),tint,maxf(1.5,pixels(0.06)))
 	var missiles: Array = []

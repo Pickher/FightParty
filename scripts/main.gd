@@ -1423,6 +1423,9 @@ func _debug_action(action: String) -> void:
 		"debug_coroner":
 			var error: String = sim.debug_coroner()
 			debug_message = "我方已派出 1 只验尸官，仅本次生效" if error.is_empty() else error
+		"debug_sprayer":
+			var error: String = sim.debug_sprayer()
+			debug_message = "我方已派出 1 只喷泥管虫，需在己方淤泥上对空喷射" if error.is_empty() else error
 		"debug_firebike":
 			var error: String = sim.debug_firebike()
 			debug_message = "我方已派出 1 辆纵火狂徒，仅本次生效" if error.is_empty() else error

@@ -769,6 +769,11 @@ func debug_coroner() -> String:
 		return "本局无法派出验尸官"
 	return _debug_force_unit("assimilator_coroner", "debug_coroner", -4.25, "assimilator")
 
+func debug_sprayer() -> String:
+	if finished or not rules.get("frontier", false):
+		return "本局无法派出喷泥管虫"
+	return _debug_force_unit("assimilator_sprayer", "debug_sprayer", 0.0, "assimilator")
+
 func _debug_force_unit(kind: String, action: String, offset_x: float, force_id: String) -> String:
 	var radius: float = definitions[kind].collision_radius
 	var origin := layout_pos(0, "force") + Vector2(offset_x, 0)
@@ -835,6 +840,8 @@ func apply_action(action: Dictionary, legacy_evolution_refund: bool = false) -> 
 			return debug_bomb_rat()
 		"debug_coroner":
 			return debug_coroner()
+		"debug_sprayer":
+			return debug_sprayer()
 		"debug_spawn":
 			return "调试出兵无效" if debug_spawn(int(action.get("team", -2))).is_empty() else ""
 		"force_strategy":

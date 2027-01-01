@@ -10,6 +10,8 @@ const TYPES := {
 	"brood_ammo":preload("res://scripts/skills/brood_ammo.gd"),
 	"brood_supply":preload("res://scripts/skills/brood_supply.gd"),
 	"sludge_ambush":preload("res://scripts/skills/sludge_ambush.gd"),
+	"sludge_jet":preload("res://scripts/skills/sludge_jet.gd"),
+	"sludge_positioning":preload("res://scripts/skills/sludge_positioning.gd"),
 	"corrosive_acid":preload("res://scripts/skills/acid_spray.gd"),
 	"sludge_march":preload("res://scripts/skills/sludge_march.gd"),
 	"sludge_trail":preload("res://scripts/skills/sludge_trail.gd"),

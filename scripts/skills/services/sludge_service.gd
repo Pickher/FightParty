@@ -46,7 +46,8 @@ func ally_speed(sim, unit: Dictionary) -> float:
 		return 1.0
 	if not contains(unit.team, unit.pos):return 1.0
 	# 技能指定的泥上移速替代通用加成，过载和减速仍按原倍率结算。
-	var skill: Dictionary = stats.skills.get("sludge_ambush", stats.skills.get("assimilated", {}))
+	var skill: Dictionary = stats.skills.get("sludge_positioning",
+		stats.skills.get("sludge_ambush", stats.skills.get("assimilated", {})))
 	if skill.has("sludge_speed"):
 		return float(skill.sludge_speed) / float(stats.speed)
 	return float(sim.rules.get("sludge_speed_multiplier", 1.0))

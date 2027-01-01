@@ -39,14 +39,14 @@ func _run() -> void:
 		buttons[button.action] = button.rect
 	for action in ["debug_minerals","debug_both","debug_ally","debug_enemy","debug_clear","debug_restore",
 			"debug_breaker","debug_transport","debug_firebike","debug_medic","debug_flak","debug_star",
-			"debug_mudbeast","debug_infector","debug_mudtongue","debug_mother","debug_bomb_rat","debug_coroner","debug"]:
+			"debug_mudbeast","debug_infector","debug_mudtongue","debug_mother","debug_bomb_rat","debug_coroner","debug_sprayer","debug"]:
 		check(buttons.has(action), "Button " + action)
 	var sim = game.sim
 	var funds: Array = sim.minerals.duplicate()
 	var wave: int = sim.next_wave_tick
 	var base_count: int = sim.units.size()
 	# 先占用空中席位，再连续派出母体和爆鼠。
-	for key in ["coroner","mother","mother","bomb_rat","bomb_rat"]:
+	for key in ["coroner","mother","mother","bomb_rat","bomb_rat","sprayer","sprayer"]:
 		var action: String = "debug_" + key
 		var at: int = sim.units.size()
 		await _tap(buttons[action])
@@ -77,7 +77,7 @@ func _run() -> void:
 	check(not game.debug_open and sim.tick == 0 and replay.tick == 0, "No battle ticks")
 	sim.finished = true
 	var legacy = Sim.new(42, {"frontier":false})
-	for action in ["debug_mother","debug_coroner","debug_bomb_rat"]:
+	for action in ["debug_mother","debug_coroner","debug_bomb_rat","debug_sprayer"]:
 		check(not sim.apply_action({"type":action}).is_empty(), "Disabled after match " + action)
 		check(not legacy.apply_action({"type":action}).is_empty(), "Disabled in legacy rules " + action)
 	game.queue_free()

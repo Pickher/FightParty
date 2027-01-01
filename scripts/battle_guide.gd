@@ -64,13 +64,14 @@ static func draw_debug(game) -> void:
 	if not game.sim.forces.is_empty() and game.sim.forces[0] == "expedition":
 		_debug_row(game,674,"expedition",["breaker","transport","firebike","medic","flak","star"])
 	if game.sim.rules.get("frontier", false):
-		_debug_row(game,750,"assimilator",["mudbeast","infector","mudtongue","mother","bomb_rat","coroner"])
+		_debug_row(game,750,"assimilator",["mudbeast","infector","mudtongue","mother","bomb_rat","coroner","sprayer"])
 	hud.button(Rect2(1112,674,110,140),"关闭面板","debug",false,"",true,21)
 
 static func _debug_row(game, y: int, force_id: String, kinds: Array) -> void:
+	var pitch := (1112.0 - 218.0) / kinds.size()
 	for i in kinds.size():
 		var unit_name: String = game.sim.catalog[force_id + "_" + kinds[i]].name
-		game.hud.button(Rect2(218 + 149 * i,y,139,64),"我方派出" + unit_name,"debug_" + kinds[i],false,"",false,18)
+		game.hud.button(Rect2(218 + pitch * i,y,pitch - 10,64),"我方派出" + unit_name,"debug_" + kinds[i],false,"",false,18)
 
 static func draw_economy(game) -> void:
 	_frame(game,"潮汐枢纽","FIELD REPORT")

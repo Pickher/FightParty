@@ -1,6 +1,7 @@
 extends "res://scripts/skills/skill.gd"
 ## 活体和遗体共用一条舌头。出舌即预约活体，命中才开始眩晕及跨验尸官的保护期。
 const Fog = preload("res://scripts/skills/defensive_fog.gd")
+const Sprayer = preload("res://scripts/skills/sludge_positioning.gd")
 
 func _init() -> void:
 	priority = 40
@@ -47,6 +48,8 @@ func _front(sim) -> Dictionary:
 			rear.append(ally)
 			continue
 		if stats.damage <= 0 or sim.is_interfered(ally) or stats.skills.has("brood_supply"):continue
+		# 缺泥或正被近战逼退的管虫无法提供掩护。
+		if stats.skills.has("sludge_jet") and (not sim.sludge.contains(owner.team,ally.pos) or Sprayer.threatened(sim,ally)):continue
 		guns.append(ally)
 		depth = maxf(depth, direction.dot(ally.pos))
 	var anchors := []
@@ -54,16 +57,20 @@ func _front(sim) -> Dictionary:
 		var behind := depth - direction.dot(ally.pos)
 		if behind > config.backline_margin:rear.append(ally)
 		if behind <= config.front_margin:
-			anchors.append({"ally":ally,"weapon":sim._weapon_stats(ally)})
+			anchors.append({"ally":ally,"weapon":sim._weapon_stats(ally),"behind":behind})
 	return {"direction":direction,"anchors":anchors,"rear":rear}
 
-func _safe(sim, victim: Dictionary, point: Vector2, rear: Array) -> bool:
+func _safe(sim, victim: Dictionary, point: Vector2, rear: Array, jet_cover := false) -> bool:
 	if point != sim.clamp_to_field(point) or point.distance_to(victim.pos) < config.min_pull_distance:return false
 	if owner.pos.distance_squared_to(point) >= owner.pos.distance_squared_to(victim.pos):return false
 	for protected_unit in rear:
 		var layer: String = sim.definitions[protected_unit.kind].layer
 		var distance := point.distance_to(protected_unit.pos)
 		if distance < config.backline_margin:return false
+		# 跟在前排身后的管虫也能接敌。只豁免实际能以近档集火的管虫。
+		if jet_cover:
+			var jet: Dictionary = sim.definitions[protected_unit.kind].skills.get("sludge_jet",{})
+			if not jet.is_empty() and distance <= jet.near_range:continue
 		for weapon in sim.definitions[victim.kind].weapons.values():
 			if weapon.damage <= 0 or not weapon.target_layers.has(layer):continue
 			var reach: float = weapon.range
@@ -81,16 +88,21 @@ func _landing(sim, victim: Dictionary, line: Dictionary) -> Dictionary:
 		var ambush: bool = layer == "ground" and stats.skills.has("sludge_ambush") and sim.is_cloaked(ally)
 		var gap: float = sim.body_radius(ally) + sim.body_radius(victim)
 		var point: Vector2 = ally.pos
+		var jet_cover := false
 		if not ambush:
 			# 近战单位贴身接敌，远程单位留出安全距离。
 			var weapon: Dictionary = anchor.weapon
 			if weapon.damage <= 0 or not weapon.target_layers.has(layer):continue
 			var reach: float = sim.attack_reach(ally,victim,weapon)
 			var offset := maxf(gap,maxf(weapon.get("min_range",0.0),minf(config.backline_margin,reach)))
+			if stats.skills.has("sludge_jet"):
+				# 落点至少与前排齐平，优先让重甲空军进入近档射界。
+				offset = maxf(offset,anchor.behind)
+				jet_cover = sim.definitions[victim.kind].armor_type == "heavy" and offset <= stats.skills.sludge_jet.near_range
 			if offset > reach:continue
 			point += line.direction * offset
-		if not _safe(sim,victim,point,line.rear):continue
-		var rank := [int(ambush),int(stats.skills.has("sludge_trail")),
+		if not _safe(sim,victim,point,line.rear,jet_cover):continue
+		var rank := [int(jet_cover),int(ambush),int(stats.skills.has("sludge_trail")),
 			int(sim.sludge.contains(owner.team,point)), -point.distance_squared_to(owner.pos), -int(ally.id)]
 		if best_rank.is_empty() or rank > best_rank:
 			best_rank = rank

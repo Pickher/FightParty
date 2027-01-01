@@ -6,6 +6,7 @@ const Pull = preload("res://scripts/skills/services/zerg_support_effects.gd")
 const CENTER := Vector2(74,36)
 const CORONER := "assimilator_coroner"
 const BEAST := "assimilator_mudbeast"
+const SPRAYER := "assimilator_sprayer"
 const GUNNER := "expedition_demolisher"
 const MEDIC := "expedition_medic"
 var failures := 0
@@ -22,7 +23,8 @@ func _initialize() -> void:
 	_interruption()
 	_corpses()
 	_fog()
-	if failures == 0:print("PASS capture tongue range, safety, priority, pull, stun, shared immunity, corpse and fog coordination")
+	_sprayer()
+	if failures == 0:print("PASS capture tongue range, safety, priority, pull, stun, shared immunity, corpse, fog and sprayer coordination")
 	quit(int(failures != 0))
 
 func _cast(sim, caster: Dictionary) -> bool:
@@ -173,3 +175,45 @@ func _fog() -> void:
 	transport.hp = 5
 	sim.skill_system.get_component(caster,"defensive_fog").try_cast(sim)
 	check(_cast(sim,caster) and caster.tongue_land == CENTER,"Fog can finish a damaged high-value mechanical aircraft")
+
+func _sprayer() -> void:
+	var sim = Sim.new(42, {"frontier":true,"structures":false})
+	var caster: Dictionary = sim.spawn_unit(0,CORONER,CENTER)
+	var jet: Dictionary = sim.spawn_unit(0,SPRAYER,CENTER+Vector2(2,3))
+	var heavy: Dictionary = sim.spawn_unit(1,"gale_elite",CENTER+Vector2(8,0))
+	check(not _cast(sim,caster),"Dry sprayer cannot provide air cover")
+	sim.place_sludge(1,jet.pos)
+	check(not _cast(sim,caster),"Enemy sludge cannot enable air cover")
+	sim.place_sludge(0,jet.pos)
+	jet.stun_until_tick = 1
+	check(not _cast(sim,caster) and caster.energy == 150,"No pull toward a stunned sprayer")
+	sim.tick = 1
+	var threat: Dictionary = sim.spawn_unit(1,BEAST,jet.pos+Vector2.DOWN*1.75)
+	check(not _cast(sim,caster),"Do not depend on a sprayer forced to retreat")
+	threat.pos += Vector2.DOWN*10
+	jet.cloud_until = 2
+	jet.cloud_range_loss = 8
+	check(not _cast(sim,caster),"Reduced weapon range cannot cover the landing")
+	sim.tick = 2
+	sim.spawn_unit(0,"assimilator_assault",CENTER+Vector2(1,0))
+	check(_cast(sim,caster) and caster.tongue_target_id == heavy.id and caster.tongue_land.distance_to(jet.pos) <= 3.,
+		"Heavy aircraft prefers the close jet band over a nearer rifle")
+
+	sim = Sim.new(42, {"frontier":true,"structures":false})
+	caster = sim.spawn_unit(1,CORONER,CENTER)
+	jet = sim.spawn_unit(1,SPRAYER,CENTER)
+	sim.place_sludge(1,jet.pos)
+	var front: Dictionary = sim.spawn_unit(1,BEAST,CENTER-Vector2(2.5,0))
+	sim.spawn_unit(0,"expedition_star",CENTER-Vector2(8,0))
+	check(not _cast(sim,caster),"Jet cover does not make massive targets eligible")
+	heavy = sim.spawn_unit(0,"expedition_transport",CENTER-Vector2(8,0))
+	check(_cast(sim,caster) and caster.tongue_target_id == heavy.id and caster.tongue_land.x <= front.pos.x
+		and caster.tongue_land.distance_to(jet.pos) <= 3.,"Pull to the front of a mirrored formation")
+
+	sim = Sim.new(42, {"frontier":true,"structures":false})
+	caster = sim.spawn_unit(0,CORONER,CENTER)
+	jet = sim.spawn_unit(0,SPRAYER,CENTER+Vector2(1,0))
+	sim.place_sludge(0,jet.pos)
+	sim.spawn_unit(0,"assimilator_mother",CENTER-Vector2(1,0))
+	sim.spawn_unit(1,"gale_elite",CENTER+Vector2(8,0))
+	check(not _cast(sim,caster),"Close jet cover cannot expose the mother to a cruiser")

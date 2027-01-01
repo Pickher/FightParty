@@ -1,0 +1,37 @@
+{
+  "name": "喷泥管虫", "symbol": "管", "race": "neutral", "status": "force", "color": "9bc449",
+  "role": "阵地防空 · 高压泥流",
+  "counter": "在己方泥上持续喷射，近距离克制重甲空军，怕清泥与地面突袭",
+  "cost": 880, "core_cost": 0, "food": 1, "spawn_count": 2,
+  "hp": 125, "armor_type": "light", "armor": 1,
+  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "health_regen": 0, "health_regen_delay": 0,
+  "shield_regen": 0, "shield_regen_delay": 0,
+  "energy_regen": 0, "energy_regen_delay": 0,
+  "unit_type": "unit", "tags": ["biological", "assimilator"], "layer": "ground",
+  "size": [1.2, 1.2], "collision_radius": 0.6, "separate_when_stopped": false,
+  "speed": 0.5, "primary_mode": "sludge_jet",
+  "attack_modes": [{
+    "id": "sludge_jet", "label": "高压泥流",
+    "damage": 6, "hit_count": 1, "bonus": {"heavy": 1},
+    "damage_type": "physical", "armor_multiplier": 0.5,
+    "range_from_edge": false, "range": 8.5,
+    "interval": 0, "attack_duration": 0.2, "windup": 0, "backswing": 0,
+    "target_layers": ["air"], "attacks_base": false, "attacks_structures": false,
+    "delivery": {"type": "beam", "tick_interval": 0.2, "switch_delay": 0, "tracking": true}
+  }],
+  "skills": {
+    "sludge_positioning": {
+      "display_name": "淤泥依存", "sludge_speed": 1.8, "search_radius": 6,
+      "follow_distance": 2.5, "retreat_distance": 2
+    },
+    "sludge_jet": {
+      "display_name": "高压泥流", "retarget_on_higher_priority": true,
+      "near_range": 3, "near_damage": 8, "near_heavy_bonus": 6,
+      "mid_range": 6, "mid_damage": 7, "mid_heavy_bonus": 4,
+      "sweep_speed": 25, "trail_width": 0.5,
+      "pool_radius": 0.75, "pool_interval": 0.4, "sludge_duration": 5,
+      "speed_multiplier": 0.75, "massive_speed_multiplier": 0.875, "duration": 0.6
+    }
+  }
+}

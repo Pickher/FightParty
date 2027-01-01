@@ -11,6 +11,7 @@
     "assimilator_mudbeast": "res://data/forces/同化者/蚀泥兽/unit.json",
     "assimilator_infector": "res://data/forces/同化者/感染者/unit.json",
     "assimilator_mudtongue": "res://data/forces/同化者/泥中舌/unit.json",
+    "assimilator_sprayer": "res://data/forces/同化者/喷泥管虫/unit.json",
     "assimilator_mother": "res://data/forces/同化者/同化之母/unit.json",
     "assimilator_bomb_rat": "res://data/forces/同化者/爆鼠/unit.json",
     "assimilator_coroner": "res://data/forces/同化者/验尸官/unit.json",
