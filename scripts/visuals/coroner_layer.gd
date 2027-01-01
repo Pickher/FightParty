@@ -4,6 +4,7 @@ const KIND := "assimilator_coroner"
 const MODEL := "res://assets/models/assimilator_coroner/assimilator_coroner.glb"
 const CARGO := "res://assets/models/expedition_assault/expedition_assault.glb"
 const RIG := "res://scripts/visuals/assimilator_coroner.gd"
+const Motion := preload("res://scripts/visuals/capture_motion.gd")
 const Fog := preload("res://scripts/visuals/coroner_fog.gd")
 const SCALE := .87 # 翼展约 1.7 格，躯干与碰撞圈相近。
 var entries := {}
@@ -63,14 +64,15 @@ func _capture(entry: Dictionary, unit: Dictionary, pos: Vector2, game, alpha: fl
 	var skill: Dictionary = sim.catalog[KIND].skills.capture_tongue
 	var start := int(unit.tongue_ready_tick)-ceili(skill.cooldown*rate)
 	var hit: int = unit.tongue_hit_tick
-	# 牵引期间跟随插值后的原目标。释放时留在落点回弹，绝不带到爪下。
+	# 地面单位到达抛物线顶点就松开吸盘，剩余行程由目标自行完成。
 	var to: Vector2 = target.prev.lerp(target.pos,alpha) if frame < release else unit.tongue_land
 	# 远征军步兵的斜投影以脚底定位，吸盘落在躯干迎面一侧。
 	var radius: float = sim.body_radius(target)
 	if target.kind in ["expedition_assault","expedition_medic","expedition_demolisher"]:
 		to.y -= radius*.74
-	var offset := to-pos
-	var height := 1.62 if sim.catalog[target.kind].layer == "air" else 1.16
+	var lift := Motion.offset(Motion.progress(target,sim,alpha))
+	var offset := to+Vector2(lift.x,lift.z)-pos
+	var height := 1.62 if sim.catalog[target.kind].layer == "air" else 1.16+lift.y/SCALE
 	if not offset.is_zero_approx():entry.heading = offset.angle()
 	var contact := Vector3(0.,height,maxf(0.,offset.length()-radius*.68)/SCALE)
 	# Prefer a skinned attachment when the target has supplied it this frame.

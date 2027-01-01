@@ -1,5 +1,6 @@
 extends SceneTree
 ## 用战斗层实际发布的捕获、牵引、遗体和毒雾状态驱动只读的战场模型。
+const Motion := preload("res://scripts/visuals/capture_motion.gd")
 const Layer := preload("res://scripts/visuals/coroner_layer.gd")
 const MedicLayer := preload("res://scripts/visuals/assault/medic_layer.gd")
 const Sim := preload("res://scripts/battle_sim.gd")
@@ -64,14 +65,20 @@ func _live() -> void:
 		target.pos = moves.get(target.id,target.pos)
 		_sync(.5)
 		_expect(actor.player.assigned_animation=="capture" and not actor.cargo.visible,"Fog interrupted live pull")
+		var u := Motion.progress(target,sim,.5)
 		var chest: Vector2 = target.prev.lerp(target.pos,.5)+Vector2.UP*.44
+		chest.y += Motion.offset(u).z
 		var contact := chest.move_toward(CENTER,.40)
-		_expect(_point(cup).distance_to(view.point(contact))<.5,"Cup missed victim")
+		var gap := _point(cup).distance_to(view.point(contact))
+		if u<=Motion.LET_GO:
+			_expect(gap<.5,"Cup missed lifted target")
+		elif u>.63:
+			_expect(gap>view.pixels(.35),"Cup still attached during free fall")
 		sim.tick += 1
 		Tongue.advance(sim)
 	_sync(0.)
 	var landed: Vector2 = unit.tongue_land+Vector2.UP*.44
-	_expect(_point(cup).distance_to(view.point(landed.move_toward(CENTER,.4)))<.5,"Cup missed landing point")
+	_expect(_point(cup).distance_to(view.point(landed.move_toward(CENTER,.4)))>view.pixels(.5),"Cup stayed attached at landing")
 	_expect(layer.clouds.has(unit.id),"Missing fog")
 	var pose: Transform3D = cup.global_transform
 	var snapshot: Dictionary = unit.duplicate(true)
@@ -186,7 +193,12 @@ func _medic() -> void:
 		_expect(chest is Vector3,"Missing captured medic chest anchor")
 		if chest is Vector3:
 			var cup: Node3D = layer.entries[unit.id].actor.body.get_node("Hook")
-			_expect(cup.global_position.distance_to(chest)<.5,"Cup separated from moving medic chest")
+			var gap := cup.global_position.distance_to(chest)
+			var u := Motion.progress(target,sim,.5)
+			if u<=Motion.LET_GO:
+				_expect(gap<.5,"Cup separated from moving medic chest")
+			elif u>.63:
+				_expect(gap>view.pixels(.25),"No separation during medic fall")
 		sim.tick += 1
 		Tongue.advance(sim)
 	target.prev = target.pos

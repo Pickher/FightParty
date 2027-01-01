@@ -10,11 +10,13 @@
 
 | 按键 | 动作 | 观察点 |
 | --- | --- | --- |
-| 8 | 捕获之舌 `capture` | 吸盘贴住阵地医疗兵胸甲。命中后牵引 0.6 秒，靴尖拖地，到前线落点后松舌。头顶星芒从命中持续 2 秒，包含牵引时间。 |
+| 8 | 捕获之舌 `capture` | 吸盘贴住阵地医疗兵胸甲，振翅把人提离地面。预览在 1.074 秒松口，目标沿惯性向前飞，1.35 秒摔落，用手和膝盖撑地后踉跄起身。眩晕从命中起持续 2 秒，包含 0.6 秒牵引。 |
 | 9 | 远距回收 `retrieve` | 盘面转向地面，吸住腰带，0.3 秒内把遗体提回腹下。四爪接稳后松舌，手脚继续摆动。数字键 3 保留原有的慢速吸附演示。 |
 | 0 | 防御毒雾 `vent` | 首发受击，侧囊收缩喷雾。第二发从雾外射入，冲击火花减弱。验尸官飞出雾区后，毒雾仍以原受击点为中心，半径 2 格，满 5 秒消散。 |
 
-完整仓库的 `scripts/visuals/coroner_layer.gd` 读取牵引、搬运和雾区快照。活体仍由原兵种显示，医疗兵与预览共用 `medic_capture.gd` 的拖拽动作和胸甲吸附点，其他兵种按模型层级与体型估计接触点。遗体收取前归原兵种管理，收取后统一用突击兵骨架表现吊挂。雾区独立于施法者，另一动作进行中可叠加侧囊亮度脉冲。减伤和对敌方空军的伤害由原技能结算。
+完整仓库的 `scripts/visuals/coroner_layer.gd` 读取牵引、搬运和雾区快照。地面目标和吸盘使用 `capture_motion.gd` 的同一条高度曲线，牵引进度达到 54% 时松口，随后目标按抛物线下落。战斗层决定水平位置、落点和眩晕时间。医疗兵与预览共用 `medic_capture.gd` 的腾空与摔落动作，爆破手和攻坚小队复用空投着地动作。医疗兵和爆破手提供骨骼吸附点，其他兵种按体型估计接触点。空中单位保持飞行。
+
+遗体收取前归原兵种管理，收取后统一用突击兵骨架表现吊挂。雾区独立于施法者，另一动作进行中可叠加侧囊亮度脉冲。减伤和对敌方空军的伤害由原技能结算。
 
 ## 同化之母
 
@@ -75,6 +77,7 @@ python3 tools/art/build_assimilator_converted.py
 godot --headless --import
 godot --headless --script res://tests/assimilation_visual_check.gd
 godot --headless --script res://tests/coroner_layer_check.gd
+godot --headless --script res://tests/captured_ground_check.gd
 godot --headless --script res://tests/mother_animation_check.gd
 godot --headless --script res://tests/blastrat_visual_check.gd
 ```

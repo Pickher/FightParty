@@ -10,6 +10,7 @@ const LAND := 3.
 const SECOND_SHOT := 1.54
 var medic := Node3D.new()
 var medic_pose: Capture
+var shade := MeshInstance3D.new()
 var cloud := Fog.new()
 var skills: Dictionary
 var tick_rate: float
@@ -27,6 +28,22 @@ func setup() -> void:
 	suit.scale = Vector3.ONE*.65
 	suit.position.x = .047*.65
 	medic_pose = Capture.new(suit.get_node("Skeleton3D"))
+	# A soft contact shadow stays on the floor below the airborne rig.
+	var falloff := GradientTexture2D.new()
+	falloff.fill = GradientTexture2D.FILL_RADIAL
+	falloff.fill_from = Vector2(.5,.5)
+	falloff.fill_to = Vector2(.5,1.)
+	falloff.gradient = Gradient.new()
+	falloff.gradient.colors = PackedColorArray([Color(.0,.0,.0,.86),Color(.0,.0,.0,.0)])
+	var shadow := StandardMaterial3D.new()
+	shadow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shadow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shadow.albedo_texture = falloff
+	shade.mesh = PlaneMesh.new()
+	shade.material_override = shadow
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shade.position.y = .003
+	medic.add_child(shade)
 	add_child(cloud)
 	cloud.setup()
 	var bead := SphereMesh.new()
@@ -87,30 +104,46 @@ func _live(age: float) -> void:
 	# The pull service covers equal distances on successive simulation steps.
 	medic.position = Vector3.BACK*CELL*lerpf(DISTANCE,LAND,u)
 	medic_pose.sample(held,rule.pull_duration,rule.stun_seconds)
+	var lift := Motion.lift(u)
+	shade.scale = Vector3(.31+.09*lift,1.,.40+.13*lift)
+	shade.material_override.albedo_color = Color(1.,1.,1.,.91-.51*lift)
 	cast_live(age,hit,rule.pull_duration,to_local(medic_pose.contact()),
 		(global_basis.inverse()*medic_pose.normal()).normalized())
 	status = "捕获之舌    /    %d 能量"%rule.energy_cost
 	if held<0.: return
 	var left: float = rule.stun_seconds-held
-	status = "牵引中" if u<1. else "已到落点"
+	status = "提离地面" if u<Motion.LET_GO else "松开吸盘"
+	if u>=1.: status = "摔落"
 	if left>0.:
 		status += "    /    眩晕 %.1f 秒"%left
 		_dizzy(held,left)
 	else:
 		status = "眩晕结束"
-	# A skid trail stays behind the boots, independent of the moving medic.
-	for i in 22:
-		var k := float(i)/22.
-		var t: float = (held-k*rule.pull_duration)/.31
-		if t<=0. or t>=1.: continue
-		var side := -1. if i%2==1 else 1.
-		var p := Vector3(side*(.10+t*.15),.025+.1*sin(PI*t),.1+.17*t)
-		p.z += lerpf(DISTANCE,LAND,k)*CELL
-		_fleck(p,Vector3.BACK,.012*(1.-t),.038*(1.-t),Color("b7afa0"))
+	_impact(held-rule.pull_duration)
+
+# Two low sprays kick out from the landing point, with larger chips
+# dropping back to the floor before the dust clears.
+func _impact(age: float) -> void:
+	if age<0. or age>.51: return
+	for i in 36:
+		var seed := fposmod(float(i)*.618034,1.)
+		var t := (age-.047*seed)/(.22+.23*seed)
+		if t<0. or t>=1.: continue
+		var a := 2.40*i
+		var outward := Vector3(cos(a),0.,sin(a))
+		var p := medic.position+outward*(.095+(.36+.26*seed)*t*(1.73-.73*t))
+		p.z -= .065+.13*t
+		var grit := i%3==0
+		p.y = .012+(.12+.10*seed if grit else .039)*4.*t*(1.-t)
+		var size := (.014 if grit else .021)*(1.-t)
+		var color := Color("dcc499") if grit else Color("8e8e87")
+		_fleck(p,outward,size,size*(1.3 if grit else 3.3),color)
 
 func _dizzy(age: float, left: float) -> void:
 	var amount := smoothstep(0.,.09,age)*smoothstep(0.,.11,left)
-	var center := medic.position+Vector3.UP*1.48
+	var rig := medic_pose.bones
+	var head := rig.get_bone_global_pose(rig.find_bone("Head")).origin
+	var center := to_local(rig.to_global(head))+Vector3.UP*.42
 	for i in 3:
 		var a := i*TAU/3.+age*4.7
 		var p := center+Vector3(.235*cos(a),.072*sin(a+.49),.235*sin(a))

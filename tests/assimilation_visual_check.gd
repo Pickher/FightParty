@@ -95,19 +95,41 @@ func _suction(a) -> void:
 	_check(a.cargo.position.is_equal_approx(gripped),"load followed recoiling tongue")
 	_check(center.global_position.distance_to(a.to_global(gripped+a.BELT))>.3,"suction did not release")
 
+func _height(rig: Skeleton3D, name: String) -> float:
+	return rig.to_global(rig.get_bone_global_pose(rig.find_bone(name)).origin).y
+
 func _coroner_skills() -> void:
 	stage._switch(0)
 	var a = stage.actor
 	var cup: Node3D = a.body.get_node("Hook")
 	var live: Dictionary = a.skills.capture_tongue
 	var hit: float = a.START+a.flight(live)
-	for i in 25:
-		var u := i/24.
+	var rig: Skeleton3D = a.medic_pose.bones
+	for i in 51:
+		var u := i/50.
 		a.sample("capture",hit+u*live.pull_duration)
 		var contact: Vector3 = a.medic_pose.contact()-a.medic_pose.normal()*.012
-		_check(cup.global_position.distance_to(contact)<.002,"suction lost moving breastplate")
+		var gap := cup.global_position.distance_to(contact)
+		if u<=a.Motion.LET_GO:
+			_check(gap<.002,"suction lost breastplate during lift")
+		elif u>.59:
+			_check(gap>.28,"cup stayed on falling victim")
+		if u>=.46 and u<=.78:
+			for side in ["L","R"]:
+				_check(_height(rig,"Boot"+side)>.55,"boot dragged during launch")
+		if u>.63 and u<=.85:
+			_check(_height(rig,"Hips")>.65,"release happened after landing")
 		_check(is_equal_approx(a.medic.position.z,a.CELL*lerpf(a.DISTANCE,a.LAND,u)),"pull velocity")
 		_check(not a.cargo.visible,"live target turned into cargo")
+	var apex: float = hit+a.Motion.LET_GO*live.pull_duration
+	a.sample("capture",apex)
+	var raised := _pose(rig)
+	a.sample("capture",hit+live.pull_duration+.08)
+	_check(_height(rig,"Hips")<.39 and _height(rig,"HandL")<.13,"missing ground brace")
+	_check(a.flecks.visible_instance_count>30,"missing impact grit")
+	a.sample("capture",apex)
+	_same_pose(rig,raised,"airborne seek")
+	_check(a.flecks.visible_instance_count<=30,"dust before landing")
 	a.sample("capture",hit+live.pull_duration+.18)
 	_check(cup.global_position.distance_to(a.medic_pose.contact())>.3,"failed to release live target")
 	_check(a.flecks.visible_instance_count>0,"stun missing at landing")
@@ -246,5 +268,5 @@ func _run() -> void:
 	_key(KEY_Q)
 	_check(stage.unit==0 and stage.index==0 and is_zero_approx(stage.elapsed),"unit reset")
 	for message in failures: push_error(message)
-	if failures.is_empty(): print("PASS 36 actions, capture, retract, defensive fog, suction, pickup and release, transfer, conversion, launch and burst, seek and viewer controls")
+	if failures.is_empty(): print("PASS 36 actions, airborne release, ground brace, retract, defensive fog, suction, pickup and release, transfer, conversion, launch and burst, seek and viewer controls")
 	quit(int(not failures.is_empty()))

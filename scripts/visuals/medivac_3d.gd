@@ -1,6 +1,7 @@
 extends Node
 const MudbeastLayer := preload("res://scripts/visuals/mudbeast_layer.gd")
 const InfectorLayer := preload("res://scripts/visuals/infector_layer.gd")
+const CaptureMotion := preload("res://scripts/visuals/capture_motion.gd")
 const CoronerLayer := preload("res://scripts/visuals/coroner_layer.gd")
 const DemolisherLayer := preload("res://scripts/visuals/assault/demolisher_layer.gd")
 const MedicLayer := preload("res://scripts/visuals/assault/medic_layer.gd")
@@ -46,6 +47,7 @@ var siege_squads := SiegeLayer.new()
 var mudbeasts := MudbeastLayer.new()
 var infectors := InfectorLayer.new()
 var coroners := CoronerLayer.new()
+var _airborne := {}
 var transports := TransportLayer.new()
 var battlecruisers = BattlecruiserLayer.new()
 var assault_vikings = VikingAssaultLayer.new()
@@ -198,6 +200,7 @@ func _collect_bounds(node: Node, parent: Transform3D, boxes: Array) -> void:
 	RigBounds.collect(node, parent, boxes)
 
 func reset() -> void:
+	_restore_ground()
 	for entry in entries.values():
 		entry.root.hide()
 		entry.root.queue_free()
@@ -384,7 +387,47 @@ func events(tick_events: Array, before: Dictionary) -> Dictionary:
 			entries[event.id].pos=event.pos
 	return protoss.lances.observe(game.sim, tick_events) if protoss.models.has("colossus") else {}
 
+# 还原上次的局部变换。静止帧、暂停重采样及带缩放的分层场景都不能累加高度。
+func _restore_ground() -> void:
+	for node in _airborne:
+		if is_instance_valid(node):node.transform = _airborne[node]
+	_airborne.clear()
+
+func _ground_actor(id: int) -> Node3D:
+	for layer in [demolishers,siege_squads,breakers]:
+		if layer.entries.has(id):return layer.entries[id]
+	for layer in [mudbeasts,infectors,swarm_units,heavy_ground,piercers,assault_vikings,
+			hellbat_mechs,tanks,ghosts,cyclones,marauders,adepts,dark_templars,vanguards,stalkers]:
+		if layer.entries.has(id):return layer.entries[id].actor
+	return protoss.entries.get(id,{}).get("root")
+
+# 只移动这一帧已经可见的原模型。医疗兵由独立的骨骼动作提供胸甲点。
+func _lift_ground(unit: Dictionary, u: float, view, plates: Dictionary) -> void:
+	var actor = _ground_actor(unit.id)
+	if not actor:return
+	var offset: Vector3 = CaptureMotion.offset(u)*view.pixels(1.)
+	var ground: Node3D
+	if unit.kind==MudbeastLayer.KIND:ground = actor.patch
+	elif unit.kind==InfectorLayer.KIND:ground = actor.shadow
+	elif heavy_ground.entries.has(unit.id):ground = heavy_ground.entries[unit.id].shadow
+	_airborne[actor] = actor.transform
+	if ground:_airborne[ground] = ground.transform
+	actor.global_position += offset
+	if ground:ground.global_position -= offset
+	# 借用已有空投的悬空及着地缓冲姿势，避免牵引位移驱动奔跑步态。
+	var landing: float = (u-1.)*game.sim.catalog[CoronerLayer.KIND].skills.capture_tongue.pull_duration
+	if unit.kind==DemolisherLayer.KIND or (unit.kind==SiegeLayer.KIND and actor.spread<.05):
+		actor.pose_drop(landing)
+	if unit.kind in [DemolisherLayer.KIND,SiegeLayer.KIND,BreakerLayer.KIND]:
+		var side := 1. if unit.team==0 else -1.
+		var lean := CaptureMotion.lift(u)*.21-.085*sin(PI*clampf((u-1.)/.3,0.,1.))
+		actor.basis = Basis(Vector3.BACK,side*lean)*actor.basis
+	if unit.kind==DemolisherLayer.KIND:
+		var bones: Skeleton3D = actor.skeleton
+		plates[unit.id] = bones.to_global(bones.get_bone_global_pose(bones.find_bone("Chest")).origin)
+
 func sync(view, delta: float) -> void:
+	_restore_ground()
 	if game.sim==null:return
 	var running: bool = not (not game.started or game.paused or game.backgrounded or game.help_open or game.economy_open or game.get("debug_open") == true or game.setup_open)
 	var dt: float = minf(delta,0.1) if running else 0.0
@@ -419,6 +462,7 @@ func sync(view, delta: float) -> void:
 	var mudbeast_units: Array = []
 	var infector_units: Array = []
 	var coroner_units: Array = []
+	var hooked: Array = []
 	var cannon_units: Array = []
 	var bunker_units: Array = []
 	var zerg_tower_units: Array = []
@@ -428,6 +472,9 @@ func sync(view, delta: float) -> void:
 	var fleet_units: Array = []
 	var summoned_units: Array = []
 	for unit in game.sim.units:
+		if unit.has("tongue_immune_until_tick") and unit.kind != MedicLayer.KIND:
+			var progress := CaptureMotion.progress(unit,game.sim,alpha)
+			if progress>=0. and progress<1.55 and game._unit_visible(unit):hooked.append([unit,progress])
 		if unit.kind == TransportLayer.KIND:
 			transport_units.append(unit)
 		elif unit.kind == BreakerLayer.KIND:
@@ -518,7 +565,6 @@ func sync(view, delta: float) -> void:
 	siege_squads.sync(scene,siege_units,game,view,alpha)
 	mudbeasts.sync(scene,mudbeast_units,game,view,alpha)
 	infectors.sync(scene,infector_units,game,view,alpha)
-	coroners.sync(scene,coroner_units,game,view,alpha,medics.captured)
 	battlecruisers.sync(game, view, dt, clock, alpha)
 	assault_vikings.sync(game, view, dt, clock, alpha)
 	thors.sync(game, view, dt, clock, alpha)
@@ -540,6 +586,9 @@ func sync(view, delta: float) -> void:
 	tanks.sync(game, view, dt, clock, alpha)
 	vikings.sync(game, view, dt, clock, alpha)
 	liberators.sync(game, view, dt, clock, alpha)
+	var plates: Dictionary = medics.captured if hooked.is_empty() else medics.captured.duplicate()
+	for hit in hooked:_lift_ground(hit[0],hit[1],view,plates)
+	coroners.sync(scene,coroner_units,game,view,alpha,plates)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _has_actors() else SubViewport.UPDATE_DISABLED
 
 func _has_actors() -> bool:

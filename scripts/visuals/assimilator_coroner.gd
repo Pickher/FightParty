@@ -1,5 +1,6 @@
 extends Node3D
 ## Load carrier art study. The cargo is a posed model with no battle state.
+const Motion = preload("res://scripts/visuals/capture_motion.gd")
 const MODEL = preload("res://assets/models/assimilator_coroner/assimilator_coroner.glb")
 const Passenger = preload("res://scripts/visuals/assimilator_cargo.gd")
 const CARGO = preload("res://assets/models/expedition_assault/expedition_assault.glb")
@@ -60,7 +61,7 @@ func sample(clip: String, seconds: float) -> void:
 	match clip:
 		"capture":
 			var u := clampf((seconds-CONTACT)/.6,0.,1.)
-			cast_live(seconds-START,.35,.6,Vector3(0.,.9,4.2-2.56*u),Vector3.FORWARD)
+			cast_live(seconds-START,.35,.6,Vector3(0.,.9+.79*Motion.lift(u),4.2-2.56*u),Vector3.FORWARD)
 			return
 		"retrieve":
 			cast_corpse(seconds-START,.35,.3,Vector3.BACK*4.4)
@@ -188,25 +189,35 @@ func _charge(power: float) -> void:
 	skin.set_shader_parameter("charge",power)
 	skin.set_shader_parameter("still",0.)
 
-# Keep the live victim's contact point in its own animation, including
-# while pulled. The landing point can be several cells in front of us.
+# Brace against the load, peel the disc at the apex, then recoil while
+# the victim finishes travelling to the simulation's landing point.
 func cast_live(age: float, flight: float, pull: float, target: Vector3, normal: Vector3) -> void:
 	var t := _clock(age,flight,pull,.6)
 	_animate("capture",t)
 	var brace := _pulse(t,.04,.39,.57)
 	var strike := _pulse(t,.38,.61,.87)
-	var winch := _pulse(t,.75,1.07,1.48)
-	var snap := _pulse(t,1.35,1.57,1.86)
-	body.position = Vector3(0.,.81+.056*brace-.15*strike+.082*winch-.05*snap,
-		-.112*brace+.135*strike-.194*winch+.047*snap)
-	body.rotation.x = -.14*brace+.19*strike-.18*winch+.14*snap
-	body.rotation.z = .086*sin(4.*t)*winch
+	var free := t-CONTACT-.6*Motion.LET_GO
+	var winch := _pulse(free,-.6*Motion.LET_GO,.025,.26)
+	var snap := _pulse(free,.095,.275,.56)
+	body.position = Vector3(0.,.81+.056*brace-.15*strike+.24*winch-.087*snap,
+		-.112*brace+.135*strike-.31*winch+.078*snap)
+	body.rotation.x = -.14*brace+.19*strike-.21*winch+.16*snap
+	body.rotation.z = -.098*winch+.061*snap
 	_charge(.68+1.05*brace+.9*winch+.72*snap)
 	var u := clampf((t-START)/(CONTACT-START),0.,1.)
 	var start := Vector3(0.,1.30,.61)
 	var spot := start.lerp(target-normal*.012,u)
 	spot.y += .13*sin(PI*u)
-	_aim(spot,normal,Vector3.FORWARD,smoothstep(0.,.25,u)*(1.-smoothstep(1.35,1.46,t)))
+	if free>0.:
+		# Break contact immediately, before the chest falls. Blend back to
+		# the baked flick over its last few frames regardless of cast range.
+		var r := clampf(free/.16,0.,1.)
+		var curl := sin(PI*r)
+		var retreat := 1.-(1.-r)*(1.-r)*(1.+1.25*r)
+		spot = spot.lerp(body.transform*Vector3(-.11,.52,.78),retreat)
+		spot += Vector3(.072,.22,0.)*curl
+		normal = normal.slerp(Vector3.FORWARD,retreat)
+	_aim(spot,normal,Vector3.FORWARD,smoothstep(0.,.25,u)*(1.-smoothstep(.076,.16,free)))
 	focus = Vector3(0.,1.07,maxf(0.,target.z)*.5)
 
 # A dead passenger follows the disc. Bring the belt up before drawing the

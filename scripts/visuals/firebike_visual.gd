@@ -9,14 +9,14 @@ const TILE := 112
 const SPAN := 2.87 / 1.895 # 正交相机视宽与原车长度之比
 static var _sheet: Texture2D
 
-static func draw_unit(canvas: CanvasItem, unit: Dictionary, center: Vector2, length_px: float, opacity: float) -> void:
+static func draw_unit(canvas: CanvasItem, unit: Dictionary, center: Vector2, length_px: float, opacity: float, draw_shadow := true) -> void:
 	if _sheet == null:
 		_sheet = load(ATLAS)
 	var heading: Vector2 = unit.get("bike_heading", Vector2.RIGHT if unit.team == 0 else Vector2.LEFT)
 	var bearing := posmod(roundi(heading.angle() * FRAMES / TAU), FRAMES)
 	var tile := Vector2i(bearing % COLUMNS, floori(float(bearing) / COLUMNS)) * TILE
 	var size := Vector2.ONE * length_px * SPAN
-	canvas.draw_circle(center + Vector2.DOWN * length_px * 0.1, length_px * 0.4, Color(0.02,0.03,0.05,0.45 * opacity))
+	if draw_shadow:canvas.draw_circle(center + Vector2.DOWN * length_px * 0.1, length_px * 0.4, Color(0.02,0.03,0.05,0.45 * opacity))
 	canvas.draw_texture_rect_region(_sheet, Rect2(center - size * 0.5, size),
 		Rect2(tile, Vector2i.ONE * TILE), Color(Color.WHITE, opacity))
 

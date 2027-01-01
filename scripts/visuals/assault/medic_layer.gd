@@ -1,6 +1,7 @@
 extends RefCounted
 ## The simulation owns patients, pulses and corpse recovery. Keep only pose
 ## history outside the viewport so pausing or culling never restarts a stride.
+const Motion := preload("res://scripts/visuals/capture_motion.gd")
 const KIND := "expedition_medic"
 const MODEL := "res://assets/models/expedition_medic/expedition_medic.glb"
 const RIG := "res://scripts/visuals/assault/medic.gd"
@@ -163,16 +164,11 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float, healing: Dictio
 		retained[unit.id] = true
 		var heading := _facing(pose,now)
 		var actor = _actor(scene,unit.id,heading,pos,view)
-		# The tongue immunity clock starts at impact, even when another
-		# stun overlaps this one. Only override the pose during this stun.
-		var immune: int = unit.get("tongue_immune_until_tick",0)
-		if immune>game.sim.tick and unit.get("stun_until_tick",0)>game.sim.tick:
+		var pull := Motion.progress(unit,game.sim,alpha)
+		if pull>=0.:
 			var rule: Dictionary = game.sim.catalog.assimilator_coroner.skills.capture_tongue
-			var hit := immune-ceili(rule.immunity_seconds*rate)
-			var age: float = (game.sim.tick+alpha-hit)/rate
-			if age>=0. and age<rule.stun_seconds:
-				captured[unit.id] = actor.pose_captured(age,rule)
-				continue
+			captured[unit.id] = actor.pose_captured(pull*rule.pull_duration,rule)
+			continue
 		var cell: float = actor.CELLS_TO_METRES
 		var distance := maxf(0.,pose.travel-pos.distance_to(pose.pos))*cell
 		var velocity: float = pose.speed*cell

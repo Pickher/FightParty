@@ -1,4 +1,5 @@
 extends Node2D
+const CaptureMotion = preload("res://scripts/visuals/capture_motion.gd")
 const Yamato = preload("res://scripts/skills/yamato.gd")
 const Status = preload("res://scripts/skills/services/status_service.gd")
 const InfestedEggs = preload("res://scripts/visuals/infested_eggs.gd")
@@ -407,6 +408,24 @@ func _draw_sludge_pixels(cells: Dictionary, scale_factor: int, view: Rect2) -> v
 		var row := Rect2(origin+Vector2(cell)*size,Vector2(end.x-cell.x,1.)*size)
 		draw_rect(row,Color("342337b8").lerp(tint,.14))
 
+# 足底投影留在模拟插值位置。扬尘只由落地后的时间决定，暂停和回放不产生新粒子。
+func _capture_ground(p: Vector2, radius: float, u: float) -> void:
+	var height := CaptureMotion.lift(u)
+	if height>0.:
+		draw_set_transform(p,0.,Vector2(1.,.57))
+		draw_circle(Vector2.ZERO,radius*(.96-.24*height),Color(.015,.022,.034,.48-.16*height))
+		draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
+	var t := (u-1.)/.5
+	if t<0. or t>=1.:return
+	var fade := 1.-smoothstep(.05,1.,t)
+	for i in 9:
+		var direction := Vector2.from_angle(TAU*i/9.+.32)
+		var reach := (.55+.96*(2.-t)*t)*(.9+.16*sin(i*3.7))
+		var point := p+Vector2(direction.x,direction.y*.69)*radius*reach
+		point.y -= radius*.26*sin(t*PI)
+		draw_circle(point,maxf(1.,radius*(.12+.12*t)),Color(.85,.73,.56,.52*fade))
+		draw_line(point-direction*radius*.21*fade,point,Color(.98,.87,.63,.86*fade),1.25,true)
+
 func _draw() -> void:
 	if game==null:return
 	var sim = game.sim
@@ -637,6 +656,14 @@ func _draw() -> void:
 		var dimensions := Vector2(pixels(float(body[0])),pixels(float(body[1])))
 		var color: Color = game.MINT if unit.team==0 else game.CORAL
 		var hidden: bool = game._hidden_team(int(unit.team))
+		var ground := p
+		if not hidden and unit.has("tongue_immune_until_tick"):
+			var pull := CaptureMotion.progress(unit,sim,alpha)
+			if pull>=0. and pull<1.5:
+				var native_shadow: bool = unit.kind in [MudbeastLayer.KIND,InfectorLayer.KIND,"widow_mine","herc"]
+				if pull>=1. or not native_shadow or game.medivac_visual==null or not game.medivac_visual.has_model(unit.id):
+					_capture_ground(ground,maxf(3.,pixels(sim.body_radius(unit))),pull)
+				p.y += pixels(CaptureMotion.offset(pull).z)
 		var tint: Color = Color("4a5a6c") if hidden else Color(stats.color)
 		if sim.is_cloaked(unit) and sim.tick >= int(unit.get("revealed_until_tick", 0)):
 			tint.a = 0.55
@@ -666,7 +693,7 @@ func _draw() -> void:
 			elif frontier:
 				var art_size := minf(dimensions.x,dimensions.y)
 				var team_radius := pixels(sim.body_radius(unit)) if unit.kind in [RifleVisual.ASSAULT,DemolisherLayer.KIND,MedicLayer.KIND,MudbeastLayer.KIND,TransportLayer.KIND,StarVisual.KIND,FrontArt.FLAK] else art_size*0.54
-				draw_arc(p,team_radius,0,TAU,16,Color(color,0.73),1.0)
+				draw_arc(ground,team_radius,0,TAU,16,Color(color,0.73),1.0)
 				if unit.kind == RifleVisual.ASSAULT:
 					var aiming: bool = unit.attack_phase == "firing" or unit.locked_target_id != 0
 					var heading := _front_heading(unit,position) if aiming else NAN
@@ -703,40 +730,40 @@ func _draw() -> void:
 				elif unit.kind == StarVisual.KIND:
 					flagships.append(unit)
 				elif unit.kind == FirebikeVisual.KIND:
-					FirebikeVisual.draw_unit(self,unit,p,dimensions.x,tint.a)
+					FirebikeVisual.draw_unit(self,unit,p,dimensions.x,tint.a,p==ground)
 				else:
 					UnitArt.draw_front(self,p,unit.kind,tint,art_size/3.0,_front_heading(unit,position))
 			elif unit.kind == "ultralisk":
 				# 巨镰可以伸出碰撞圈。脚下只画实际占位，不给模型外沿再加边框。
 				var radius := pixels(sim.body_radius(unit))
-				draw_arc(p, radius, 0, TAU, 32, Color(color, 0.8), 1)
+				draw_arc(ground, radius, 0, TAU, 32, Color(color, 0.8), 1)
 				if game.medivac_visual == null or not game.medivac_visual.heavy_ground.has_model(unit.id):
 					_draw_ultralisk_fallback(unit, p, radius, tint)
 			elif unit.kind == "hellbat" and game.hellion_visual.has_model(int(unit.id)):
-				draw_arc(p, maxf(dimensions.x, dimensions.y) * 0.55, 0, TAU, 16, Color(color, 0.8), 1)
+				draw_arc(ground, maxf(dimensions.x, dimensions.y) * 0.55, 0, TAU, 16, Color(color, 0.8), 1)
 			elif RifleVisual.supports(unit.kind):
-				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,16,Color(color,0.8),1)
+				draw_arc(ground,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,16,Color(color,0.8),1)
 				game.rifle_visual.draw_unit(self,p,unit,maxf(dimensions.x,dimensions.y) * RifleVisual.frame_scale(unit.kind))
 			elif unit.kind == "mortar":
 				var diameter := maxf(dimensions.x, dimensions.y)
-				draw_arc(p, diameter * 0.55, 0, TAU, 20, Color(color, 0.8), 1)
+				draw_arc(ground, diameter * 0.55, 0, TAU, 20, Color(color, 0.8), 1)
 				if not tanks.has_model(unit.id):
 					tanks.draw_fallback(self, p, diameter, unit, game, alpha)
 			elif game.medivac_visual != null and game.medivac_visual.has_model(int(unit.id)):
 				# Shared 3D layer is composited below, before all tactical overlays.
-				draw_arc(p,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,20,Color(color,0.8),1)
+				draw_arc(ground,maxf(dimensions.x,dimensions.y)*0.55,0,TAU,20,Color(color,0.8),1)
 			elif unit.kind in ["adept", "tempest"]:
 				var fleet := adepts if unit.kind == "adept" else tempests
 				var diameter := maxf(dimensions.x, dimensions.y)
-				draw_arc(p, diameter * 0.55, 0, TAU, 16, Color(color, 0.8), 1)
+				draw_arc(ground, diameter * 0.55, 0, TAU, 16, Color(color, 0.8), 1)
 				fleet.draw_fallback(self, p, diameter, unit, game, alpha)
 			elif unit.kind == "ghost" and game.medivac_visual != null:
 				var diameter := maxf(dimensions.x, dimensions.y)
-				draw_arc(p, diameter * 0.55, 0, TAU, 20, Color(color, 0.8), 1)
+				draw_arc(ground, diameter * 0.55, 0, TAU, 20, Color(color, 0.8), 1)
 				game.medivac_visual.ghosts.draw_fallback(self, p, diameter, unit, game, alpha)
 			elif unit.kind in ["cyclone", "banshee"]:
 				var diameter := maxf(dimensions.x, dimensions.y)
-				draw_arc(p, diameter*0.55, 0, TAU, 20, Color(color,0.8), 1)
+				draw_arc(ground, diameter*0.55, 0, TAU, 20, Color(color,0.8), 1)
 				if game.medivac_visual != null:
 					var fleet = game.medivac_visual.cyclones if unit.kind == "cyclone" else game.medivac_visual.banshees
 					fleet.draw_fallback(self, p, diameter, unit, game, alpha)
@@ -758,7 +785,7 @@ func _draw() -> void:
 				UnitArt.draw_interceptor(self,p,tint,dimensions,unit.get("strafe_heading",Vector2.RIGHT if int(unit.team)==0 else Vector2.LEFT))
 			elif unit.kind == "dark_templar":
 				var diameter := maxf(dimensions.x, dimensions.y)
-				draw_arc(p, diameter * 0.55, 0, TAU, 20, Color(color, 0.8), 1)
+				draw_arc(ground, diameter * 0.55, 0, TAU, 20, Color(color, 0.8), 1)
 				dark_templars.draw_fallback(self, p, diameter, tint.a, unit, game, alpha)
 			elif unit.kind in ["stalker", "vanguard"]:
 				var walkers := stalkers if unit.kind == "stalker" else vanguards
@@ -848,6 +875,8 @@ func _draw() -> void:
 		if hidden:
 			label(p+Vector2(-3,4),"?",color)
 			continue
+		if unit.has("tongue_immune_until_tick"):
+			p.y += pixels(CaptureMotion.offset(CaptureMotion.progress(unit,sim,alpha)).z)
 		if unit.get("watch_state","") == "deployed":
 			draw_arc(p,maxf(4,dimensions.x*0.65),0,TAU,24,Color(color,0.7),1)
 		if sim.tick < int(unit.get("interference_until_tick",0)):

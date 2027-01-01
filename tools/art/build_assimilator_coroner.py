@@ -191,11 +191,14 @@ def main():
     p('Latch', spread=.82, breath=-.55, cup=(0.,.28,4.2), pitch=1.57, flare=.85)
     p('HoldFast', spread=.56, breath=.56, cup=(0.,.28,4.12), pitch=1.57, flare=1.,
       seal=1., length=.55, whip=.91)
-    p('Winch', spread=.22, breath=1., cup=(0.,.24,2.9), pitch=1.57, flare=1.,
+    p('Winch', spread=.22, breath=1., cup=(0.,.61,3.42), pitch=1.57, flare=1.,
       seal=1., length=.94, whip=-.80)
-    p('Land', spread=.46, breath=.38, cup=(0.,.31,1.64), pitch=1.57, flare=1.,
+    p('Heave', spread=.18, breath=1.16, cup=(0.,.80,2.82), pitch=1.57, flare=1.,
       seal=1., length=.84, whip=-.61)
-    p('Flick', wave=-.48, cup=(-.16,.49,1.04), pitch=1.16, flare=.76,
+    # Peel at the apex. The curling lip outruns the airborne victim.
+    p('Unseal', spread=.38, breath=.66, cup=(.064,.87,2.21), pitch=1.30,
+      flare=.73, length=1.05, bow=-.06, whip=.28)
+    p('Flick', wave=-.48, cup=(-.16,.72,1.04), pitch=1.16, flare=.76,
       length=.83, bow=.05, whip=.95)
     p('Dive', spread=.97, breath=-.36, cup=(-.024,.22,2.56), pitch=.81, whip=.95)
     p('Find', spread=1., breath=-.51, cup=(-.048,-.45,4.39), pitch=0., flare=.83)
@@ -218,9 +221,9 @@ def main():
         'release': [(0.,'Grip'),(.63,'Haul'),(.94,'Grip'),(1.21,'Uncoil'),
                     (1.68,'Spot'),(2.4,'Rest')],
         'capture': [(0.,'Rest'),(.32,'Brace'),(.4,'Brace'),(.57,'Lash','linear'),
-                    (.75,'Latch','linear'),(.798,'HoldFast'),(1.06,'Winch','linear'),
-                    (1.35,'Land','linear'),(1.46,'Flick'),(1.59,'Recoil'),
-                    (1.85,'Rest'),(2.54,'Breathe'),(3.25,'Rest')],
+                    (.75,'Latch','linear'),(.798,'HoldFast'),(.93,'Winch','linear'),
+                    (1.074,'Heave','linear'),(1.12,'Unseal','linear'),(1.205,'Flick'),
+                    (1.28,'Recoil'),(1.44,'Taste'),(1.72,'Rest'),(2.54,'Breathe'),(3.25,'Rest')],
         'retrieve': [(0.,'Rest'),(.31,'Brace'),(.4,'Brace'),(.58,'Dive','linear'),
                      (.75,'Find','linear'),(.79,'Fasten'),(.92,'Rescue'),(1.05,'Clamp'),
                      (1.115,'Peel'),(1.21,'Recoil'),(1.29,'Grip'),(1.85,'Haul'),(2.4,'Grip')],
