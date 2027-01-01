@@ -124,11 +124,16 @@ func observe(events: Array, before: Dictionary, game) -> void:
 						shot.native = {"goal":e.to}
 						break
 			"death","expired":
-				var pose: Dictionary = _motion.get(e.id,{})
+				# 首次接敌当步阵亡时，步前可能还没有可见快照。
+				var prior: Dictionary = before.get(e.id,sim.by_id.get(e.id,{}))
+				if prior.get("kind")!=KIND or not game._unit_visible(prior):continue
+				if not _motion.has(e.id):_track(prior,sim.tick-1,game)
+				var pose: Dictionary = _motion[e.id]
 				_motion.erase(e.id)
-				if pose.is_empty() or e.type!="death" or not before.has(e.id) or game._hidden_team(pose.team): continue
+				if e.type!="death" or game._hidden_team(pose.team):continue
 				pose.at = float(sim.tick-1)/float(sim.rules.tick_rate)
 				pose.pos = e.pos
+				pose.hold = sim.get("assimilation")!=null and sim.assimilation.corpses.has(e.id)
 				pose.burn = e.get("death_style","")=="burn"
 				_fallen[e.id] = pose
 
@@ -162,6 +167,7 @@ func _sample(scene: Node3D, view, stats: Dictionary, id: int, pose: Dictionary,
 	var death_age: float = now-stamp if pose.has("at") else -1.
 	if death_age>=0. and shot_age>=1.95: goal = aim
 	var style: int = actor.Death.FIRE if pose.get("burn",false) else actor.Death.IMPACT
+	if pose.get("hold",false):style = actor.Death.ASSIMILATION
 	actor.sample(now,distance,speed*cell,extension,goal,shot_age,death_age,pose.turn,
 			aim,10.,pose.steer,stamp-pose.loaded,style)
 
@@ -184,7 +190,14 @@ func sync(scene: Node3D, units: Array, game, view, alpha: float) -> void:
 	_motion = live
 	for id in _fallen.keys():
 		var pose: Dictionary = _fallen[id]
-		if now-pose.at>=WRECK_TIME:
+		if pose.hold:
+			var body: Dictionary = game.sim.assimilation.corpses.get(id,{})
+			if body.is_empty():
+				_fallen.erase(id)
+				continue
+			if body.has("remaining_ticks"):continue
+			pose.pos = body.pos
+		elif now-pose.at>=WRECK_TIME:
 			_fallen.erase(id)
 			continue
 		if not bounds.has_point(pose.pos) or game._hidden_team(pose.team): continue

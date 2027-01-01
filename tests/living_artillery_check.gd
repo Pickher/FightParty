@@ -89,7 +89,14 @@ func _check_lead(kill_target: bool) -> void:
 	Sim.AttackSequences.advance(sim,ctx)
 	var shot: Dictionary = sim.projectiles[0]
 	check(shot.goal.y > victim.pos.y + 0.9, "Lead a moving enemy")
+	mother.hp = 0
+	sim.skill_system.death({"sim":sim,"dead":mother})
 	sim.units.erase(mother)
+	sim.brood_carriers[mother.id].settle_loads(sim)
+	sim.skill_system.prune(sim,sim.units)
+	sim._prune_unit_instances()
+	check(sim.units.filter(func(u):return u.kind == "assimilator_bomb_rat").size() == 3,
+		"An airborne rat is not released with the remaining stock")
 	victim.pos.y += 3
 	if kill_target:
 		sim.units.erase(victim)

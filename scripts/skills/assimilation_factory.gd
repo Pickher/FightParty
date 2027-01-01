@@ -12,6 +12,11 @@ func on_spawn(sim) -> void:
 func on_removed(sim) -> void:
 	sim.assimilation.remove_factory(self)
 
+func on_death(_ctx: Dictionary) -> void:
+	state.conversion_queue.clear()
+	state.conversion_started_tick = 0
+	state.conversion_ready_tick = 0
+
 func free_slots() -> int:
 	return 1 + int(config.waiting_slots) - state.conversion_queue.size()
 

@@ -165,6 +165,7 @@ func _front(sim, intel: Dictionary) -> Vector2:
 func _land(sim, intel: Dictionary, evacuation: bool) -> bool:
 	var candidates := []
 	for unit in intel.medics if evacuation else intel.fighters + intel.medics:
+		if sim.is_stunned(unit):continue
 		if not sim.airlift.available(owner,unit,config) or owner.pos.distance_to(unit.pos) > float(config.pickup_radius):
 			continue
 		if not evacuation and not Planner.far_from_enemy(sim,unit,intel,config):

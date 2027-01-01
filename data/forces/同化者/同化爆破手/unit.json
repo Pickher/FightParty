@@ -8,7 +8,7 @@
   "health_regen": 0, "shield_regen": 0, "energy_regen": 0,
   "unit_type": "unit", "tags": ["biological", "assimilator", "converted"], "layer": "ground",
   "size": [1.2, 1.2], "collision_radius": 0.6,
-  "speed": 1.8, "primary_mode": "concussive_grenade",
+  "speed": 0.5, "primary_mode": "concussive_grenade",
   "attack_modes": [{
     "id": "concussive_grenade", "label": "震荡榴弹",
     "damage": 12, "hit_count": 1, "bonus": {"heavy": 14}, "damage_type": "physical",
@@ -17,7 +17,7 @@
     "delivery": {"type": "projectile", "flight": "distance", "speed": 20, "tracking": true}
   }],
   "skills": {
-    "assimilated": {"display_name": "组织衰败", "lifetime": 30, "priority": "heavy", "retarget_on_higher_priority": true},
+    "assimilated": {"display_name": "组织衰败", "lifetime": 30, "sludge_speed": 2.16, "priority": "heavy", "retarget_on_higher_priority": true},
     "stimulant": {
       "display_name": "机体过载", "health_cost": 20, "min_health_cost_multiplier": 2,
       "duration": 15, "cooldown": 15, "attack_multiplier": 1.5, "speed_multiplier": 1.5

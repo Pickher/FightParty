@@ -18,6 +18,9 @@ func check(ok: bool, label: String) -> void:
 func _initialize() -> void:
 	_eligible()
 	_fire_deaths()
+	_priority()
+	_risk_and_time()
+	_interrupt_and_fallback()
 	_convert(0, RIFLE, "assimilator_assault", 5)
 	_convert(1, MEDIC, "assimilator_assault", 5)
 	_convert(0, FLAK, "assimilator_assault", 5)
@@ -51,7 +54,8 @@ func _eligible() -> void:
 	var sim = Sim.new(42, {"frontier":true,"structures":false})
 	var first: Dictionary = sim.spawn_unit(0,CORONER,CENTER)
 	var stats: Dictionary = sim.catalog[CORONER]
-	check(stats.cost == 180 and first.hp == 75 and stats.layer == "air" and stats.armor == 1, "Carrier stats")
+	check(stats.cost == 690 and stats.spawn_count == 3 and first.hp == 85 and stats.layer == "air" and stats.armor == 1, "Carrier stats")
+	check(stats.energy == 200 and first.energy == 150 and stats.energy_regen == 1,"Carrier energy")
 	check(stats.target_layers.is_empty() and sim.combat_units(0) == 0, "Unarmed")
 	var idle := {"sim":sim,"unit":first,"dt":1.0/sim.rules.tick_rate,"moves":{}}
 	sim.skill_system.before_target(idle)
@@ -63,8 +67,8 @@ func _eligible() -> void:
 	var escort: Dictionary = sim.units.back()
 	check(escort.kind == CORONER and escort.id != mother.id, "Independent escort")
 	check(escort.pos.distance_to(first.pos) >= sim.body_radius(escort) + sim.body_radius(first), "Air separation")
-	var dry := CENTER - Vector2(5,0)
-	_death(sim,1,RIFLE,dry)
+	var dry := CENTER + Vector2(5,0)
+	var dry_id := _death(sim,1,RIFLE,dry)
 	sim.place_sludge(0,dry)
 	_death(sim,0,RIFLE,CENTER)
 	_death(sim,1,"expedition_breaker",CENTER)
@@ -72,8 +76,16 @@ func _eligible() -> void:
 	var id := _death(sim,1,RIFLE,CENTER)
 	sim.melt_sludge(CENTER,3)
 	_settle(sim)
-	check(sim.assimilation.corpses.keys() == [id], "Only original enemies on mud at death qualify")
-	check(first.corpse_id == id and escort.corpse_id == 0, "Nearest carrier alone claims corpse")
+	var bodies: Dictionary = sim.assimilation.corpses
+	check(bodies.keys() == [dry_id,id], "Only original enemies qualify, including dry ground")
+	check(bodies[dry_id].expires_tick == 3*sim.rules.tick_rate and bodies[id].expires_tick == 30*sim.rules.tick_rate,
+		"Only ground at death matters")
+	check(first.corpse_id == dry_id and escort.corpse_id == id, "One carrier per body, dry body first")
+	first.stun_until_tick = 4*sim.rules.tick_rate
+	escort.stun_until_tick = 4*sim.rules.tick_rate
+	sim.tick = int(3 * sim.rules.tick_rate)
+	_settle(sim)
+	check(not bodies.has(dry_id) and first.corpse_id == 0,"A reservation alone cannot freeze dry decay")
 	sim.tick = int(30 * sim.rules.tick_rate)
 	_settle(sim)
 	check(sim.assimilation.corpses.is_empty() and first.corpse_id == 0, "Uncollected reservations decay")
@@ -107,11 +119,96 @@ func _fire_deaths() -> void:
 		check(hit.raw == (2.5 if kind == GUNNER else 7.5) and hit.ignore_armor, "Fire damage unchanged: " + kind)
 		check((hit.get("death_style") == "burn") == (kind != GUNNER), "Burn presentation: " + kind)
 		check(sim.definitions[kind].burn_destroys_corpse == (kind in [RIFLE, MEDIC, FLAK]), "Corpse rule: " + kind)
+	for victim in victims:_remove(sim,victim)
 	# 即使外部传入带旧通用 burn 标记的死亡事件，也要保留爆破手。
 	for kind in [RIFLE, MEDIC, FLAK]:_death(sim,1,kind,CENTER,"burn")
 	var id := _death(sim,1,GUNNER,CENTER,"burn")
 	_settle(sim)
 	check(sim.assimilation.corpses.keys() == [id] and flyer.corpse_id == id, "Only the demolisher remains for pickup")
+
+func _priority() -> void:
+	var sim = Sim.new(42, {"frontier":true,"structures":false})
+	sim.spawn_unit(0,MOTHER,CENTER)
+	var unit: Dictionary = sim.units.back()
+	var carrier = sim.assimilation.carriers[unit.id]
+	var wet: Vector2 = unit.pos + Vector2.DOWN*11
+	sim.place_sludge(0,wet)
+	var old := _death(sim,1,RIFLE,wet)
+	_settle(sim)
+	check(unit.corpse_id == old and not carrier.busy_for_hook(sim),"Ordinary approach can yield to a live capture")
+	sim.tick += 1
+	var victim: Dictionary = sim.spawn_unit(1,GUNNER,unit.pos + Vector2.RIGHT*9)
+	victim.tongue_immune_until_tick = sim.tick + 10*sim.rules.tick_rate
+	var death := {"type":"death","id":victim.id,"team":victim.team,"pos":victim.pos}
+	sim.sludge.record_death(sim,victim,death)
+	sim.events.append(death)
+	_remove(sim,victim)
+	_settle(sim)
+	check(unit.corpse_id == victim.id and carrier.busy_for_hook(sim),"Live hook immunity does not block emergency retrieval")
+	check(sim.assimilation.corpses[old].carrier_id == 0,"Release prior reservation")
+	sim.tick = unit.transfer_until_tick
+	_settle(sim)
+	var remaining: int = 1+3*sim.rules.tick_rate-sim.tick
+	sim.tick += 1
+	_remove(sim,unit)
+	_settle(sim)
+	var dropped: Dictionary = sim.assimilation.corpses[victim.id]
+	check(dropped.expires_tick == sim.tick+remaining and dropped.pos == unit.pos and not dropped.has("remaining_ticks"),
+		"Death during retraction restores only unused dry time")
+
+func _risk_and_time() -> void:
+	var sim = Sim.new(42, {"frontier":true,"structures":false})
+	sim.spawn_unit(1,MOTHER,CENTER)
+	var flyer: Dictionary = sim.units.back()
+	var wet: Vector2 = flyer.pos + Vector2.DOWN*10
+	sim.place_sludge(1,wet)
+	var nearby := _death(sim,0,RIFLE,wet)
+	var risky := _death(sim,0,RIFLE,flyer.pos + Vector2.LEFT*14)
+	var too_far := _death(sim,0,GUNNER,flyer.pos + Vector2.UP*23)
+	var gun: Dictionary = sim.spawn_unit(0,RIFLE,flyer.pos + Vector2.LEFT*9)
+	_settle(sim)
+	check(flyer.corpse_id == nearby and flyer.carry_phase == "retrieve" and flyer.energy == 150,"Skip unsafe or too late dry claims")
+	check(sim.assimilation.corpses[too_far].carrier_id == 0,"No unreachable reservation")
+	var reserve: Dictionary = sim.spawn_unit(1,CORONER,gun.pos + Vector2.LEFT*2)
+	var escort := {"sim":sim,"unit":reserve,"dt":1.0/sim.rules.tick_rate,"moves":{}}
+	sim.assimilation.carriers[reserve.id].on_frame(escort)
+	sim.assimilation.carriers[reserve.id].before_target(escort)
+	check(escort.moves[reserve.id].distance_to(gun.pos) > reserve.pos.distance_to(gun.pos),"Idle carrier avoids visible air defenses")
+	_remove(sim,reserve)
+	gun.cloaked = true
+	sim.tick += 1
+	_settle(sim)
+	check(flyer.corpse_id == risky,"Do not react to undetected air defenses")
+	flyer.pos += Vector2.LEFT*5
+	sim.tick += 20
+	_settle(sim)
+	check(flyer.carry_phase == "hook" and flyer.energy == 147,"Hook at earliest safe position")
+
+func _interrupt_and_fallback() -> void:
+	var sim = Sim.new(42, {"frontier":true,"structures":false})
+	sim.spawn_unit(0,MOTHER,CENTER)
+	var unit: Dictionary = sim.units.back()
+	var id := _death(sim,1,RIFLE,unit.pos)
+	unit.tongue_busy = true
+	_settle(sim)
+	check(unit.corpse_id == 0,"No assignment during live capture")
+	sim.tick += 1
+	_settle(sim)
+	check(unit.corpse_id == id and unit.energy == 147,"Claim after capture")
+	unit.stun_until_tick = sim.tick + 2
+	sim.tick += 1
+	_settle(sim)
+	check(unit.corpse_id == 0 and not sim.assimilation.corpses[id].has("remaining_ticks"),"Stun cancels hook before attachment")
+	sim.tick += 1
+	_settle(sim)
+	check(unit.energy == 147 and unit.carry_phase == "retrieve","Interrupted tongue still has cooldown")
+	unit.energy = 2
+	sim.tick += 1
+	_settle(sim)
+	check(unit.carry_phase == "pickup","Insufficient energy allows contact pickup")
+	sim.tick += ceili(0.5 * sim.rules.tick_rate)
+	_settle(sim)
+	check(unit.carrying_corpse and unit.energy == 2,"Contact pickup is free")
 
 func _convert(team: int, original: String, converted: String, seconds: int) -> void:
 	var sim = Sim.new(42, {"frontier":true,"structures":false})
@@ -119,17 +216,28 @@ func _convert(team: int, original: String, converted: String, seconds: int) -> v
 	var flyer: Dictionary = sim.units.back()
 	var rate := int(sim.rules.tick_rate)
 	var half := roundi(0.5 * rate)
-	sim.place_sludge(team,flyer.pos)
-	var id := _death(sim,1-team,original,flyer.pos)
+	flyer.pos += Vector2.UP * 4
+	var point: Vector2 = flyer.pos + Vector2.DOWN * 9
+	if team == 0:sim.place_sludge(team,point)
+	var id := _death(sim,1-team,original,point)
 	_settle(sim)
-	check(flyer.carry_phase == "pickup" and sim._march_speed(flyer) == 5, "Pickup and normal speed")
-	sim.tick = half-1
+	if team == 0:
+		check(flyer.carry_phase == "retrieve" and flyer.energy == 150,"New wet reservation gives live capture one targeting step")
+		sim.tick += 1
+		_settle(sim)
+	var hit: int = sim.tick + ceili(9.0*rate/25.0)
+	check(flyer.carry_phase == "hook" and flyer.energy == 147 and flyer.transfer_until_tick == hit, "Tongue reaches nine tiles")
+	sim.tick = hit-1
 	_settle(sim)
-	check(not flyer.carrying_corpse, "Cannot collect early")
+	check(not flyer.carrying_corpse and flyer.energy == 147, "Cannot collect early or pay twice")
 	sim.tick += 1
 	_settle(sim)
-	check(flyer.carrying_corpse and sim._march_speed(flyer) == 4, "Loaded flight")
+	check(flyer.carrying_corpse and flyer.carry_phase == "retract" and sim._march_speed(flyer) == 4, "Attached before retraction")
 	var ctx := {"sim":sim,"unit":flyer,"dt":1.0/rate,"moves":{}}
+	sim.skill_system.before_target(ctx)
+	check(ctx.moves[flyer.id] == flyer.pos,"Wait for retraction")
+	sim.tick += ceili(0.3*rate)
+	_settle(sim)
 	check(sim.skill_system.before_target(ctx), "Transport owns movement")
 	check(is_equal_approx(flyer.pos.distance_to(ctx.moves[flyer.id]),4.0/rate), "Return at 4 tiles/s")
 	sim.tick += 31*rate
@@ -185,9 +293,12 @@ func _redirect_and_drop() -> void:
 	sim.place_sludge(0,carrier.pos)
 	var id := _death(sim,1,RIFLE,carrier.pos)
 	_settle(sim)
-	sim.tick = roundi(rate * 0.5)
+	sim.tick += 1
+	_settle(sim)
+	sim.tick = carrier.transfer_until_tick
 	_settle(sim)
 	var remaining: int = 30*rate - sim.tick
+	sim.tick = carrier.transfer_until_tick
 	var backup = sim.assimilation.factories[second.id]
 	for i in 5:backup.accept(sim, {"id":100+i,"kind":RIFLE})
 	carrier.pos = first.pos + Vector2.LEFT * sim.body_radius(first)

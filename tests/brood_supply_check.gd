@@ -15,6 +15,9 @@ func check(ok: bool, label: String) -> void:
 
 func _initialize() -> void:
 	_hatching()
+	_release(0, 0, CENTER)
+	_release(1, 3, CENTER)
+	_release(0, 8, Vector2.ZERO)
 	_loading()
 	_alert()
 	_fuse()
@@ -63,6 +66,52 @@ func _hatching() -> void:
 	sim.sludge.expire(end_tick)
 	check(sim.sludge.pixels.is_empty(),"Death pool expires after 30 seconds")
 
+func _release(team: int, stock: int, point: Vector2) -> void:
+	var sim = Sim.new(42, {"frontier":true,"structures":false})
+	sim.tick = 17
+	var mother: Dictionary = sim.spawn_unit(team,MOTHER,sim.clamp_to_field(point))
+	var bay = sim.brood_carriers[mother.id]
+	var factory = sim.assimilation.factories[mother.id]
+	factory.accept(sim,{"id":100,"kind":LIGHT})
+	factory.accept(sim,{"id":101,"kind":HEAVY})
+	bay.state.brood_ammo = stock
+	bay.state.brood_progress_ticks = int(10 * sim.rules.tick_rate) - 1
+	# 同一步抵达的外部爆鼠还未入仓。母体阵亡后它仍在地面，不能多掉一只。
+	var outside: Dictionary = sim.spawn_unit(team,RAT,mother.pos + Vector2.RIGHT*1.91)
+	sim._build_buckets()
+	if stock < 8:
+		for i in ceili(0.3 * sim.rules.tick_rate):
+			sim.skill_system.before_target(_ctx(sim,outside))
+		check(bay.pending.has(outside.id),"Loading pending before death")
+	sim.events.clear()
+	mother.hp = 0
+	sim.skill_system.death({"sim":sim,"dead":mother})
+	sim.units.erase(mother)
+	bay.settle_loads(sim)
+	sim.skill_system.prune(sim,sim.units)
+	sim._prune_unit_instances()
+	sim.assimilation.settle(sim)
+	sim.skill_system.end_frame(sim.units)
+	var rats: Array = sim.units.filter(func(u):return u.kind == RAT and u.id != outside.id)
+	check(rats.size() == stock and sim.units.has(outside) and mother.brood_ammo == 0,"Only stocked rats leave the mother")
+	check(sim.assimilation.factories.is_empty() and sim.assimilation.corpses.is_empty() and
+		mother.conversion_queue.is_empty(),"No unfinished or waiting corpses survive")
+	check(sim.events.size() == stock and sim.events.all(func(e):return e.type == "brood_released" and e.id == mother.id),
+		"One release event per rat and no corpse effects")
+	check(sim.skill_areas.is_empty() and sim.self_destruct.is_empty(),"No immediate detonation")
+	for rat in rats:
+		check(rat.team == team and rat.force_id == "assimilator" and rat.hp == sim.catalog[RAT].hp and
+			not rat.has("expires_tick") and not rat.get("summoned",false),"Independent ground rat")
+		check(sim.clamp_to_field(rat.pos) == rat.pos and rat.pos.distance_to(mother.pos) <= 2.1,"Local drop inside field")
+		for other in rats + [outside]:
+			if rat.id == other.id:continue
+			check(rat.pos.distance_to(other.pos) >= sim.body_radius(rat)+sim.body_radius(other),"Separate drop points")
+		check(not sim.skill_system.before_target(_ctx(sim,rat)) and rat.rat_phase == "roll","No mother, roll independently")
+	if stock == 3 and not rats.is_empty():
+		var backup: Dictionary = sim.spawn_unit(team,MOTHER,CENTER+Vector2(6,0))
+		check(sim.skill_system.before_target(_ctx(sim,rats[0])) and rats[0].brood_id == backup.id and
+			rats[0].rat_phase == "approach","Released rat can supply another mother")
+
 func _loading() -> void:
 	var sim = Sim.new(42, {"frontier":true,"structures":false})
 	var mother: Dictionary = sim.spawn_unit(1,MOTHER,CENTER)
@@ -92,7 +141,7 @@ func _loading() -> void:
 	sim.skill_system.prune(sim,sim.units)
 	check(bay.reservations.is_empty(),"Death releases the slot")
 	sim.debug_clear_units()
-	check(sim.brood_carriers.is_empty(),"Debug clears brood registry")
+	check(sim.brood_carriers.is_empty() and sim.units.is_empty(),"Debug clear skips stock release")
 
 func _alert() -> void:
 	var sim = Sim.new(42, {"frontier":true,"structures":false})
@@ -180,13 +229,23 @@ func _converted() -> void:
 		for key in ["damage","range","bonus","target_layers","interval","attack_duration"]:
 			check(stats[key] == original[key],"Retained weapon " + key)
 		check(soldier.expires_tick == 100 + 30 * sim.rules.tick_rate,"Lifetime starts at spawn")
-		check(sim._movement_speed(soldier) == 1.8 and stats.armor == original.armor - 1,"Weaker body")
+		check(stats.armor == original.armor - 1,"Weaker armor")
+		check(sim._march_speed(soldier) == 0.5,"Slow on dry ground")
 	check(sim._target(rifle).id == enemy.id and sim._target(gunner).id == heavy.id,"Protect air and focus heavy")
+	sim.place_sludge(1,CENTER)
+	check(sim._march_speed(rifle) == 0.5 and sim._march_speed(gunner) == 0.5,"Enemy sludge grants no speed")
 	sim.place_sludge(0,CENTER)
-	check(is_equal_approx(sim._movement_speed(rifle),2.16),"Converted mud speed")
+	for soldier in [rifle,gunner]:
+		check(is_equal_approx(sim._march_speed(soldier),2.16),"Restore full speed on friendly sludge")
+		soldier.pos = CENTER + Vector2.UP
+		check(sim._march_speed(soldier) == 0.5,"Slow immediately after leaving sludge")
+		soldier.pos = CENTER
 	var ctx := _ctx(sim,gunner)
 	ctx.weapon_engaged = true
 	sim.skill_system.before_action(ctx)
 	check(ctx.self_costs.get(gunner.id) == 20 and sim.skill_system.attack_rate(sim,gunner) == 1.5,"Overload preserved")
+	check(is_equal_approx(sim._march_speed(gunner),3.24),"Overload on friendly sludge")
+	sim.melt_sludge(CENTER,1)
+	check(sim._march_speed(rifle) == 0.5 and sim._march_speed(gunner) == 0.75,"Melt preserves only overload")
 	sim.skill_system.hit(sim,gunner,heavy,ctx.hits,ctx.pending_slows,ctx.weapon)
 	check(ctx.pending_slows.has(heavy.id),"Concussive slow preserved")

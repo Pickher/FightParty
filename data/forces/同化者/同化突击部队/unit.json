@@ -8,7 +8,7 @@
   "health_regen": 0, "shield_regen": 0, "energy_regen": 0,
   "unit_type": "unit", "tags": ["biological", "assimilator", "converted"], "layer": "ground",
   "size": [0.8, 0.8], "collision_radius": 0.4, "separate_when_stopped": true,
-  "speed": 1.8, "primary_mode": "assault_rifle",
+  "speed": 0.5, "primary_mode": "assault_rifle",
   "attack_modes": [{
     "id": "assault_rifle", "label": "突击步枪",
     "damage": 9, "hit_count": 1, "bonus": {}, "damage_type": "physical",
@@ -17,6 +17,6 @@
     "delivery": {"type": "projectile", "flight": "fixed", "seconds": 0, "tracking": true}
   }],
   "skills": {
-    "assimilated": {"display_name": "组织衰败", "lifetime": 30, "priority": "air_threat", "retarget_on_higher_priority": true}
+    "assimilated": {"display_name": "组织衰败", "lifetime": 30, "sludge_speed": 2.16, "priority": "air_threat", "retarget_on_higher_priority": true}
   }
 }

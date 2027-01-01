@@ -59,6 +59,7 @@ func advance(sim) -> void:
 	# 按需共享本轮情报。登机、投放会改变在场成员，此时下一架需重新评估。
 	var reports := {}
 	for carrier in carriers.values():
+		if sim.is_stunned(carrier.owner):continue
 		var team: int = carrier.owner.team
 		var before: int = sim.units.size()
 		var needs_intel: bool = carrier.needs_report(sim)

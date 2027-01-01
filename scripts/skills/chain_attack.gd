@@ -18,7 +18,7 @@ func chain(sim, unit: Dictionary, first: Dictionary, hits: Dictionary, weapon: D
 		struck[chosen.id]=true
 		var factor: float = multiplier*pow(float(config.falloff),hop+1)
 		var raw: float = sim.raw_damage(stats,chosen.kind)*factor
-		sim.queue_weapon_hit(hits,chosen,stats,raw,true,factor,0,unit)
+		raw *= sim.queue_weapon_hit(hits,chosen,stats,raw,true,factor,0,unit,previous.pos)
 		sim.damage_done[int(unit.team)]+=raw
 		var extras := effects.duplicate(true)
 		extras.erase("chain_attack")

@@ -625,6 +625,7 @@ func advance_tick() -> void:
 			journal_due = true
 			if volume > 0:
 				speaker.play()
+	rifle_visual.sync_recovery(sim.assimilation.corpses)
 	_remember_combat(tick_events)
 	if shop_due and not sim.finished:
 		_ai_shop()

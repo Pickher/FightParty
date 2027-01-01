@@ -113,7 +113,7 @@ func observe(events: Array, before: Dictionary, game) -> void:
 			_motion.erase(event.id)
 			if event.type!="death" or game._hidden_team(prior.team): continue
 			var style: String = event.get("death_style","")
-			var hold: bool = style!="burn" and event.has("sludge_team") and sim.get("assimilation")!=null and sim.assimilation.corpses.has(event.id)
+			var hold: bool = style!="burn" and sim.get("assimilation")!=null and sim.assimilation.corpses.has(event.id)
 			_fallen[event.id] = {"team":prior.team,"pos":event.pos,"at":now,"travel":pose.travel,
 					"heading":_facing(pose,now),"style":style,"hold":hold,"settled":false}
 

@@ -28,6 +28,7 @@ const MIN_BURST := 0.66
 var clock := 0.0
 var poses: Dictionary = {}
 var corpses: Array = []
+var _carried: Dictionary = {}
 # 两张较大的死亡图集在首次绘制时分别加载，离开战斗后释放。
 var _death_textures: Dictionary = {}
 # 只索引本步的表现快照，不能使用已移动/删去死者的模拟器空间桶。
@@ -46,6 +47,7 @@ func reset() -> void:
 	clock = 0.0
 	poses.clear()
 	corpses.clear()
+	_carried.clear()
 	_death_textures.clear()
 	_event_before = {}
 	_impact_buckets.clear()
@@ -54,11 +56,33 @@ func reset() -> void:
 func update(delta: float) -> void:
 	clock += delta
 	corpses = corpses.filter(func(c):
+		if c.get("hold",false):return true
 		match c.get("death_style","death"):
 			"corrode": return true
 			"burn": return clock - c.at < 3.7
 			_: return clock - c.at < 1.4
 	)
+
+## 预约期间仍留在地面，吸附后保留朝向和死亡时间，掉落时只改变位置。
+func sync_recovery(bodies: Dictionary) -> void:
+	for id in _carried.keys():
+		if not bodies.has(id):
+			_carried.erase(id)
+		elif not bodies[id].has("remaining_ticks"):
+			corpses.append(_carried[id])
+			_carried.erase(id)
+	for index in range(corpses.size()-1,-1,-1):
+		var corpse: Dictionary = corpses[index]
+		if not corpse.has("id"):continue
+		var body: Dictionary = bodies.get(corpse.id,{})
+		if body.is_empty():
+			if corpse.get("hold",false):corpses.remove_at(index)
+			continue
+		corpse.hold = true
+		corpse.impulse = Vector2.ZERO
+		corpse.pos = body.pos
+		if body.has("remaining_ticks"):
+			_carried[corpse.id] = corpses.pop_at(index)
 
 ## 只移交已完成腐蚀的身体。返回朝向和位置供转化衔接，不改变单位或战斗状态。
 func take_corroded(id: int) -> Dictionary:

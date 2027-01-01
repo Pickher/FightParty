@@ -117,13 +117,14 @@ func _death_info() -> void:
 	var event := {}
 	sim.sludge.record_death(sim,soldier,event)
 	sim.place_sludge(0,CENTER)
-	check(event.is_empty(), "No retroactive mark")
+	check(event.get("kind") == soldier.kind and event.get("biological",false) and not event.has("sludge_team"), "Dry death cannot gain sludge retroactively")
 	sim.sludge.record_death(sim,soldier,event)
 	check(event.get("sludge_team")==0 and event.get("kind")==soldier.kind and event.get("tick")==0, "Biological enemy on sludge")
 	for unit in [sim.spawn_unit(0,"expedition_assault",CENTER), sim.spawn_unit(1,"expedition_breaker",CENTER)]:
 		var ignored := {}
 		sim.sludge.record_death(sim,unit,ignored)
-		check(ignored.is_empty(), "Friendly or mechanical casualty ignored")
+		check(not ignored.has("sludge_team"), "Friendly or mechanical casualty has no enemy sludge mark")
+		if unit.kind == "expedition_breaker":check(ignored.is_empty(), "Mechanical casualty ignored")
 
 func _melt() -> void:
 	var sim = Sim.new(42, {"frontier":true, "structures":false})

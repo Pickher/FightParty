@@ -38,6 +38,10 @@ static func launch_strike(sim, unit: Dictionary, goal: Vector2, config: Dictiona
 ## 检查单位在本步的运动轨迹是否穿过推进中的攻击前沿。
 ## 在前沿实际到达时判断横向宽度，允许敌军闪避或进入路径；不会补伤前沿后方。
 static func crosses(wave: Dictionary, start: Vector2, finish: Vector2, next_distance: float) -> bool:
+	return crossing_fraction(wave,start,finish,next_distance) >= 0.0
+
+## 返回命中时刻以插值受击位置。负数表示未命中。
+static func crossing_fraction(wave: Dictionary, start: Vector2, finish: Vector2, next_distance: float) -> float:
 	var offset: Vector2 = start - wave.origin
 	var end_offset: Vector2 = finish - wave.origin
 	var a: float = offset.dot(wave.direction) - float(wave.distance)
@@ -45,9 +49,12 @@ static func crosses(wave: Dictionary, start: Vector2, finish: Vector2, next_dist
 	var side_a: float = wave.direction.cross(offset)
 	var side_b: float = wave.direction.cross(end_offset)
 	if absf(a - b) < 0.00001:
-		return absf(a) < 0.00001 and minf(side_a,side_b) <= float(wave.half_width) and maxf(side_a,side_b) >= -float(wave.half_width)
+		var width := float(wave.half_width)
+		if absf(a) >= 0.00001 or minf(side_a,side_b) > width or maxf(side_a,side_b) < -width:return -1.0
+		if absf(side_a) <= width:return 0.0
+		return (signf(side_a) * width - side_a) / (side_b - side_a)
 	var fraction: float = a / (a - b)
-	return fraction >= 0.0 and fraction <= 1.0 and absf(lerpf(side_a,side_b,fraction)) <= float(wave.half_width)
+	return fraction if fraction >= 0.0 and fraction <= 1.0 and absf(lerpf(side_a,side_b,fraction)) <= float(wave.half_width) else -1.0
 
 ## 推进整条波，扫过前沿的单位每波只受伤一次；射程末端不会越界。
 static func advance(sim, dt: float, moves: Dictionary, hits: Dictionary, base_hits: Array, pending_slows: Dictionary) -> void:
@@ -76,10 +83,13 @@ static func advance(sim, dt: float, moves: Dictionary, hits: Dictionary, base_hi
 				continue
 			var finish: Vector2 = victim.pos.lerp(moves.get(victim.id,victim.pos),start_fraction+duration_fraction)
 			var start: Vector2 = finish if sim.teleports.has(victim.id) else victim.pos.lerp(moves.get(victim.id,victim.pos),start_fraction)
-			if crosses(wave, start, finish, next_distance):
+			var fraction := crossing_fraction(wave, start, finish, next_distance)
+			if fraction >= 0.0:
 				wave.hit_ids[victim.id] = true
-				var amount: float = sim.expected_damage(wave, victim)
-				sim.queue_weapon_hit(hits, victim, wave, sim.raw_damage(wave, victim.kind),true,1.0,int(wave.source_id) if victim.id==wave.get("target_id",0) else 0,wave)
+				var raw: float = sim.raw_damage(wave, victim.kind)
+				var scale: float = sim.queue_weapon_hit(hits, victim, wave, raw, true, 1.0,
+					int(wave.source_id) if victim.id==wave.get("target_id",0) else 0, wave, wave.source, start.lerp(finish,fraction))
+				var amount: float = sim.expected_damage({"damage":raw*scale,"damage_type":wave.damage_type,"shield_bonus":wave.shield_bonus*scale}, victim)
 				sim.damage_done[int(wave.team)] += amount
 				sim.events.append({"type":"attack_hit","id":victim.id,"kind":wave.kind,"team":wave.team,"strike":wave.strike,"amount":amount})
 				sim.skill_system.wave_hit(sim,wave,victim,hits,pending_slows)

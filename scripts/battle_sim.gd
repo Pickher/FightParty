@@ -26,10 +26,12 @@ const Shield = preload("res://scripts/skills/services/shield_service.gd")
 const StatusService = preload("res://scripts/skills/services/status_service.gd")
 const SlowService = preload("res://scripts/skills/services/slow_service.gd")
 const AreaService = preload("res://scripts/skills/services/area_service.gd")
+const DefensiveFog = preload("res://scripts/skills/defensive_fog.gd")
 const GammaWaves = preload("res://scripts/skills/services/gamma_wave_service.gd")
 const SummonService = preload("res://scripts/skills/services/summon_service.gd")
 const ZergSupportEffects = preload("res://scripts/skills/services/zerg_support_effects.gd")
 const NeuralParasite = preload("res://scripts/skills/neural_parasite.gd")
+const CaptureTongue = preload("res://scripts/skills/capture_tongue.gd")
 var neural_links: Dictionary = {}
 var support_fields: Array = []
 var skill_system = SkillSystem.new()
@@ -948,8 +950,11 @@ func unit_model(unit: Dictionary) -> Unit:
 func has_tag(unit: Dictionary, tag: String) -> bool:
 	return definitions[unit.kind].has_tag(tag)
 
+func is_stunned(unit: Dictionary) -> bool:
+	return tick < int(unit.get("stun_until_tick", 0))
+
 func is_interfered(unit: Dictionary) -> bool:
-	if tick < int(unit.get("interference_until_tick", 0)):
+	if tick < int(unit.get("interference_until_tick", 0)) or is_stunned(unit):
 		return true
 	# 拦截机是航母的武器，母舰被干扰期间不能继续发射；独立召唤物照常行动。
 	if unit.get("owner_dependent", false):
@@ -1482,17 +1487,29 @@ func queue_base_hit(base_hits: Array, team: int, amount: float, source: Dictiona
 	if amount > 0 and _triggers_radar(team, source):
 		RadarScan.on_damage(self, team, -team - 1, base_pos(team))
 
+## ranged 仍控制原有光环减伤。毒雾另按发射点和命中点计算，返回倍率供命中事件使用。
 func queue_hit(hits: Dictionary, victim: Dictionary, raw: float, ranged: bool = false, ignore_armor: bool = false,
-		shield_bonus: float = 0.0, armor_multiplier: float = 1.0, direct_source_id: int = 0, source: Dictionary = {}, on_damage = null) -> void:
-	if raw<=0:return
+		shield_bonus: float = 0.0, armor_multiplier: float = 1.0, direct_source_id: int = 0, source: Dictionary = {}, on_damage = null,
+		origin := Vector2.INF, impact := Vector2.INF) -> float:
+	if raw<=0:return 0.0
 	if ranged:
 		raw=maxf(float(rules.min_damage),raw-float(aura_modifiers.get(victim.id,{}).get("reduction",0)))
+		if not origin.is_finite():origin=source.get("pos",Vector2.INF)
+	var fog_scale := 1.0
+	var trigger := false
+	if origin.is_finite() and (not skill_areas.is_empty() or victim.has("fog_ready_tick")) and definitions[victim.kind].layer=="air":
+		if not impact.is_finite():impact=victim.pos
+		fog_scale=DefensiveFog.multiplier(self,victim.team,origin,impact)
+		raw*=fog_scale
+		shield_bonus*=fog_scale
+		trigger=fog_scale==1.0 and DefensiveFog.can_trigger(self,victim,origin,impact)
 	if not hits.has(victim.id):
 		hits[victim.id] = []
 	var track_source: bool = direct_source_id!=0 and victim.has("direct_hit_sources")
 	var scan := _triggers_radar(victim.team, source)
-	if scan or track_source or ignore_armor or shield_bonus>0 or armor_multiplier!=1.0 or source.has("death_style") or on_damage != null:
+	if trigger or scan or track_source or ignore_armor or shield_bonus>0 or armor_multiplier!=1.0 or source.has("death_style") or on_damage != null:
 		var hit := {"raw":raw,"ignore_armor":ignore_armor,"shield_bonus":shield_bonus,"armor_multiplier":armor_multiplier}
+		if trigger:hit.ranged_impact=impact
 		if track_source:hit.direct_source_id=direct_source_id
 		if scan:hit.cloaked_attack=true
 		# 同一片火区可能同时命中多种兵，只在本次命中上筛选，不能改写共享火区。
@@ -1510,6 +1527,7 @@ func queue_hit(hits: Dictionary, victim: Dictionary, raw: float, ranged: bool = 
 			hit.on_damage = on_damage
 		hits[victim.id].append(hit)
 	else:hits[victim.id].append(raw)
+	return fog_scale
 
 ## EMP 只烧毁护盾。与普通命中共用队列，按本步命中顺序扣除当时剩余的护盾。
 func queue_shield_damage(hits: Dictionary, victim: Dictionary, amount: float, source_team: int, source: Dictionary = {}) -> void:
@@ -1520,9 +1538,11 @@ func queue_shield_damage(hits: Dictionary, victim: Dictionary, amount: float, so
 	hits[victim.id].append({"shield_damage": amount, "source_team": source_team, "cloaked_attack":_triggers_radar(victim.team, source)})
 
 ## 普通、传播、弹射武器共用伤害属性。true 额外跳过远程光环减伤。
-func queue_weapon_hit(hits: Dictionary, victim: Dictionary, weapon: Dictionary, raw: float, ranged: bool = false, bonus_multiplier: float = 1.0, direct_source_id: int = 0, source: Dictionary = {}) -> void:
-	queue_hit(hits, victim, raw, ranged and str(weapon.get("damage_type", "physical")) != "true", WeaponDefinition.ignores_armor(weapon),
-			float(weapon.get("shield_bonus",0))*bonus_multiplier,float(weapon.get("armor_multiplier",1)),direct_source_id,source,weapon.get("on_damage"))
+func queue_weapon_hit(hits: Dictionary, victim: Dictionary, weapon: Dictionary, raw: float, ranged: bool = false, bonus_multiplier: float = 1.0,
+		direct_source_id: int = 0, source: Dictionary = {}, origin := Vector2.INF, impact := Vector2.INF) -> float:
+	if ranged and not origin.is_finite():origin=source.get("pos",Vector2.INF)
+	return queue_hit(hits, victim, raw, ranged and str(weapon.get("damage_type", "physical")) != "true", WeaponDefinition.ignores_armor(weapon),
+			float(weapon.get("shield_bonus",0))*bonus_multiplier,float(weapon.get("armor_multiplier",1)),direct_source_id,source,weapon.get("on_damage"),origin,impact)
 
 static func splash_radius_for_target(weapon: Dictionary, target_radius: float) -> float:
 	var limit := float(weapon.get("splash_target_radius_limit", 0.0))
@@ -1556,20 +1576,24 @@ func queue_direct_strike(ctx: Dictionary, weapon: Dictionary, target: Dictionary
 		var multiplier: float = float(ctx.get("damage_multiplier",1.0))
 		if victim.id!=target.id:
 			multiplier*=WeaponDefinition.splash_damage_multiplier(weapon,distance)
-		queue_strike_hit(ctx, weapon, victim, strike, multiplier, victim.id == target.id)
+		queue_strike_hit(ctx, weapon, victim, strike, multiplier, victim.id == target.id, position)
 	return splash
 
 ## 对单个实际命中的单位结算一次伤害和命中技能，由投送方式决定哪些单位命中。
-func queue_strike_hit(ctx: Dictionary, weapon: Dictionary, victim: Dictionary, strike: int, multiplier: float, direct: bool) -> void:
+func queue_strike_hit(ctx: Dictionary, weapon: Dictionary, victim: Dictionary, strike: int, multiplier: float, direct: bool, impact := Vector2.INF) -> void:
 	var unit: Dictionary = ctx.unit
 	var raw := raw_damage(weapon, victim.kind) * multiplier
 	if raw <= 0.0 and not weapon.get("apply_impact_effects", false):
 		return
 	# 无伤害的法术弹只投送命中效果，不生成普通伤害记录。
 	if raw > 0.0:
-		var amount := expected_damage({"damage":raw,"damage_type":weapon.damage_type,"armor_multiplier":weapon.get("armor_multiplier",1),
-				"shield_bonus":float(weapon.get("shield_bonus",0))*multiplier},victim)
-		queue_weapon_hit(ctx.hits,victim,weapon,raw,float(weapon.range)>1.5,multiplier,int(unit.id) if direct else 0,unit)
+		var delivery: Dictionary = weapon.get("delivery",{})
+		var origin := Vector2.INF
+		if float(weapon.range)>1.5 or delivery.get("type")=="beam" or delivery.get("flight","contact")!="contact":
+			origin=ctx.get("source_position",unit.pos)
+		var scale := queue_weapon_hit(ctx.hits,victim,weapon,raw,float(weapon.range)>1.5,multiplier,int(unit.id) if direct else 0,unit,origin,impact)
+		var amount := expected_damage({"damage":raw*scale,"damage_type":weapon.damage_type,"armor_multiplier":weapon.get("armor_multiplier",1),
+				"shield_bonus":float(weapon.get("shield_bonus",0))*multiplier*scale},victim)
 		damage_done[int(unit.team)]+=amount
 		events.append({"type":"attack_hit","id":victim.id,"source_id":unit.id,"kind":unit.kind,"team":unit.team,"strike":strike,"amount":amount,"mode":weapon.get("id","primary"),"time":float(ctx.get("impact_time",float(tick)/float(rules.tick_rate)))})
 	if ctx.has("impact_skills"):
@@ -1578,7 +1602,7 @@ func queue_strike_hit(ctx: Dictionary, weapon: Dictionary, victim: Dictionary, s
 
 ## 所有移动行为共用增益/减速倍率；不修改兵种基础数值。
 func _movement_speed(unit: Dictionary) -> float:
-	if tick<int(unit.get("root_until_tick",0)):return 0.0
+	if tick<int(unit.get("root_until_tick",0)) or is_stunned(unit):return 0.0
 	if unit_model(unit).blocks_movement() and not skill_system.moves_while_attacking(unit): return 0.0
 	var speed: float = definitions[unit.kind].speed * skill_system.movement_multiplier(self,unit) * SlowService.speed_multiplier(unit,tick)
 	if not sludge.pixels.is_empty() or not sludge_cells.is_empty():
@@ -1631,6 +1655,8 @@ func step() -> Array:
 	# 在构建空间索引之前统一处理装卸，舱内人员和跨场中的飞机不参与地面战斗。
 	airlift.advance(self)
 	_build_buckets()
+	# 先同步到达的舌头，同一步内双方均按命中后的控制状态决定行动。
+	if not assimilation.carriers.is_empty():CaptureTongue.advance(self)
 	# 先把命中伤害和移动结果存下来，不立即改目标生命或位置，避免先处理的一方占便宜。
 	var hits: Dictionary = {}
 	var heals: Dictionary = {}
@@ -1658,6 +1684,12 @@ func step() -> Array:
 	for unit in units:
 		if definitions[unit.kind].layer == "air":
 			flyers.append(unit)
+		if is_stunned(unit):
+			# 禁止自主行动，步末的强制牵引和已发射的弹体继续结算。
+			airlift.claims.erase(unit.id)
+			unit_model(unit).cancel_attack()
+			_tick_attack_clock(unit,dt)
+			continue
 		var ctx: Dictionary = frame.duplicate()
 		ctx.unit=unit
 		ctx.can_act=true
@@ -1799,6 +1831,7 @@ func step() -> Array:
 		# 同一步的多次命中按发生顺序逐发结算：先扣护盾，再按生命护甲减免（见 shield.gd）。
 		var lost: float = float(self_costs.get(unit.id,0.0))
 		var death_style := ""
+		var ranged_impact := Vector2.INF
 		if hits.has(unit.id):
 			var shield_before: float = float(unit.shield)
 			var hp_loss := 0.0
@@ -1835,6 +1868,8 @@ func step() -> Array:
 				if hit is Dictionary and hit.get("cloaked_attack", false) and (lost_hp > 0 or unit.shield < prior_shield or hit.get("barrier_absorbed", false)):
 					hit_by_cloaked_enemy = true
 				if hit is Dictionary and (lost_hp>0 or unit.shield<prior_shield):
+					if hit.has("ranged_impact") and not ranged_impact.is_finite():
+						ranged_impact=hit.ranged_impact
 					if hit.has("on_damage"):
 						StatusService.on_damage(self,unit,hit)
 					if hit.has("direct_source_id"):
@@ -1853,7 +1888,7 @@ func step() -> Array:
 		if unit.hp<=0:deaths.append(unit)
 		if unit.hp > 0:
 			unit_model(unit).restore(dt, tick, float(rules.tick_rate))
-			skill_system.survived({"sim":self,"unit":unit,"dt":dt})
+			skill_system.survived({"sim":self,"unit":unit,"dt":dt,"ranged_impact":ranged_impact})
 			# 在旧形态结算完本步受伤后再变形，两个阵营的索敌和护甲判定均取步初值。
 			if form_changes.has(unit.id):
 				var new_kind: String = form_changes[unit.id]

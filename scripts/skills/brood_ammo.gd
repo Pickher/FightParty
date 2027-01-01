@@ -2,6 +2,7 @@ extends "res://scripts/skills/skill.gd"
 ## 一只母体只有一份弹仓。孵化和装填都不占用转化生产线。
 var reservations := {}
 var pending: Array[int] = []
+var _release_count := 0
 
 func _init() -> void:
 	view_fields = ["brood_ammo", "brood_alert", "brood_progress_ticks"]
@@ -15,6 +16,14 @@ func on_spawn(sim) -> void:
 
 func on_removed(sim) -> void:
 	sim.brood_carriers.erase(owner.id)
+
+func on_death(_ctx: Dictionary) -> void:
+	# 此时本步已发射的弹药已扣除，尚未入仓的爆鼠仍在地面。
+	_release_count = state.brood_ammo
+	state.brood_ammo = 0
+	state.brood_progress_ticks = 0
+	reservations.clear()
+	pending.clear()
 
 func consume(_sim) -> bool:
 	if state.brood_ammo <= 0:return false
@@ -58,6 +67,13 @@ func on_frame(ctx: Dictionary) -> void:
 
 ## 攻击和伤亡统一结算后，只有仍然活着且完成装填的爆鼠才进仓。入仓不计死亡。
 func settle_loads(sim) -> void:
+	# 伤亡结算已腾出母体的位置。现在生成普通爆鼠，避免被幸存者列表覆盖。
+	if _release_count > 0:
+		for rat in sim.assimilation.spawn_near(sim,owner.team,config.rat_kind,owner.pos,_release_count):
+			sim.events.append({"type":"brood_released", "id":owner.id, "rat_id":rat.id,
+				"team":owner.team, "from":owner.pos, "to":rat.pos})
+		_release_count = 0
+		return
 	for rat_id in pending:
 		var rat: Dictionary = sim.by_id.get(rat_id,{})
 		if owner.hp <= 0 or rat.is_empty() or rat.hp <= 0 or rat.team != owner.team:continue

@@ -4,14 +4,14 @@
   "race": "neutral",
   "status": "force",
   "color": "abdcad",
-  "role": "飞行支援 · 尸体回收",
-  "counter": "搬运淤泥上的敌军遗体，载尸时减速，无武装",
-  "cost": 180, "core_cost": 0, "food": 1, "spawn_count": 1,
-  "hp": 75, "armor_type": "light", "armor": 1,
-  "shield": 0, "shield_armor": 0, "energy": 0, "initial_energy": 0,
+  "role": "飞行支援 · 遗体回收与牵引",
+  "counter": "抢救遗体、牵引关键敌军，受远程攻击后释放防御毒雾，无普通攻击",
+  "cost": 690, "core_cost": 0, "food": 1, "spawn_count": 3,
+  "hp": 85, "armor_type": "light", "armor": 1,
+  "shield": 0, "shield_armor": 0, "energy": 200, "initial_energy": 150,
   "health_regen": 0, "health_regen_delay": 0,
   "shield_regen": 0, "shield_regen_delay": 0,
-  "energy_regen": 0, "energy_regen_delay": 0,
+  "energy_regen": 1, "energy_regen_delay": 0,
   "unit_type": "unit", "tags": ["biological", "assimilator"], "layer": "air",
   "size": [1.2, 1], "collision_radius": 0.48, "separate_when_stopped": false,
   "speed": 5,
@@ -25,7 +25,17 @@
   "skills": {
     "corpse_carrier": {
       "display_name": "尸体回收", "loaded_speed": 4, "follow_distance": 2,
+      "range": 9, "energy_cost": 3, "tongue_speed": 25, "retract_seconds": 0.3, "cooldown": 0.5,
       "pickup_radius": 0.6, "pickup_seconds": 0.5, "delivery_radius": 0.6, "delivery_seconds": 0.5
+    },
+    "capture_tongue": {
+      "display_name": "捕获之舌", "range": 9, "energy_cost": 75, "cooldown": 8,
+      "tongue_speed": 25, "pull_duration": 0.6, "stun_seconds": 2, "immunity_seconds": 10,
+      "min_pull_distance": 2, "min_target_value": 150, "front_margin": 3, "backline_margin": 2
+    },
+    "defensive_fog": {
+      "display_name": "防御毒雾", "energy_cost": 10, "cooldown": 5, "radius": 2, "duration": 5,
+      "damage_reduction": 0.5, "damage_per_second": 5, "biological_bonus": 45
     }
   }
 }

@@ -45,16 +45,18 @@ func ally_speed(sim, unit: Dictionary) -> float:
 	if stats.layer != "ground" or not stats.has_tag("assimilator") or stats.skills.has("sludge_trail") or sim.is_structure(unit):
 		return 1.0
 	if not contains(unit.team, unit.pos):return 1.0
-	# 指定了泥上移速时直接替换基础速度，仍受定身和减速影响。
-	if stats.skills.has("sludge_ambush"):
-		return float(stats.skills.sludge_ambush.sludge_speed) / float(stats.speed)
+	# 技能指定的泥上移速替代通用加成，过载和减速仍按原倍率结算。
+	var skill: Dictionary = stats.skills.get("sludge_ambush", stats.skills.get("assimilated", {}))
+	if skill.has("sludge_speed"):
+		return float(skill.sludge_speed) / float(stats.speed)
 	return float(sim.rules.get("sludge_speed_multiplier", 1.0))
 
 func record_death(sim, unit: Dictionary, event: Dictionary) -> void:
 	# 仅在死亡当步标记，其他单位稍后留下的死亡淤泥不能追溯改变资格。
 	var enemy := 1 - int(unit.team)
-	if sim.definitions[unit.kind].layer == "ground" and sim.has_tag(unit, "biological") and contains(enemy, unit.pos):
-		event.merge({"kind":unit.kind, "tick":sim.tick, "biological":true, "sludge_team":enemy})
+	if sim.definitions[unit.kind].layer != "ground" or not sim.has_tag(unit, "biological"):return
+	event.merge({"kind":unit.kind, "tick":sim.tick, "biological":true})
+	if contains(enemy, unit.pos):event.sludge_team = enemy
 
 func coverage(sim, team: int, point: Vector2, radius: float) -> float:
 	if _ends[team].is_empty() and cells.is_empty():return 0.0

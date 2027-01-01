@@ -64,12 +64,13 @@ static func _sweep(sim, frame: Dictionary, wave: Dictionary, start: float, finis
 		var end: Vector2 = frame.moves.get(enemy.id,enemy.pos)
 		var a: Vector2 = end if sim.teleports.has(enemy.id) else enemy.pos.lerp(end,t0)
 		var b: Vector2 = end if sim.teleports.has(enemy.id) else enemy.pos.lerp(end,t1)
-		if not Line.crosses(front, a, b, finish - float(wave.distance)):continue
+		var fraction := Line.crossing_fraction(front, a, b, finish - float(wave.distance))
+		if fraction < 0.0:continue
 		wave.hit_ids[enemy.id] = true
 		var damage := float(wave.config.air_path_damage)
 		if wave.extension:damage = wave.config.air_fade_damage
 		elif enemy.id == wave.target_id:damage = wave.config.damage
-		_hit(sim, frame.hits, wave, enemy, damage)
+		_hit(sim, frame.hits, wave, enemy, damage, a.lerp(b,fraction))
 
 ## 落点固定，所有地面目标（包括原目标）在实际抵达时按距爆心的距离分档。
 static func _explode(sim, frame: Dictionary, wave: Dictionary, fraction: float, time: float) -> void:
@@ -79,14 +80,14 @@ static func _explode(sim, frame: Dictionary, wave: Dictionary, fraction: float, 
 		var pos: Vector2 = frame.moves.get(enemy.id,enemy.pos)
 		if not sim.teleports.has(enemy.id):pos = enemy.pos.lerp(pos,fraction)
 		var scale := Weapon.splash_damage_multiplier(wave.config, pos.distance_to(wave.goal))
-		if scale > 0.0:_hit(sim, frame.hits, wave, enemy, float(wave.config.damage) * scale)
+		if scale > 0.0:_hit(sim, frame.hits, wave, enemy, float(wave.config.damage) * scale, pos)
 	sim.melt_sludge(wave.goal, int(wave.config.melt_size))
 	sim.gamma_blasts.append({"pos":wave.goal, "team":wave.team, "born":time, "duration":0.45, "radius":radius})
 
-static func _hit(sim, hits: Dictionary, wave: Dictionary, enemy: Dictionary, damage: float) -> void:
+static func _hit(sim, hits: Dictionary, wave: Dictionary, enemy: Dictionary, damage: float, impact: Vector2) -> void:
 	# 技能按固定数值穿甲，仍经过护盾、屏障与统一的本步伤害结算。
 	var direct_id := int(wave.source_id) if enemy.id == wave.target_id else 0
-	sim.queue_hit(hits, enemy, damage, false, true, 0.0, 1.0, direct_id, wave)
+	damage *= sim.queue_hit(hits, enemy, damage, false, true, 0.0, 1.0, direct_id, wave, null, wave.origin, impact)
 	sim.damage_done[wave.team] += damage
 	sim.events.append({"type":"attack_hit", "id":enemy.id, "kind":wave.kind, "team":wave.team,
 		"source_id":wave.source_id, "strike":0, "mode":"gamma_wave", "amount":damage})

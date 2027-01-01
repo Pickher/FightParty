@@ -142,15 +142,18 @@ func observe(events: Array, before: Dictionary, game) -> void:
 			"point_defense_intercept":
 				if _rounds.erase(e.projectile_id): _remove(_effects,e.projectile_id)
 			"death","expired":
-				var pose: Dictionary = _motion.get(e.id,{})
+				var prior: Dictionary = before.get(e.id,sim.by_id.get(e.id,{}))
+				if prior.get("kind")!=KIND or not game._unit_visible(prior):continue
+				if not _motion.has(e.id):_track(prior,sim.tick-1,game)
+				var pose: Dictionary = _motion[e.id]
 				_motion.erase(e.id)
-				if pose.is_empty() or e.type!="death" or not before.has(e.id) or game._hidden_team(pose.team): continue
+				if e.type!="death" or game._hidden_team(pose.team):continue
 				var at := float(sim.tick-1)/float(sim.rules.tick_rate)
 				var corrode: bool = e.get("death_style","")=="corrode"
 				# Fire and all other deaths use the normal backplate rupture.
 				_fallen[e.id] = {"id":e.id,"kind":KIND,"team":pose.team,"pos":e.pos,"at":at,
 						"travel":pose.travel,"side":pose.side,"heading":_facing(pose,at),
-						"corrode":corrode,"hold":e.has("sludge_team") and sim.get("assimilation")!=null and sim.assimilation.corpses.has(e.id),"ready":false,
+						"corrode":corrode,"hold":sim.get("assimilation")!=null and sim.assimilation.corpses.has(e.id),"ready":false,
 						"sludge_team":e.get("sludge_team",-1),"tick":e.get("tick",sim.tick)}
 
 func _place(node: Node3D, center: Vector2, px: float, heading: float) -> void:

@@ -20,12 +20,12 @@
   "skills": {
     "living_artillery": {"display_name": "活体炮击", "preferred_distance": 9},
     "brood_ammo": {
-      "display_name": "爆鼠孵化", "initial": 4, "capacity": 8, "production_seconds": 10, "load_margin": 0.1,
+      "display_name": "爆鼠孵化", "rat_kind": "assimilator_bomb_rat", "initial": 4, "capacity": 8, "production_seconds": 10, "load_margin": 0.1,
       "alert_radius": 5, "safe_radius": 7, "safe_seconds": 1
     },
     "assimilation_factory": {
       "display_name": "同化工厂", "escort": "assimilator_coroner",
-      "corpse_seconds": 30, "waiting_slots": 4,
+      "corpse_seconds": 30, "dry_corpse_seconds": 3, "waiting_slots": 4,
       "recipes": {
         "expedition_assault": {"kind": "assimilator_assault", "seconds": 5},
         "expedition_medic": {"kind": "assimilator_assault", "seconds": 5},

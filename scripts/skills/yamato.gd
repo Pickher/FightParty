@@ -14,8 +14,8 @@ func step(sim, unit: Dictionary, hits: Dictionary) -> bool:
 		if sim.tick < int(state.yamato_fire_tick):
 			return true
 		var raw: float = float(config.damage)
+		raw *= sim.queue_hit(hits, target, raw, false, false, 0.0, 1.0, 0, unit, null, unit.pos)
 		var weapon := {"damage": raw}
-		sim.queue_hit(hits, target, raw, false, false, 0.0, 1.0, 0, unit)
 		var amount: float = sim.expected_damage(weapon, target)
 		sim.damage_done[int(unit.team)] += amount
 		sim.events.append({"type":"attack_hit","id":target.id,"kind":unit.kind,"team":unit.team,"strike":0,"amount":amount})
