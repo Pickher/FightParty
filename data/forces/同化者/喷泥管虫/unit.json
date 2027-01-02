@@ -29,7 +29,7 @@
       "display_name": "高压泥流", "retarget_on_higher_priority": true,
       "near_range": 3, "near_damage": 8, "near_heavy_bonus": 6,
       "mid_range": 6, "mid_damage": 7, "mid_heavy_bonus": 4,
-      "sweep_speed": 25, "trail_width": 0.5,
+      "turn_degrees_per_second": 300, "trail_width": 0.5,
       "pool_radius": 0.75, "pool_interval": 0.4, "sludge_duration": 5,
       "speed_multiplier": 0.75, "massive_speed_multiplier": 0.875, "duration": 0.6
     }

@@ -3,20 +3,22 @@ extends "res://scripts/skills/skill.gd"
 const Sludge = preload("res://scripts/skills/services/sludge_service.gd")
 const Slow = preload("res://scripts/skills/services/slow_service.gd")
 
-var _trail_start := Vector2.INF
+var _trail := PackedVector2Array()
 var _pools: Array[Vector2] = []
 
 func _init() -> void:
-	view_fields = ["jet_phase", "jet_target_id", "jet_tip", "jet_band", "jet_started_tick"]
+	view_fields = ["jet_phase", "jet_target_id", "jet_tip", "jet_heading", "jet_band", "jet_started_tick"]
 
 func on_spawn(sim) -> void:
+	state.jet_heading = 0.0 if owner.team == 0 else PI
 	on_interrupted(sim)
 
 func on_interrupted(_sim) -> void:
-	_trail_start = Vector2.INF
+	_trail = PackedVector2Array()
 	state.jet_phase = "idle"
 	state.jet_target_id = 0
 	state.jet_tip = owner.pos
+	state.jet_radius = 0.0
 	state.jet_band = ""
 	state.jet_started_tick = -1
 	state.crossed_id = 0
@@ -72,7 +74,40 @@ func _at_range(weapon: Dictionary, distance: float) -> Dictionary:
 	adjusted.bonus = {"heavy":config[band + "_heavy_bonus"]}
 	return adjusted
 
-## 25 格/秒的端点可能一步跨过整架飞机，检查完整线段。每个伤害周期只保留首个交点。
+## 只有换敌才限转速。每步用新目标的实时方位算最短转角，射距随角度进度一起变化。
+func _aim(goal: Vector2, dt: float) -> void:
+	var offset: Vector2 = goal - owner.pos
+	var radius := offset.length()
+	var heading: float = state.jet_heading
+	var desired := offset.angle() if radius > 0.00001 else heading
+	if state.jet_phase != "sweep":
+		state.jet_phase = "spray"
+		state.jet_heading = desired
+		state.jet_radius = radius
+		state.jet_tip = goal
+		return
+	var delta := angle_difference(heading,desired)
+	# 正后方两条路径等长，固定按阵营镜像，避免浮点误差决定方向。
+	if is_equal_approx(absf(delta),PI):delta = PI if owner.team == 0 else -PI
+	var limit := deg_to_rad(float(config.turn_degrees_per_second)) * dt
+	var reached := absf(delta) <= limit + 0.00001
+	var turn := delta if reached else signf(delta) * limit
+	var start_radius: float = state.jet_radius
+	var end_radius := radius if reached else lerpf(start_radius,radius,turn/delta)
+	# 每个子段至多转 3°，同向换距只需一段径向泥迹。显示、命中和地表共用本步路径。
+	var count := maxi(1,ceili(absf(turn)/deg_to_rad(3.0)))
+	if count > 1:count = maxi(count,ceili(absf(end_radius-start_radius)))
+	_trail.resize(count+1)
+	for i in count:
+		var t := float(i) / count
+		_trail[i] = owner.pos + Vector2.from_angle(heading+turn*t) * lerpf(start_radius,end_radius,t)
+	state.jet_heading = desired if reached else wrapf(heading+turn,-PI,PI)
+	state.jet_radius = end_radius
+	state.jet_tip = goal if reached else owner.pos + Vector2.from_angle(state.jet_heading) * end_radius
+	_trail[count] = state.jet_tip
+	if reached:state.jet_phase = "spray"
+
+## 按喷流端点扫过的先后检查，每个伤害周期只保留首个交点。
 func _crossed(sim, start: Vector2, finish: Vector2, target_id: int) -> int:
 	var length := start.distance_to(finish)
 	if length <= 0.00001:return 0
@@ -106,22 +141,21 @@ func before_action(ctx: Dictionary) -> void:
 	elif state.jet_target_id != target.id:
 		state.jet_phase = "sweep"
 	var previous: Vector2 = state.jet_tip
-	var tip: Vector2 = target.pos
+	_aim(target.pos,ctx.dt)
 	var victim: Dictionary = sim.by_id.get(state.crossed_id,{})
 	if not can_target(sim,victim):
 		state.crossed_id = 0
 		victim = {}
-	if state.jet_phase == "sweep":
-		tip = previous.move_toward(target.pos,config.sweep_speed * ctx.dt)
-		_trail_start = previous
-		if victim.is_empty():
-			state.crossed_id = _crossed(sim,previous,tip,target.id)
-			victim = sim.by_id.get(state.crossed_id,{})
+	if victim.is_empty():
+		for i in range(1,_trail.size()):
+			state.crossed_id = _crossed(sim,_trail[i-1],_trail[i],target.id)
+			if state.crossed_id != 0:
+				victim = sim.by_id[state.crossed_id]
+				break
 	state.jet_target_id = target.id
-	state.jet_tip = tip
-	state.jet_phase = "spray" if tip == target.pos else "sweep"
 	if victim.is_empty() and state.jet_phase == "spray":victim = target
-	ctx.beam_trace = {"prev":previous,"pos":tip,"victim":victim}
+	ctx.beam_trace = {"prev":previous,"pos":state.jet_tip,"victim":victim}
+	if not _trail.is_empty():ctx.beam_trace.path = _trail
 	if not victim.is_empty():
 		var distance: float = owner.pos.distance_to(victim.pos)
 		ctx.weapon = _at_range(ctx.weapon,distance)
@@ -149,10 +183,12 @@ func spread(sim, _point: Vector2) -> void:
 		for pixel in Sludge.disk(sim,point,config.pool_radius):
 			sim.sludge.paint(owner.team,pixel,end,sim.tick)
 	_pools.clear()
-	if not _trail_start.is_finite():return
-	var start := _trail_start
-	_trail_start = Vector2.INF
-	var finish: Vector2 = state.jet_tip
+	if _trail.is_empty():return
+	for i in range(1,_trail.size()):
+		_paint_segment(sim,_trail[i-1],_trail[i],end)
+	_trail = PackedVector2Array()
+
+func _paint_segment(sim, start: Vector2, finish: Vector2, end: int) -> void:
 	if start.is_equal_approx(finish):return
 	var radius: float = config.trail_width * 0.5
 	var low := Vector2i(((start.min(finish)-Vector2.ONE*radius)*Sludge.SCALE).floor())

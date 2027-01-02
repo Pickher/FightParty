@@ -45,6 +45,7 @@ static func apply(ctx: Dictionary, clock_owner: Dictionary, weapon: Dictionary, 
 	show_beam(sim, source, weapon, target if trace == null else trace, target_id, healing)
 	if trace != null:
 		sim.active_beams.back().prev_to = trace.prev
+		if trace.has("path"):sim.active_beams.back().sweep_path = trace.path
 		target = trace.victim
 	while float(state.accumulator)+0.000001>=step_seconds:
 		state.accumulator=maxf(0.0,float(state.accumulator)-step_seconds)

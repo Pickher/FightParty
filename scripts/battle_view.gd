@@ -514,7 +514,14 @@ func _draw() -> void:
 		var target = sim.by_id.get(int(beam.target_id))
 		if source!=null:from=source.pos
 		if beam.has("prev_to"):
-			to=beam.prev_to.lerp(to,clampf(float(game.accumulator)*float(sim.rules.tick_rate),0,1))
+			var blend := clampf(float(game.accumulator)*float(sim.rules.tick_rate),0,1)
+			if beam.has("sweep_path"):
+				var path: PackedVector2Array = beam.sweep_path
+				var cursor := blend * (path.size()-1)
+				var index := mini(floori(cursor),path.size()-2)
+				to = path[index].lerp(path[index+1],cursor-index)
+			else:
+				to = beam.prev_to.lerp(to,blend)
 		elif target!=null:to=target.pos
 		var tint: Color = game.MINT if int(beam.team)==0 else game.CORAL
 		if bool(beam.get("shield_restore",false)):tint=game.SHIELD

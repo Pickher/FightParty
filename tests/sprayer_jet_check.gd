@@ -20,10 +20,12 @@ func _initialize() -> void:
 	_bands(HEAVY,[14,11,11,7,7])
 	_slow()
 	_deposit()
+	_angles()
+	_tracking()
 	_sweep(0,true)
 	_sweep(1,false)
 	_priority()
-	if failures == 0:print("PASS sprayer firing conditions, damage bands, slow, sweep contacts, deposition and targeting")
+	if failures == 0:print("PASS sprayer firing conditions, damage bands, slow, angular transfer, tracking, sweep contacts, deposition and targeting")
 	quit(int(failures != 0))
 
 func _new_sim():
@@ -151,24 +153,104 @@ func _deposit() -> void:
 	sim.sludge.expire(first+100)
 	check(not sim.sludge.contains(0,old) and sim.sludge.contains(0,plane.pos),"Exactly five seconds")
 
+func _point(degrees: float, radius: float, team := 0) -> Vector2:
+	var offset := Vector2.from_angle(deg_to_rad(degrees)) * radius
+	if team == 1:offset.x = -offset.x
+	return CENTER + offset
+
+func _at_tip(unit: Dictionary, expected: Vector2) -> bool:
+	return unit.jet_tip.distance_to(expected) < 0.001 \
+		and absf(angle_difference(unit.jet_heading,(expected-CENTER).angle())) < 0.0001
+
+func _angles() -> void:
+	# 20 步/秒，每步转 15 度。近远同角度耗时相同，变距随转角同步完成。
+	for radii in [Vector2(2,2),Vector2(8,8),Vector2(2,8),Vector2(8,2)]:
+		var sim = _new_sim()
+		var unit: Dictionary = sim.spawn_unit(0,KIND,CENTER)
+		sim.place_sludge(0,CENTER)
+		var old: Dictionary = sim.spawn_unit(1,LIGHT,_point(0,radii.x))
+		_sample(sim,unit)
+		old.hp = 0
+		sim.spawn_unit(1,LIGHT,_point(90,radii.y))
+		for i in range(1,7):
+			_sample(sim,unit)
+			check(_at_tip(unit,_point(i*15,lerpf(radii.x,radii.y,i/6.0))),"Quarter turn %s step %d" % [radii,i])
+			check(unit.jet_phase==("spray" if i==6 else "sweep"),"90 degrees needs exactly six ticks")
+	var first_side := 0.0
+	for team in [0,1]:
+		var sim = _new_sim()
+		var unit: Dictionary = sim.spawn_unit(team,KIND,CENTER)
+		sim.place_sludge(team,CENTER)
+		var old: Dictionary = sim.spawn_unit(1-team,LIGHT,_point(0,6,team))
+		_sample(sim,unit)
+		old.hp = 0
+		sim.spawn_unit(1-team,LIGHT,_point(180,6,team))
+		for i in range(1,13):
+			_sample(sim,unit)
+			if team==0 and i==1:first_side = signf(unit.jet_tip.y-CENTER.y)
+			check(_at_tip(unit,_point(first_side*i*15,6,team)),"Mirrored half-turn %d step %d" % [team,i])
+			check(unit.jet_phase==("spray" if i==12 else "sweep"),"180 degrees needs exactly twelve ticks")
+
+func _tracking() -> void:
+	var sim = _new_sim()
+	var unit: Dictionary = sim.spawn_unit(0,KIND,CENTER)
+	sim.place_sludge(0,CENTER)
+	var old: Dictionary = sim.spawn_unit(1,LIGHT,_point(0,2))
+	_sample(sim,unit)
+	old.hp = 0
+	var plane: Dictionary = sim.spawn_unit(1,LIGHT,_point(0,8))
+	var frame := _sample(sim,unit)
+	check(frame.hits.is_empty() and unit.jet_phase=="spray" and _at_tip(unit,plane.pos),"Same bearing changes reach immediately")
+	check(sim.sludge.contains(0,_point(0,5)) and not sim.sludge.contains(0,_point(0,5)+Vector2.DOWN*0.5),"Radial sweep leaves a narrow trail")
+	plane.pos = _point(165,8)
+	_sample(sim,unit)
+	check(unit.jet_phase=="spray" and _at_tip(unit,plane.pos),"Locked target tracks immediately")
+	check(not sim.active_beams[0].has("sweep_path"),"No stale path on tracking frames")
+	check(not sim.sludge.contains(0,_point(90,8)) and not sim.sludge.contains(0,_point(15,8)),"Tracking leaves no sweep trail")
+	plane.hp = 0
+	var next: Dictionary = sim.spawn_unit(1,LIGHT,_point(-165,8))
+	_sample(sim,unit)
+	check(_at_tip(unit,_point(180,8)) and unit.jet_phase=="sweep","Short turn crosses angle seam")
+	_sample(sim,unit)
+	check(_at_tip(unit,next.pos) and unit.jet_phase=="spray","Seam crossed in two ticks")
+	next.hp = 0
+	var lost: Dictionary = sim.spawn_unit(1,LIGHT,_point(-75,8))
+	_sample(sim,unit)
+	check(_at_tip(unit,_point(-150,8)),"First step toward new aircraft")
+	lost.hp = 0
+	var replacement: Dictionary = sim.spawn_unit(1,LIGHT,_point(165,8))
+	_sample(sim,unit)
+	check(_at_tip(unit,_point(-165,8)) and unit.jet_phase=="sweep","Redirect from current heading after target dies")
+	replacement.pos = _point(-170,5)
+	frame = _sample(sim,unit)
+	check(unit.jet_phase=="spray" and _at_tip(unit,replacement.pos) and frame.hits.has(replacement.id),
+		"Finish a partial turn at the moving target's current position and hit on schedule")
+
 func _sweep(team: int, intercept: bool) -> void:
 	var sim = _new_sim()
-	var sign_x := 1.0 if team==0 else -1.0
 	var unit: Dictionary = sim.spawn_unit(team,KIND,CENTER)
-	var mid := CENTER+Vector2(sign_x*4,0)
-	var old: Dictionary = sim.spawn_unit(1-team,LIGHT,mid+Vector2.UP*4)
+	var old: Dictionary = sim.spawn_unit(1-team,LIGHT,_point(-60,8,team))
 	sim.place_sludge(team,CENTER)
 	_period(sim,unit)
 	for i in 2:_sample(sim,unit)
 	old.hp = 0
-	var next: Dictionary = sim.spawn_unit(1-team,LIGHT,mid+Vector2.DOWN*4)
+	var next: Dictionary = sim.spawn_unit(1-team,LIGHT,_point(60,8,team))
 	var start: int = sim.tick
 	var frame := _sample(sim,unit)
 	check(frame.hits.is_empty() and unit.jet_phase=="sweep" and frame.target.id==next.id,"Begin turning immediately")
-	check(unit.jet_tip==old.pos+Vector2.DOWN*1.25 and sim.active_beams[0].to==unit.jet_tip,"Tip travels at 25 cells/s")
+	check(_at_tip(unit,_point(-45,8,team)) and sim.active_beams[0].to==unit.jet_tip,"Turn 15 degrees on first tick")
+	var path: PackedVector2Array = sim.active_beams[0].get("sweep_path",PackedVector2Array())
+	check(path.size()>2,"Expose the swept arc to the beam renderer")
+	for i in path.size():
+		var angle := lerpf(-60,-45,float(i)/maxi(1,path.size()-1))
+		check(path[i].distance_to(_point(angle,8,team))<0.001 and sim.sludge.contains(team,path[i]),"Visible sweep matches deposited arc")
 	check(_sample(sim,unit).hits.is_empty() and unit.beam_state.accumulator < 0.00001,"Spent pulse in empty space without restarting clock")
-	check(sim.sludge.contains(team,old.pos+Vector2.DOWN*1.5),"Mud along first segment")
-	check(not sim.sludge.contains(team,mid),"No prepaint")
+	var trail := _point(-37,8,team)
+	var mid := _point(0,8,team)
+	var chord: Vector2 = old.pos.lerp(next.pos,0.5)
+	check(sim.sludge.contains(team,trail) and not sim.sludge.contains(team,mid),"Paint only the traveled arc")
+	# 弦线上的敌机与弧线上的敌机分开检测，不能击中弧线内侧的目标。
+	sim.spawn_unit(1-team,LIGHT,chord)
 	var crossed := {}
 	if intercept:
 		crossed = sim.spawn_unit(1-team,LIGHT,mid)
@@ -180,25 +262,27 @@ func _sweep(team: int, intercept: bool) -> void:
 		check(hit.hits.keys()==[crossed.id] and hit.hits[crossed.id].size()==1,"Only one swept aircraft")
 		check(hit.pending_slows.keys()==[crossed.id] and sim.events.any(func(e):return e.type=="beam_tick" and e.target==crossed.id),"Slow and event use actual victim")
 	else:
-		check(hit.hits.is_empty(),"No early hit before reaching destination")
+		check(hit.hits.is_empty(),"No hit on chord or before reaching destination")
 	check(unit.jet_target_id==next.id and not hit.hits.has(next.id),"No premature destination damage or lost lock")
-	check(unit.jet_tip == mid+Vector2.DOWN*3.5 and not sim.sludge.contains(team,next.pos),"Last half cell still to travel")
-	for y in range(-15,15):
-		check(sim.sludge.contains(team,mid+Vector2.DOWN*(0.25*y)),"No gap at quarter cell %d" % y)
-	check(not sim.sludge.contains(team,mid+Vector2(0.4,-1.5)),"Narrow trail")
+	check(_at_tip(unit,_point(30,8,team)) and not sim.sludge.contains(team,next.pos),"Thirty degrees still to travel")
+	check(not sim.sludge.contains(team,chord) and not sim.sludge.contains(team,_point(-37,7.6,team)) \
+		and not sim.sludge.contains(team,_point(-37,8.4,team)),"Narrow arc without a chord")
 	check(_period(sim,unit).hits.has(next.id) and unit.jet_phase=="spray","Sustain on new target")
 	check(sim.sludge.contains(team,next.pos),"Deposit at destination after contact")
-	var trail := mid+Vector2.UP*1.5
-	var expires: int = sim.sludge.snapshot().end_ticks[team][Vector2i(trail*Sludge.SCALE)]
-	check(expires>=start+100 and expires<=sim.tick+100,"Trail lifetime from last coverage")
-	for t in range(sim.tick+1,expires+1):sim.sludge.expire(t)
-	check(not sim.sludge.contains(team,trail),"Trail expires")
-	next.hp = 0
-	if intercept:
-		for enemy in sim.units:
-			if enemy.team != team:enemy.hp = 0
+	for angle in range(-60,61):
+		check(sim.sludge.contains(team,_point(angle,8,team)),"No gap at %d degrees" % angle)
+	var expires: int = sim.sludge.snapshot().end_ticks[team].get(Vector2i(trail*Sludge.SCALE),-1)
+	check(expires==start+2+5*sim.rules.tick_rate,"Each segment expires five seconds after coverage")
+	for t in range(sim.tick+1,expires):sim.sludge.expire(t)
+	check(sim.sludge.contains(team,trail),"Arc persists until final tick")
+	sim.sludge.expire(expires)
+	check(not sim.sludge.contains(team,trail) and sim.sludge.contains(team,next.pos),"Arc expires independently of later deposits")
+	for enemy in sim.units:
+		if enemy.team != team:enemy.hp = 0
+	var last_heading: float = unit.jet_heading
 	_sample(sim,unit)
 	check(sim.active_beams.is_empty() and unit.jet_phase=="idle","Stop when no alternative target")
+	check(absf(angle_difference(last_heading,unit.jet_heading))<0.0001,"Keep last bearing when idle")
 
 func _priority() -> void:
 	var sim = _new_sim()
