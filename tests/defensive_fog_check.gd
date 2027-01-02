@@ -1,5 +1,5 @@
 extends SceneTree
-## 只驱动命中、幸存回调和区域计时，不调用整场战斗步。
+## 只驱动命中、幸存回调、区域计时和决战兵力统计，不调用整场战斗步。
 const Sim = preload("res://scripts/battle_sim.gd")
 const Fog = preload("res://scripts/skills/defensive_fog.gd")
 const Projectiles = preload("res://scripts/skills/services/projectile_service.gd")
@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_protection()
 	_wave()
 	_periodic()
+	for team in [0,1]:_final_phase(team)
 	if not failures:print("PASS defensive fog")
 	quit(int(failures != 0))
 
@@ -141,3 +142,45 @@ func _periodic() -> void:
 		check(is_equal_approx(hits[bio.id][0].raw*rate,50) and hits[bio.id][0].ignore_armor, "Biological DPS")
 		check(is_equal_approx(hits[mech.id][0].raw*rate,5) and hits[mech.id][0].ignore_armor, "Mechanical DPS")
 	check(sim.skill_areas.is_empty() and _shot(sim,ally,FAR).raw==20, "Five second expiration")
+
+func _final_phase(team: int) -> void:
+	var sim = Sim.new(42, {"frontier":true, "structures":false})
+	var caster: Dictionary = sim.spawn_unit(team,CORONER,CENTER)
+	var rifle: Dictionary = sim.spawn_unit(1-team,"rifle",CENTER)
+	check(sim.skill_system.get_component(caster,"defensive_fog").try_cast(sim), "Cast before defeat")
+	# 验尸官阵亡时毒雾还剩 3.7 秒，枪兵即使站在雾心也不会受伤。
+	var rate := int(sim.rules.tick_rate)
+	for t in range(1,roundi(1.3*rate)+1):
+		sim.tick = t
+		Sim.AreaService.advance(sim,1.0/rate,{},{},[0.0,0.0])
+	caster.hp = 0
+	sim.skill_system.death({"sim":sim,"dead":caster})
+	sim.units.erase(caster)
+	check(sim.combat_units(team)==0 and sim.combat_units(1-team)==1, "Ground survivor wins immediately")
+	check(sim.skill_areas[0].expires_tick-sim.tick==roundi(3.7*rate), "Settlement does not clear the cloud")
+	sim.units.erase(rifle)
+	check(sim.combat_units(team)==0 and sim.combat_units(1-team)==0, "Empty cloud cannot break a draw")
+	sim.spawn_unit(team,"medivac",CENTER)
+	sim.spawn_unit(1-team,CORONER,CENTER)
+	var air: Dictionary = sim.spawn_unit(1-team,"scourge",FAR)
+	check(sim.combat_units(team)==0, "Friendly air, immune coroner and distant air are not exposed")
+	air.pos = CENTER+Vector2.RIGHT*2
+	air.invulnerable_until_tick = sim.tick+1
+	check(sim.combat_units(team)==0, "Invulnerable aircraft cannot take damage")
+	air.invulnerable_until_tick = sim.tick
+	check(sim.combat_units(team)==1, "Residual fog can still hit air at the boundary")
+	air.pos = CENTER+Vector2.RIGHT*2.01
+	check(sim.combat_units(team)==0, "Last aircraft left the cloud")
+	air.pos = CENTER
+	air.hp = 0
+	check(sim.combat_units(team)==0, "Dead aircraft cannot prolong the fight")
+	sim.units.erase(air)
+	# 跳过无目标毒雾后，仍要检查同队尚未结算的其他伤害区域。
+	var infector: Dictionary = sim.spawn_unit(team,"assimilator_infector",FAR)
+	infector.hp = 0
+	sim.skill_system.death({"sim":sim,"dead":infector})
+	sim.units.erase(infector)
+	check(sim.combat_units(team)==1, "Pending death blast still counts")
+	sim.tick += 1
+	Sim.AreaService.advance(sim,1.0/rate,{},{},[0.0,0.0])
+	check(sim.combat_units(team)==0, "No delay after the blast resolves")

@@ -926,7 +926,7 @@ func combat_units(team: int) -> int:
 		for pulse in gamma_waves:
 			if pulse.team == team:return 1
 		for area in skill_areas:
-			if int(area.team)==team and float(area.config.get("damage",0))>0:return 1
+			if int(area.team)==team and AreaService.contributes_damage(self,area):return 1
 		for enemy in units:
 			for dot in enemy.get("dots",[]):
 				if int(dot.team)==team and tick<int(dot.until_tick):return 1

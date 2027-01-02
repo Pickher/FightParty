@@ -44,6 +44,7 @@ func try_cast(sim, point := Vector2.INF) -> bool:
 	state.fog_ready_tick = sim.tick + ceili(config.cooldown * sim.rules.tick_rate)
 	var zone := {"effect":EFFECT, "duration":config.duration, "radius":config.radius,
 		"damage_reduction":config.damage_reduction, "target_layers":["air"], "immune_same_kind":true,
+		"combat_requires_target":true,
 		"damage_type":"spell", "damage":config.damage_per_second * config.duration,
 		"bonus_tags":{"biological":config.biological_bonus * config.duration}}
 	Areas.launch(sim, owner, point, zone)

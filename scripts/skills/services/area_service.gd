@@ -3,6 +3,28 @@ const Slow = preload("res://scripts/skills/services/slow_service.gd")
 const Status = preload("res://scripts/skills/services/status_service.gd")
 static func eligible(sim, stats: Dictionary, config: Dictionary, victim: Dictionary) -> bool:
 	return config.get("target_layers",stats.get("target_layers",["ground"])).has(sim.catalog[victim.kind].get("layer","ground")) and (bool(config.get("attacks_structures",false)) or not sim.is_structure(victim))
+
+## 命中与决战统计共用目标和范围判定。决战统计在位移和死亡结算后直接读取当前位置。
+static func _covers(sim, area: Dictionary, stats: Dictionary, victim: Dictionary, moves: Dictionary = {}) -> bool:
+	var config: Dictionary = area.config
+	if victim.hp<=0 or not eligible(sim,stats,config,victim):return false
+	if victim.team==area.team and not bool(config.get("friendly_fire",false)):return false
+	if bool(config.get("immune_same_kind",false)) and victim.kind==area.kind:return false
+	var position: Vector2 = moves.get(victim.id,victim.pos)
+	var reach: float = float(config.radius) + (float(sim.body_radius(victim)) if config.get("intersect_body",false) else 0.0)
+	return position.distance_squared_to(area.pos)<=reach*reach
+
+static func contributes_damage(sim, area: Dictionary) -> bool:
+	if float(area.config.get("damage",0))<=0:return false
+	# 仅显式要求当前目标的区域需要复查，延迟爆炸等仍按原规则等待结算。
+	if not area.config.get("combat_requires_target",false):return true
+	if area.has("expires_tick") and sim.tick>=area.expires_tick:return false
+	var stats: Dictionary = sim.catalog[area.kind]
+	for victim in sim.units:
+		if sim.tick<int(victim.get("invulnerable_until_tick",0)):continue
+		if _covers(sim,area,stats,victim):return true
+	return false
+
 static func launch(sim, source: Dictionary, location: Vector2, config: Dictionary) -> void:
 	var delay_ticks := maxi(1,ceili(float(config.get("delay",0))*float(sim.rules.tick_rate)))
 	var area := {"source_id":source.id,"team":source.team,"kind":source.kind,"cloaked":sim.is_cloaked(source),"origin":source.pos,"pos":location,"born":sim.tick,"ready_tick":sim.tick+delay_ticks,"config":config.duplicate(true),"rooted":{},"pulse":0}
@@ -20,16 +42,9 @@ static func advance(sim, dt: float, moves: Dictionary, hits: Dictionary, base_hi
 		var ticks_total := 1 if bool(config.get("dot_on_impact",false)) else maxi(1,ceili(duration*float(sim.rules.tick_rate)))
 		var amount: float = float(config.get("damage",0))/ticks_total
 		var stats: Dictionary = sim.catalog[area.kind]
-		var radius := float(config.radius)
-		var intersect_body := bool(config.get("intersect_body",false))
 		# 先决定全部单位位置，再在本步末尾按实际位置判定法术范围。
 		for victim in sim.units:
-			if victim.hp<=0 or not eligible(sim,stats,config,victim):continue
-			if victim.team==area.team and not bool(config.get("friendly_fire",false)):continue
-			if bool(config.get("immune_same_kind",false)) and victim.kind==area.kind:continue
-			var position: Vector2 = moves.get(victim.id,victim.pos)
-			var reach: float = radius + (float(sim.body_radius(victim)) if intersect_body else 0.0)
-			if position.distance_squared_to(area.pos)>reach*reach:continue
+			if not _covers(sim,area,stats,victim,moves):continue
 			if config.get("effect", "") == "emp":
 				if sim.tick < int(victim.get("invulnerable_until_tick", 0)):
 					continue
